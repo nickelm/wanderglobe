@@ -13,8 +13,11 @@ import type { PlaceView } from './places';
 export const TOWN_SIGHTS = [
   'guildhall door',
   'guildhall room',
+  'guildhall kitchen',
+  'bell tower',
   'inn door',
   'inn room',
+  'inn kitchen',
   'smithy',
   'practice yard',
   'notice board',
@@ -99,6 +102,52 @@ export function townStop(
       if (!end) return null;
       const from: P2 = [door.x - 2.8 * door.outX, door.y - 2.8 * door.outY];
       return view(from, [end.x, end.y], -3 * DEG, houses[door.house]!.floorZ + EYE);
+    }
+    case 'guildhall kitchen':
+    case 'inn kitchen': {
+      const type = sight.startsWith('inn') ? 'inn' : 'guildhall';
+      const cook = nearest(
+        places.filter((p) => p.kind === 'kitchen' && houses[p.house!]!.type === type),
+      )[0];
+      if (!cook) return null;
+      // From the other end of the kitchen, across the house.
+      const h = houses[cook.house!]!;
+      const v: P2 = [-Math.sin(h.angle), Math.cos(h.angle)];
+      const at = (cook.x - h.x) * v[0] + (cook.y - h.y) * v[1];
+      const by = -Math.sign(at || 1) * (h.halfWidth - 1.1) - at;
+      const from: P2 = [cook.x + by * v[0], cook.y + by * v[1]];
+      return view(from, [cook.x, cook.y], -6 * DEG, h.floorZ + EYE);
+    }
+    case 'bell tower': {
+      const hall = houses.find((h) => h.type === 'guildhall' && h.tower);
+      if (!hall) return null;
+      // From a street about 110 m away that sees its upper half over the roofs.
+      const top = hall.floorZ + 17;
+      let best: { score: number; from: P2; pitch: number } | null = null;
+      for (const { points: q } of plan.streets)
+        for (let i = 0; i + 1 < q.length; i += 2) {
+          const from: P2 = [q[i]!, q[i + 1]!];
+          const l = Math.hypot(from[0] - hall.x, from[1] - hall.y);
+          const score = Math.abs(l - 110);
+          if (l < 60 || l > 260 || (best && score >= best.score)) continue;
+          const by = houses.reduce((a, h) =>
+            Math.hypot(h.x - from[0], h.y - from[1]) < Math.hypot(a.x - from[0], a.y - from[1])
+              ? h
+              : a,
+          );
+          const eye = (by.frontZ ?? by.floorZ) + EYE;
+          const hidden = houses.some((h) => {
+            if (h === hall) return false;
+            const [dx, dy] = [(hall.x - from[0]) / l, (hall.y - from[1]) / l];
+            const along = (h.x - from[0]) * dx + (h.y - from[1]) * dy;
+            const off = Math.abs((h.y - from[1]) * dx - (h.x - from[0]) * dy);
+            if (along < 0 || along > l - 10 || off > Math.min(h.halfLength, h.halfWidth) + 1)
+              return false;
+            return h.floorZ + 4 + 3 * h.stories > eye + ((top - eye) * along) / l;
+          });
+          if (!hidden) best = { score, from, pitch: Math.atan2(top - 6 - eye, l) };
+        }
+      return best && view(best.from, [hall.x, hall.y], best.pitch);
     }
     case 'smithy':
       for (const h of nearest(houses.filter((q) => q.type === 'smithy' && q.state === 'sound'))) {

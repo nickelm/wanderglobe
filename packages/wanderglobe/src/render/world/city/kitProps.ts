@@ -19,6 +19,7 @@ import { partOf } from '../../../world/settlements/grown/grammarParts';
 import type { Slot, StylePack } from '../../../world/settlements/grown/stylePack';
 import type { Quat, V3 } from '../../../world/settlements/grown/warp';
 import { KIT_INSTANCE, pack3, packColor, PART_COLOR_MAX } from './kitMaterial';
+import { isFlag } from './dyes';
 import type { KitMeshState } from './kitMaterial';
 
 /** A slot's color where neither a house nor a pack gives one (sRGB). */
@@ -53,12 +54,14 @@ export function slotColors(hex: Partial<Record<Slot, string>>): SlotColors {
   return out;
 }
 
-/** A freestanding part's colors: one of the palette's per slot, by its seed; `stone` its rock. */
+/** A freestanding part's colors: one of the palette's per slot, by its seed; `stone` its rock,
+ * `plaster` its mud and `canvas` the steps on its flag. */
 export function paletteColors(
   pack: StylePack | null,
   seed: number,
   stone?: string,
   plaster?: string,
+  canvas?: string,
 ): SlotColors {
   const hex: Partial<Record<Slot, string>> = {};
   for (const s of KIT_SLOTS) {
@@ -67,6 +70,7 @@ export function paletteColors(
   }
   if (stone) hex.stone = stone;
   if (plaster) hex.plaster = plaster;
+  if (canvas) hex.canvas = canvas;
   return slotColors(hex);
 }
 
@@ -101,13 +105,18 @@ export interface PartGeometry {
 
 /**
  * Packs a part for instancing. An instance carries three tints; in a group of slots the one with
- * the most vertices takes the instance's color and the others their plain color from here.
+ * the most vertices takes the instance's color and the others their plain color from here. The
+ * steps on a `flag` (its `canvas`) take the mineral's tint, which no flag needs.
  */
-export function packPart(m: KitMesh, lantern: boolean): PartGeometry {
+export function packPart(m: KitMesh, lantern: boolean, flag = false): PartGeometry {
   const n = m.slot.length;
   const count = new Map<number, number>();
   for (const s of m.slot) count.set(s, (count.get(s) ?? 0) + 1);
   const owners: [number, number, number] = [-1, -1, -1];
+  if (flag) {
+    owners[2] = SLOT_INDEX.canvas;
+    count.delete(SLOT_INDEX.canvas);
+  }
   for (const [s, c] of count) {
     const g = GROUP[KIT_SLOTS[s]!] - 1;
     if (g >= 0 && (owners[g]! < 0 || c > count.get(owners[g]!)!)) owners[g] = s;
@@ -284,7 +293,7 @@ export class KitLibrary {
     if (g) return g;
     const m = this.mesh(part, lod);
     if (!m) return null;
-    g = plantModel(part) ? packPlant(m) : packPart(m, this.lantern(part));
+    g = plantModel(part) ? packPlant(m) : packPart(m, this.lantern(part), isFlag(part));
     this.parts.set(key, g);
     return g;
   }

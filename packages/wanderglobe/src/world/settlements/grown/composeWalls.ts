@@ -195,7 +195,11 @@ function wallPart(d: Draft, level: Level, story: number, half: boolean): string 
 }
 
 /** How far a door or a window stands out so that no stone of its wall comes through the leaf. */
-const clearOf = (d: Draft, wall: string): number => Math.max(0, d.part(wall).info.max[2] - 0.065);
+export const clearOf = (d: Draft, wall: string | Level): number =>
+  Math.max(
+    0,
+    d.part(typeof wall === 'string' ? wall : wallPart(d, wall, 0, false)).info.max[2] - 0.065,
+  );
 
 /** How high a wall still stands at a bay, 0..1, in a house that fire or time has opened. */
 export function remains(d: Draft, story: number, r: Rng): number {

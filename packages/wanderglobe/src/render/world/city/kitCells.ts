@@ -40,6 +40,7 @@ import type { SettlementFrame } from '../../../world/settlements/frame';
 import type { Slot, StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, House, Prop } from '../../../world/settlements/grown/types';
 import type { Quat, V3 } from '../../../world/settlements/grown/warp';
+import { BANNERS, isFlag, stepsOn } from './dyes';
 import type { KitMeshState } from './kitMaterial';
 import {
   boxMesh,
@@ -519,7 +520,13 @@ export class CellJob {
       return;
     }
     const dress: Dress = {
-      colors: paletteColors(src.pack, p.seed, src.stone, mudOf(src.plan, src.pack)),
+      colors: paletteColors(
+        src.pack,
+        p.seed,
+        src.stone,
+        mudOf(src.plan, src.pack),
+        isFlag(p.part) ? stepsOn(src.pack?.palette.leaf?.[0] ?? BANNERS.red) : undefined,
+      ),
       lit: 1,
       seed: p.seed,
       moss: 0.35 * hash01(p.seed, 9),

@@ -124,6 +124,8 @@ export class Draft {
   /** Ladders set on a massive house, the ways up them, and what stands on its roofs. */
   readonly ladders: Ladder[] = [];
   readonly climbs: HouseStair[] = [];
+  /** The back door of its kitchen, where it has one: its middle along x, and its width (m). */
+  backDoor: { x: number; width: number } | null = null;
   readonly onRoof: { mass: number; x: number; z: number; r: number }[] = [];
 
   constructor(

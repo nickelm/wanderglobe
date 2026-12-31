@@ -8687,9 +8687,13 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-29: "The flags: blue for Midgard (equivalent), i.e. norse, green for Hibernia (Celtic), and red for Albion (English)."). The flags and banners of a settlement take the color of its realm: blue where the realm rests on Norse, green on Celtic, red on English (D-1339). It replaces the guild's red of D-1391 and D-1406 as the one color every guild hall wears; the rest of both holds. **Consequence.** The engine takes a color per settlement and knows no realm; the game says which (Rule 16). WP-2.235.
 
-### D-1432 · 2026-12-29 · open · Flags where no realm is given
+### D-1432 · 2026-12-29 · holds · Flags where no realm is given
 
 **Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. On seed 1983 Snatael, Puradach and Othlay are all Nordic to the engine, so all three fly blue until the game sets green and red. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
+
+**Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the flags."). As recommended.
+
+**As built.** The engine does not know the realms, so it goes by the houses: earthen and raised-timber settlements fly undyed linen with dark steps until the game gives another color (`bannerOf`, `dyes.ts`). Longhouses fly blue wherever they stand and the north's other houses red. Until now the climate's style chose, so on seed 1983 the longhouse city Rosmaet flew red and half-timbered Meiga blue. Green waits for the game, since the engine cannot tell a Celtic town from an English one. The steps on a blue, green or red flag are now pale in every town. In the north they took the color of the hall's own cloth, sometimes brick red on green.
 
 ### D-1433 · 2026-12-29 · holds · Where palms grow
 
@@ -8697,21 +8701,46 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-30 (Niklas, signing off the flags and palms: "Yes"). As built.
 
-### D-1434 · 2026-12-29 · open · A guild hall one sees from afar
+### D-1434 · 2026-12-29 · holds · A guild hall one sees from afar
 
 **Question** (Niklas in Puradach, 2026-12-29: "We may need to make guild halls more prominent with a clock tower or similar so you can see them from afar in a big town like Puradach."). **Today.** The hall is the longest house by the square, two stories high, and in a large town the roofs before it hide it. **Recommendation.** From 4,000 people on, the hall gets a tower at one end, about twice as high as its roof, with a bell and the realm's banner, in each kit's own way: timber on stone in the north, a stepped mud tower, a tall open lookout on posts. A bell and no clock, since the world is pre-industrial and a bell can be heard as well.
 
-### D-1435 · 2026-12-29 · open · A kitchen behind the bar
+**Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the bell tower."). As recommended (WP-2.251).
+
+**As built** (`composeTower.ts`; `tower` in a guild hall's rule, 4,000 in every pack). The tower stands on the hall's roof at the end nearer its door, clear of chimneys, vents and ladders, so a plan needs no more ground and the rooms under it stay as they are. In the north and among the Norse it is boarded between posts, with an open bell loft, a rail and a shingled spire; on earthen halls it is mud in three steps with a flat head on four piers; on raised ones four leaning posts carry a thatched lookout. Its top lies 15 to 23 m over the floor, against 8 to 11 m for the hall. A banner hangs on each side, none on an abandoned hall, and a ruined hall has no tower. It is drawn at every distance, as one more box among the farthest. On seed 1983 all 21 towns of 4,000 people and more have one. Nobody climbs it and the bell has no sound yet.
+
+**Signed off** 2026-12-30 (Niklas: "The bell towers look great.").
+
+### D-1435 · 2026-12-29 · holds · A kitchen behind the bar
 
 **Question** (Niklas, 2026-12-29: "Behind the bar in a guild hall should likely be an opening into the kitchen where we can put a chef/cook. And let the player walk in there too."). **Today.** An inn and a guild hall of the north are one room with an upper floor; the bar stands against a closed wall. **Recommendation.** A doorway beside the bar into a room of about 4 by 5 m with a cooking hearth, a table, shelves and a back door, in the guild hall and the inn alike, with a place for the cook as plain data.
 
-### D-1436 · 2026-12-29 · open · Streets on uneven and steep ground
+**Decided** 2026-12-30 (Niklas: "Yes about smithy and kitchen."). As recommended.
+
+**As built** (WP-2.252; `interiorKitchen.ts`). The last 3.6 m of the house behind the bar, 9 m wide, are parted off by a wall with an open way 2 m wide, so that a troll walks through too. In it stand a cooking hearth, a table, shelves, stores and the cook's place (`kitchen` in the game's places). A guild hall has no bar: its kitchen lies behind the racks, under the gallery. The northern houses keep their size and lose a little of the room; a longhouse's guild hall is 2.4 m longer than before. The back door is drawn inside and out, with steps to the yard, and stays shut: to open it, the yard behind it would have to be kept free and joined to the walk net. Where the ground lies more than a meter below the floor, or the wall has no room, there is none. Earthen and raised-timber inns and halls have no rooms yet, and so no kitchens.
+
+**Signed off** 2026-12-30 (Niklas: "Look at those kitchens; later, we'll put an NPC in there who can sell food and teach you to cook."). The cook's place is in the plan's data as `kitchen`; who stands there and what they sell and teach is the game's.
+
+### D-1436 · 2026-12-29 · holds · Streets on uneven and steep ground
 
 **Question** (Niklas, 2026-12-29: "Even the street in the town could perhaps undulate a bit...? Or maybe that is asking for trouble." and "I am curious how streets work out in mountainous areas."). **Today.** Streets lie on graded beds; where the ground is steep the plots stand on benches with walls up to 2.5 m, and lanes climb by flights of steps. **Recommendation.** First pictures of the steepest towns of seeds 3 and 1983, to see what is wrong. A gentle swell along the streets, some 0.2 m over 30 to 50 m, is safe where houses stand clear of the bed; it comes with WP-2.230, which rebuilds the beds anyway, and stays out of squares and off doors that open on the street.
 
 **Since WP-2.230** (built 2026-12-30). A town's main street is the laid road, so it is as straight as the road is: 1,009 houses of 71 towns on seed 1983 stood on that road's paving, now none, but a street that wound between the houses by up to 3.4 m no longer does. **Recommendation.** Keep the road's line now; let the roads themselves bend a little inside towns at the next generator bump, since that moves the laid roads.
 
-**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open.
+**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open; pictures of the steepest towns come first (Niklas, 2026-12-30: "Agree with your recommendations.").
+
+**What the pictures show** (WP-2.253, 2026-12-30; the towns of seeds 3 and 1983 with the steepest ground under them, by the median slope). Shawarsonn (3, 3,500 people, 41%), Thaechor (1983, 31%), Tortant (1983, 24%), Meiga (1983, 8,600 people, 23%) and Keshaw (3, 21%); pictures of all but Tortant. The lanes hold up: they climb by flights of steps, and the houses stand level on plinths or posts. Four things look wrong:
+
+1. The main street runs straight down the mountainside. In Shawarsonn it drops about 320 m in 844 m with hardly a bend, 38%, where a real road would turn back and forth.
+2. Where a lane of steps meets the main street or another flight, slabs lie on the paving at a slant, with open edges (Shawarsonn, Keshaw).
+3. The town's grass ends against the wild ground in a polygon with hard edges (Shawarsonn).
+4. Inside a town's wall, bare forest floor stays where the trees are gone (Shawarsonn).
+
+A fifth is mended: seen from above, worn stone steps showed ragged dark lines, since their fronts stood 1.2 cm over the hollow of the tread (`layStair`).
+
+**Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Keep small-scale relief on flat ground inside towns as a package of its own, after (a): the world track's session reports that Niklas likes the rolling ground in the ruins of Lienar Thraeth and wants it for the living cities too (2026-12-30), and likewise small hills under some villages, where the land has them, as under the Ruins of Inifoze. First measure how much a lane, a yard and a house's edge can bear before doors, steps and paving suffer.
+
+**Decided** 2026-12-30 (Niklas: "Yes to all four […] These stairs too. We do want villages that can be built in the mountains; lots of visual interest."). As recommended, in this order: the slabs and the ground's edges (WP-2.257), paths from the lanes to the doors, the roofs' shapes for a runner (D-1428), then natural ground inside settlements; the roads bend at the next generator bump (WP-2.255).
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 
