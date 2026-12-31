@@ -5,6 +5,8 @@ Date: 2026-11-26
 Origin: docs/design.md, Sections 6 and 17
 Phase: 3 (the sundering in history), 9 (the shards in play)
 
+> **Retired in part 2026-12-31** (P-088): the god is not bound and no final battle comes; the shards' aspects stay as places.
+
 ## Question
 
 How many aspects does the sundered god have, and does binding an aspect differ from defeating it? Each shard lands in an extreme place and takes its aspect from the terrain: fire, ice, the deep, and so on.

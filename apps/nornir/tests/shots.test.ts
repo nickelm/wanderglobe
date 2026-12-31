@@ -325,6 +325,6 @@ describe('a shot on the page', () => {
     const look = spellLook(a.combat, 'player', shot('powerShot'), '3');
     const all = `${Math.round(lo + least)}–${Math.round(hi + most)}`;
     expect(look).toMatchObject({ cost: '8', short: false, out: false });
-    expect(look.title).toBe(`Power shot (3): ${all} · 6.0 s · 42 m · 8 vigor`);
+    expect(look.title).toBe(`Power shot (3): ${all} · 6.0 s · 42 m · 8 endurance`);
   });
 });

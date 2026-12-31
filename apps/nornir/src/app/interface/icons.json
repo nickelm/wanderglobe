@@ -251,5 +251,35 @@
     "name": "Faster",
     "color": "#a8e6a0",
     "line": "M4 4l8 8-8 8M12 4l8 8-8 8"
+  },
+  "helm": {
+    "line": "M5 19v-6a7 7 0 0 1 14 0v6h-4v-5H9v5zM12 6V3M12 14v5"
+  },
+  "shoulders": {
+    "line": "M3 16c0-6 3-9 8-9v9zM21 16c0-6-3-9-8-9v9zM5 19h5M14 19h5"
+  },
+  "glove": {
+    "line": "M7 21v-8L5 9l2-1 2 3V4h2v6M11 10V3h2v7M13 10V4h2v7M15 11V6h2v9l-2 6zM7 18h8"
+  },
+  "legs": {
+    "line": "M7 3h10l1 18h-4l-2-11-2 11H6zM7 6h10"
+  },
+  "cloak": {
+    "line": "M9 4h6l5 17c-3-1-5 0-8 0s-5-1-8 0zM9 4c1 2 5 2 6 0M12 8v9"
+  },
+  "belt": {
+    "line": "M2 9h20v6H2zM9 7h6v10H9zM12 12h5"
+  },
+  "dagger": {
+    "line": "M19 5l-2-1-7 7 3 3 7-7zM8 9l7 7M10 14l-5 5M4 18l2 2"
+  },
+  "mace": {
+    "line": "M14 10l-9 9M16 4l1 2 2-1-1 2 2 1-2 1 1 2-2-1-1 2-1-2-2 1 1-2-2-1 2-1-1-2 2 1z"
+  },
+  "staff": {
+    "line": "M6 21L15 8M15 8c-3-3 0-6 3-5s2 5-1 5"
+  },
+  "quiver": {
+    "line": "M8 9h8l-1 12H9zM10 9V3M14 9V4M8 5l2-2 2 2M12 6l2-2 2 2M8 13h8"
   }
 }

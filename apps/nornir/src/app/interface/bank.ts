@@ -3,21 +3,11 @@
  * the names above heads (for enemies, for friends, or for both), the round map, and the windows' lock.
  */
 import { TAB_ACTIONS } from '../input/actions';
-import type { Action, TabAction } from '../input/actions';
+import type { Action } from '../input/actions';
 import { button, el, Slot } from './dom';
 import { iconPicture } from './icons';
-import type { IconId } from './icons';
 import type { Layout } from './layout';
-
-const TABS: Readonly<Record<TabAction, readonly [name: string, icon: IconId]>> = {
-  tabCharacter: ['Character', 'person'],
-  tabInventory: ['Inventory', 'bag'],
-  tabAbilities: ['Abilities', 'star'],
-  tabStyles: ['Styles', 'sword'],
-  tabMagic: ['Magic', 'book'],
-  tabSpecialization: ['Specialization', 'branch'],
-  tabGroup: ['Group', 'people'],
-};
+import { TABS } from './tabs';
 
 export class Bank {
   readonly el = el('ni-bank');
@@ -25,12 +15,8 @@ export class Bank {
   private readonly map: Slot<boolean>;
   private readonly lock: Slot<boolean>;
 
-  /** `keyOf` says how a key is called; `ready` the tabs that open something already. */
-  constructor(
-    ask: (a: Action) => void,
-    keyOf: (a: Action) => string,
-    ready: ReadonlySet<TabAction>,
-  ) {
+  /** `keyOf` says how a key is called. */
+  constructor(ask: (a: Action) => void, keyOf: (a: Action) => string) {
     const side = (kind: 'enemy' | 'friend', a: Action) =>
       button(
         'ni-side-button',
@@ -80,10 +66,9 @@ export class Bank {
         'div',
         ...TAB_ACTIONS.map((a) => {
           const [name, icon] = TABS[a];
-          const there = ready.has(a);
           return button(
-            `ni-tab${there ? '' : ' ni-dim'}`,
-            `${name} (${keyOf(a)})${there ? '' : ': comes with the main window'}`,
+            'ni-tab',
+            `${name} (${keyOf(a)})`,
             () => ask(a),
             iconPicture(icon, { size: 21 }),
             el('ni-tab-key', 'span', keyOf(a)),
