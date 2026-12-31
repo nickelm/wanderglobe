@@ -9115,3 +9115,9 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (P-087; Niklas, 2026-12-31). Settlements of the Celtic realm get a style pack of their own in two stages. First the village on the northern houses: open pavilions, one slender tower with a pointed cap in a village and up to three in a town, wattle and hedges, pale lamps, and on the green either a great old tree or a ring of plain standing stones, one of the two per settlement (WP-2.266). Then oval houses, two half-round ends on a short middle under one thatch (WP-2.267). True round houses wait for P-069's round homesteads. Towns keep a wall, as a turf bank with a hedge and timber gates. All peoples of the realm share the one look first; variations by people may follow.
 
 **Rationale.** Celtic and English cultures build with the same pack today, so only names and flags tell them apart. An oval house reads as round from a hill at about a third of the cost, and its rooms, doors and walking keep their rules.
+
+### D-1428 · 2026-12-30 · holds · Roofs hold a body by the ground's own rule
+
+**Question** (WP-2.246 (a)). Longhouses' roofs fall at 42° to 49° and the northern houses' at 36° to 50°, while Nornir's body slides on more than 46°. Do roofs get a limit of their own, so that every low one bears a runner? **Recommendation.** Yes, 52° for roofs; the ground's limit stays.
+
+**Decided** 2026-12-30 (Niklas: "It's okay to slide off a steep roof; that should be the same regardless of whether it is terrain or roof. I just want the right shape for the collision."). One limit for ground and roofs: a body stands on a turf roof and slides off steep thatch. The collision follows the drawn shape of the roof.
