@@ -8,11 +8,29 @@
  *   a place, from place to place, or off the bars to clear one; or press to pick up and press again to
  *   put down, which is all a thumb needs. The padlock unlocks them without the book. The keys work
  *   throughout.
+ * - **Keys** (P-074). What is picked up can be given a key, alone or with Shift, Ctrl or Alt, and a key
+ *   may name whom it is for. They stand first in the book, each with a way to take it off.
  * - **A phone** shows one bar in two rows; a swipe over it, or the dots, change to another. There a
  *   press counts as the finger is lifted, since it may be the beginning of a swipe.
  */
-import { BAR_PLACES, BARS, bookOf, homesOf, learn, move, NO_BARS, put } from '../../game/bars';
-import type { Bars, Deed } from '../../game/bars';
+import {
+  aim,
+  BAR_PLACES,
+  BARS,
+  bind,
+  bookOf,
+  homesOf,
+  learn,
+  mayBind,
+  move,
+  NO_BARS,
+  put,
+  unbind,
+} from '../../game/bars';
+import type { Bars, Binds, Deed, Whom } from '../../game/bars';
+import { actionAt, actionName } from '../input/actions';
+import type { InputManager } from '../input/inputManager';
+import { comboName } from '../input/keyNames';
 import { AbilityButton } from './abilityButton';
 import type { BarsStore } from './barsStore';
 import type { Deeds } from './deedView';
@@ -28,6 +46,17 @@ const PADLOCK = {
   shut: 'M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4',
 };
 const BOOK = 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14';
+
+/** Whom a key is for, in the book's list. */
+const WHOM_NAMES: Readonly<Record<Whom, string>> = {
+  usual: 'as usual',
+  chosen: 'the chosen friend',
+  me: 'yourself',
+  tank: 'the tank',
+  weakest: 'whoever is hurt worst',
+  under: 'the frame under the mouse',
+  assist: 'the main assist’s target',
+};
 
 export const keyOf = (at: number): string =>
   `${PREFIX[Math.floor(at / BAR_PLACES)]}${(at + 1) % BAR_PLACES}`;
@@ -63,6 +92,16 @@ export class BarsView {
   private readonly bookButton: HTMLButtonElement;
   private readonly list = div('pg-book-list');
   private readonly foot = div('pg-book-foot');
+  private readonly footText = div('');
+  private readonly give: HTMLButtonElement;
+  private readonly other: HTMLButtonElement;
+  private readonly keyList = div('pg-keys');
+  private keysListed = '';
+  private binds: Binds = [];
+  private input: InputManager | null = null;
+  private others: Readonly<Record<string, string>> = {};
+  /** What waits for its keys, and those that something else has. */
+  private asking: { deed: Deed; keys: string | null; note: string } | null = null;
   private readonly shown: HTMLButtonElement[] = [];
   /** What follows the pointer while something is held. */
   readonly ghost = div('pg-ghost');
@@ -71,6 +110,7 @@ export class BarsView {
 
   private bars: Bars = NO_BARS;
   private of = '';
+  private cls = '';
   private locked = true;
   private hand: Hand | null = null;
   /** The bar a phone shows. */
@@ -150,6 +190,12 @@ export class BarsView {
     const close = this.button('pg-close', 'Close the book', () => this.open(false));
     close.textContent = '×';
     head.append(title, ...(touch ? [] : this.shown), reset, close);
+    this.give = this.button('pg-book-word', 'Then press the key', () => this.answer());
+    this.other = this.button('pg-book-word', 'Press another key', () => {
+      if (this.asking) this.ask(this.asking.deed);
+    });
+    this.other.textContent = 'Another key';
+    this.foot.append(this.footText, this.give, this.other);
     this.book.append(head, this.list, this.foot);
     this.book.hidden = true;
     this.ghost.hidden = true;
@@ -179,10 +225,12 @@ export class BarsView {
 
   /**
    * Takes up the bars of `id`, and gives a place to what is new on them: at the start, and whenever
-   * the player's class, level or weapon changes.
+   * the player's class, level or weapon changes. Keys are the class's (`cls`), whatever it holds.
    */
-  take(id: string): void {
+  take(id: string, cls = id): void {
     this.of = id;
+    this.cls = cls;
+    this.binds = this.store.binds(cls);
     this.drop();
     const kept = this.store.get(id);
     if (!kept) {
@@ -210,6 +258,67 @@ export class BarsView {
     if (deed) this.actions.act(deed);
   }
 
+  /** Takes its keys from the input layer; `others` are the page's own beside it, by their keys. */
+  listen(input: InputManager, others: Readonly<Record<string, string>> = {}): void {
+    this.input = input;
+    this.others = others;
+    input.claims = (keys) => this.binds.some((b) => b.keys === keys);
+  }
+
+  /** What a player's own key does. */
+  bound(keys: string): void {
+    const b = this.binds.find((x) => x.keys === keys);
+    if (b) this.deeds.press(b.deed, b.on);
+  }
+
+  private keep(binds: Binds): void {
+    this.binds = binds;
+    this.store.setBinds(this.cls, binds);
+  }
+
+  /** Waits for the keys that are to do `deed`. */
+  private ask(deed: Deed, note = ''): void {
+    const { input } = this;
+    if (!input) return;
+    this.asking = { deed, keys: null, note };
+    input.capture = (keys) => {
+      if (keys === null) return this.stopAsking();
+      const name = comboName(keys);
+      if (!mayBind(keys)) return this.ask(deed, `${name} is the browser’s.`);
+      const had = this.binds.find((b) => b.keys === keys);
+      const action = actionAt(input.bindings, keys);
+      const by = had
+        ? this.deeds.title(had.deed)
+        : action
+          ? actionName(action)
+          : (this.others[keys] ?? null);
+      if (by === null || had?.deed === deed) return this.settle(deed, keys);
+      input.capture = null;
+      this.asking = { deed, keys, note: `${name} has: ${by}.` };
+    };
+  }
+
+  private stopAsking(): void {
+    this.asking = null;
+    if (this.input) this.input.capture = null;
+  }
+
+  private settle(deed: Deed, keys: string): void {
+    const on = this.binds.find((b) => b.keys === keys && b.deed === deed)?.on ?? 'usual';
+    this.keep(bind(this.binds, { keys, deed, on }));
+    this.stopAsking();
+    this.drop();
+    this.list.scrollTop = 0;
+  }
+
+  /** The button at the book's foot: begins to ask, or takes the keys from what had them. */
+  private answer(): void {
+    const { asking, hand } = this;
+    if (asking?.keys) this.settle(asking.deed, asking.keys);
+    else if (asking) this.stopAsking();
+    else if (hand) this.ask(hand.deed);
+  }
+
   private open(on: boolean): void {
     this.book.hidden = !on;
     this.listed = '';
@@ -231,6 +340,7 @@ export class BarsView {
   }
 
   private drop(): void {
+    this.stopAsking();
     this.hand = null;
     this.ghost.hidden = true;
   }
@@ -346,6 +456,8 @@ export class BarsView {
     const { name, color, look, left, of } = this.deeds.view(deed, button.key);
     button.name = name;
     button.color = color;
+    const own = this.binds.filter((b) => b.deed === deed).map((b) => comboName(b.keys));
+    if (own.length) look.title += ` · ${own.join(', ')}`;
     button.show(look);
     button.cooldown(left, of);
   }
@@ -357,6 +469,7 @@ export class BarsView {
       this.listed = now;
       this.pages = new Map();
       this.list.replaceChildren(
+        this.keyList,
         ...chapters.map(({ name, deeds }) => {
           const chapter = div('pg-chapter');
           const head = div('pg-chapter-name');
@@ -384,9 +497,56 @@ export class BarsView {
     this.shown.forEach((b, i) =>
       b.setAttribute('aria-pressed', String(!this.store.hidden.has(i + 1))),
     );
+    this.showKeys();
+    const { asking, hand } = this;
     const how = this.touch
       ? 'Tap one, then a place. The dots change the bar.'
       : 'Drag one to a place, or click one and then a place. Off the bars clears it.';
-    setText(this.foot, this.hand ? this.deeds.view(this.hand.deed, '').look.title : how);
+    const wait = asking && `${this.deeds.title(asking.deed)}: press its key. Escape leaves it.`;
+    setText(
+      this.footText,
+      asking
+        ? `${asking.note} ${asking.keys ? '' : wait}`.trim()
+        : hand
+          ? this.deeds.view(hand.deed, '').look.title
+          : how,
+    );
+    this.give.hidden = this.touch || (!asking && !hand);
+    this.other.hidden = !asking?.keys;
+    setText(this.give, asking ? (asking.keys ? 'Take it' : 'Leave it') : 'Give it a key');
+  }
+
+  /** The keys a player has given, each with whom it is for. */
+  private showKeys(): void {
+    const now = JSON.stringify([this.binds, this.binds.map((b) => this.deeds.whoms(b.deed))]);
+    if (now === this.keysListed) return;
+    this.keysListed = now;
+    this.keyList.hidden = this.binds.length === 0 || this.touch;
+    const head = div('pg-chapter-name');
+    head.textContent = 'Your keys';
+    const rows = this.binds.map(({ keys, deed, on }) => {
+      const row = div('pg-key-row');
+      const name = div('pg-key-name');
+      name.textContent = comboName(keys);
+      const what = div('pg-key-what');
+      what.textContent = this.deeds.title(deed);
+      const whoms = this.deeds.whoms(deed);
+      const whom = document.createElement('select');
+      whom.title = 'Whom it is for';
+      whom.hidden = whoms.length < 2;
+      whom.append(...whoms.map((w) => new Option(WHOM_NAMES[w], w, false, w === on)));
+      whom.addEventListener('change', () => {
+        this.keep(aim(this.binds, keys, whom.value as Whom));
+        // The keys are the game's again.
+        whom.blur();
+      });
+      const off = this.button('pg-close', `Take ${comboName(keys)} off it`, () =>
+        this.keep(unbind(this.binds, keys)),
+      );
+      off.textContent = '×';
+      row.append(name, what, whom, off);
+      return row;
+    });
+    this.keyList.replaceChildren(head, ...rows);
   }
 }

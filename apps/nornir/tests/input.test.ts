@@ -3,7 +3,13 @@
  * against drags, the pointer lock held only while a button is, and the fixed step.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from '../src/app/input/actions';
+import {
+  actionAt,
+  actionName,
+  actionsFor,
+  CONTEXT_ACTIONS,
+  DEFAULT_BINDINGS,
+} from '../src/app/input/actions';
 import type { Action, Binding } from '../src/app/input/actions';
 import { FixedStep } from '../src/app/input/fixedStep';
 import { CLICK_SLOP, InputManager, MAX_DELTA } from '../src/app/input/inputManager';
@@ -309,6 +315,61 @@ describe('the input layer', () => {
     // Alt let go would open the browser's menu.
     expect(at('AltLeft', { altKey: true })).toEqual([true]);
     expect(at('Digit2', { metaKey: true })).toEqual([false]);
+  });
+
+  it('gives a player’s own keys to nothing else', () => {
+    const own = new Set(['Shift+KeyE', 'KeyF', 'Ctrl+Digit2']);
+    input.claims = (keys) => own.has(keys);
+    const at = (code: string, held: object = {}) => {
+      const e = event('keydown', { code, ...held });
+      win.dispatchEvent(e);
+      const { turn, forward, pressed, binds } = input.sample('ground');
+      key('keyup', code, held);
+      return [e.defaultPrevented, turn, forward, [...pressed], binds];
+    };
+    // Shift is down, and the pace stays as it is.
+    key('keydown', 'ShiftLeft', { shiftKey: true });
+    expect(at('KeyE', { shiftKey: true })).toEqual([true, 0, 0, [], ['Shift+KeyE']]);
+    key('keyup', 'ShiftLeft');
+    expect(input.sample('ground').run).toBe(true);
+    expect(at('KeyE')).toEqual([false, 1, 0, ['turnRight'], []]);
+    expect(at('KeyF')).toEqual([true, 0, 0, [], ['KeyF']]);
+    expect(at('Digit2', { ctrlKey: true })).toEqual([true, 0, 0, [], ['Ctrl+Digit2']]);
+    // Not in the free camera.
+    input.sample('freeCamera');
+    key('keydown', 'KeyF');
+    expect(input.sample('freeCamera').binds).toEqual([]);
+  });
+
+  it('goes on running where W went down before Shift', () => {
+    input.claims = (keys) => keys === 'Shift+KeyW';
+    key('keydown', 'KeyW');
+    key('keydown', 'ShiftLeft', { shiftKey: true });
+    key('keydown', 'KeyW', { shiftKey: true, repeat: true });
+    const { forward, binds } = input.sample('ground');
+    expect([forward, binds]).toEqual([1, []]);
+    key('keyup', 'ShiftLeft');
+    // Shift alone, as it is let go.
+    expect(input.sample('ground').run).toBe(false);
+  });
+
+  it('hands the next keys to who asks for them', () => {
+    const got: (string | null)[] = [];
+    input.capture = (keys) => got.push(keys);
+    key('keydown', 'ShiftLeft', { shiftKey: true });
+    key('keydown', 'KeyW', { shiftKey: true });
+    key('keydown', 'Escape');
+    expect(got).toEqual(['Shift+KeyW', null]);
+    const { forward, pressed } = input.sample('ground');
+    expect([forward, pressed.has('clearTarget')]).toEqual([0, false]);
+  });
+
+  it('says what a player’s own key would take', () => {
+    expect(actionAt(DEFAULT_BINDINGS, 'KeyE')).toBe('turnRight');
+    expect(actionAt(DEFAULT_BINDINGS, 'Shift+KeyE')).toBeNull();
+    expect(actionAt(DEFAULT_BINDINGS, 'KeyO')).toBeNull();
+    expect(actionName(actionAt(DEFAULT_BINDINGS, 'Ctrl+Digit0')!)).toBe('2nd bar, 0');
+    expect(actionName('turnRight')).toBe('turn right');
   });
 
   it('steps and turns with a hand on Ctrl', () => {

@@ -52,7 +52,8 @@ export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: strin
 ];
 
 /** The keys' part of the help line. */
-export const BARS_HELP = '1–0, with Ctrl and with Alt: the three bars · the book fills them';
+export const BARS_HELP =
+  '1–0, with Ctrl and with Alt: the three bars · the book fills them, and gives what you like a key of its own';
 
 /** What a thumb is told of the abilities' buttons. */
 export const abilityHelpTouch = (mode: StyleMode, casts = false): string =>

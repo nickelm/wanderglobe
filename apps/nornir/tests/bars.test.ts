@@ -13,6 +13,7 @@ import {
   put,
   readBars,
 } from '../src/game/bars';
+import { aim, bind, comboOf, isHeld, mayBind, readBinds, unbind, WHOMS } from '../src/game/bars';
 import type { Bars, Deed, Having } from '../src/game/bars';
 import { armorWorn, CLASS_IDS } from '../src/game/classes';
 import type { ClassId } from '../src/game/classes';
@@ -198,14 +199,102 @@ describe('filling the bars', () => {
     const store = new BarsStore(storage);
     store.set('mage', start());
     store.toggle(2);
+    store.setBinds('priest', [{ keys: 'Shift+KeyE', deed: 'spell:greatHeal', on: 'under' }]);
     const again = new BarsStore(storage);
     expect(again.get('mage')).toEqual(start());
     expect(again.get('tank')).toBeNull();
+    expect(again.binds('priest').map((b) => b.on)).toEqual(['under']);
+    expect(again.binds('mage')).toEqual([]);
     expect([...again.hidden]).toEqual([2]);
     again.set('mage', null);
     expect(new BarsStore(storage).get('mage')).toBeNull();
     for (const [k] of kept) kept.set(k, '{"bars": 7, "hidden": 3');
     expect(new BarsStore(storage).get('mage')).toBeNull();
     expect(new BarsStore(() => null).get('mage')).toBeNull();
+  });
+});
+
+describe('a player’s own keys', () => {
+  it('are written one way', () => {
+    expect(comboOf({ code: 'KeyE' })).toBe('KeyE');
+    expect(comboOf({ code: 'KeyE', shiftKey: true })).toBe('Shift+KeyE');
+    expect(comboOf({ code: 'Digit1', ctrlKey: true, shiftKey: true })).toBe('Ctrl+Shift+Digit1');
+    // AltGr.
+    expect(comboOf({ code: 'Digit1', ctrlKey: true, altKey: true })).toBe('Alt+Digit1');
+    expect(['ShiftLeft', 'ControlRight', 'AltLeft', 'KeyA'].map(isHeld)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('are never the browser’s', () => {
+    for (const k of ['Ctrl+KeyW', 'Ctrl+Shift+KeyN', 'Alt+F4', 'Escape', 'Shift+ShiftLeft', 'x+y'])
+      expect(mayBind(k), k).toBe(false);
+    for (const k of ['KeyF', 'Shift+KeyW', 'Alt+KeyW', 'Ctrl+Digit1', 'Numpad5', 'Minus'])
+      expect(mayBind(k), k).toBe(true);
+  });
+
+  it('do one thing each', () => {
+    const one = bind([], { keys: 'KeyF', deed: 'free', on: 'usual' });
+    const two = bind(one, { keys: 'Shift+KeyE', deed: 'care:guard', on: 'tank' });
+    const taken = bind(two, { keys: 'KeyF', deed: 'surge', on: 'usual' });
+    expect(taken.map((b) => b.deed)).toEqual(['care:guard', 'surge']);
+    expect(aim(taken, 'KeyF', 'assist')[1].on).toBe('assist');
+    expect(unbind(taken, 'KeyF')).toHaveLength(1);
+    expect(bind(one, { keys: 'Ctrl+KeyW', deed: 'surge', on: 'usual' })).toBe(one);
+    expect(readBinds(JSON.parse(JSON.stringify(taken)))).toEqual(taken);
+    const odd = [
+      null,
+      { keys: 'Escape', deed: 'free' },
+      { keys: 'KeyF', deed: 'gone' },
+      { keys: 'KeyG', deed: 'free', on: 'x' },
+    ];
+    expect(readBinds(odd)).toEqual([{ keys: 'KeyG', deed: 'free', on: 'usual' }]);
+    expect(readBinds({})).toEqual([]);
+  });
+
+  it('go to whom they name', () => {
+    const { combat, deeds, said } = player('priest');
+    const mate = (id: string, cls: ClassId, hurt: number) => {
+      const f = combat.add({ ...combat.playerSpec(), id, name: id });
+      f.spec.class = cls;
+      f.health = f.full * (1 - hurt);
+      return { id, fighter: f };
+    };
+    const members = [
+      mate('tank', 'tank', 0.1),
+      mate('mage', 'mage', 0.6),
+      mate('archer', 'archer', 0),
+    ];
+    const foe = combat.add({ ...combat.playerSpec(), id: 'foe', name: 'foe', side: 'hostile' });
+    const [tank] = members;
+    tank.fighter.target = 'foe';
+    deeds.group = { members, assist: tank.fighter, byWeakness: () => [] } as never;
+    const to = (on: (typeof WHOMS)[number], deed: Deed = 'spell:smallHeal') => {
+      const me = combat.get('player');
+      me.casting = null;
+      me.gcdUntil = 0;
+      deeds.press(deed, on);
+      return (me.casting as { target: string } | null)?.target ?? said.splice(0).at(-1);
+    };
+    expect(to('usual')).toBe('mage');
+    expect(to('tank')).toBe('tank');
+    expect(to('me')).toBe('player');
+    expect(to('weakest')).toBe('mage');
+    expect(to('chosen')).toBe('No friend chosen');
+    deeds.choose('archer');
+    expect(to('chosen')).toBe('archer');
+    expect(to('weakest')).toBe('mage');
+    deeds.under = () => 'tank';
+    expect(to('under')).toBe('tank');
+    deeds.under = () => null;
+    expect(to('under')).toBe('archer');
+    // The main assist's target becomes one's own.
+    deeds.press('slot:plain', 'assist');
+    expect(combat.get('player').target).toBe(foe.id);
+    expect(deeds.whoms('spell:groupHeal')).toEqual(['usual']);
+    expect(deeds.whoms('spell:raise')).not.toContain('me');
   });
 });

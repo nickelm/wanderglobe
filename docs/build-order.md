@@ -4883,6 +4883,22 @@ As built:
 
 _Done when_: every ability of the eight classes can be put on any place and used from there by key, mouse and thumb; a locked bar cannot be changed; the bars are there again after a reload; and no row overlaps the figure on a phone.
 
+### WP-2.259 Keys of one's own
+
+**Status 2026-12-30: done, signed off.** P-074's second package (D-1448). Scope: a key, alone or with Ctrl, Alt or Shift, for any one thing in the book, and for whom.
+
+As built:
+
+- **Giving one.** In the book one clicks a thing, then _Give it a key_, then presses the key. If something has the key, the book says what, and asks. Keys the browser keeps (Ctrl with W, T, N and Tab; Alt-F4; F11, F12) and Escape are refused.
+- **For whom**: as usual, the chosen friend, oneself, the tank, whoever is hurt worst, the frame under the mouse, or the main assist's target. Only what makes a difference to the thing is offered. With the mouse over no frame it goes where it usually would. The main assist's target becomes one's own.
+- **One press, one act** (`src/game/bars/binds.ts`).
+- **Keys** (`inputManager.ts`). A bound key does nothing else: it neither moves nor turns. Its own key must go down last, so whoever runs with W and then holds Shift runs on. Shift switches between run and walk as it is let go, and only if no key went down with it.
+- **The letter printed** on the player's keyboard is shown where the browser tells it (Chromium); elsewhere the American one.
+- **Kept** in the browser by class, beside the bars. A Hunter's keys are the same with bow and spear.
+- **Not in it**: mouse buttons and the wheel, the game's other keys (moving, the camera), and a phone, which has no keys. The dialog for all keys (P-019) can take over the same parts.
+
+_Done when_: Shift-E can heal the frame under the mouse without a turn or a change of pace; a key in use is not taken unasked; and the keys are there after a reload.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

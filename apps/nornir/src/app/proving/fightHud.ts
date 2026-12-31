@@ -181,6 +181,7 @@ export class FightHud {
     this.myFrame = me;
     me.addEventListener('pointerdown', () => actions.choose(this.playerId));
     this.groupFrames = new GroupFrames(actions);
+    this.groupFrames.watch(me, playerId);
 
     this.targetFrame = div('pg-unit pg-target');
     const head = div('pg-unit-name');
@@ -216,6 +217,7 @@ export class FightHud {
       swap: actions.swap,
       refuse: (text, action) => this.refuse(text, combat.time, action),
     });
+    this.deeds.under = () => this.groupFrames.under;
     this.bars = new BarsView(this.deeds, new BarsStore(browserStorage), touch, actions);
     bar.appendChild(this.bars.el);
     this.swingLine = div('pg-swing');
