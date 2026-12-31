@@ -263,6 +263,29 @@ describe('the fine relief', () => {
     expect(fields.rms).toBeLessThan(0.2 * patch(w, g).rms);
   });
 
+  it('rolls under trees, beside a village as anywhere (WP-2.158)', () => {
+    const at = { slope: 0.05, biome: Biome.TemperateForest, code: 1 };
+    const w = world(RockKind.Gneiss);
+    const open = patch(w, ground(at));
+    const wood = patch(w, ground({ ...at, forest: 0.8 }));
+    const k = FINE_KINDS.indexOf('woods');
+    expect(open.weight[k]!).toBe(0);
+    expect(wood.weight[k]!).toBeGreaterThan(0.9);
+    expect(open.rms).toBeLessThan(0.2);
+    // Most of a meter up and down on average, never so steep that a body slides.
+    expect(wood.rms).toBeGreaterThan(0.6);
+    expect(wood.most).toBeLessThan(4.5);
+    expect(wood.steep).toBeLessThan(0.75);
+    expect(wood.error).toBeLessThan(0.05 + wood.most / 16);
+    // In a village's fields the open ground lies level and the wood does not.
+    const dir = cubeFaceUvToDirection(KEY.face, (KEY.x + 111 / 256) / 64, (KEY.y + 98 / 256) / 64);
+    const village = world(RockKind.Gneiss, [
+      { dir, inner: -200, outer: -100, fieldInner: 3000, fieldOuter: 3001 },
+    ]);
+    expect(patch(village, ground(at)).rms).toBeLessThan(0.03);
+    expect(patch(village, ground({ ...at, forest: 0.8 })).rms).toBeCloseTo(wood.rms, 6);
+  });
+
   it('scales as a whole and by kind, and by 1 not at all (D-895)', () => {
     const w = world(RockKind.Limestone);
     const g = ground({ slope: 0.05, biome: Biome.TemperateGrassland, code: 1 });

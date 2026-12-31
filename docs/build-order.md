@@ -3749,7 +3749,7 @@ In work on the world track since 2026-12-30, before the trees (D-1449) and the s
 
 ### WP-2.232 Light in the woods
 
-**WP-2.232a, dappled light.** After WP-2.248 (D-1426; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). Spots of sun on the floor, the trunks and the pieces of a leafy wood, large where the crown is high and slowly moving with the wind; none under an overcast sky, few under conifers, many under bare branches. One pattern read by the direct light where the canopy stands, so that near shadows and the pattern do not darken a spot twice. _Done when_ it costs at most 0.3 ms on the G14, it shows no edge where the trees' own shadows end, and it switches off.
+**WP-2.232a, dappled light.** Later (D-1430; first planned after WP-2.248, D-1426; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). Spots of sun on the floor, the trunks and the pieces of a leafy wood, large where the crown is high and slowly moving with the wind; none under an overcast sky, few under conifers, many under bare branches. One pattern read by the direct light where the canopy stands, so that near shadows and the pattern do not darken a spot twice. _Done when_ it costs at most 0.3 ms on the G14, it shows no edge where the trees' own shadows end, and it switches off.
 
 **WP-2.232b, night light.** After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluorescent moss and pale moonbeams and such"). Fireflies over meadows, banks and forest edges on warm evenings; moss and mushrooms that glow faintly in old and wet woods; pale beams where a high moon stands over a gap in the canopy. Each has its season, hour and weather, each switches off, and the night stays dark enough for lanterns and the player's light to matter.
 
@@ -3787,9 +3787,38 @@ That session can give them as `houseRoofs(build)`, on demand, with the roof's ma
 
 Niklas at Othlay: "The hedges are not really working; they are not soft enough, they look faceted. Maybe they need texture too?" The fields' hedge is one long body of a few flat rows (`field-hedge.json`). Its leaves are painted and its light is rounded, but the edge against the sky stays a polygon. Scope: a leafy silhouette near the eye (clusters of leaf cards along the crest and flanks, or a displaced fine mesh, whichever is cheaper), uneven height, a few taller bushes and flowers. The silhouette is a shared function, which the settlements session takes for the gardens' hedges. **Done when** no straight edge shows from 2 m to 60 m in the frames, at no more than 0.3 ms on the G14.
 
+### WP-2.158 Woods that roll
+
+**The ask** (D-1430; Niklas, 2026-12-31: "I expect forests to be somewhat uneven when you walk around; these forests are like a village green. There should be small undulation."). Ground under trees that goes up and down as one walks, without more work for the generator in the game.
+
+**Why the woods were flat.** The finest vertices are 3 m apart. In that range the fine relief (WP-2.145) gave a temperate forest on level ground one shape alone, a swell 50 m long with an RMS height of 0.11 m. Within 1 to 1.5 km of a village and 700 m of a hamlet the fields' calm left 6% of that, in a wood as in a field.
+
+**Built** (world track, `claude/vigilant-bohr-26kl2c`; no change to the generator's version or the contract).
+
+- **A kind of ground, _woods_**, in `FINE_RELIEF`: swells of 50 m, humps and hollows of 25 m, and pits and mounds of 12.5 m such as fallen trees leave. It comes in with the forest's density (0.25 to 0.5), eases on steep slopes and on moraine, and scales apart (`?fineScale=woods:0..3`). The soil and moor weights carry it, so wetland, river banks, lake shores and a settlement's built-up ground stay calm.
+- **No fields in a wood.** The fields' calm ends where the trees stand.
+- **The cost.** The three noises were already read at each vertex; the kind adds a few multiplications and no vertex, tile or pass.
+- **Trails stored in a browser** are laid anew (`TRAIL_VERSION` 3), since they were graded on the older ground.
+- **Flashing leaves** (Niklas: "some weird flashing on their leaves"). Not reproduced here as he saw it. Four causes that could make it are gone:
+  1. Saplings and bushes cast into the objects' shadow map and read it back. Their leaves are thinner than its texels and sway through their own shadow. A bush now looks its shadow up past itself, toward the sun.
+  2. The lookup took each leaf's direction from neighboring pixels and shifted itself by up to 2 m to match. Plants now use one steady direction (`steady` in `ObjectShadow.visibility`).
+  3. The grown trees' leaves fluttered in the shadow map and opened and shut its holes, so spots of sun blinked on the floor. The crowns' shadow now only leans with the wind. Filmed over four views in a wind of 9 m/s, the pixels that belong to a blinking spot (a mean over 7 × 7 pixels that jumps by more than 3 of 255 between frames) fall from 81 to 46, all four changes together.
+  4. The table with the ground's color under each plant held a kind whole or not at all, and counted plants near but unseen. A turn of the eye in a dense wood could drop all far ferns from it at once. It now fills plant by plant, and only with those drawn.
+- **Bushes** were near black, like pots. They take the lighter leaf greens.
+
+**Measured.** On made-up level ground under trees the relief's RMS height rises from 0.11 m to 1.4 m, 4.5 m at most, and its steepest slope is 27° (a walker climbs 40°). A wood in a village's fields has the same relief as one far away, and the open field beside it stays level. The CPU's ground and the GPU's agree as before (`tests/gpu/fineRelief.test.ts`, `detailKernel.test.ts`).
+
+**What to look at.** Two review places on seed 1983: a wood that rolls, and saplings on a bank. Then any wood by a village. In the debug panel's _Fine relief_ folder the slider _woods_ goes from 0 to 3.
+
+**Not verified.** The flashing on the G14. Footpaths and lanes through a rolling wood, which are graded as before and now cut through the humps. A wood beside a village in a picture.
+
+**Open question.** _Shapes finer than 8 m?_ The finest vertices are 3 m apart, so nothing shorter shows. One more level, 1.5 m apart within about 50 m of the walker, would carry ruts, roots' mounds and stones' hollows. It adds a ring of tiles round the walker and touches every reader of the finest ground. Recommendation: judge this relief first; build that level as a package of its own only if the ground still looks too smooth underfoot.
+
 ### WP-2.248 and WP-2.249 Better trees
 
 Accepted 2026-12-30 (D-1450, P-078: `packages/wanderglobe/docs/proposals/P-078-trees-of-many-shapes.md`). A script in headless Blender grows the trees, and the engine keeps its bark, leaf paint, light, wind and seasons.
+
+**WP-2.248 signed off** 2026-12-31 (Niklas), with the recommendations (D-1429). It stays behind `?trees=grown` until the two benchmark paths have run on the G14.
 
 **WP-2.248a, one oak.** Begun beside the forest floor. One grown oak from the script, near and middle form, drawn by the engine beside today's oak in the same light at 5, 20, 40 and 150 m, with its triangles and overdraw counted. Nothing changes in the world yet. _Done when_ Niklas likes it from pictures.
 
@@ -3946,7 +3975,7 @@ The triangles fall because trees are now culled one by one; today a whole part i
 - **A fallen giant left the picture while part of it was still in view.** The floor's pieces were judged by their foot alone. One larger than 2 m is now kept until all of it is out of view.
 - **Review places** of signed-off packages are gone from the list: 179 of 231.
 - **A gap round each fallen giant** (Niklas: "This fallen giant does not seem to have any space around it"). The trees left it a lane of 0.65 m, and most giants had none torn for them but were squeezed between trunks. Each now has 5 m of open ground all round (`PIECE.gap`), and one tears its gap more often (`GIANTS.share` 0.2). In the made-up wood of 1.3 km², 102 giants become 64, and 2.7% of the trees give way instead of 0.5%.
-- **No dots at 40 m.** The two forms were exchanged pixel for pixel, so the light came through where their outlines differ. The middle form now comes in whole over the near one before that goes; trees between 36 and 44 m are drawn twice.
+- **Fewer dots at 40 m.** The two forms were exchanged pixel for pixel, so the light came through where their outlines differ. The middle form now comes in whole over the near one before that goes; trees between 36 and 44 m are drawn twice.
 
 **What to look at.** Three review places on seed 1983: a leafy wood, a conifer wood and a view over the forest, each with and without `?trees=grown`. Look at the trees 40 m off while walking, and for a line at 200 m and at 2 km.
 

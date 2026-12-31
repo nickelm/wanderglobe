@@ -2,9 +2,9 @@
   "name": "Undergrowth bush",
   "class": "floor",
   "groups": {
-    "mid": "leaf",
-    "light": "leaf-light",
-    "dark": "leaf-shade"
+    "mid": "leaf-light",
+    "light": "leaf-birch",
+    "dark": "leaf"
   },
   "parts": [
     {
