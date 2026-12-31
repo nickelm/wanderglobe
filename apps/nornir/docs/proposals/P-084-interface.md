@@ -126,6 +126,8 @@ With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server,
 
 With stage 5, on a slower server, the signed-off stage 4 measured 1.04 to 1.15 ms in six runs, and stage 5 0.83 to 0.95 ms in seven, 0.87 on average: within the budget without a graphics card. Half of what is left is the browser's sorting of pieces that move on their own, which are now the thirty names and little else. A layout happens in one frame of five.
 
+WP-2.275 on the proving ground, against stage 5 in turns on one server: 1.07 to 1.10 ms and 1.12 to 1.27 ms, so nothing dearer; the server was slower than at stage 5, and both miss 1 ms on it. In the world there are no names or group to draw. There the place is looked up every 0.4 s, 0.4 ms each time among 16,171 settlements; the round map draws the world map two or three times after each 2.5 km, only while it is shown. The round map's drawing is not measured on a real graphics card.
+
 ## Questions for Niklas (answered)
 
 1. **Fonts under the OFL** (D-1509). D-698 allows CC0 assets alone. Recommended: allow fonts under the OFL as well; the engine ships three already.

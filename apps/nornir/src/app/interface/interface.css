@@ -1627,6 +1627,7 @@
 
 /* Where there are no fights the bars are the main window's alone. */
 .ni-calm .ni-names,
+.ni-calm .ni-swing,
 .ni-calm > .ni-windows .ni-window:has(> .ni-bars) {
   display: none;
 }

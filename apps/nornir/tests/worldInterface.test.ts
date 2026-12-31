@@ -9,6 +9,7 @@ import { aheadOf } from '../src/app/interface/compass';
 import type { MarkView } from '../src/app/interface/view';
 import { classOf } from '../src/app/proving/classRow';
 import { ClassStore } from '../src/app/proving/classStore';
+import { drawnAll } from '../src/app/world/roundMapView';
 import { bearingOf, PlaceNames, ROUND, titled } from '../src/app/world/placeNames';
 
 const RADIUS = 500_000;
@@ -101,6 +102,16 @@ describe('what is ahead', () => {
   });
   it('goes round north', () => {
     expect(aheadOf(2 * Math.PI - 0.02, [mark(0.02, 'north')])).toBe('north');
+  });
+});
+
+describe('the round map’s picture', () => {
+  it('counts once its middle and its corners are drawn', () => {
+    const px = new Uint8Array(4 * 16 * 16).fill(255);
+    expect(drawnAll(px, 16)).toBe(true);
+    px[4 * (8 * 16 + 8) + 3] = 0;
+    expect(drawnAll(px, 16)).toBe(false);
+    expect(drawnAll(new Uint8Array(4 * 16 * 16), 16)).toBe(false);
   });
 });
 

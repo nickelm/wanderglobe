@@ -20,6 +20,18 @@ const GONE = 2500;
 const EVERY = 1500;
 const TRIES = 12;
 
+/**
+ * Whether a picture shows the map all over: its middle and corners are drawn. While the graphics card
+ * still compiles what draws the map, a picture comes back empty, though no tile is missing.
+ */
+export function drawnAll(px: ArrayLike<number>, side: number): boolean {
+  const last = side - 1;
+  const mid = side >> 1;
+  return [0, last, last * side, last * side + last, mid * side + mid].every(
+    (i) => px[4 * i + 3] > 0,
+  );
+}
+
 export class RoundMapView {
   private target: RenderTarget | null = null;
   private readonly canvas = document.createElement('canvas');
@@ -75,7 +87,6 @@ export class RoundMapView {
     if (!ctx) return;
     this.asked = true;
     this.last = now;
-    this.tries++;
     if (!this.target) {
       this.target = new RenderTarget(SIDE, SIDE, { samples: renderer.samples });
       this.target.texture.name = 'round map';
@@ -97,19 +108,23 @@ export class RoundMapView {
       renderer.setRenderTarget(before);
       Object.assign(orbit, kept);
     }
-    // Once nothing is missing the picture holds until one has gone a way.
-    if (map.relief.stats.pending === 0) this.tries = TRIES;
+    const whole = map.relief.stats.pending === 0;
     try {
       const px = await renderer.readRenderTargetPixelsAsync(target, 0, 0, SIDE, SIDE);
+      const bytes = new Uint8Array(px.buffer, px.byteOffset, px.byteLength);
+      if (!drawnAll(bytes, SIDE)) return;
+      // Two whole pictures: the first may still have the coarse tiles of the asking frame.
+      this.tries += whole ? TRIES / 2 : 1;
       this.image ??= ctx.createImageData(SIDE, SIDE);
-      this.image.data.set(new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
+      this.image.data.set(bytes);
       ctx.putImageData(this.image, 0, 0);
       this.at = there;
     } catch (e) {
       console.warn('The round map could not be read', e);
       this.tries = TRIES;
+    } finally {
+      this.asked = false;
     }
-    this.asked = false;
   }
 }
 
