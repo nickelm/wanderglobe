@@ -5,6 +5,7 @@
  * layer (`InputManager.ask`).
  */
 import type { IconId } from './icons';
+import type { SlotLook } from './slot';
 
 /** Something that lies on a fighter: its sign, its few words (seconds, points), and whether it harms. */
 export interface EffectView {
@@ -123,4 +124,40 @@ export interface GameView {
   /** The newest last; the seconds since each was said. */
   readonly messages: readonly { readonly text: string; readonly age: number }[];
   readonly map: MapView | null;
+}
+
+/** One thing on a page of the main window (WP-2.264): a style, an item, an attribute, a friend. */
+export interface CardView extends SlotLook {
+  readonly id: string;
+  readonly name: string;
+  /** The gray line under its name, and the word at its right. */
+  readonly line: string;
+  readonly side: string;
+  /** What goes into a slot with it; null for what no slot can hold. */
+  readonly button: string | null;
+  /** The keys of the slots it stands in; empty for none. */
+  readonly keys?: string;
+  /** A share (0 to 1) drawn under the line: ranks, health. */
+  readonly share?: number;
+  /** What that is a share of, for its color; the accent's where it is left out. */
+  readonly of?: 'health' | 'endurance' | 'mana';
+  /** One does not have it yet. */
+  readonly later?: boolean;
+}
+
+export interface SectionView {
+  readonly name: string;
+  /** A few words beside its name. */
+  readonly note?: string;
+  /** Made up for now, and marked so. */
+  readonly sample?: boolean;
+  readonly cards: readonly CardView[];
+}
+
+/** What stands beside the cards on the one that was chosen. */
+export interface MoreView {
+  readonly lead: string;
+  readonly facts: readonly string[];
+  /** What can be done with it besides putting it into a slot. */
+  readonly acts: readonly { readonly id: string; readonly name: string; readonly on?: boolean }[];
 }

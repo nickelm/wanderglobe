@@ -51,7 +51,17 @@ export interface PlotRule {
  * split bamboo, planks and panels of a `raised` house.
  */
 export type WallKind =
-  'board' | 'plaster' | 'log' | 'stone' | 'mud' | 'brick' | 'mat' | 'split' | 'plank' | 'panel';
+  | 'board'
+  | 'plaster'
+  | 'wattle'
+  | 'log'
+  | 'stone'
+  | 'mud'
+  | 'brick'
+  | 'mat'
+  | 'split'
+  | 'plank'
+  | 'panel';
 
 /**
  * A house on posts (P-069, WP-2.212): the record's rectangle is its floor, `plinth` m over the
@@ -159,6 +169,8 @@ export interface HouseRule {
   /** Chance that a free gable end is half-hipped, and that a gable end bows out as a round bay. */
   hip?: number;
   roundBay?: number;
+  /** The share of houses of one story whose gables are half-round ends under the same roof. */
+  oval?: number;
   /** Share of the free wall bays that have a window, and of the panes that are lit after dark. */
   windows?: number;
   lit?: number;
@@ -283,6 +295,21 @@ export interface FarmsteadRule {
   close: PlotRule;
 }
 
+/** The things of a village's green (WP-2.266), by the kit's parts. */
+export interface GreensRule {
+  /** The open meeting hall, the small pavilions where who teaches stands, and the slender tower. */
+  long: string;
+  round: string;
+  tower: string;
+  /** One each side of the ways in. */
+  post: string;
+  /** Hung in the crown of the great tree. */
+  hung: string;
+  /** Plain stones, the greatest first, and the share of greens that have a ring of them for a tree. */
+  stones: string[];
+  ring: number;
+}
+
 export interface StylePack {
   id: string;
   title: string;
@@ -398,8 +425,15 @@ export interface StylePack {
      * the roofs show from the way in. */
     wet?: string[];
   };
+  /** The light of its lamps (linear rgb) where it is not the warm one. */
+  lamp?: [number, number, number];
+  /** Lamps in several colors (linear rgb): all that hang in the green's tree and a share of the
+   * posts'; and small lights in the crowns of a share of the trees, so many on a full-grown one. */
+  festoon?: { colors: [number, number, number][]; posts: number; trees: number; lights: number };
   /** The kit's own parts for things the settlement keeps, by the names `life.ts` uses. */
   props?: Record<string, string>;
+  /** What stands on and about its greens (`greens.ts`); absent, a great tree and its benches. */
+  greens?: GreensRule;
   names: {
     /** Inn signs: "the {adjective} {thing}". */
     signs: { adjectives: string[]; things: string[] };

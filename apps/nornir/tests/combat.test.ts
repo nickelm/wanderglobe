@@ -288,7 +288,7 @@ describe('combat: timers and vigor', () => {
     expect(a.combat.use('player', 'strike')).toBe(false);
     expect(refusals(a.take()).at(-1)).toMatchObject({
       reason: 'vigor',
-      text: 'Not enough vigor (needs 35)',
+      text: 'Not enough endurance (needs 35)',
     });
     expect(a.combat.check('player', 'hamstring')).toBe(null);
     a.run(0.5);

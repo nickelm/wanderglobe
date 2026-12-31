@@ -7,7 +7,7 @@ import { CARES, placed, placedSecond, tending } from '../classes';
 import type { Spell } from '../classes';
 import { CHARM_SLOTS, charmSlotOf, STYLE_SLOTS } from '../combat';
 import type { FighterSpec } from '../combat';
-import { BAR_PLACES } from './bars';
+import { BAR_PLACES, itemOf } from './bars';
 import type { Deed, Homes } from './bars';
 
 export interface Having {
@@ -15,6 +15,8 @@ export interface Having {
   /** Whether the styles are the lines' (`Combat.styles`), and whether there is another weapon to take. */
   lines: boolean;
   swap: boolean;
+  /** The ids of the items one carries, worn or in the bag. */
+  items?: readonly string[];
 }
 
 const spell = (s: Spell): Deed => `spell:${s.id}`;
@@ -127,5 +129,9 @@ export function bookOf({ spec, lines, swap }: Having): Chapter[] {
 }
 
 /** Whether one can do it as one is now: a class, a level or a weapon may have taken it away. */
-export const has = (having: Having, deed: Deed): boolean =>
-  bookOf(having).some((c) => c.deeds.includes(deed));
+export function has(having: Having, deed: Deed): boolean {
+  const item = itemOf(deed);
+  return item === null
+    ? bookOf(having).some((c) => c.deeds.includes(deed))
+    : having.items?.includes(item) === true;
+}

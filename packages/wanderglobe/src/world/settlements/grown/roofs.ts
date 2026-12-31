@@ -84,14 +84,21 @@ const TOPS: Record<string, readonly Top[]> = {
   'shingle-ridge': cap(0.32, 0, 0.36),
   'palm-ridge': cap(0.5, 0.06, 0.34),
 };
-/** The cone of thatch over a half-round end: its radius and its height at the rim and the tip (m). */
+/** The cone of thatch over a half-round end: its height at some radii, which eases at the drip (m). */
 const CONE = {
   id: /-hip-cone$/,
   radius: 4.4,
-  low: 0.05,
-  high: 4.75,
+  profile: [
+    [0, 4.85],
+    [1.8, 2.72],
+    [3.5, 0.65],
+    [4.4, -0.25],
+  ],
+  /** Slabs round it, and round an oval house's. */
   sectors: 7,
-  rings: 3,
+  oval: 11,
+  /** A slab's width as a share of its place's at the outer edge: inside it laps its neighbors. */
+  lap: 0.86,
 } as const;
 
 const onPlane = (p: RoofPlane, a: number, q: number, off: number): V3 => {
@@ -215,18 +222,34 @@ export function houseRoofs(b: HouseBuild): RoofSlab[] {
       const wide = x ? (z1 - z0) * part.scale[2] : (x1 - x0) * Math.abs(part.scale[0]);
       out.push(slab(t.what, p0, p1, wide, t.thick * part.scale[1]));
     }
-    if (CONE.id.test(part.part))
-      for (let i = 0; i < CONE.sectors; i++) {
-        const turn = (Math.PI * (i + 0.5)) / CONE.sectors - Math.PI / 2;
-        const [sx, cz] = [sin(turn), cos(turn)];
-        const at = (r: number) =>
-          place(sx * r, CONE.high + ((CONE.low - CONE.high) * r) / CONE.radius, cz * r);
-        for (let k = 0; k < CONE.rings; k++) {
-          const [r0, r1] = [(CONE.radius * k) / CONE.rings, (CONE.radius * (k + 1)) / CONE.rings];
-          const wide = ((Math.PI * (r0 + r1)) / 2 / CONE.sectors) * Math.abs(part.scale[0]);
-          out.push(slab('roof', at(r0), at(r1), wide, 0.4));
+    if (CONE.id.test(part.part)) {
+      // Each slab falls the way the straw does: straight out on a round cone, on an oval house's
+      // turned toward its long side.
+      const [sx, sz] = [Math.abs(part.scale[0]), Math.abs(part.scale[2])];
+      const [ra, rb] = [CONE.radius * sx, CONE.radius * sz];
+      const n = sx === sz ? CONE.sectors : CONE.oval;
+      for (let i = 0; i < n; i++) {
+        const [u0, u1] = [(Math.PI * i) / n - Math.PI / 2, (Math.PI * (i + 1)) / n - Math.PI / 2];
+        const um = (u0 + u1) / 2;
+        const [gx, gz] = [sin(um) / ra, cos(um) / rb];
+        const g = Math.sqrt(gx * gx + gz * gz);
+        const [dx, dz] = [gx / g, gz / g];
+        for (let k = 0; k + 1 < CONE.profile.length; k++) {
+          const [[m0, y0], [m1, y1]] = [CONE.profile[k]!, CONE.profile[k + 1]!];
+          const [r0, r1] = [m0 / CONE.radius, m1 / CONE.radius];
+          const fall = (y0 - y1) / (r1 - r0);
+          const c = (r0 + r1) / 2;
+          const [cx, cz] = [ra * sin(um) * c, rb * cos(um) * c];
+          // Across the fall, to the farther of its place's two outer corners.
+          const across = (u: number) =>
+            Math.abs((ra * sin(u) * r1 - cx) * dz - (rb * cos(u) * r1 - cz) * dx);
+          const wide = 2 * CONE.lap * Math.max(across(u0), across(u1));
+          const at = (d: number) =>
+            place((cx + dx * d) / sx, (y0 + y1) / 2 - fall * g * d, (cz + dz * d) / sz);
+          out.push(slab('roof', at((r0 - c) / g), at((r1 - c) / g), wide, 0.4));
         }
       }
+    }
   }
   return out;
 }

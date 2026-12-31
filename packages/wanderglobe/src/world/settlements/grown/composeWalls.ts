@@ -157,6 +157,7 @@ function block(d: Draft, pieces: WallPiece[]): void {
 const WALL_SLOT: Record<Level['kind'], Slot> = {
   board: 'board',
   plaster: 'plaster',
+  wattle: 'plaster',
   log: 'board',
   stone: 'stone',
   mud: 'plaster',
@@ -172,6 +173,7 @@ export const slotOf = (kind: Level['kind']): Slot => WALL_SLOT[kind];
 export const WALL_PART: Record<Level['kind'], string> = {
   board: 'wall-board-bay',
   plaster: 'wall-plaster-bay',
+  wattle: 'wall-wattle-bay',
   log: 'wall-log-bay',
   stone: 'wall-stone-bay',
   mud: 'wall-mud-bay',

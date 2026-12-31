@@ -9,8 +9,8 @@
  *
  * `cost` counts all the main thread does a frame (script, style, layout, paint) with eight in the group
  * and thirty moving names, against the same page with the interface hidden. `play` drags, locks,
- * reloads and restores a layout, changes the skin, and gives, swaps and reloads keys, and fails if
- * anything else changed with it.
+ * reloads and restores a layout, changes the skin, gives, swaps and reloads keys, and fills slots in the
+ * main window, and fails if anything else changed with it.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -82,6 +82,17 @@ async function give(page, slot, keys) {
   await page.waitForTimeout(120);
 }
 
+/** The main window's tabs, their keys, and whose they are where a Healer has little to show. */
+const TABS = [
+  ['character', 'KeyP'],
+  ['inventory', 'KeyI'],
+  ['abilities', 'KeyK', '&class=tank'],
+  ['styles', 'KeyL', '&class=tank'],
+  ['magic', 'KeyB'],
+  ['specialization', 'KeyN', '&class=tank'],
+  ['group', 'KeyG'],
+];
+
 const alt = async (page, key) => {
   await page.keyboard.press(`Alt+${key}`);
   await page.waitForTimeout(250);
@@ -110,6 +121,14 @@ if (does('shots'))
         await p.locator('.ni-slot').nth(at(1, 9)).click();
         await p.waitForTimeout(200);
       });
+      // The main window hides the world, so one ground will do.
+      if (ground === list(env.GROUNDS, 'grass,snow,night')[0])
+        for (const [name, key, of = ''] of TABS)
+          await shot(`tab-${name}`, of, async (p) => {
+            await p.waitForLoadState('networkidle');
+            await p.keyboard.press(key);
+            await p.waitForTimeout(300);
+          });
       console.log(`shots  ${skin} over ${ground}`);
     }
 
@@ -158,7 +177,9 @@ if (does('play')) {
   const box = (id, p = page) => p.locator(`.ni-window[data-window="${id}"]`).boundingBox();
   const same = (a, b) => Math.abs(a.x - b.x) < 1.5 && Math.abs(a.y - b.y) < 1.5;
   const slots = (p = page) =>
-    p.$$eval('.ni-slot', (all) => all.map((s) => `${s.title}/${s.dataset.tile}`).join());
+    p.$$eval('.ni-slot:not(.pg-ghost *)', (all) =>
+      all.map((s) => `${s.title}/${s.dataset.tile}`).join(),
+    );
   const skinOf = (p = page) => p.$eval('.ni', (e) => e.dataset.skin);
   const drag = async (from, by) => {
     await page.mouse.move(...from);
@@ -219,17 +240,13 @@ if (does('play')) {
   await give(page, at(1, 6), 'KeyE');
   check('a taken key is told', /Turn right has/.test(await line()), await line());
   await give(page, at(1, 7), 'KeyE');
-  check(
-    'two slots swap, and it says so',
-    /Small heal has Shift E/.test(await line()),
-    await line(),
-  );
+  check('two slots swap, and it says so', / Heal has Shift E/.test(await line()), await line());
   await page.click('.ni-quickbinds :text-is("Shift")');
   check('the second bar goes with Shift', (await page.textContent('.ni-bars')).includes('Shift'));
   await alt(page, 'KeyB');
   await page.keyboard.press('Shift+Digit1');
   await page.waitForTimeout(150);
-  check('Shift and 1 press its first slot', /Guard\./.test(await lastSaid()), await lastSaid());
+  check('Shift and 1 press its first slot', /Cure\./.test(await lastSaid()), await lastSaid());
   await page.keyboard.press('KeyE');
   await page.waitForTimeout(150);
   check('and the swapped key its new one', /Great heal\./.test(await lastSaid()));
@@ -239,8 +256,78 @@ if (does('play')) {
   page = await open('still&bare', 1, context);
   await page.keyboard.press('Shift+KeyE');
   await page.waitForTimeout(150);
-  check('a reload keeps the keys', /Small heal\./.test(await lastSaid()), await lastSaid());
+  check('a reload keeps the keys', /\|Heal\./.test(await lastSaid()), await lastSaid());
   check('and the skin', (await skinOf()) === 'night');
+
+  // The main window: a card into a slot by a drag, by two clicks and by a key; slots moved and cleared.
+  const titles = () =>
+    page.$$eval('.ni-main-bars .ni-slot', (all) => all.map((s) => s.title.split(/ \(|:/)[0]));
+  const middle = async (of) => {
+    const b = await of.boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const card = (name) => page.locator('.ni-card', { has: page.locator(`:text-is("${name}")`) });
+  const slot = (bar, n) =>
+    page
+      .locator('.ni-main-line')
+      .nth(bar - 1)
+      .locator('.ni-slot')
+      .nth(n - 1);
+  const carry = async (from, to) => {
+    await from.scrollIntoViewIfNeeded();
+    await page.mouse.move(...(await middle(from)));
+    await page.mouse.down();
+    await page.mouse.move(700, 500, { steps: 3 });
+    await page.mouse.move(...(Array.isArray(to) ? to : await middle(to)), { steps: 3 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+  };
+  const on = async (bar, n) => (await titles())[10 * (bar - 1) + n - 1];
+  await page.keyboard.press('KeyB');
+  await page.waitForTimeout(150);
+  check('B opens the main window', await page.isVisible('.ni-main-window'));
+  check('and nothing else is drawn', !(await page.isVisible('.ni-windows')));
+  const seven = await on(1, 7);
+  await carry(card('Lend dexterity'), slot(2, 8));
+  check('a card is dragged into a slot', (await on(2, 8)) === 'Lend dexterity', await on(2, 8));
+  await card('Lend constitution').click();
+  await slot(2, 9).click();
+  await page.waitForTimeout(150);
+  check('or clicked, and then the slot', (await on(2, 9)) === 'Lend constitution', await on(2, 9));
+  await card('Lend strength').click();
+  await page.keyboard.press('Alt+Digit9');
+  await page.waitForTimeout(150);
+  check('or its key is pressed', (await on(3, 9)) === 'Lend strength', await on(3, 9));
+  await carry(slot(2, 8), slot(1, 7));
+  check(
+    'two slots change places',
+    (await on(1, 7)) === 'Lend dexterity' && (await on(2, 8)) === seven,
+  );
+  await carry(slot(2, 9), [600, 300]);
+  check('beside the bars it is cleared', (await on(2, 9)) === '', await on(2, 9));
+  await slot(3, 9).click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(120);
+  check('Escape lets go first', await page.isVisible('.ni-main-window'));
+  check('and leaves the slot as it was', (await on(3, 9)) === 'Lend strength');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  check('and then shuts the window', !(await page.isVisible('.ni-main-window')));
+  const filled = await slots();
+  await drag(await middle(page.locator('.ni-slot').nth(at(1, 7))), [0, -200]);
+  check('in the main view no slot is dragged', (await slots()) === filled);
+  await page.close();
+  page = await open('still&bare', 1, context);
+  const kept = await slots();
+  check(
+    'a reload keeps what stands in them',
+    kept === filled,
+    filled
+      .split(',')
+      .filter((x, i) => x !== kept.split(',')[i])
+      .join(),
+  );
+  check('and where the windows are', same(await box('group'), group2));
 
   await page.setViewportSize({ width: 900, height: 560 });
   await page.waitForTimeout(250);
@@ -254,6 +341,13 @@ if (does('play')) {
   );
   const out = boxes.filter((b) => !b.ok).map((b) => b.id);
   check('all stays on a small screen', out.length === 0, out.join());
+  await page.keyboard.press('KeyP');
+  await page.waitForTimeout(150);
+  const foot = await page.locator('.ni-main-foot').boundingBox();
+  check(
+    'and the main window fits it',
+    Math.abs(foot.y + foot.height - 560) < 2 && Math.abs(foot.width - 900) < 2,
+  );
   await context.close();
 }
 

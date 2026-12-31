@@ -19,6 +19,10 @@ export interface Yard {
   facing: number;
   /** The smithy it belongs to, or null by a gate. */
   house: number | null;
+  /** Where else who learns may stand, where that spot is taken or cut off. */
+  others?: [number, number][];
+  /** The height who teaches stands at, where that is a floor's and not the ground's (m). */
+  floor?: number;
 }
 
 export interface YardGround {

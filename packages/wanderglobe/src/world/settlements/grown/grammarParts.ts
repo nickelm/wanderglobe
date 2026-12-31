@@ -49,7 +49,9 @@ export const EXPECTED: Readonly<Record<string, Expected>> = {
   'undercroft-door-bay': wall(2.4, 'stone', 2.4, 0.6),
   'wall-board-bay': wall(2.5, 'board'),
   'wall-plaster-bay': wall(2.5, 'plaster'),
+  'wall-wattle-bay': wall(2.5, 'plaster'),
   'wall-log-bay': wall(2.5, 'board', 2.4, 0.3),
+  'ivy-wall': proud('detail', [2.2, 2.5, 0.2], 'leaf'),
   'wall-stone-bay': wall(2.5, 'stone', 2.4, 0.4),
   'wall-half-bay': wall(2.5, 'board', 1.2),
   'wall-upper-bay': wall(2.2, 'plaster'),
@@ -60,6 +62,8 @@ export const EXPECTED: Readonly<Record<string, Expected>> = {
   'gable-field': { cls: 'shell', size: [6, 3.6, 0.22], slot: 'board', lie: 'gable' },
   'gable-wave-board': verge('board', 0.2, 0.3),
   'bay-drum': proud('shell', [7.2, 3.7, 3.6], 'plaster'),
+  'end-wattle': proud('shell', [7.2, 2.5, 3.6], 'plaster'),
+  'end-stone': proud('shell', [7.2, 2.5, 3.6], 'stone'),
   'thatch-hip-cone': proud('shell', [8.8, 4.2, 4.4], 'thatch'),
   'thatch-eave': strip('thatch', 0.35),
   'thatch-field': strip('thatch', 0.35),
@@ -98,6 +102,8 @@ export const EXPECTED: Readonly<Record<string, Expected>> = {
   'shop-counter': proud('detail', [2.4, 2.5, 1], 'board'),
   'sign-bracket': proud('detail', [0.12, 0.9, 1], 'post'),
   'lantern-bracket': proud('detail', [0.4, 0.6, 0.5], 'iron'),
+  'lamp-bracket': proud('detail', [0.4, 0.75, 0.55], 'iron'),
+  'lamp-ridge': { cls: 'detail', size: [0.8, 1.3, 0.8], slot: 'post', lie: 'foot' },
   'ridge-lantern': { cls: 'detail', size: [0.8, 1.3, 0.8], slot: 'post', lie: 'foot' },
   'mill-wheel': { cls: 'detail', size: [4.2, 4.2, 1], slot: 'board', lie: 'axle' },
   'sack-hoist': proud('detail', [0.8, 1, 1.6], 'post'),
@@ -187,6 +193,22 @@ export const EXPECTED_MASSIVE: Readonly<Record<string, Expected>> = {
   'lantern-post': { cls: 'prop', size: [0.6, 2.7, 0.6], slot: 'post', lie: 'foot' },
 };
 
+/** A Celtic village's green, and the bank round a town of theirs (WP-2.266), by id. */
+export const EXPECTED_GREENS: Readonly<Record<string, Expected>> = {
+  'lamp-bough': { cls: 'prop', size: [0.6, 3, 1.2], slot: 'post', lie: 'foot' },
+  'pavilion-long': { cls: 'prop', size: [12.4, 7.6, 7.4], slot: 'thatch', lie: 'foot' },
+  'pavilion-round': { cls: 'prop', size: [6.8, 6.9, 6.8], slot: 'thatch', lie: 'foot' },
+  'spire-tower': { cls: 'prop', size: [5, 21.5, 5], slot: 'plaster', lie: 'foot' },
+  'post-carved': { cls: 'prop', size: [0.7, 3.6, 0.7], slot: 'post', lie: 'foot' },
+  'stone-tall': { cls: 'prop', size: [1.2, 2.9, 0.8], slot: 'stone', lie: 'foot' },
+  'stone-broad': { cls: 'prop', size: [1.6, 2.1, 0.8], slot: 'stone', lie: 'foot' },
+  'stone-low': { cls: 'prop', size: [1.3, 1.2, 0.8], slot: 'stone', lie: 'foot' },
+  'bank-bay': { cls: 'prop', size: [7.2, 3.5, 3.9], slot: 'turf', lie: 'foot' },
+  'bank-tower': { cls: 'prop', size: [5.6, 13, 5.6], slot: 'plaster', lie: 'foot' },
+  'bank-end': { cls: 'prop', size: [3.6, 3.4, 3.9], slot: 'turf', lie: 'foot' },
+  'bank-gate': { cls: 'prop', size: [10.1, 10.6, 4.6], slot: 'plaster', lie: 'foot' },
+};
+
 const deck = (d: number, h: number, slot: Slot, w = 2.4): Expected => ({
   cls: 'shell',
   size: [w, h, d],
@@ -261,7 +283,7 @@ export const EXPECTED_RAISED: Readonly<Record<string, Expected>> = {
 
 /** What the grammar knows of a part, whichever kind of pack asks for it. */
 export const expectedOf = (id: string): Expected | undefined =>
-  EXPECTED[id] ?? EXPECTED_MASSIVE[id] ?? EXPECTED_RAISED[id];
+  EXPECTED[id] ?? EXPECTED_MASSIVE[id] ?? EXPECTED_RAISED[id] ?? EXPECTED_GREENS[id];
 
 /**
  * Other names a kit may use for the same part, tried in order: the grammar and a kit are written

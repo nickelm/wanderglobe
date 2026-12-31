@@ -117,6 +117,11 @@ function baseOf(house: House, shape: Shape): HouseBuild['base'] {
     z0: -house.halfWidth,
     z1: house.halfWidth,
   };
+  if (shape.ends) {
+    // The round ends have feet of their own.
+    const r = shape.main.levels[0]!;
+    return { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 };
+  }
   const l = shape.leanTo;
   if (l?.side === 'front') b.z1 -= l.depth;
   else if (l?.side === 'back') b.z0 += l.depth;

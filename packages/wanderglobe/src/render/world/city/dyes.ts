@@ -16,12 +16,13 @@ export const BANNERS = {
 } as const;
 
 /**
- * What the peoples who build with a pack fly (D-1431, D-1432): blue the Norse, wherever they live;
- * undyed linen those of no realm; red the north's others, of whom the engine cannot tell the
+ * What the peoples who build with a pack fly (D-1431, D-1432): blue the Norse, wherever they live,
+ * and green the Celts; undyed linen those of no realm; red the north's others, of whom the engine cannot tell the
  * English from the Celts.
  */
 const FLOWN: Readonly<Record<string, string>> = {
   'norse-longhouses': BANNERS.blue,
+  'celtic-greens': BANNERS.green,
   'medieval-north': BANNERS.red,
   'earthen-courts': BANNERS.linen,
   'raised-timber': BANNERS.linen,

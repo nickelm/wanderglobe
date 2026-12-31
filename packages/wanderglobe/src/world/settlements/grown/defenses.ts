@@ -28,6 +28,8 @@ export function layDefenses(
   kit: KitManifest | null,
   ground: HeightAt,
   r: Rng,
+  /** The pack's own parts for the wall's (`StylePack.props`). */
+  own: Readonly<Record<string, string>> = {},
 ): { props: Prop[]; lanterns: number[] } {
   const props: Prop[] = [];
   const lanterns: number[] = [];
@@ -37,8 +39,11 @@ export function layDefenses(
   const has = (id: string) => kitId(kit, id) !== null;
   // Smooth earth shows an open joint that courses of stone hide.
   const massive = has('parapet-mud-bay');
+  // A bank is mended with earth, not closed with timber.
+  const earth = own['town-wall-bay'] !== undefined;
   const add = (p: Omit<Prop, 'seed' | 'solid'>): void => {
-    if (has(p.part)) props.push({ ...p, seed: r.nextUint32(), solid: true });
+    const part = own[p.part] ?? p.part;
+    if (has(part)) props.push({ ...p, part, seed: r.nextUint32(), solid: true });
   };
   const marks = plan.grown.wallMarks ?? [];
   // The middle of what it guards.
@@ -103,7 +108,7 @@ export function layDefenses(
       const since = mended ? plan.grown.past.presentYear - mended.year : 0;
       if (timber) run('palisade-bay', PARTS.timberBay, a.x, a.y, b.x, b.y);
       // Closed with timber at first; built up again in stone later, and never as high.
-      else if (mended && since < TIMBER && has('palisade-bay'))
+      else if (mended && since < TIMBER && !earth && has('palisade-bay'))
         run('palisade-bay', PARTS.timberBay, a.x, a.y, b.x, b.y, 1.75);
       else if (mended) run('town-wall-bay', PARTS.bay, a.x, a.y, b.x, b.y, 0.9);
       else run('town-wall-bay', PARTS.bay, a.x, a.y, b.x, b.y);
@@ -161,7 +166,7 @@ export function layDefenses(
     const scale = g.halfLength / (timber ? PARTS.timberGate : PARTS.gate);
     const z = ground(g.x, g.y);
     add({ part, x: g.x, y: g.y, z, angle, stretch: 1, scale, grade: 0 });
-    const anchors = kit?.parts[part]?.anchors ?? {};
+    const anchors = kit?.parts[own[part] ?? part]?.anchors ?? {};
     const c = exact.cos(angle);
     const s = exact.sin(angle);
     for (const id of ['lamp', 'lamp2']) {

@@ -3041,7 +3041,7 @@ World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960'
 - **The kernel** that raises the forms in the data tiles compiles beside the build with the tiles' own (0.5 s on Niklas's G14), so an opening does not wait for it in turn.
 - **The tools** raise the forms too (`tools/previewForms.ts`; `BIG_FORMS=0` leaves them out). A record of alignments made at 45 is stale near a form.
 
-In worlds a history settled, which have about 3,000 places each and are the ones the game plays in (`tools/bigForms.preview.ts` with `GIVEN`):
+In worlds a history settled, which have about 3,000 places each and are the ones the game plays in (`tools/bigForms.preview.ts` with `GIVEN`, history 14; history 15 has the same towns and links):
 
 | Seed | Countries | Mesas | Buttes | Fins | A wall within 1 km of a road or track | Skyline of 10° | Mesas one can climb |
 | ---- | --------- | ----- | ------ | ---- | ------------------------------------- | -------------- | ------------------- |
@@ -4996,9 +4996,24 @@ Not verified: a browser that changes tabs with Ctrl and a number (tried by a tes
 
 _Done when_: healing and striking by turns needs no change of target; keys are given, swapped, told and there after a reload, with neither skin nor layout touched; a cast begins in the moment after _Face_ on the run; _Stick_ stays in reach of one who runs, circles or turns back.
 
-### WP-2.264 and WP-2.265 The interface, stages 4 and 5
+### WP-2.264 The interface, stage 4: the main window
 
-The main window; quality (P-084, _Stages_). Next.
+**Status: signed off 2026-12-31** (P-084, section 8; D-1541 to D-1545). On the proving ground on a computer. Scope:
+
+- **The window** (`interface/mainWindow.ts`, `interface/tabs.ts`): Character, Inventory, Abilities, Styles, Magic, Specialization and Group fill the screen, with the three quickbars at the foot.
+- **The pages** (`proving/mainPages.ts`) read the rules' data. _Train this line_ sends a caster's points to another line; a member of the group becomes the friendly target or the main assist; the script opens from there.
+- **The bars** are filled in the window by a drag, by two clicks or by a slot's key, and nowhere else. The book of WP-2.244 stays only with the interim interface.
+- **Items** (`game/items/bag.ts`, `proving/bag.ts`): a bag of fifteen samples; what is put on shows on the figure and counts in the fight; an item may stand in a slot (`item:` in `game/bars/`).
+- Slots and refusals say _endurance_, no longer _vigor_.
+- The workbench (`/interface.html`, `?class=tank`) has the real bars and pages, with six of the rules' fighters behind them.
+
+Not verified: the G14, and a class's items beyond the fifteen samples. Known gap: the test panel's _Class_ row does not show a line that was trained in the window.
+
+_Done when_: every class has its seven pages at levels 1, 20 and 50; a thing goes into a slot by all three ways, changes places, is cleared and is there after a reload; a fight shuts the window; each tab stands in screenshots in _Vellum_ and _Night_.
+
+### WP-2.265 The interface, stage 5: quality
+
+The skins' screen with _Fjord_, the scale setting, every measurement and screenshot of the brief (P-084, _Stages_). Next.
 
 ### WP-2.190 Grown settlements
 
@@ -5245,13 +5260,29 @@ World track (D-1436, D-1428; asked for by WP-2.246). `houseRoofs(build)` gives t
 
 **Built** 2026-12-31, signed off the same day. The roofs keep their slopes as laid (`HouseBuild.roofs`), and `roofs.ts` bends them with the house and cuts them until each slab keeps within 4 cm of the covering's plane. Porches, lean-tos, dormers, ridges, half-round ends, chimneys and smoke hoods come from a table of their parts' tops. Against the meshed houses seen from above, the middle error is under 6 cm for every type, four fifths of a roof lie within 15 cm, and less than 5% stays bare or stands out beside it. A house takes 10 to 200 slabs and at most about 2 ms. Bell towers stay blocks; flat roofs are walked already. Nothing changes in play until WP-2.246 reads them.
 
+### WP-2.270 Soft borders in settlements
+
+World track (Niklas, 2026-12-31: "There are boundaries in the villages between fields and roads and such that could use similar smoothing/meandering"). The borders between lanes, yards, crofts, greens and paving wander as the trodden paths do. _Done when_ no border on the ground of a village runs as a ruled line, seen from the lane and from above, no paving lacks stones where it meets other paving, and the grass still keeps off the lanes. No new world.
+
+**Built** 2026-12-31, signed off the same day. The ground bends the point it asks about by a noise of the place, so the plan's outlines, which walkers and plots use, do not move. Paving knows how far each vertex lies from its border with earth, and whole setts are missing by that share: over the outer 2 m along a street or a square, over the last 5 m where a street's paving ends in earth. Quays and flights of steps stay whole.
+
+### WP-2.271 Natural ground in settlements
+
+World track (Niklas, 2026-12-31: "anything else missing"). Today a settlement's ground takes one color and one cover per class of ground. _Done when_ the ground inside a living settlement varies as the land around it does, measured first on lanes, yards and house edges. No new world.
+
+**Built** 2026-12-31 for the settlements of the northern kits, signed off the same day. Measured at Freksolm (seed 1983) from above, as the spread of the color in OKLab over a field: a pasture varied 0.011, the open heath beside the village 0.017, and a pasture varies 0.021 now. Yards were paler (0.72) than anything round them and are now of the place's own soil, half grown over (0.68). Weeds cover about half of a yard in patches, a lawn is dry here and lush there, and the land's own ground shows through pastures, greens and gardens; in a town cut from the woods that ground is meadow, never the wood's floor. Earthen and raised-timber settlements keep their own dust and green, which varied already. The blades of grass stand as before.
+
 ### WP-2.266 The village of the Celtic realm
 
 World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and the natural ground inside settlements. A pack `celtic-greens` on the northern kit: pavilions, slender towers with pointed caps, a great tree or a ring of plain stones on the green, wattle, hedges and turf banks, pale lamps; class trainers stand in a pavilion or a grove. The history names the pack for cultures of the realm, one line in `given.ts`, which the history track adds. _Done when_ the same village in both packs, seen from the same hill without labels, tells its realm, no new part copies a known site or work, and a village's frame time stays within a tenth of today's.
 
+**Built** 2026-12-31, signed off the same day. Nineteen parts join the northern kit (two of them for WP-2.267), which grows from 3.1 to 4.4 MB, and `grown/greens.ts` places them. The class trainers' places lie in the small pavilions and are reached on foot. Lamps burn in a color of the pack's own; those in the green's tree and a third of the posts' in several, and the trees' crowns carry small lights (Niklas, 2026-12-31). No plan of another pack changes. Frame time at Freksolm against the same village in the northern pack, on the software renderer, two runs each: 8% more from the hill, 2% more on the green, 3% less from the hill at dusk; two runs of one view differ by 2 to 17%.
+
 ### WP-2.267 Oval houses
 
 World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short middle under one steep thatch, for cottages, farmhouses and workshops; the middle keeps its rooms, doors and walking rules. _Done when_ a village reads as round houses from the next hill, and every door and room can be walked.
+
+**Built** 2026-12-31 with WP-2.266, signed off the same day. Cottages, farmhouses, workshops and barns of the `celtic-greens` pack end in half a round where a gable is free; the roofs' slabs follow. No house of another pack changes.
 
 ### WP-2.256 A smithy in every starting village
 

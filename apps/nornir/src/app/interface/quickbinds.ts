@@ -44,6 +44,13 @@ export function capOf(map: Keymap, at: number): string {
   return numbersOf(at).includes(first) ? String((at + 1) % BAR) : comboName(first);
 }
 
+/** The keys that press a slot, without the number pad's, which are its number's again. */
+export const firstKeys = (map: Keymap, at: number): string =>
+  keysAt(map, PLACE_ACTIONS[at])
+    .map(comboName)
+    .filter((k) => !/\bNum /.test(k))
+    .join(', ');
+
 /** What the three bars are called after what goes with their numbers. */
 export const barNames = (map: Keymap): string[] => [
   '',

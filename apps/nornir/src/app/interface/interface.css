@@ -1471,60 +1471,412 @@
   font-variant-numeric: lining-nums;
 }
 
-/* ---- The book of WP-2.244, in the skin's colors until the main window takes its place ---- */
+/* ---- The main window: the design's measures at 1456 x 819, drawn smaller by `--fit` ---- */
 
-.ni .pg-book {
-  color: var(--ink);
-  background: var(--back);
-  border: var(--thin) solid var(--edge);
-  border-radius: var(--corner);
-  font-size: 14px;
-  /* Beside the group and the page's own panel. */
-  left: 282px;
+/* It lies over a page's own panels, but not over its lists that open from it. */
+.ni.ni-main-open {
+  z-index: 21;
 }
 
-.ni .pg-book .pg-ability,
-.ni .pg-book-word,
-.ni .pg-key-row select,
-.ni .pg-book .pg-close {
-  color: var(--ink);
-  background: var(--panel);
-  border-color: var(--edge);
-  border-radius: var(--corner-small);
-}
-
-.ni .pg-book .pg-name {
-  margin-top: 0;
-  font-size: 13px;
-  letter-spacing: 0;
-}
-
-.ni .pg-book .pg-name.pg-long {
-  font-size: 11.5px;
-}
-
-.ni .pg-book .pg-cost,
-.ni .pg-book .pg-badge {
+/* Nothing else is drawn while it is open. */
+.ni-main-open > :is(.ni-plates, .ni-windows, .ni-toolbar) {
   display: none;
 }
 
-.ni .pg-book-word[aria-pressed='true'] {
-  color: var(--accentInk);
-  background: var(--accent);
+.ni-main-window {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw / var(--fit, 1));
+  height: calc(100vh / var(--fit, 1));
+  transform: scale(var(--fit, 1));
+  transform-origin: 0 0;
+  color: var(--ink);
+  background: var(--back);
+  font-size: 16px;
+  pointer-events: auto;
+  user-select: none;
 }
 
-.ni .pg-chapter-name,
-.ni .pg-key-name,
-.ni .pg-book-foot {
+.ni-main-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: 72px;
+  padding: 0 14px;
+  background: var(--panel);
+  border-bottom: var(--thin) solid var(--edge);
+}
+
+.ni-main-tab,
+.ni-main-close {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 15px 0;
+  color: var(--soft) !important;
+  background: transparent;
+  border: 0;
+  border-bottom: 5px solid transparent;
+  font-size: 18.5px !important;
+}
+
+.ni-main-tab:hover,
+.ni-main-close:hover {
+  color: var(--ink) !important;
+}
+
+.ni-main-tab[aria-selected='true'] {
+  color: var(--ink) !important;
+  border-bottom-color: var(--accent);
+}
+
+.ni-main-close {
+  margin-left: auto;
+}
+
+.ni-main-page {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.ni-main-list {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 23px 18px;
+  overflow-y: auto;
+  scrollbar-color: var(--edge) transparent;
+}
+
+.ni-section-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 14px 0 8px;
+  font-family: var(--font-title);
+  font-size: 20px;
+}
+
+.ni-section-note {
   color: var(--soft);
-  font-size: 13px;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 500;
 }
 
-.ni .pg-ghost {
+.ni-sample-mark {
+  padding: 0 8px;
   color: var(--accentInk);
   background: var(--accent);
   border-radius: var(--corner-small);
+  font-family: var(--font);
   font-size: 14px;
+}
+
+.ni-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 9px;
+}
+
+.ni-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 76px;
+  min-width: 0;
+  padding: 0 14px 0 9px;
+  text-align: left;
+  background: var(--panel);
+  border: 2px solid transparent;
+  border-radius: var(--corner);
+  corner-shape: var(--corner-shape);
+  /* A finger scrolls the page by it. */
+  touch-action: pan-y !important;
+}
+
+.ni-card:hover {
+  border-color: var(--edge);
+}
+
+.ni-card.ni-chosen-card {
+  border-color: var(--accent);
+}
+
+.ni-tile {
+  display: block;
+  flex: none;
+}
+
+.ni-card-tile {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+.ni-card-tile .ni-slot-icon .ni-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.ni-card-words {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ni-card-name,
+.ni-card-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ni-card-name {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.ni-card-line,
+.ni-card-right {
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.ni-card-bar {
+  display: block;
+  height: 7px;
+  --fill: var(--accent);
+}
+
+.ni-card-bar[data-of='health'] {
+  --fill: var(--health);
+}
+
+.ni-card-bar[data-of='endurance'] {
+  --fill: var(--endurance);
+}
+
+.ni-card-bar[data-of='mana'] {
+  --fill: var(--mana);
+}
+
+.ni-card-right {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 3px;
+  max-width: 40%;
+}
+
+.ni-card-keys {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+/* Not learned yet, or nothing there: a dashed tile, and paler. */
+.ni-later .ni-card-tile {
+  opacity: 0.55;
+}
+
+.ni-later .ni-tile {
+  border-style: dashed;
+}
+
+.ni-later .ni-card-name {
+  color: var(--soft);
+  font-weight: 700;
+}
+
+.ni-main-more {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: 386px;
+  padding: 23px;
+  overflow-y: auto;
+  border-left: var(--thin) solid var(--edge);
+  scrollbar-color: var(--edge) transparent;
+}
+
+.ni-more-tile {
+  width: 104px;
+  height: 104px;
+  border: 3px solid var(--accent);
+}
+
+.ni-more-tile .ni-slot-icon .ni-icon {
+  width: 58px;
+  height: 58px;
+}
+
+.ni-more-tile .ni-slot-aim {
+  width: 14px;
+  height: 14px;
+  left: 7px;
+  bottom: 7px;
+}
+
+.ni-more-button {
+  cursor: grab;
+  touch-action: none;
+}
+
+.ni-more-name {
+  margin-top: 14px;
+  font-family: var(--font-title);
+  font-size: 31px;
+  line-height: 1.1;
+}
+
+.ni-more-lead {
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.ni-more-facts {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.ni-more-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.ni-more-foot {
+  margin-top: auto;
+  padding-top: 16px;
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.ni-main-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  box-sizing: border-box;
+  height: 237px;
+  padding: 0 23px;
+  background: var(--panel);
+  border-top: var(--thin) solid var(--edge);
+}
+
+.ni-main-help {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ni-main-heading {
+  font-family: var(--font-title);
+  font-size: 24px;
+}
+
+.ni-main-says {
+  min-height: 40px;
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.ni-main-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ni-main-bars {
+  display: grid;
+  flex: none;
+  gap: 9px;
+}
+
+.ni-main-line {
+  display: grid;
+  grid-template-columns: 84px max-content;
+  align-items: center;
+  gap: 12px;
+}
+
+.ni-main-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+  font-size: 17px !important;
+}
+
+.ni-main-label[aria-pressed='false'] {
+  color: var(--soft) !important;
+  text-decoration: line-through;
+}
+
+.ni-main-label[aria-pressed='false'] .ni-icon {
+  opacity: 0.35;
+}
+
+.ni-main-bars .ni-row {
+  display: grid;
+  grid-template-columns: repeat(10, 65px);
+  grid-auto-rows: 60px;
+  gap: 9px;
+}
+
+.ni-main-bars .ni-slot {
+  visibility: visible;
+}
+
+.ni-main-bars .ni-slot.pg-empty {
+  border: var(--thin) dashed var(--edge);
+}
+
+:is(.ni-main-bars, .ni .pg-ghost) .ni-slot-icon .ni-icon {
+  width: 31px;
+  height: 31px;
+}
+
+.ni-main-bars .ni-slot-key {
+  top: 1px;
+  right: 5px;
+  font-size: 15px;
+}
+
+/* An empty slot's number stands on the window here, and not on the world. */
+.ni-main-bars .ni-slot[data-tile='none'] .ni-slot-key {
+  color: var(--soft);
+  text-shadow: none;
+}
+
+.ni .pg-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  padding: 0;
+  background: none;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 5px var(--shade));
 }
 
 @media (prefers-reduced-motion: no-preference) {
