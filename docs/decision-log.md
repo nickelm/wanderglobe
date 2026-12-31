@@ -9354,12 +9354,12 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1556 · 2026-12-31 · holds · The levels are colors on the world map, through a hook that knows nothing of levels
 
-**Decision** (WP-3.21). The map takes a wash of color by region and lines from a game (`setWash`, `setGameLines`); Nornir lays its levels with them, from green to violet, and the three ways as dashed lines. All areas show, with a switch on the start screen that the browser remembers. When the hero's knowledge of the world exists (WP-3.16), only the areas it knows will show.
+**Decision** (WP-3.21). The map takes a wash of color by region and lines from a game (`setWash`, `setGameLines`); Nornir lays its levels with them, from green to violet over 41% of the land's own color, and the three ways as dashed lines. While they show, the map's night falls at 30% of its strength, since a level that cannot be read at night is no use to who begins there. Pointing at a realm on the start screen turns the map to its way. All areas show, with a switch on the start screen that the browser remembers. When the hero's knowledge of the world exists (WP-3.16), only the areas it knows will show.
 
 **Rationale.** Another game on the same world would show its own regions, so the engine gets the drawing and the game keeps the meaning (Rule 16).
 
-### D-1557 · 2026-12-31 · holds · The level map is made once in a worker, from slopes the page measures
+### D-1557 · 2026-12-31 · holds · The level map is made once in a worker, from slopes of the exact ground
 
-**Decision** (WP-3.21). The page measures the nine starts' slopes on the level-6 tiles with the function the tool uses (`groundSlopes`), rounded to hundredths, and a worker makes the map and then the area of each cell, 1,024 to a face edge. Both are kept with the ruins under the world's key with `DIRECTOR_VERSION`.
+**Decision** (WP-3.21). The page measures the nine starts' slopes, where the villages stand once those at sea are moved to dry land, on the level-6 tiles of the bare ground (`groundSlopes`, `TileSynthesizer.bare`). A worker then makes the map and after it the area of each cell, 1,024 to a face edge. Both are kept with the ruins under the world's key with `DIRECTOR_VERSION`. The offline tool measures the same ground of the same world.
 
-**Rationale.** The height function without tiles knows the ground only every 1.5 km, too coarse for a village. The tile kernels are not among the exact ones, and rounding keeps a GPU's last digits out of the choice; two machines would differ only where a slope lies on the edge of a hundredth and the choice hangs on it.
+**Rationale.** The height function without tiles knows the ground only every 1.5 km, too coarse for a village. The tiles as they are drawn differ in their last digits from GPU to GPU, and they carry streams and big forms that arrive while the world opens, so a start could have hung on the moment of asking. The kernel of the bare ground is exact (D-1010). Before this, the tool used villages not yet moved ashore and a ground without the valley floors: it measured 3% at Luanenaeth, where the game measures 19%, and named another start for Meigaruan than the game did.

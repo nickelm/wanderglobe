@@ -1,4 +1,8 @@
-/** How steep the ground lies round places, from the tiles the world view draws: a game asks it once a world. */
+/**
+ * How steep the ground lies round places: a game asks it once a world. It reads the ground before any
+ * water, which an exact kernel makes, so the answer is the same on every GPU and whenever it is asked;
+ * the banks of a stream and the big forms, which come later, are not in it.
+ */
 import { directionToCubeFace } from '../../core/coords';
 import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS, tileForDirection } from '../../core/tiles';
 import type { Vec3d } from '../../core/vec3d';
@@ -9,15 +13,15 @@ const LEVEL = 6;
 
 /**
  * The mean slope (rise over run) within `within` m of each direction, no farther than its tile reaches.
- * Rounded to hundredths: a GPU's last digits are its own, and what is built on this should not be.
+ * In hundredths.
  */
 export async function groundSlopes(
-  synth: Pick<TileSynthesizer, 'generate'>,
+  synth: Pick<TileSynthesizer, 'bare'>,
   radius: number,
   places: readonly Readonly<Vec3d>[],
   within: number,
 ): Promise<number[]> {
-  const tiles = await synth.generate(places.map((d) => tileForDirection(d, LEVEL)));
+  const tiles = await synth.bare(places.map((d) => tileForDirection(d, LEVEL)));
   const size = TILE_TEXELS << LEVEL;
   const m = ((Math.PI / 2) * radius) / size;
   const r = Math.round(within / m);

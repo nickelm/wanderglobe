@@ -59,12 +59,15 @@ Every realm of every seed has its start and its way, and the check of the packag
 ## In the game (WP-3.21)
 
 - **Begin here.** The start screen offers the three realms with their villages. One click asks for a character where there is none, then puts the hero in the village, turned toward the way.
+- **The realms on the map.** Pointing at a realm turns the map to its way.
 - **Titles.** An area's name and levels stand over the world for five seconds, after three seconds in the area and no sooner than 20 seconds after the last. The check walks the first 10 km of every way at a run and finds a title at each border.
-- **Levels on the map.** The areas take the colors of their levels over the land's own, with the three ways as dashed lines. A switch on the start screen turns them off.
-- **Made once.** A worker makes the map in about two seconds and the area of each cell in six more, and both are kept with the world.
+- **Levels on the map.** The areas take the colors of their levels over the land's own, with the three ways as dashed lines. The map's night falls lightly while they show, and a switch on the start screen turns them off.
+- **Made once.** A worker makes the map in about two seconds and the area of each cell in six more, and both are kept with the world. The starts' slopes come from the engine's exact kernel, so every machine finds the same starts.
 - **Amenities.** Every village a hero can begin in has 100 people or more over the ground, and the engine builds an inn, a smithy and a shrine there (D-1554).
 
 ![The levels on the world map: Taureem's way from Freksolm](images/levels-world-map.webp)
+
+**The tool and the game disagreed at first.** In the browser Meigaruan began in Carthe Narrol, in the tool's map in Luanenaeth. The tool had measured a simplified ground, 3% steep at Luanenaeth where the game's is 19%. Both read the same ground now, and the table above is of that (D-1557).
 
 ## What it leaves open
 

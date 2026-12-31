@@ -46,7 +46,7 @@ it.runIf(STEP === 'ask')(
           writeFileSync(file('homes.v8'), serialize({ homes, sights }));
           const all = homes.homes.flatMap((h) => h.starts);
           starts = all;
-          writeFileSync(file('starts.json'), JSON.stringify(all.map((s) => s.dir)));
+          writeFileSync(file('starts.json'), JSON.stringify(all.map((s) => s.given)));
           console.log(
             SEED,
             homes.homes.map((h) => `${h.name} (${h.base}) ${h.starts.length}`).join(', '),

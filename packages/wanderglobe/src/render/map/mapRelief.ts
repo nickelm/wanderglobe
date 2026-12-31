@@ -198,6 +198,9 @@ export interface MapReliefStats {
   visited: number;
 }
 
+/** The share of the night a game's wash takes away while it shows. */
+export const WASH_DAY = 0.7;
+
 export class MapRelief {
   readonly group = new Group();
   readonly stats: MapReliefStats = {
@@ -263,6 +266,8 @@ export class MapRelief {
   readonly seasonPhase = uniform(0.4);
   /** Night and twilight strength 0..1 (GUI); 0 shows the whole globe in daylight. */
   readonly nightStrength = uniform(1);
+  /** The night as it is drawn: light over a game's wash, whose colors are to be told apart. */
+  readonly night = this.nightStrength.mul(this.washOn.mul(WASH_DAY).oneMinus());
   readonly twilightStrength = uniform(1);
   /** 1 draws the weather's clouds and precipitation hatching; 0 hides them. */
   readonly weatherOn = uniform(1);
@@ -568,7 +573,7 @@ export class MapRelief {
       const lit = daylightNode(
         weathered,
         dot(radial, this.sunDirection),
-        this.nightStrength.mul(this.biomeMode),
+        this.night.mul(this.biomeMode),
         this.twilightStrength.mul(this.biomeMode),
       );
       // Graticule and distance rings: annotation over day and night, dark by

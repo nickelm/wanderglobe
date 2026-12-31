@@ -31,10 +31,13 @@ export async function directorWorld(world: OpenedWorld, left: Remains): Promise<
   const { settlements, roads, tracks, features } = world.graphWorld.graph;
   const { zone, records } = world.global.finish.zones!;
   const starts = left.homes.homes.flatMap((h) => h.starts);
+  // Where the village stands in the world: some are moved to dry land.
+  const { given, points } = settlements;
+  const at = starts.map((s) => 3 * given!.indexOf(s.given));
   const slopes = await groundSlopes(
     world.synth,
     world.params.radius,
-    starts.map((s) => new Vec3d(...s.dir)),
+    at.map((i) => new Vec3d(points[i], points[i + 1], points[i + 2]).normalize()),
     START.within,
   );
   return {

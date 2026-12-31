@@ -44,7 +44,12 @@ export class BeginHere {
 
   constructor(
     parent: HTMLElement,
-    private readonly on: { begin(way: number): void; levels(shown: boolean): void },
+    private readonly on: {
+      begin(way: number): void;
+      /** The realm is pointed at: a glance at its way. */
+      look(way: number): void;
+      levels(shown: boolean): void;
+    },
     shown: boolean,
   ) {
     this.note.className = 'wg-note';
@@ -89,6 +94,8 @@ export class BeginHere {
         line.textContent = `${r.kind} · ${r.village} · ${r.levels}`;
         button.append(name, line);
         button.addEventListener('click', () => this.on.begin(r.way));
+        button.addEventListener('pointerenter', () => this.on.look(r.way));
+        button.addEventListener('focus', () => this.on.look(r.way));
         return button;
       }),
     );

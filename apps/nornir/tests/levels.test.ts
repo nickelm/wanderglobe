@@ -1,8 +1,10 @@
 /** The levels in the shell (P-089, WP-3.21): when an area is told, its colors on the map, the realms offered. */
+import { Vec3d } from '@nickelm/wanderglobe/core';
 import { describe, expect, it } from 'vitest';
 import { levelsText } from '../src/app/levels/areaTitle';
 import { beginnings } from '../src/app/levels/beginHere';
 import { levelWash } from '../src/app/levels/levelWash';
+import { MapGlide } from '../src/app/levels/mapGlide';
 import { levelColor } from '../src/app/levels/palette';
 import { ARRIVAL, Arrivals, NO_AREA } from '../src/game/director';
 
@@ -106,5 +108,39 @@ describe('the realms to begin in', () => {
     expect(beginnings(map, { homes }, ['A', 'B', 'Freksolm'])).toEqual([
       { way: 0, realm: 'the Isles', kind: 'Norse', village: 'Freksolm', levels: levelsText({ low: 1, high: 4 }) }, // prettier-ignore
     ]);
+  });
+});
+
+describe('the map turning to a realm', () => {
+  const east = new Vec3d(1, 0, 0);
+  const focus = () => ({ lat: 0, lon: 0, heading: 1, targetAltitude: 9 });
+
+  it('goes there along the globe and stops', () => {
+    const at = focus();
+    const glide = new MapGlide(at);
+    glide.to(east, 5);
+    glide.step(0.1);
+    expect(at.lon).toBeGreaterThan(0);
+    expect(at.lon).toBeLessThan(1);
+    for (let k = 0; k < 60; k++) glide.step(0.1);
+    expect(at.lon).toBeCloseTo(Math.PI / 2, 6);
+    expect(at).toMatchObject({ heading: 0, targetAltitude: 5 });
+  });
+
+  it('is there at once for who asks for less motion, from the other side of the globe too', () => {
+    const at = { ...focus(), lon: -Math.PI / 2 };
+    new MapGlide(at).to(east, 5, true);
+    expect(at.lon).toBeCloseTo(Math.PI / 2, 9);
+  });
+
+  it('gives way to a hand on the globe', () => {
+    const at = focus();
+    const glide = new MapGlide(at);
+    glide.to(east, 5);
+    glide.step(0.1);
+    at.lat = 0.3;
+    glide.step(0.1);
+    glide.step(0.1);
+    expect(at.lat).toBe(0.3);
   });
 });

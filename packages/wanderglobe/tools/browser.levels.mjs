@@ -3,26 +3,23 @@
  * to the walk, and the area's title over it.
  *
  *   npm run build && npm run preview        (in another shell)
- *   WORLD=packages/wanderglobe/tools/out/browser/world-1983 MODE=lavapipe node apps/nornir/tools/levels/levels.shots.mjs
+ *   WORLD=packages/wanderglobe/tools/out/browser/world-1983 MODE=lavapipe node packages/wanderglobe/tools/browser.levels.mjs
  *
- * The world is one `browser.world.preview.ts` wrote with GIVEN (this folder's `levels.preview.ts`,
- * STEP=ask) and GIVEN_KEY (`historyKey`). Env: SEED (1983), REALM (0), APP, WALK=0 stops at the map.
- * Output: apps/nornir/tools/out/levels/browser-*.png; on lavapipe the page's picture and the canvas's
+ * The world is one `browser.world.preview.ts` wrote with GIVEN (Nornir's `levels.preview.ts`,
+ * STEP=ask) and GIVEN_KEY (`historyKey`). Env: SEED (1983), REALM (0), APP, WALK=0 stops at the map, WAIT (0) seconds
+ * between the title and its picture, SHOTS=walk leaves out the map's.
+ * Output: tools/out/levels-*.png; on lavapipe the page's picture and the canvas's
  * are two files.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch } from '../../../../packages/wanderglobe/tools/browser/launch.mjs';
-import {
-  capture,
-  importWorld,
-  probe,
-} from '../../../../packages/wanderglobe/tools/browser/page.mjs';
+import { launch } from './browser/launch.mjs';
+import { capture, importWorld, probe } from './browser/page.mjs';
 
 const { env } = process;
 const APP = env.APP ?? 'http://localhost:4173/wanderglobe/';
 const SEED = env.SEED ?? '1983';
-const OUT = join(import.meta.dirname, '../out/levels');
+const OUT = join(import.meta.dirname, 'out');
 mkdirSync(OUT, { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(4)} s]`, ...a);
@@ -35,9 +32,9 @@ page.on('console', (m) => {
   if (m.type() === 'error' || m.type() === 'warning' || env.CONSOLE) log(m.text().slice(0, 300));
 });
 const shot = async (name) => {
-  await page.screenshot({ path: join(OUT, `browser-${name}-page.png`), timeout: 300_000 });
+  await page.screenshot({ path: join(OUT, `levels-${name}-page.png`), timeout: 300_000 });
   const frame = await capture(page, 1_800_000);
-  writeFileSync(join(OUT, `browser-${name}.png`), frame.png);
+  writeFileSync(join(OUT, `levels-${name}.png`), frame.png);
   log('shot', name);
 };
 try {
@@ -65,7 +62,16 @@ try {
   );
   // The cells for the map come a few seconds after the realms.
   await page.waitForTimeout(20_000);
-  await shot('map');
+  if (!env.SHOTS || env.SHOTS.includes('map')) {
+    // Pointing at a realm turns the map to its way.
+    await page.evaluate(
+      (k) =>
+        document.querySelectorAll('.wg-realm')[k].dispatchEvent(new PointerEvent('pointerenter')),
+      Number(env.REALM ?? 0),
+    );
+    await page.waitForTimeout(25_000);
+    await shot('map');
+  }
   if (env.WALK !== '0') {
     await page.evaluate(
       (k) => document.querySelectorAll('.wg-realm')[k].click(),
@@ -76,8 +82,19 @@ try {
     await page.waitForSelector('.wg-area-on', { timeout: long.timeout, state: 'attached' });
     log('title:', await page.$eval('.wg-area', (e) => e.innerText.replace(/\n/g, ' | ')));
     await page.waitForTimeout(1500);
-    await shot('walk');
+    await shot('title');
+    if (env.WAIT) {
+      await page.waitForTimeout(1000 * Number(env.WAIT));
+      await shot('walk');
+    }
   }
+  if (env.DUMP)
+    writeFileSync(
+      env.DUMP,
+      await page.evaluate(() =>
+        JSON.stringify(window.__dw, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)),
+      ),
+    );
   const p = await page.evaluate(() => ({ e: window.__probe.gpuErrors, lost: window.__probe.lost }));
   log(
     'page errors',

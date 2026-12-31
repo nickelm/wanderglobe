@@ -7,7 +7,7 @@ import { groundSlopes } from '../src/world/gpu/groundSlopes';
 
 /** Tiles on which the ground rises `rise` m from texel to texel. */
 const ramp = (rise: number) => ({
-  generate: (keys: readonly unknown[]) =>
+  bare: (keys: readonly unknown[]) =>
     Promise.resolve(
       keys.map((key) => ({
         key,

@@ -2,7 +2,7 @@
  * The levels of the open world in the shell (P-089, WP-3.21): the realms to begin in on the start
  * screen, the areas' titles while the hero walks, and the bands and the three ways on the world map.
  */
-import { Vec3d } from '@nickelm/wanderglobe/core';
+import { KM, Vec3d } from '@nickelm/wanderglobe/core';
 import type { WorldMapScene } from '@nickelm/wanderglobe/render';
 import type { OpenedWorld } from '@nickelm/wanderglobe/world';
 import { AreaIndex, Arrivals, pointAt } from '../../game/director';
@@ -11,6 +11,8 @@ import type { Remains } from '../worldMarks';
 import { AreaTitle } from './areaTitle';
 import { beginnings, BeginHere } from './beginHere';
 import { levelWash, lineOf } from './levelWash';
+import { MapGlide } from './mapGlide';
+import type { GlobeFocus } from './mapGlide';
 import { levelsOf } from './worldLevels';
 
 /** How often the hero's place is looked up (s). */
@@ -19,6 +21,8 @@ const LOOK = 0.5;
 const JUMP = 200;
 /** How far along its way a hero looks as it begins (m). */
 const AHEAD = 400;
+/** The map's height (m) over a realm's way: all of it in view, with the land around. */
+const SIGHT = 260 * KM;
 
 const SHOWN_KEY = 'nornir.levelsOnMap';
 const recall = (): boolean => {
@@ -30,7 +34,7 @@ const recall = (): boolean => {
 };
 
 export interface LevelsHost {
-  map: Pick<WorldMapScene, 'setWash' | 'setGameLines'>;
+  map: Pick<WorldMapScene, 'setWash' | 'setGameLines'> & { readonly orbit: GlobeFocus };
   /** The start screen's box for the realms. */
   offer: HTMLElement;
   radius: number;
@@ -48,13 +52,16 @@ export class WorldLevels {
   private world = 0;
   private time = 0;
   private looked = -Infinity;
+  private readonly glide: MapGlide;
   private shown = recall();
 
   constructor(private readonly host: LevelsHost) {
+    this.glide = new MapGlide(host.map.orbit);
     this.screen = new BeginHere(
       host.offer,
       {
         begin: (way) => this.begin(way),
+        look: (way) => this.look(way),
         levels: (shown) => {
           this.shown = shown;
           try {
@@ -117,7 +124,10 @@ export class WorldLevels {
   frame(dt: number, spot: Readonly<Vec3d> | null): void {
     this.time += dt;
     if (!spot || !this.now) {
-      if (!spot) this.title.hide();
+      if (!spot) {
+        this.title.hide();
+        this.glide.step(dt);
+      }
       return;
     }
     const { radius } = this.host;
@@ -136,6 +146,14 @@ export class WorldLevels {
   private begin(k: number): void {
     const way = this.now?.map.ways[k];
     if (way) this.host.begin(new Vec3d(...pointAt(way, 0)), new Vec3d(...pointAt(way, AHEAD)));
+  }
+
+  /** Shows a realm's way on the map: its middle in the middle. */
+  private look(k: number): void {
+    const way = this.now?.map.ways[k];
+    if (!way) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.glide.to(new Vec3d(...pointAt(way, way.length / 2)), SIGHT, still);
   }
 
   private draw(): void {

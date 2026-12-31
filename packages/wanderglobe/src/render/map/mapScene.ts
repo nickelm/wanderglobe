@@ -35,7 +35,7 @@ import { GlobeMesh } from '../common/globeMesh';
 import type { ViewMode } from '../common/globeMesh';
 import { attachOrbitInput } from '../common/orbitCamera';
 import { MapCamera } from './mapCamera';
-import { MAP_EXAGGERATION, MapRelief } from './mapRelief';
+import { MAP_EXAGGERATION, MapRelief, WASH_DAY } from './mapRelief';
 import type { MapReliefWorld } from './mapRelief';
 import { mapLightList, MapLights } from './mapLights';
 import { backgroundNode } from './mapFinish';
@@ -187,7 +187,7 @@ export class WorldMapScene {
       exaggeration: this.relief.exaggeration,
       daylight: {
         sunDirection: this.relief.sunDirection,
-        nightStrength: this.relief.nightStrength,
+        nightStrength: this.relief.night,
         twilightStrength: this.relief.twilightStrength,
       },
     };
@@ -234,7 +234,7 @@ export class WorldMapScene {
     this.glyphs = new GlyphLayer(options.radius, {
       exaggeration: this.relief.exaggeration,
       sunDirection: this.relief.sunDirection,
-      nightStrength: this.relief.nightStrength,
+      nightStrength: this.relief.night,
       twilightStrength: this.relief.twilightStrength,
       finish: this.relief.finish,
       bandFade: { continent: this.bandFade.continent, region: this.bandFade.region },
@@ -704,9 +704,11 @@ export class WorldMapScene {
     const sel = this.selection;
     this.relief.ringsOn.value = this.showRings && sel ? 1 : 0;
     if (sel) this.relief.ringCenter.value.set(sel.x, sel.y, sel.z);
+    this.relief.washOn.value = this.washed && this.showGame && !inset ? 1 : 0;
     // Night lights: sized in pixels, facing the screen, as strong as the night tint.
     this.lights.update(o.eye, this.sun, pixelAngle, right, o.up);
-    this.lights.strength.value = this.relief.nightStrength.value;
+    this.lights.strength.value =
+      this.relief.nightStrength.value * (1 - WASH_DAY * this.relief.washOn.value);
     this.relief.belowGlobe.value = this.bands.fade('continent') + this.bands.fade('region');
 
     cpu.lap('camera');
@@ -743,7 +745,6 @@ export class WorldMapScene {
     cpu.lap('infra sites');
     this.gameLines.visible.game = this.showGame;
     this.gameLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
-    this.relief.washOn.value = this.washed && this.showGame && !inset ? 1 : 0;
     this.drawHere();
     this.here.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.relief.urbanOn.value = this.showTowns ? 1 : 0;

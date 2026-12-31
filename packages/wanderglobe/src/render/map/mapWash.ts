@@ -2,7 +2,7 @@
  * A wash of color over the map's land (P-089): what a game wants to show by region, such as realms or
  * how dangerous the country is. One RGBA texel per cell of a cube grid; the relief shader lays it over
  * the land's fills and patterns, under the towns, the snow and the hillshade, so it takes the relief
- * and the night like the land. The map says nothing of what the colors mean.
+ * like the land. While it shows, the night falls lightly. The map says nothing of what the colors mean.
  */
 import {
   ClampToEdgeWrapping,
