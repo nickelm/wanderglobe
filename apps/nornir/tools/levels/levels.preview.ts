@@ -1,0 +1,88 @@
+/**
+ * The level map of a world (P-089, WP-3.20), drawn and checked. Three steps, for the zones are the
+ * engine's (`packages/wanderglobe/tools/zones.preview.ts`); `levels.mjs` runs them for a list of seeds:
+ *
+ *   STEP=ask SEED=4      tells the history: what the world is given, where the starts are, the homes
+ *   (the engine's tool)  the zones and the starts' slopes
+ *   STEP=map SEED=4      the level map, its check and its picture
+ *
+ * Output: apps/nornir/tools/out/levels/<seed>.*
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { deserialize, serialize } from 'node:v8';
+import { buildWorld, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
+import { it } from 'vitest';
+import { checkLevels, levelMap } from '../../src/game/director';
+import type { DirectorWorld } from '../../src/game/director';
+import { homesOf, marksOf, simulateHistory, worldGiven } from '../../src/history';
+import { buildSnapshot } from '../../src/history/snapshot/build';
+import { drawLevels } from './drawLevels';
+
+const { SEED = '1983', STEP = 'map' } = process.env;
+const out = join(import.meta.dirname, '../out/levels');
+mkdirSync(out, { recursive: true });
+const file = (kind: string) => join(out, `${SEED}.${kind}`);
+
+it.runIf(STEP === 'ask')(
+  'tells the history of a land',
+  () => {
+    buildWorld(
+      { ...DEFAULT_PLANET_PARAMS, seed: SEED },
+      {
+        given: (land) => {
+          const snapshot = buildSnapshot(land);
+          const record = simulateHistory(snapshot);
+          const given = worldGiven(record, snapshot);
+          const homes = homesOf(record, snapshot);
+          const sights = marksOf(record, snapshot).map(({ dir, name, kind }) => ({
+            dir,
+            name,
+            kind,
+          }));
+          writeFileSync(file('given.v8'), serialize(given));
+          writeFileSync(file('homes.v8'), serialize({ homes, sights }));
+          const starts = homes.homes.flatMap((h) => h.starts);
+          writeFileSync(file('starts.json'), JSON.stringify(starts.map((s) => s.dir)));
+          console.log(
+            SEED,
+            homes.homes.map((h) => `${h.name} (${h.base}) ${h.starts.length}`).join(', '),
+          );
+          return given;
+        },
+      },
+    );
+  },
+  300_000,
+);
+
+it.runIf(STEP === 'map')(
+  'lays the levels over it',
+  () => {
+    const load = (kind: string) => deserialize(readFileSync(file(kind))) as never;
+    const { homes, sights } = load('homes.v8') as Pick<DirectorWorld, 'homes' | 'sights'>;
+    const { graph, zones, slopes } = load('zones.v8') as Pick<DirectorWorld, 'graph' | 'zones'> & {
+      slopes: number[];
+    };
+    const starts = homes.homes.flatMap((h) => h.starts);
+    const world: DirectorWorld = {
+      seed: SEED,
+      radius: DEFAULT_PLANET_PARAMS.radius,
+      graph,
+      zones,
+      homes,
+      sights,
+      grounds: starts.map((s, i) => ({ given: s.given, slope: slopes[i]! })),
+    };
+    const t0 = performance.now();
+    const map = levelMap(world);
+    const ms = performance.now() - t0;
+    const report = checkLevels(world, map);
+    writeFileSync(file('levels.json'), JSON.stringify({ ms, report, areas: map.areas }));
+    console.log(
+      `${SEED}: ${map.areas.length} areas in ${ms.toFixed(0)} ms\n${report.lines.join('\n')}`,
+    );
+    if (process.env.DRAW !== '0') drawLevels(world, map, file('png'));
+  },
+  300_000,
+);
