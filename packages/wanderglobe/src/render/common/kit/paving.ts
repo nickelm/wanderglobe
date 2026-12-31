@@ -8,7 +8,7 @@
  * its vertices; its edges dip under it, so a strip never ends in a floating rim.
  */
 import type { SettlementFrame } from '../../../world/settlements/frame';
-import { clipHalfPlane, pointInPoly } from '../../../world/settlements/geom';
+import { clipHalfPlane, pointInPoly, segDist } from '../../../world/settlements/geom';
 import type { RetainingRun, StairFlight } from '../../../world/settlements/grown/types';
 import type { V3 } from '../../../world/settlements/grown/warp';
 import { hash01, UV_TILE } from './cellMesh';
@@ -41,6 +41,9 @@ export const PAVING = {
   /** The rim's width and how far it dips under the ground. */
   rim: 0.22,
   dip: 0.08,
+  /** How far in from its border paving may lack stones, and over how much of a street's end. */
+  fray: 2,
+  end: 5,
 } as const;
 
 /** Collects quads and triangles in a cell's frame. */
@@ -51,6 +54,8 @@ export class PlanMesh {
   private t: number[] = [];
   private s: number[] = [];
   private i: number[] = [];
+  /** Per vertex, how far in from the paving's border it lies: 0 on it, 1 from `PAVING.fray` on. */
+  private e: number[] = [];
 
   constructor(readonly spot: PlanSpot) {}
 
@@ -66,12 +71,21 @@ export class PlanMesh {
     return [dx, z - spot.z - (dx * dx + dy * dy) / (2 * spot.frame.radius), -dy];
   }
 
-  vertex(p: V3, normal: Readonly<V3>, u: number, v: number, slot: number, shade = 1): number {
+  vertex(
+    p: V3,
+    normal: Readonly<V3>,
+    u: number,
+    v: number,
+    slot: number,
+    shade = 1,
+    whole = 1,
+  ): number {
     this.p.push(p[0], p[1], p[2]);
     this.n.push(normal[0], normal[1], normal[2]);
     this.c.push(shade, shade, shade);
     this.t.push(u, v);
     this.s.push(slot);
+    this.e.push(Math.round(255 * Math.max(0, Math.min(1, whole))));
     return this.s.length - 1;
   }
 
@@ -98,7 +112,7 @@ export class PlanMesh {
     this.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
 
-  finish(): KitMesh {
+  finish(): KitMesh & { whole: Uint8Array } {
     return {
       position: Float32Array.from(this.p),
       normal: Float32Array.from(this.n),
@@ -106,6 +120,7 @@ export class PlanMesh {
       uv: Float32Array.from(this.t),
       slot: Uint8Array.from(this.s),
       index: Uint32Array.from(this.i),
+      whole: Uint8Array.from(this.e),
     };
   }
 }
@@ -139,6 +154,10 @@ export interface Strip {
   halfWidth: number;
   /** Its number, which lifts it a little differently from the strips it crosses. */
   key: number;
+  /** Whether its first and its last point are ends of the paving, where it runs out into earth. */
+  ends?: readonly [boolean, boolean];
+  /** Whether other paving covers a point, so that no border runs there. */
+  paved?: (x: number, y: number) => boolean;
 }
 
 /** Lays a street's paving within a cell: cambered, following the ground across and along. */
@@ -148,6 +167,10 @@ export function layStrip(out: PlanMesh, strip: Strip, ground: GroundHeight, slot
   const lift = PAVING.lift + (((strip.key % 5) + 5) % 5) * 0.006;
   // Across: the buried rim, the edge, half way, the crown, and the same back.
   const across = [-w - PAVING.rim, -w, -w * 0.5, 0, w * 0.5, w, w + PAVING.rim];
+  let total = 0;
+  for (let i = 0; i + 3 < P.length; i += 2)
+    total += Math.sqrt((P[i + 2]! - P[i]!) ** 2 + (P[i + 3]! - P[i + 1]!) ** 2);
+  let gone = 0;
   let from = 0;
   for (let s = 0; s + 1 < count; s++) {
     const ax = P[s * 2]!;
@@ -179,6 +202,18 @@ export function layStrip(out: PlanMesh, strip: Strip, ground: GroundHeight, slot
       const ly = side0[1] + (side1[1] - side0[1]) * t;
       const design = strip.z ? strip.z[s]! + (strip.z[s + 1]! - strip.z[s]!) * t : 0;
       const height = (px: number, py: number) => ground(px, py) ?? design;
+      const run = gone + length * t;
+      const toEnd = Math.min(
+        strip.ends?.[0] ? run : Infinity,
+        strip.ends?.[1] ? total - run : Infinity,
+      );
+      /** How far in from the border a point `d` from the middle lies, as a share of `fray`. */
+      const whole = (d: number): number => {
+        const side = d < 0 ? -1 : 1;
+        const out = side * (w + 0.7);
+        const open = d !== 0 && !strip.paved?.(x + lx * out, y + ly * out);
+        return Math.min(open ? (w - Math.abs(d)) / PAVING.fray : 1, toEnd / PAVING.end);
+      };
       // A row's coordinates, `v` along from the tile it is counted in.
       const lay = (v: number): number[] =>
         across.map((d) => {
@@ -195,6 +230,7 @@ export function layStrip(out: PlanMesh, strip: Strip, ground: GroundHeight, slot
             v,
             slot,
             rim ? 0.72 : Math.abs(d) > w * 0.75 ? 0.86 : 1,
+            strip.ends ? whole(d) : 1,
           );
         });
       const v = from + length * t;
@@ -209,6 +245,7 @@ export function layStrip(out: PlanMesh, strip: Strip, ground: GroundHeight, slot
       before = !here ? null : before && was && tileOf(v) !== tile ? lay(v - tileOf(v)) : row;
     }
     from = (from + length) % UV_TILE;
+    gone += length;
   }
 }
 
@@ -239,8 +276,26 @@ export function layArea(
   z: number,
   ground: GroundHeight,
   slot: number,
+  paved?: (x: number, y: number) => boolean,
 ): void {
   const { spot } = out;
+  /** How far in from a border with earth a point lies, as a share of `fray`; 1 without `paved`. */
+  const whole = (x: number, y: number): number => {
+    if (!paved) return 1;
+    let least: number = PAVING.fray;
+    for (let a = 0; a < outline.length; a += 2) {
+      const b = (a + 2) % outline.length;
+      const [ax, ay, bx, by] = [outline[a]!, outline[a + 1]!, outline[b]!, outline[b + 1]!];
+      const { d, t } = segDist(x, y, ax, ay, bx, by);
+      if (d >= least) continue;
+      const l = Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2) || 1;
+      // Outside lies to the right of a counterclockwise outline.
+      const px = ax + (bx - ax) * t + ((by - ay) / l) * 0.7;
+      const py = ay + (by - ay) * t - ((bx - ax) / l) * 0.7;
+      if (!paved(px, py)) least = d;
+    }
+    return least / PAVING.fray;
+  };
   const T = PAVING.tile;
   const lo = [Infinity, Infinity];
   const hi = [-Infinity, -Infinity];
@@ -258,10 +313,10 @@ export function layArea(
       const y = j * T;
       if (!inside(spot, x + T / 2, y + T / 2)) continue;
       const corners = [x, y, x + T, y, x + T, y + T, x, y + T];
-      const whole = [0, 1, 2, 3].every((k) =>
+      const full = [0, 1, 2, 3].every((k) =>
         pointInPoly(corners[k * 2]!, corners[k * 2 + 1]!, outline),
       );
-      const piece = whole ? corners : clipToTile(outline, x, y, T);
+      const piece = full ? corners : clipToTile(outline, x, y, T);
       if (piece.length < 6) continue;
       const first: number[] = [];
       for (let k = 0; k < piece.length; k += 2) {
@@ -274,7 +329,8 @@ export function layArea(
             px - tileOf(x),
             py - tileOf(y),
             slot,
-            whole ? 1 : 0.92,
+            full ? 1 : 0.92,
+            whole(px, py),
           ),
         );
       }

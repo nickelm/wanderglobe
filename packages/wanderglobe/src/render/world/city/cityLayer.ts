@@ -878,6 +878,9 @@ export class CityLayer {
         for (let q = 0; q < pts.length && !inBox; q += 2) inBox = near(pts[q]!, pts[q + 1]!, 60);
         if (inBox) blocks.push([pts, bi[k * 4 + 1]!]);
       }
+      for (const [ax, ay, bx, by, r] of plan.grown?.grown.floors ?? [])
+        if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + r))
+          streets.push([ax, ay, bx, by, r + 0.5]);
       // Nothing grows up through a harbor's planks.
       for (const w of plan.grown?.grown.harbor?.decks ?? []) {
         const [u, v] = [w.halfLength * Math.cos(w.angle), w.halfLength * Math.sin(w.angle)];

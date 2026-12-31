@@ -1806,6 +1806,7 @@ export class TerrainRenderer {
         away: vec3(0).toVar(),
         bare: vec3(0).toVar(),
         own: float(0).toVar(),
+        open: float(0).toVar(),
       };
       // An earthen settlement's dust goes as far as its plan, past the built-up disc.
       const townCover = planned ? max(builtCover, planned.dusty.mul(dry)) : builtCover;
@@ -1923,7 +1924,7 @@ export class TerrainRenderer {
       const natural = mix(
         ground.albedo.mul(micro.shade),
         grassAlbedo,
-        max(prof.grass.mul(prof.on), worn.grass),
+        max(max(prof.grass.mul(prof.on), worn.grass), town.open),
       );
       const urbanAlbedo = mix(urban.xyz, soil, town.soil).mul(troddenTone);
       const openAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);

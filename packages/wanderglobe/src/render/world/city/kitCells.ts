@@ -32,11 +32,13 @@ import {
 import type { Basis, Dress, SlotColors, TintedMesh } from '../../common/kit/cellMesh';
 import type { KitMesh } from '../../common/kit/kitGlb';
 import { KIT_SLOTS, SLOT_INDEX } from '../../common/kit/kitGlb';
+import { glassOf, lampLight } from './festoon';
 import { layArea, layRetaining, layStair, layStrip, PlanMesh } from '../../common/kit/paving';
 import type { GroundHeight, PlanSpot } from '../../common/kit/paving';
 import { MATERIAL } from '../../../workers/materialKit';
 import type { RockKind } from '../../../world/geology/rocks';
 import type { SettlementFrame } from '../../../world/settlements/frame';
+import { pointInPoly, segDist } from '../../../world/settlements/geom';
 import type { Slot, StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, House, Prop } from '../../../world/settlements/grown/types';
 import type { Quat, V3 } from '../../../world/settlements/grown/warp';
@@ -44,6 +46,10 @@ import { BANNERS, isFlag, stepsOn } from './dyes';
 import type { KitMeshState } from './kitMaterial';
 import {
   boxMesh,
+  isPale,
+  PALE_PANE,
+  isColored,
+  paleColors,
   paletteColors,
   plantModel,
   setPacked,
@@ -461,7 +467,12 @@ export class CellJob {
     this.writer.add(
       m,
       b,
-      { ...dress, seed, lantern: this.src.kit.lantern(part) },
+      {
+        ...dress,
+        ...(isPale(part) && !isColored(part) ? { colors: paleColors(dress.colors) } : {}),
+        seed,
+        lantern: this.src.kit.lantern(part),
+      },
       scale,
       grade,
       sink,
@@ -526,11 +537,14 @@ export class CellJob {
         src.stone,
         mudOf(src.plan, src.pack),
         isFlag(p.part) ? stepsOn(src.pack?.palette.leaf?.[0] ?? BANNERS.red) : undefined,
+        isPale(p.part) ? PALE_PANE : undefined,
       ),
       lit: 1,
       seed: p.seed,
       moss: 0.35 * hash01(p.seed, 9),
     };
+    const light = lampLight(src.pack, p);
+    if (light) dress.colors.set(glassOf(light), 3 * SLOT_INDEX.pane);
     if (level === Level.Near) this.instance(p.part, b, scale, p.seed, dress, p.grade, PROP_SINK[0]);
     else
       this.merge(
@@ -584,15 +598,37 @@ export class CellJob {
     // wet land the bank is earth too.
     const damp = !!src.pack?.damp;
     const bare = damp || !!src.pack?.massive;
-    for (const k of bare ? [] : cell.content.streets) {
+    const lain = bare ? [] : cell.content.streets;
+    const areas = cell.content.areas.map((k) => grown.walk.areas[k]!);
+    // Where paving meets paving no stone is missing; where it meets earth it frays (WP-2.270).
+    const paved =
+      (own: number) =>
+      (x: number, y: number): boolean =>
+        areas.some((a, n) => own !== -1 - n && pointInPoly(x, y, a.outline)) ||
+        lain.some(
+          (k) => k !== own && onStrip(streets[k]!.points, grown.streets[k]!.halfWidth, x, y),
+        );
+    const joined = (own: number, x: number, y: number): boolean =>
+      areas.some((a) => nearOutline(a.outline, x, y)) ||
+      lain.some((k) => k !== own && onStrip(streets[k]!.points, 0.5, x, y));
+    for (const k of lain) {
       const s = grown.streets[k]!;
-      const strip = { points: streets[k]!.points, z: s.z, halfWidth: s.halfWidth, key: k };
+      const p = streets[k]!.points;
+      const strip = {
+        points: p,
+        z: s.z,
+        halfWidth: s.halfWidth,
+        key: k,
+        ends: [!joined(k, p[0]!, p[1]!), !joined(k, p[p.length - 2]!, p[p.length - 1]!)] as const,
+        paved: paved(k),
+      };
       layStrip(s.surface === 'flags' ? flags : cobbles, strip, src.ground, SLOT_INDEX.stone);
     }
-    for (const k of cell.content.areas) {
-      const a = grown.walk.areas[k]!;
+    for (const [n, a] of areas.entries()) {
       if (damp || (bare && a.kind !== 'quay')) continue;
-      layArea(a.kind === 'quay' ? flags : cobbles, a.outline, a.z, src.ground, SLOT_INDEX.stone);
+      const quay = a.kind === 'quay';
+      const beside = quay ? undefined : paved(-1 - n);
+      layArea(quay ? flags : cobbles, a.outline, a.z, src.ground, SLOT_INDEX.stone, beside);
     }
     const dress = { colors: stoneColors(src.stone, 0.92), lit: 0, seed: 2, moss: 0.18 };
     if (!cobbles.empty) writer.add(cobbles.finish(), basis, { ...dress, material: MATERIAL.sett });
@@ -658,6 +694,17 @@ export function dropCell(cell: Cell, sinks: CellSinks): void {
   cell.held = [];
   cell.built = false;
 }
+
+/** Whether a point lies within `reach` m of a street's line. */
+function onStrip(p: ArrayLike<number>, reach: number, x: number, y: number): boolean {
+  for (let i = 0; i + 3 < p.length; i += 2)
+    if (segDist(x, y, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!).d < reach) return true;
+  return false;
+}
+
+/** Whether a point lies in a paved area or a step from it. */
+const nearOutline = (p: number[], x: number, y: number): boolean =>
+  pointInPoly(x, y, p) || onStrip([...p, p[0]!, p[1]!], 1.5, x, y);
 
 function sphereOf(b: Float32Array): Sphere {
   const c = new Vector3((b[0]! + b[3]!) / 2, (b[1]! + b[4]!) / 2, (b[2]! + b[5]!) / 2);

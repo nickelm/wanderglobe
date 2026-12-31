@@ -16,6 +16,8 @@
  * - **sand** (and firn): ridges across the prevailing wind, their lee side the steeper;
  * - **soil**: terracettes along the contour on open slopes over about 13°, and a gentle swell
  *   that grows with the slope;
+ * - **woods**: swells, humps and hollows, and the pits and mounds that fallen trees leave, wherever
+ *   the trees stand; a wood by a village keeps them, since nobody plows it (WP-2.158);
  * - **calm ground**: floodplains, wetlands, lake shores, fields and settlements keep a few
  *   centimeters, and the band is none by a tunnel's mouth.
  *
@@ -84,6 +86,11 @@ export const FINE_RELIEF = {
   sand: { ridge: 1.3, period: 20, lee: 0.28, swell: 1.2 },
   terracette: { height: 0.24, period: 13 },
   swell: { flat: 0.35, rise: 2 },
+  /**
+   * Under trees: the forest densities it comes in over, the noises' heights on the 50, 25 and
+   * 12.5 m lattices (a height of 4 is about ±2 m), and what a steep slope leaves.
+   */
+  woods: { from: 0.25, full: 0.5, swell: 4, hump: 2.4, mound: 1.3, steep: 0.4 },
   /** What the fields leave of the gentle kinds. */
   field: 0.06,
   /** The share the edits keep `κ` of (the high band) levels off at this height (m). */
@@ -110,6 +117,7 @@ export const FINE_SCALE_KINDS = [
   'sand',
   'terracettes',
   'soil',
+  'woods',
   'gullies',
   'fans',
 ] as const;
@@ -167,6 +175,11 @@ export function fineHeights(s: FineScales) {
     sand: { ridge: k('sand', t.sand.ridge), swell: k('sand', t.sand.swell) },
     terracette: { height: k('terracettes', t.terracette.height) },
     swell: { flat: k('soil', t.swell.flat), rise: k('soil', t.swell.rise) },
+    woods: {
+      swell: k('woods', t.woods.swell),
+      hump: k('woods', t.woods.hump),
+      mound: k('woods', t.woods.mound),
+    },
     /** What the stamps' depth and thickness are multiplied by (fineStamps.ts). */
     stamps: { gully: k('gullies', 1), fan: k('fans', 1) },
   };
@@ -326,6 +339,7 @@ export const FINE_KINDS = [
   'terracettes',
   'soil',
   'calm',
+  'woods',
 ] as const;
 export type FineKind = (typeof FINE_KINDS)[number];
 
@@ -1044,6 +1058,9 @@ export class FineSampler {
       town = Math.max(town, 1 - step3(s.inner, s.outer, r));
       if (s.fieldOuter > 0) fields = Math.max(fields, 1 - step3(s.fieldInner, s.fieldOuter, r));
     }
+    // Nobody plows a wood: the fields' calm ends where the trees stand.
+    const trees = step3(T.woods.from, T.woods.full, forest);
+    fields *= 1 - trees;
     const whole = step3(0.5, 6, h0) * edge * (1 - town);
     kinds[9] = 1 - open * whole * (1 - fields * (1 - Math.max(bare, rocky)));
     if (whole <= 0) return out;
@@ -1097,6 +1114,12 @@ export class FineSampler {
       (1 - step3(0.5, 0.7, slope)) *
       gentle;
     const turf = soil * gentle;
+    const woods =
+      trees *
+      Math.min(1, soil + moor) *
+      (1 - (1 - T.woods.steep) * step3(0.3, 0.7, slope)) *
+      (1 - 0.6 * till);
+    kinds[10] = woods;
     kinds[0] = bedded * rock;
     kinds[1] = crag;
     kinds[2] = scree;
@@ -1108,21 +1131,28 @@ export class FineSampler {
     kinds[8] = turf * 0.3;
 
     // Each lattice's noise n as a·n + b·n², a mound for b > 0; the pits dig c·max(n, 0)².
-    const a0 = A.moraine.hummock * till + A.sand.swell * dune + A.swell.flat * turf;
+    const a0 =
+      A.moraine.hummock * till + A.sand.swell * dune + A.swell.flat * turf + A.woods.swell * woods;
     const b0 = 0.9 * A.moraine.hummock * till;
     const a1 =
       A.massive.knob * crag +
       A.moraine.knoll * till +
       A.moor.hummock * heath +
       0.5 * A.sand.swell * dune +
-      (A.swell.flat * 0.5 + A.swell.rise * Math.min(slope, 0.5)) * turf;
-    const b1 = 0.5 * A.massive.knob * crag + 0.8 * A.moraine.knoll * till + A.moor.hummock * heath;
+      (A.swell.flat * 0.5 + A.swell.rise * Math.min(slope, 0.5)) * turf +
+      A.woods.hump * woods;
+    const b1 =
+      0.5 * A.massive.knob * crag +
+      0.8 * A.moraine.knoll * till +
+      A.moor.hummock * heath +
+      0.5 * A.woods.hump * woods;
     const c1 = A.karst.pit * pits;
     const a2 =
       A.massive.bump * crag +
       A.scree.bump * scree +
-      tuft * (A.moor.tussock * heath + A.karst.clint * pits);
-    const b2 = 1.2 * tuft * A.moor.tussock * heath;
+      tuft * (A.moor.tussock * heath + A.karst.clint * pits) +
+      A.woods.mound * woods;
+    const b2 = 1.2 * tuft * A.moor.tussock * heath + A.woods.mound * woods;
     let h = 0;
     let dx = 0;
     let dy = 0;
@@ -1470,7 +1500,6 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
   }
   let whole = fStep(0.5, 6.0, h0) * edge * (1.0 - town);
   if (whole <= 0.0) { return none; }
-  let gentle = 1.0 - ${f(1 - T.field)} * fields;
 
   // The four samples round the point.
   let xy = clamp(q, vec2f(f32(-BORDER)), vec2f(f32(TEXELS + BORDER)));
@@ -1517,6 +1546,8 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
   let sand = ga.x;
   let bare = ga.w;
   let forest = gb.w;
+  let trees = fStep(${f(T.woods.from)}, ${f(T.woods.full)}, forest);
+  let gentle = 1.0 - ${f(1 - T.field)} * fields * (1.0 - trees);
 
   // The slope: the ground's true gradient on the face's oblique tangents.
   let cuv = dot(tu, tv);
@@ -1545,25 +1576,26 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
   let dune = sand * (1.0 - fStep(0.4, 0.6, slope));
   let tread = ga.z * (1.0 - forest) * (1.0 - forest) * fStep(0.22, 0.32, slope) * (1.0 - fStep(0.5, 0.7, slope)) * gentle;
   let turf = ga.z * gentle;
+  let woods = trees * min(1.0, ga.z + ga.y) * (1.0 - ${f(1 - T.woods.steep)} * fStep(0.3, 0.7, slope)) * (1.0 - 0.6 * till);
 
   // The lattices' mounds and pits.
   var sum = FineSum(vec4f(0.0), vec4f(0.0));
-  let t0 = fTerm(${f(L0)}, n0, ${f(A.moraine.hummock)} * till + ${f(A.sand.swell)} * dune + ${f(A.swell.flat)} * turf, ${f(0.9 * A.moraine.hummock)} * till, 0.0);
+  let t0 = fTerm(${f(L0)}, n0, ${f(A.moraine.hummock)} * till + ${f(A.sand.swell)} * dune + ${f(A.swell.flat)} * turf + ${f(A.woods.swell)} * woods, ${f(0.9 * A.moraine.hummock)} * till, 0.0);
   sum.own += w0 * t0;
   sum.par += fLevel(${f(L0)}, 2.0 * spacing) * t0;
   if (w1 > 0.0) {
     let t1 = fTerm(${f(L1)}, n1,
       ${f(A.massive.knob)} * crag + ${f(A.moraine.knoll)} * till + ${f(A.moor.hummock)} * heath + ${f(0.5 * A.sand.swell)} * dune
-        + (${f(A.swell.flat * 0.5)} + ${f(A.swell.rise)} * min(slope, 0.5)) * turf,
-      ${f(0.5 * A.massive.knob)} * crag + ${f(0.8 * A.moraine.knoll)} * till + ${f(A.moor.hummock)} * heath,
+        + (${f(A.swell.flat * 0.5)} + ${f(A.swell.rise)} * min(slope, 0.5)) * turf + ${f(A.woods.hump)} * woods,
+      ${f(0.5 * A.massive.knob)} * crag + ${f(0.8 * A.moraine.knoll)} * till + ${f(A.moor.hummock)} * heath + ${f(0.5 * A.woods.hump)} * woods,
       ${f(A.karst.pit)} * pits);
     sum.own += w1 * t1;
     sum.par += fLevel(${f(L1)}, 2.0 * spacing) * t1;
   }
   if (w2 > 0.0) {
     let t2 = fTerm(${f(L2)}, n2,
-      ${f(A.massive.bump)} * crag + ${f(A.scree.bump)} * scree + tuft * (${f(A.moor.tussock)} * heath + ${f(A.karst.clint)} * pits),
-      ${f(1.2 * A.moor.tussock)} * tuft * heath, 0.0);
+      ${f(A.massive.bump)} * crag + ${f(A.scree.bump)} * scree + tuft * (${f(A.moor.tussock)} * heath + ${f(A.karst.clint)} * pits) + ${f(A.woods.mound)} * woods,
+      ${f(1.2 * A.moor.tussock)} * tuft * heath + ${f(A.woods.mound)} * woods, 0.0);
     sum.own += w2 * t2;
     sum.par += fLevel(${f(L2)}, 2.0 * spacing) * t2;
   }

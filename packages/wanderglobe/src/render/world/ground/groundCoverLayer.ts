@@ -159,7 +159,7 @@ const rootedKind = (kind: ItemKind): boolean =>
   !FLOOR_SOLIDS.has(kind);
 /** The facts a rooted item carries per its root: color, landform, slope (four floats each). */
 export const ROOT_FACTS = 12;
-/** The most rooted items the ground cover draws with roots at once; beyond it a kind draws its own color. */
+/** The most rooted items the ground cover draws with roots at once; beyond it an item draws its own color. */
 export const ROOT_CAP = GROUND_KIT.rootCap;
 /** How often the roots are evaluated again with the items unchanged (s): wetness, season. */
 const ROOT_EVERY = 0.5;
@@ -976,7 +976,13 @@ export class GroundCoverLayer {
         );
       const ramp = { wrap: byUp('wrap'), soft: byUp('soft'), shadow: byUp('shadow') };
       const lit = lighting
-        .shadeDiffuse(albedo, litNormal, positionWorld as V3, undefined, ramp)
+        .shadeDiffuse(
+          albedo,
+          litNormal,
+          positionWorld as V3,
+          lighting.at(positionWorld as V3, litNormal, undefined, undefined, plant),
+          ramp,
+        )
         .add(bounce)
         .toVar();
       // Wood (WP-2.54b, D-355) under the forest's trunk row and its trunk fill, as the near
@@ -1024,7 +1030,11 @@ export class GroundCoverLayer {
         const leafy = base
           .mul(mix(float(1), mix(float(1), leaf.tone, BUSH_LIGHT.contrast).mul(lift), tint))
           .mul(mix(vec3(1, 1, 1), shade, tint)) as V3;
-        const at = lighting.at(positionWorld as V3, clumped);
+        // Its shadow is looked up past the plant, toward the sun: the trees shade it, and it does
+        // not shade itself. Its leaves are thinner than the map's texels and sway, so each went
+        // in and out of its own shadow from frame to frame.
+        const past = positionWorld.add(lighting.sunDirection.mul(bushCenter.mul(size).mul(4)));
+        const at = lighting.at(past as V3, clumped, undefined, undefined, plant);
         lit.assign(
           canopyLight(
             lighting,
@@ -1448,8 +1458,9 @@ export class GroundCoverLayer {
       }
       const a = this.spareFor(model, capacity);
       let count = 0;
-      // This kind's roots from `slots` on, if they all fit.
-      const rooted = rooting && rootedKind(kind) && slots + capacity <= this.kit.rootCap;
+      // This kind's roots from `slots` on, one for each item drawn while there is room. All of a
+      // kind or none, by the items near and unseen too, turned its color over between two fills.
+      const rooted = rooting && rootedKind(kind) && slots < this.kit.rootCap;
       for (const { chunk, data, roots: facts, of } of lists) {
         const ox = chunk.origin.x - eye.x;
         const oy = chunk.origin.y - eye.y;
@@ -1479,7 +1490,7 @@ export class GroundCoverLayer {
           a[w] = ox + data[o]!;
           a[w + 1] = oy + data[o + 1]!;
           a[w + 2] = oz + data[o + 2]!;
-          if (rooted && facts) {
+          if (rooted && facts && slots + count < this.kit.rootCap) {
             // The root's inputs: its place relative to the anchor and raw height, its up, the
             // cell's facts, its place modulo the paint's wave.
             const k = (slots + count) * 4;
@@ -1517,7 +1528,7 @@ export class GroundCoverLayer {
         range: ranges[ki]!,
         rootBase: rooted ? slots : -1,
       });
-      if (rooted) slots += count;
+      if (rooted) slots = Math.min(this.kit.rootCap, slots + count);
     }
     if (this.overFill()) yield;
     // All of it is there: from this frame on it is drawn round its own anchor.

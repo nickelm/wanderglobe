@@ -438,8 +438,12 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         .mul(strength)
         .mul(0.0045);
       p.addAssign(lean);
-      p.addAssign(vec3(sin(limb), 0.8, cos(limb)).mul(swingOf));
-      p.addAssign(vec3(0.6, 1, -0.5).mul(flutter));
+      // The shadow leans with the crown and does no more: a leaf that flutters over the shadow
+      // map's texels opens and shuts its holes, and spots of sun blinked on the plants below.
+      if (eye) {
+        p.addAssign(vec3(sin(limb), 0.8, cos(limb)).mul(swingOf));
+        p.addAssign(vec3(0.6, 1, -0.5).mul(flutter));
+      }
       const world = ground.add(toWorld(p as V3).mul(params.y)).toVar();
       if (bake) {
         treePoint.assign(p);

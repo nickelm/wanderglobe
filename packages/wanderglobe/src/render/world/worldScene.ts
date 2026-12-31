@@ -374,8 +374,8 @@ export class WorldScene {
       renderer.reversedDepthBuffer,
       (options.profile ?? GROUND_PROFILE).budgets.memory.objectShadowTexels,
     );
-    this.lighting.objectShadow = (relative, normal, receive, own) =>
-      this.objectShadows.visibility(relative, normal, receive, own);
+    this.lighting.objectShadow = (relative, normal, receive, own, steady) =>
+      this.objectShadows.visibility(relative, normal, receive, own, steady);
     this.terrain = new TerrainRenderer(this.lighting, this.climate);
     // The tile meshes' data from GPU pages, written on three's own device (WP-2.12c).
     this.terrain.adoptBuffer = bufferAdopter(renderer);

@@ -388,7 +388,7 @@ export function growSettlement(
     if (works) plan.grown.harbor = works;
   }
   const own = rng(seed, 'settlements/grown/life').fork(input.key);
-  const works = layDefenses(plan, kit, ground, own.fork('defenses'));
+  const works = layDefenses(plan, kit, ground, own.fork('defenses'), pack.props);
   const builds = houses.map((h) => buildHouse(h, pack, past.stone));
   const life = bringLife({
     plan,
@@ -400,6 +400,7 @@ export function growSettlement(
     wet: (x, y) => patchWater(patch, x, y),
     rng: own,
     laid: input.laid,
+    ring: standing?.ring,
   });
   const game = gameData({
     plan,
@@ -415,6 +416,8 @@ export function growSettlement(
   plan.grown.props = [...works.props, ...life.props];
   plan.grown.lanterns = [...works.lanterns, ...life.lanterns];
   plan.grown.hearths = life.hearths;
+  if (life.floors.length) plan.grown.floors = life.floors;
+  plan.grown.trodden = [...game.trodden, ...life.worn];
   if (pack.massive) {
     const dust = rng(seed, 'settlements/grown/dressing').fork(input.key);
     plan.grown.dressing = dressGround(plan, builds, life.room, ground, dust);

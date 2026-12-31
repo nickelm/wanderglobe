@@ -3749,7 +3749,7 @@ In work on the world track since 2026-12-30, before the trees (D-1449) and the s
 
 ### WP-2.232 Light in the woods
 
-**WP-2.232a, dappled light.** After WP-2.248 (D-1426; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). Spots of sun on the floor, the trunks and the pieces of a leafy wood, large where the crown is high and slowly moving with the wind; none under an overcast sky, few under conifers, many under bare branches. One pattern read by the direct light where the canopy stands, so that near shadows and the pattern do not darken a spot twice. _Done when_ it costs at most 0.3 ms on the G14, it shows no edge where the trees' own shadows end, and it switches off.
+**WP-2.232a, dappled light.** Later (D-1430; first planned after WP-2.248, D-1426; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). Spots of sun on the floor, the trunks and the pieces of a leafy wood, large where the crown is high and slowly moving with the wind; none under an overcast sky, few under conifers, many under bare branches. One pattern read by the direct light where the canopy stands, so that near shadows and the pattern do not darken a spot twice. _Done when_ it costs at most 0.3 ms on the G14, it shows no edge where the trees' own shadows end, and it switches off.
 
 **WP-2.232b, night light.** After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluorescent moss and pale moonbeams and such"). Fireflies over meadows, banks and forest edges on warm evenings; moss and mushrooms that glow faintly in old and wet woods; pale beams where a high moon stands over a gap in the canopy. Each has its season, hour and weather, each switches off, and the night stays dark enough for lanterns and the player's light to matter.
 
@@ -3787,9 +3787,42 @@ That session can give them as `houseRoofs(build)`, on demand, with the roof's ma
 
 Niklas at Othlay: "The hedges are not really working; they are not soft enough, they look faceted. Maybe they need texture too?" The fields' hedge is one long body of a few flat rows (`field-hedge.json`). Its leaves are painted and its light is rounded, but the edge against the sky stays a polygon. Scope: a leafy silhouette near the eye (clusters of leaf cards along the crest and flanks, or a displaced fine mesh, whichever is cheaper), uneven height, a few taller bushes and flowers. The silhouette is a shared function, which the settlements session takes for the gardens' hedges. **Done when** no straight edge shows from 2 m to 60 m in the frames, at no more than 0.3 ms on the G14.
 
+### WP-2.158 Woods that roll
+
+**The ask** (D-1430; Niklas, 2026-12-31: "I expect forests to be somewhat uneven when you walk around; these forests are like a village green. There should be small undulation."). Ground under trees that goes up and down as one walks, without more work for the generator in the game.
+
+**Why the woods were flat.** The finest vertices are 3 m apart. In that range the fine relief (WP-2.145) gave a temperate forest on level ground one shape alone, a swell 50 m long with an RMS height of 0.11 m. Within 1 to 1.5 km of a village and 700 m of a hamlet the fields' calm left 6% of that, in a wood as in a field.
+
+**Built** (world track, `claude/vigilant-bohr-26kl2c`; no change to the generator's version or the contract).
+
+- **A kind of ground, _woods_**, in `FINE_RELIEF`: swells of 50 m, humps and hollows of 25 m, and pits and mounds of 12.5 m such as fallen trees leave. It comes in with the forest's density (0.25 to 0.5), eases on steep slopes and on moraine, and scales apart (`?fineScale=woods:0..3`). The soil and moor weights carry it, so wetland, river banks, lake shores and a settlement's built-up ground stay calm.
+- **No fields in a wood.** The fields' calm ends where the trees stand.
+- **The cost.** The three noises were already read at each vertex; the kind adds a few multiplications and no vertex, tile or pass.
+- **Trails stored in a browser** are laid anew (`TRAIL_VERSION` 3), since they were graded on the older ground.
+- **Flashing leaves** (Niklas: "some weird flashing on their leaves"). The flash as he saw it could not be reproduced here. Four causes that could make it are gone:
+  1. Saplings and bushes cast into the objects' shadow map and read it back. Their leaves are thinner than its texels and sway through their own shadow. A bush now looks its shadow up past itself, toward the sun.
+  2. The lookup took each leaf's direction from neighboring pixels and shifted itself by up to 2 m to match. Plants now use one steady direction (`steady` in `ObjectShadow.visibility`).
+  3. The grown trees' leaves fluttered in the shadow map and opened and shut its holes, so spots of sun blinked on the floor. The crowns' shadow now only leans with the wind. Filmed over four views in a wind of 9 m/s, the pixels that belong to a blinking spot (a mean over 7 × 7 pixels that jumps by more than 3 of 255 between frames) fall from 81 to 46, all four changes together.
+  4. The table with the ground's color under each plant held a kind whole or not at all, and counted plants near but unseen. A turn of the eye in a dense wood could drop all far ferns from it at once. It now fills plant by plant, and only with those drawn.
+- **Bushes** were near black and grew out of a dark ball (Niklas: "Maybe drop the ball?"). The ball is gone, the fronds rise from one root, and they take the lighter leaf greens.
+
+**Measured.** On made-up level ground under trees the relief's RMS height rises from 0.11 m to 1.4 m, 4.5 m at most, and its steepest slope is 27° (a walker climbs 40°). A wood in a village's fields has the same relief as one far away, and the open field beside it stays level. The CPU's ground and the GPU's agree as before (`tests/gpu/fineRelief.test.ts`, `detailKernel.test.ts`).
+
+**The trees' feet.** Trees stand on the smooth ground, while the drawn ground is cut into 3 m triangles. On the new humps a tree is 2 cm off on average and 34 cm at most. Every trunk reaches 0.9 m down, so nothing shows. Setting the feet on the triangles would make placing a dense wood 80% slower in play; the GPU test on obstacles now holds rocks and logs to 5 cm and trees to half their buried depth.
+
+**What to look at.** Two review places on seed 1983: a wood that rolls, and saplings on a bank. Then any wood by a village. In the debug panel's _Fine relief_ folder the slider _woods_ goes from 0 to 3.
+
+**Not verified.** The flashing on the G14. Footpaths and lanes through a rolling wood, which are graded as before and now cut through the humps. A wood beside a village in a picture.
+
+**Open question.** _Shapes finer than 8 m?_ The finest vertices are 3 m apart, so nothing shorter shows. One more level, 1.5 m apart within about 50 m of the walker, would carry ruts, roots' mounds and stones' hollows. It adds a ring of tiles round the walker and touches every reader of the finest ground. Recommendation: judge this relief first; build that level as a package of its own only if the ground still looks too smooth underfoot.
+
+**Signed off** 2026-12-31 (Niklas; D-968). His look on the G14 is owed.
+
 ### WP-2.248 and WP-2.249 Better trees
 
 Accepted 2026-12-30 (D-1450, P-078: `packages/wanderglobe/docs/proposals/P-078-trees-of-many-shapes.md`). A script in headless Blender grows the trees, and the engine keeps its bark, leaf paint, light, wind and seasons.
+
+**WP-2.248 signed off** 2026-12-31 (Niklas), with the recommendations (D-1429). It stays behind `?trees=grown` until the two benchmark paths have run on the G14.
 
 **WP-2.248a, one oak.** Begun beside the forest floor. One grown oak from the script, near and middle form, drawn by the engine beside today's oak in the same light at 5, 20, 40 and 150 m, with its triangles and overdraw counted. Nothing changes in the world yet. _Done when_ Niklas likes it from pictures.
 
@@ -3946,7 +3979,7 @@ The triangles fall because trees are now culled one by one; today a whole part i
 - **A fallen giant left the picture while part of it was still in view.** The floor's pieces were judged by their foot alone. One larger than 2 m is now kept until all of it is out of view.
 - **Review places** of signed-off packages are gone from the list: 179 of 231.
 - **A gap round each fallen giant** (Niklas: "This fallen giant does not seem to have any space around it"). The trees left it a lane of 0.65 m, and most giants had none torn for them but were squeezed between trunks. Each now has 5 m of open ground all round (`PIECE.gap`), and one tears its gap more often (`GIANTS.share` 0.2). In the made-up wood of 1.3 km², 102 giants become 64, and 2.7% of the trees give way instead of 0.5%.
-- **No dots at 40 m.** The two forms were exchanged pixel for pixel, so the light came through where their outlines differ. The middle form now comes in whole over the near one before that goes; trees between 36 and 44 m are drawn twice.
+- **Fewer dots at 40 m.** The two forms were exchanged pixel for pixel, so the light came through where their outlines differ. The middle form now comes in whole over the near one before that goes; trees between 36 and 44 m are drawn twice.
 
 **What to look at.** Three review places on seed 1983: a leafy wood, a conifer wood and a view over the forest, each with and without `?trees=grown`. Look at the trees 40 m off while walking, and for a line at 200 m and at 2 km.
 
@@ -5205,13 +5238,29 @@ World track (D-1436, D-1428; asked for by WP-2.246). `houseRoofs(build)` gives t
 
 **Built** 2026-12-31, signed off the same day. The roofs keep their slopes as laid (`HouseBuild.roofs`), and `roofs.ts` bends them with the house and cuts them until each slab keeps within 4 cm of the covering's plane. Porches, lean-tos, dormers, ridges, half-round ends, chimneys and smoke hoods come from a table of their parts' tops. Against the meshed houses seen from above, the middle error is under 6 cm for every type, four fifths of a roof lie within 15 cm, and less than 5% stays bare or stands out beside it. A house takes 10 to 200 slabs and at most about 2 ms. Bell towers stay blocks; flat roofs are walked already. Nothing changes in play until WP-2.246 reads them.
 
+### WP-2.270 Soft borders in settlements
+
+World track (Niklas, 2026-12-31: "There are boundaries in the villages between fields and roads and such that could use similar smoothing/meandering"). The borders between lanes, yards, crofts, greens and paving wander as the trodden paths do. _Done when_ no border on the ground of a village runs as a ruled line, seen from the lane and from above, no paving lacks stones where it meets other paving, and the grass still keeps off the lanes. No new world.
+
+**Built** 2026-12-31, signed off the same day. The ground bends the point it asks about by a noise of the place, so the plan's outlines, which walkers and plots use, do not move. Paving knows how far each vertex lies from its border with earth, and whole setts are missing by that share: over the outer 2 m along a street or a square, over the last 5 m where a street's paving ends in earth. Quays and flights of steps stay whole.
+
+### WP-2.271 Natural ground in settlements
+
+World track (Niklas, 2026-12-31: "anything else missing"). Today a settlement's ground takes one color and one cover per class of ground. _Done when_ the ground inside a living settlement varies as the land around it does, measured first on lanes, yards and house edges. No new world.
+
+**Built** 2026-12-31 for the settlements of the northern kits, signed off the same day. Measured at Freksolm (seed 1983) from above, as the spread of the color in OKLab over a field: a pasture varied 0.011, the open heath beside the village 0.017, and a pasture varies 0.021 now. Yards were paler (0.72) than anything round them and are now of the place's own soil, half grown over (0.68). Weeds cover about half of a yard in patches, a lawn is dry here and lush there, and the land's own ground shows through pastures, greens and gardens; in a town cut from the woods that ground is meadow, never the wood's floor. Earthen and raised-timber settlements keep their own dust and green, which varied already. The blades of grass stand as before.
+
 ### WP-2.266 The village of the Celtic realm
 
 World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and the natural ground inside settlements. A pack `celtic-greens` on the northern kit: pavilions, slender towers with pointed caps, a great tree or a ring of plain stones on the green, wattle, hedges and turf banks, pale lamps; class trainers stand in a pavilion or a grove. The history names the pack for cultures of the realm, one line in `given.ts`, which the history track adds. _Done when_ the same village in both packs, seen from the same hill without labels, tells its realm, no new part copies a known site or work, and a village's frame time stays within a tenth of today's.
 
+**Built** 2026-12-31, signed off the same day. Nineteen parts join the northern kit (two of them for WP-2.267), which grows from 3.1 to 4.4 MB, and `grown/greens.ts` places them. The class trainers' places lie in the small pavilions and are reached on foot. Lamps burn in a color of the pack's own; those in the green's tree and a third of the posts' in several, and the trees' crowns carry small lights (Niklas, 2026-12-31). No plan of another pack changes. Frame time at Freksolm against the same village in the northern pack, on the software renderer, two runs each: 8% more from the hill, 2% more on the green, 3% less from the hill at dusk; two runs of one view differ by 2 to 17%.
+
 ### WP-2.267 Oval houses
 
 World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short middle under one steep thatch, for cottages, farmhouses and workshops; the middle keeps its rooms, doors and walking rules. _Done when_ a village reads as round houses from the next hill, and every door and room can be walked.
+
+**Built** 2026-12-31 with WP-2.266, signed off the same day. Cottages, farmhouses, workshops and barns of the `celtic-greens` pack end in half a round where a gable is free; the roofs' slabs follow. No house of another pack changes.
 
 ### WP-2.256 A smithy in every starting village
 

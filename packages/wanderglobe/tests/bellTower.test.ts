@@ -21,6 +21,7 @@ import { sampleHouse } from '../tools/grownHouseSamples';
 const KITS = {
   'medieval-north': north,
   'norse-longhouses': north,
+  'celtic-greens': north,
   'earthen-courts': earth,
   'raised-timber': raised,
 } as const;

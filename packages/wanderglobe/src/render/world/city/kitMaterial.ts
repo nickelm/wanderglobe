@@ -37,6 +37,7 @@ import {
   float,
   floor,
   Fn,
+  fract,
   If,
   int,
   length,
@@ -60,6 +61,7 @@ import {
 } from 'three/tsl';
 import type { ClimateTexture } from '../../common/climateTexture';
 import { UV_SPAN } from '../../common/kit/cellMesh';
+import { MATERIAL_LOOK } from '../../../workers/materialKit';
 import { materialTone } from '../../common/models/materialPaint';
 import { canopyLight } from '../forest/canopyPaint';
 import { foliage } from '../forest/foliage';
@@ -87,6 +89,8 @@ export const KIT_LOOK = {
   glow: [1, 0.4, 0.1] as const,
   window: 0.7,
   lantern: 2,
+  /** A pale lamp's strength beside a warm one's. */
+  pale: 0.8,
   /** A flame's light in a room, day and night, and the day in a window seen from there. */
   flame: 0.8,
   /** What is lit so, and the leading of a pane one looks out through (linear). */
@@ -289,10 +293,14 @@ function lightBuilt(
   // Brighter in the pane's middle, where the hearth shows through.
   // In a room a flame burns at every hour, and a window lets the day in, not the hearth out.
   const flame = step(s.pane, -0.75);
+  // A pale lamp's pane is blue enough to tell it from horn and glass, and burns in its own color.
+  const pale = lantern.mul(smoothstep(0.3, 0.5, s.color.z));
   const glow = mix(
-    vec3(...KIT_LOOK.glow)
-      .mul(s.color.mul(0.6).add(0.4))
-      .mul(after.mul(open)),
+    mix(
+      vec3(...KIT_LOOK.glow).mul(s.color.mul(0.6).add(0.4)),
+      s.color.mul(KIT_LOOK.pale),
+      pale,
+    ).mul(after.mul(open)),
     vec3(...KIT_LOOK.fire).mul(KIT_LOOK.flame),
     flame,
   )
@@ -367,6 +375,26 @@ function shadeEarthen(
   return lightBuilt(L, weather, lit, { at, up, facing, isPane, spots, albedo, soil }, room);
 }
 
+/**
+ * Leaves out the stones that paving has lost along its border (WP-2.270): whole setts, more of them
+ * toward the edge and toward a paved street's end, by a line that wanders. From farther off, where a
+ * sett is under a pixel, the line alone.
+ */
+function frayed(whole: F, uv: V2, distance: F): void {
+  const [u, v] = [uv.x as F, uv.y as F];
+  const { course, width } = MATERIAL_LOOK.sett;
+  const row = floor(v.div(course)).toVar();
+  const column = floor(u.add(mod(row, 2).mul(width / 2)).div(width));
+  const own = fract(sin(row.mul(12.9898).add(column.mul(78.233))).mul(43758.5453));
+  // Waves of 8, 3 and 2 m along, which a tile of 48 m holds whole.
+  const wander = sin(v.mul((2 * Math.PI) / 8).add(sin(v.mul((2 * Math.PI) / 3).add(u)).mul(1.4)))
+    .add(sin(v.mul(Math.PI).add(u.mul(1.7))).mul(0.5))
+    .mul(0.09);
+  const keep = smoothstep(0.02, 0.5, whole.add(wander));
+  const far = smoothstep(14, 45, distance);
+  Discard(whole.lessThan(0.85).and(keep.lessThan(mix(own.mul(0.94).add(0.03), float(0.5), far))));
+}
+
 const SHELL_NAME = { earth: 'kitEarthShell', damp: 'kitDampShell' } as const;
 const PART_NAME = { earth: 'kitEarthPart', damp: 'kitDampPart' } as const;
 
@@ -437,8 +465,10 @@ export function shellMaterial(
   const vEarth =
     earthen && (varying(attribute('kitEarth', 'vec4').mul(UV_SPAN), 'vKitEarth') as V4);
   const vWear = earthen && (varying(attribute('kitWear', 'vec4'), 'vKitWear') as V4);
+  const vWhole = ground ? (varying(raw.w, 'vKitWhole') as F) : null;
   m.colorNode = Fn(() => {
     applyBand(band, length(positionWorld) as F);
+    if (vWhole) frayed(vWhole, vUv, length(positionWorld) as F);
     room?.lookOut(positionWorld as unknown as V3, withinOf(vNormal.w as F), vUv);
     const s: Surface = {
       color: vColor,

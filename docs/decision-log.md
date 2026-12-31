@@ -9283,3 +9283,23 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (P-087; Niklas, 2026-12-31). Settlements of the Celtic realm get a style pack of their own in two stages. First the village on the northern houses: open pavilions, one slender tower with a pointed cap in a village and up to three in a town, wattle and hedges, pale lamps, and on the green either a great old tree or a ring of plain standing stones, one of the two per settlement (WP-2.266). Then oval houses, two half-round ends on a short middle under one thatch (WP-2.267). True round houses wait for P-069's round homesteads. Towns keep a wall, as a turf bank with a hedge and timber gates. All peoples of the realm share the one look first; variations by people may follow.
 
 **Rationale.** Celtic and English cultures build with the same pack today, so only names and flags tell them apart. An oval house reads as round from a hill at about a third of the cost, and its rooms, doors and walking keep their rules.
+
+### D-1429 · 2026-12-31 · holds · The grown trees: default by the bench, bare impostors in winter, phones later
+
+**Question** (WP-2.248's open questions). When do the grown trees become the default, what do their impostors cost in memory, and what do phones draw? **Recommendation.** On by default once `?bench=woods-leafy,woods-fir` shows on the G14 that they cost at most 1 ms more than the older trees; behind `?trees=grown` until then. Bake the bare trees' impostors only in winter, which saves about 45 MB of 134 MB. Saplings and bushes from the same grower in a small package of their own. Phones and tablets keep the older trees for now and get a lighter version later.
+
+**Decided** 2026-12-31 (Niklas: "Yes, signed off. Go ahead."). Holds as recommended, with WP-2.248 signed off. He liked the conifer wood's wider spacing, which stays.
+
+### D-1430 · 2026-12-31 · holds · Ground that rolls under the trees before dappled light
+
+**Question.** What follows the trees? Dappled light (WP-2.232a, D-1426) was next. **Decided** 2026-12-31 (Niklas: "maybe we save dappled lights for later and do the next more important thing. How are we with the fine detail in terrain? I expect forests to be somewhat uneven when you walk around; these forests are like a village green. There should be small undulation."). WP-2.158 comes first and gives woods a relief of their own, on the vertices the ground already has. WP-2.232a follows later.
+
+### D-968 · 2026-12-31 · holds · The rolling woods are judged before finer ground is built
+
+**Question** (WP-2.158). The finest vertices are 3 m apart, so no shape shorter than about 8 m shows. Is one more tile level needed, with vertices 1.5 m apart near the walker? **Recommendation.** Judge the woods' new relief first. Build the finer level as a package of its own only if the ground still looks too smooth underfoot.
+
+**Decided** 2026-12-31 (Niklas: "Yes, merge and signing off. Now proceed to mesas. I will see rolling woods later on G14."). Holds as recommended, with WP-2.158 signed off before its run on the G14.
+
+### D-969 · 2026-12-31 · holds · Mesa country is on by default
+
+**Question** (WP-2.155, after D-967). The forms were merged switched off, until the sluggishness in play was solved (WP-2.175). **Decided** 2026-12-31 (Niklas: "I thought we had decided mesas/buttes were fine? If so, can we bring them in?", then "Now proceed to mesas."). The next step of WP-2.155 turns them on in every new world, with a new generator version and the contract's types. The contract's digests are shown before and after, and move only once he has approved them.

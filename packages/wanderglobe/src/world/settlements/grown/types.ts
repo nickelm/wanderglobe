@@ -413,6 +413,8 @@ export interface GrownDetail {
   walk: WalkNet;
   /** The ways feet have worn from front doors to their street: x, y per point. */
   trodden?: number[][];
+  /** Floors no grass grows through: a line's two ends and the reach about it (m). */
+  floors?: [number, number, number, number, number][];
   /** Hearths that smoke: x, y, z of each chimney's mouth. */
   hearths: number[];
   /** Lit lanterns after dark: x, y, z each. */

@@ -257,7 +257,6 @@ describe('the giants among the trees (WP-2.248c)', () => {
 
     const { pieces } = place(ALL, wood, giants);
     const lying = pieces.filter((p) => p.kind === 'giant');
-    console.log('giants', lying.length);
     expect(lying.length).toBeGreaterThan(40);
     // Each lies in a gap of its own: no trunk stands within it.
     for (const g of lying) {
