@@ -702,6 +702,69 @@
       },
       "view": "cloud-stumps1",
       "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.19",
+      "date": "2026-12-31",
+      "name": "Rohechral: the graveyard, 25 years after",
+      "look": "Rough upright stones in rows beside the temple; a few lean. Walk to the open circle in the middle: is there room enough to wake the dead there?",
+      "eye": {
+        "lat": -21.314476,
+        "lon": -52.200163,
+        "height": 2.2,
+        "heading": 182.85,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-480-graves"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.19",
+      "date": "2026-12-31",
+      "name": "Lienar Thraeth: the graveyard, 730 years after",
+      "look": "Many stones are gone and some lie flat. Does it read as a graveyard at first sight?",
+      "eye": {
+        "lat": -31.923026,
+        "lon": -60.903651,
+        "height": 2.2,
+        "heading": 81.29,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-169-graves"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.19",
+      "date": "2026-12-31",
+      "name": "Luanenaeth: a stone circle in the wood",
+      "look": "It stands 320 m from a village where one may begin. Walk round the village at 600 to 1,500 m: is one old thing every 300 to 400 m too many, too few or right?",
+      "eye": {
+        "lat": 28.330725,
+        "lon": -47.499562,
+        "height": 7,
+        "heading": 0.0,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "remain-1834348-3-whole"
     }
   ]
 }

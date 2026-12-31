@@ -477,7 +477,7 @@ describe('a trace', () => {
       marks.strike(tusks!, colors, 'me', struck, body(2, from), 0);
       return laid(marks, 0.2, struck).wide;
     };
-    // A vätte's reach out past a människa on both sides, as a människa's do; a troll's are larger.
+    // A kobold's reach out past a människa on both sides, as a människa's do; a troll's are larger.
     expect(wide(0.95, 1.8)).toBeCloseTo(wide(1.8, 1.8), 6);
     expect(wide(0.95, 1.8)).toBeGreaterThan(2 * 0.35 + 0.1);
     expect(wide(3, 1.8)).toBeGreaterThan(1.5 * wide(1.8, 1.8));

@@ -3,14 +3,9 @@
  * against drags, the pointer lock held only while a button is, and the fixed step.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  actionAt,
-  actionName,
-  actionsFor,
-  CONTEXT_ACTIONS,
-  DEFAULT_BINDINGS,
-} from '../src/app/input/actions';
+import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from '../src/app/input/actions';
 import type { Action, Binding } from '../src/app/input/actions';
+import { rebind, withSecond } from '../src/app/input/keymap';
 import { FixedStep } from '../src/app/input/fixedStep';
 import { CLICK_SLOP, InputManager, MAX_DELTA } from '../src/app/input/inputManager';
 
@@ -175,9 +170,10 @@ describe('the input layer', () => {
   });
 
   it('toggles autorun with either side button, and resets the camera on Backspace', () => {
-    mouse(el, 'mousedown', { button: 4 });
+    mouse(win, 'mousedown', { button: 4 });
     expect(input.sample('ground').autorun).toBe(true);
-    mouse(el, 'mousedown', { button: 3 });
+    mouse(win, 'mouseup', { button: 4 });
+    mouse(win, 'mousedown', { button: 3 });
     expect(input.sample('ground').autorun).toBe(false);
     key('keydown', 'Backspace');
     key('keydown', 'F8');
@@ -272,7 +268,7 @@ describe('the input layer', () => {
     win.dispatchEvent(arrow);
     expect(arrow.defaultPrevented).toBe(true);
     const side = event('mousedown', { button: 3, clientX: 0, clientY: 0 });
-    el.dispatchEvent(side);
+    win.dispatchEvent(side);
     expect(side.defaultPrevented).toBe(true);
   });
 
@@ -304,7 +300,7 @@ describe('the input layer', () => {
       key('keyup', code);
       return [e.defaultPrevented, ...input.sample('ground').pressed];
     };
-    expect(at('Digit2')).toEqual([false, 'place2']);
+    expect(at('Digit2')).toEqual([true, 'place2']);
     expect(at('Digit2', { ctrlKey: true })).toEqual([true, 'place12']);
     expect(at('Digit0', { altKey: true })).toEqual([true, 'place30']);
     // AltGr.
@@ -317,37 +313,106 @@ describe('the input layer', () => {
     expect(at('Digit2', { metaKey: true })).toEqual([false]);
   });
 
-  it('gives a player’s own keys to nothing else', () => {
-    const own = new Set(['Shift+KeyE', 'KeyF', 'Ctrl+Digit2']);
-    input.claims = (keys) => own.has(keys);
+  /** Gives keys to a place beside what it has. */
+  const give = (place: number, keys: string) =>
+    (input.bindings = rebind(input.bindings, `place${place}` as Action, null, keys)!.map);
+
+  it('presses a place with a changed key, and nothing else', () => {
+    give(3, 'Shift+KeyE');
+    give(4, 'KeyF');
+    give(5, 'Ctrl+Digit2');
     const at = (code: string, held: object = {}) => {
       const e = event('keydown', { code, ...held });
       win.dispatchEvent(e);
-      const { turn, forward, pressed, binds } = input.sample('ground');
+      const { turn, forward, pressed } = input.sample('ground');
       key('keyup', code, held);
-      return [e.defaultPrevented, turn, forward, [...pressed], binds];
+      return [e.defaultPrevented, turn, forward, ...pressed];
     };
     // Shift is down, and the pace stays as it is.
     key('keydown', 'ShiftLeft', { shiftKey: true });
-    expect(at('KeyE', { shiftKey: true })).toEqual([true, 0, 0, [], ['Shift+KeyE']]);
+    expect(at('KeyE', { shiftKey: true })).toEqual([true, 0, 0, 'place3']);
     key('keyup', 'ShiftLeft');
     expect(input.sample('ground').run).toBe(true);
-    expect(at('KeyE')).toEqual([false, 1, 0, ['turnRight'], []]);
-    expect(at('KeyF')).toEqual([true, 0, 0, [], ['KeyF']]);
-    expect(at('Digit2', { ctrlKey: true })).toEqual([true, 0, 0, [], ['Ctrl+Digit2']]);
+    expect(at('KeyE')).toEqual([false, 1, 0, 'turnRight']);
+    expect(at('KeyF')).toEqual([true, 0, 0, 'place4']);
+    expect(at('Digit2', { ctrlKey: true })).toEqual([true, 0, 0, 'place5']);
+    // With Shift a key without a meaning of its own there does what it does alone.
+    expect(at('KeyQ', { shiftKey: true })).toEqual([false, -1, 0, 'turnLeft']);
     // Not in the free camera.
     input.sample('freeCamera');
     key('keydown', 'KeyF');
-    expect(input.sample('freeCamera').binds).toEqual([]);
+    expect([...input.sample('freeCamera').pressed]).toEqual([]);
+  });
+
+  it('keeps the pace while Shift is held for a number', () => {
+    input.bindings = withSecond(DEFAULT_BINDINGS, 'shift');
+    for (let n = 1; n <= 10; n++) {
+      key('keydown', 'ShiftLeft', { shiftKey: true });
+      key('keydown', `Digit${n % 10}`, { shiftKey: true });
+      const { pressed, run } = input.sample('ground');
+      expect([[...pressed], run]).toEqual([[`place${n + 10}`], true]);
+      key('keyup', 'ShiftLeft');
+      key('keyup', `Digit${n % 10}`);
+      expect(input.sample('ground').run).toBe(true);
+    }
+    // Shift alone still changes it, as it is let go.
+    key('keydown', 'ShiftLeft', { shiftKey: true });
+    key('keyup', 'ShiftLeft');
+    expect(input.sample('ground').run).toBe(false);
+  });
+
+  it('has the other mouse buttons for keys, wherever the mouse is', () => {
+    give(6, 'Mouse5');
+    give(7, 'Shift+Mouse4');
+    const press = (button: number, held: object = {}) => {
+      mouse(win, 'mousedown', { button, ...held });
+      const { pressed } = input.sample('ground');
+      mouse(win, 'mouseup', { button, ...held });
+      return [...pressed];
+    };
+    expect(press(4)).toEqual(['place6']);
+    key('keydown', 'ShiftLeft', { shiftKey: true });
+    expect(press(3, { shiftKey: true })).toEqual(['place7']);
+    key('keyup', 'ShiftLeft');
+    expect(input.sample('ground')).toMatchObject({ run: true, autorun: false });
+    expect(press(3)).toEqual(['autorun']);
+    // And to whoever asks for the next keys.
+    const got: (string | null)[] = [];
+    input.capture = (keys) => got.push(keys);
+    expect(press(1, { ctrlKey: true })).toEqual([]);
+    expect(got).toEqual(['Ctrl+Mouse3']);
+  });
+
+  it('stands still on a halt until a step is pressed anew', () => {
+    key('keydown', 'KeyW');
+    key('keydown', 'NumLock');
+    expect(input.sample('ground').forward).toBe(1);
+    input.halt();
+    expect(input.sample('ground').forward).toBe(0);
+    key('keydown', 'KeyW', { repeat: true });
+    expect(input.sample('ground').forward).toBe(0);
+    key('keyup', 'KeyW');
+    key('keydown', 'KeyW');
+    expect(input.sample('ground').forward).toBe(1);
+    key('keyup', 'KeyW');
+    // Both buttons run; after a halt not until one is let go.
+    mouse(el, 'mousedown', { button: 0 });
+    mouse(el, 'mousedown', { button: 2 });
+    expect(input.sample('ground').forward).toBe(1);
+    input.halt();
+    expect(input.sample('ground').forward).toBe(0);
+    mouse(win, 'mouseup', { button: 0 });
+    mouse(el, 'mousedown', { button: 0 });
+    expect(input.sample('ground').forward).toBe(1);
   });
 
   it('goes on running where W went down before Shift', () => {
-    input.claims = (keys) => keys === 'Shift+KeyW';
+    give(8, 'Shift+KeyW');
     key('keydown', 'KeyW');
     key('keydown', 'ShiftLeft', { shiftKey: true });
     key('keydown', 'KeyW', { shiftKey: true, repeat: true });
-    const { forward, binds } = input.sample('ground');
-    expect([forward, binds]).toEqual([1, []]);
+    const { forward, pressed } = input.sample('ground');
+    expect([forward, [...pressed]]).toEqual([1, ['moveForward']]);
     key('keyup', 'ShiftLeft');
     // Shift alone, as it is let go.
     expect(input.sample('ground').run).toBe(false);
@@ -362,14 +427,6 @@ describe('the input layer', () => {
     expect(got).toEqual(['Shift+KeyW', null]);
     const { forward, pressed } = input.sample('ground');
     expect([forward, pressed.has('clearTarget')]).toEqual([0, false]);
-  });
-
-  it('says what a player’s own key would take', () => {
-    expect(actionAt(DEFAULT_BINDINGS, 'KeyE')).toBe('turnRight');
-    expect(actionAt(DEFAULT_BINDINGS, 'Shift+KeyE')).toBeNull();
-    expect(actionAt(DEFAULT_BINDINGS, 'KeyO')).toBeNull();
-    expect(actionName(actionAt(DEFAULT_BINDINGS, 'Ctrl+Digit0')!)).toBe('2nd bar, 0');
-    expect(actionName('turnRight')).toBe('turn right');
   });
 
   it('steps and turns with a hand on Ctrl', () => {
@@ -437,7 +494,7 @@ describe('the input layer', () => {
     i = input.sample('ground');
     expect([i.autorun, i.forward]).toEqual([false, 0]);
     // Sidestepping and turning keep it running.
-    mouse(el, 'mousedown', { button: 3 });
+    mouse(win, 'mousedown', { button: 3 });
     key('keydown', 'KeyD');
     key('keydown', 'KeyQ');
     i = input.sample('ground');

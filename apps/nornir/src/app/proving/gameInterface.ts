@@ -10,21 +10,24 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CLASSES } from '../../game/classes';
 import type { Care } from '../../game/classes';
-import type { Deed } from '../../game/bars';
+import type { Deed, Whom } from '../../game/bars';
 import type { CombatEvent, Fighter } from '../../game/combat';
 import type { ProvingGround } from '../../game/proving';
+import { TabWatch, toggleFullScreen } from '../input/fullScreen';
+import { keysAt } from '../input/keymap';
 import { FRIEND_ACTIONS, PLACE_ACTIONS, TAB_ACTIONS, withInterface } from '../input/actions';
 import type { Action, TabAction } from '../input/actions';
 import type { InputManager } from '../input/inputManager';
-import { comboName, keyName } from '../input/keyNames';
+import { comboName } from '../input/keyNames';
 import { loadFonts } from '../interface/fonts';
 import { Interface, WHOLE } from '../interface/interface';
 import { MESSAGES } from '../interface/notes';
 import { PLATES } from '../interface/plates';
+import { barNames, capOf, offer, Quickbinds } from '../interface/quickbinds';
 import { isSkin } from '../interface/skin';
 import type { SkinId } from '../interface/skin';
 import { SlotButton } from '../interface/slot';
-import { LayoutStore, SkinStore } from '../interface/stores';
+import { KeyStore, LayoutStore, SkinStore } from '../interface/stores';
 import type { Keeper } from '../interface/stores';
 import type {
   EffectView,
@@ -37,7 +40,7 @@ import type {
   UnitView,
 } from '../interface/view';
 import type { BarsHost, PlaceButton } from './barsView';
-import { keyOf } from './barsView';
+import { WHOM_NAMES } from './barsView';
 import { lookOf } from './deedLook';
 import { PLAYER } from './fight';
 import type { ProvingFight } from './fight';
@@ -96,6 +99,11 @@ const effectOf = ({ id, text }: Sign): EffectView => ({
 export class GameInterface implements BarsHost {
   private readonly skins: SkinStore;
   private readonly layouts: LayoutStore;
+  private readonly keysKept: KeyStore;
+  private readonly buttons: SlotButton[] = [];
+  private quick: Quickbinds | null = null;
+  /** The names of the keys of each place, for its title. */
+  private keyWords: string[] = [];
   private rows: readonly HTMLElement[] = [];
   private ui: Interface | null = null;
   private fight!: ProvingFight;
@@ -120,14 +128,31 @@ export class GameInterface implements BarsHost {
     this.skins = new SkinStore(keep);
     if (isSkin(skin)) this.skins.skin = skin;
     this.layouts = new LayoutStore(keep);
-    input.bindings = withInterface(input.bindings);
+    this.keysKept = new KeyStore(keep, withInterface(input.bindings));
+    input.bindings = this.keysKept.map;
     void loadFonts();
   }
 
   // ---- What the bars ask (`BarsHost`).
 
   button(at: number, act: (e: PointerEvent) => void): PlaceButton {
-    return new SlotButton(keyOf(at), String((at + 1) % 10), act);
+    return (this.buttons[at] = new SlotButton('', '', act));
+  }
+
+  keys(at: number): string {
+    return this.keyWords[at];
+  }
+
+  quickbinds(): void {
+    this.input.ask('quickbinds');
+  }
+
+  /** Shows the keys as they are now: in the corners of the slots, in their titles, over the bars. */
+  private showKeys(): void {
+    const { map } = this.keysKept;
+    this.buttons.forEach((b, at) => (b.cap = capOf(map, at)));
+    this.keyWords = PLACE_ACTIONS.map((a) => keysAt(map, a).map(comboName).join(', '));
+    this.ui?.nameBars(barNames(map));
   }
 
   dress(button: PlaceButton, deed: Deed | null): void {
@@ -154,7 +179,14 @@ export class GameInterface implements BarsHost {
   // ---- The page's.
 
   /** Opens it over the page, once the fight is there. */
-  open(fight: ProvingFight, company: Company, ground: ProvingGround, zone: string): void {
+  open(
+    fight: ProvingFight,
+    company: Company,
+    ground: ProvingGround,
+    zone: string,
+    /** The page's own keys, which a slot may take. */
+    others: Readonly<Record<string, string>> = {},
+  ): void {
     this.fight = fight;
     this.company = company;
     this.ground = ground;
@@ -171,10 +203,40 @@ export class GameInterface implements BarsHost {
       this.skins,
       this.layouts,
     );
-    const { bars, refusal, fallen, floatLayer } = fight.hud;
-    this.ui.el.append(bars.book, bars.ghost, refusal, fallen);
+    const { bars, refusal, fallen, floatLayer, deeds } = fight.hud;
+    this.quick = new Quickbinds({
+      input: this.input,
+      store: this.keysKept,
+      ask: (a) => this.input.ask(a),
+      say: (text) => this.say(text),
+      nameAt: (at) => {
+        const deed = bars.on(at);
+        return deed && deeds.title(deed);
+      },
+      whomAt: (at) => {
+        const { on, of } = bars.whom(at);
+        return { on, of: of.map((w) => [w, WHOM_NAMES[w]] as const) };
+      },
+      aim: (at, on) => bars.aim(at, on as Whom),
+      picks: (take) => (bars.picks = take),
+      others,
+      changed: () => this.showKeys(),
+    });
+    this.showKeys();
+    this.ui.el.append(bars.book, this.quick.el, bars.ghost, refusal, fallen);
+    // Where the browser keeps Ctrl and a number for its tabs, Shift may go with the second bar.
+    new TabWatch(window, document, () => {
+      if (barNames(this.keysKept.map)[1] === 'Ctrl')
+        this.ui!.el.append(
+          offer(
+            'Did your browser change tabs? It may keep Ctrl and a number for that. Shift and a number can press the second bar instead.',
+            ['Use Shift', () => this.quick!.useSecond('shift')],
+            'Keep Ctrl',
+          ),
+        );
+    });
     floatLayer.classList.add('ni-floats');
-    fight.hud.deeds.under = () => this.ui!.under;
+    deeds.under = () => this.ui!.under;
   }
 
   get skin(): SkinId {
@@ -192,11 +254,8 @@ export class GameInterface implements BarsHost {
   }
 
   private keyOf(a: Action): string {
-    const [b] = this.input.bindings[a];
-    if (!b || !('key' in b)) return '';
-    return b.with
-      ? comboName(`${b.with[0].toUpperCase()}${b.with.slice(1)}+${b.key}`)
-      : keyName(b.key);
+    const [keys] = keysAt(this.input.bindings, a);
+    return keys ? comboName(keys) : '';
   }
 
   /** Puts a few words into the messages. */
@@ -251,7 +310,16 @@ export class GameInterface implements BarsHost {
       if (pressed.has('assistFriend')) this.fight.assistWith(chosen);
       if (pressed.has('leadFriend') && chosen !== PLAYER) this.fight.follow(chosen);
     }
-    if (BOOK_TABS.some((t) => pressed.has(t))) hud.bars.toggleBook();
+    const { quick } = this;
+    if (quick && pressed.has('quickbinds')) {
+      quick.open = !quick.open;
+      if (quick.open) hud.bars.closeBook();
+    }
+    if (pressed.has('fullScreen')) void toggleFullScreen();
+    if (BOOK_TABS.some((t) => pressed.has(t))) {
+      if (quick) quick.open = false;
+      hud.bars.toggleBook();
+    }
     if (TAB_ACTIONS.some((t) => pressed.has(t) && !BOOK_TABS.includes(t)))
       this.say('This tab comes with the main window.');
   }
@@ -390,6 +458,7 @@ export class GameInterface implements BarsHost {
     if (now - this.drawn >= WHOLE) {
       this.drawn = now;
       this.ui.show(this.view(forward, this.now), now);
+      this.quick?.show();
       return;
     }
     const { combat } = this.fight;

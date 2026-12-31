@@ -26,12 +26,14 @@ import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
 import { armorWorn, LEVELS, PLAIN } from '../../game/classes';
 import type { Build } from '../../game/classes';
+import { partsOf } from '../../game/bars';
 import { arm, Combat } from '../../game/combat';
 import type { CombatEvent, StyleMode } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import { fallHarm } from '../../game/character/controller';
 import type { Landing } from '../../game/character/controller';
+import type { PursuitKind } from '../../game/character/pursuit';
 import type { PlayerCharacter } from '../../game/character/player';
 import { gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
 import { PLACE_ACTIONS } from '../input/actions';
@@ -39,6 +41,7 @@ import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
 import type { BarsHost } from './barsView';
+import type { Moving } from './deedView';
 import { FightView } from './fightView';
 import type { ProvingPlayer } from './player';
 
@@ -80,6 +83,9 @@ export class ProvingFight {
   readonly hunters: Hunters[] = [];
   /** Takes the Hunter's other weapon in hand, the bow or the sword (WP-2.214). */
   onSwap: (() => void) | null = null;
+  /** Turns the player to somebody or sends it after them, and whom it goes after now (`Pursuing`). */
+  onGo: ((how: Moving, id: string) => void) | null = null;
+  goes: (() => { kind: PursuitKind; id: string } | null) | null = null;
   /** Shows what is no refusal: a new thing on the bars (WP-2.244). */
   onSay: ((text: string) => void) | null = null;
   /** Told each of the frame's events: the player's figure acts them. */
@@ -119,8 +125,13 @@ export class ProvingFight {
       this.combat,
       PLAYER,
       {
-        act: (deed) => this.asked.push(() => this.hud.deeds.act(deed)),
+        act: (placed) => {
+          const { deed, on } = partsOf(placed);
+          this.asked.push(() => this.hud.deeds.press(deed, on));
+        },
         swap: () => this.onSwap?.(),
+        go: (how, id) => this.onGo?.(how, id),
+        goes: () => this.goes?.() ?? null,
         say: (text) => this.onSay?.(text),
         choose: (id) => this.asked.push(() => this.hud.deeds.choose(id)),
         assist: (id) => this.asked.push(() => this.assistWith(id)),
@@ -180,7 +191,7 @@ export class ProvingFight {
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
     // Whoever changes weapons has bars for each: a bow's shots and a spear's styles share no place.
-    this.hud.bars.take(of.class + (this.hud.deeds.other === 'Bow' ? '.spear' : ''), of.class);
+    this.hud.bars.take(of.class + (this.hud.deeds.other === 'Bow' ? '.spear' : ''));
   }
 
   /** Takes what a member of the group fights as the player's own target. */
@@ -232,7 +243,6 @@ export class ProvingFight {
     player: ProvingPlayer,
     pressed: ReadonlySet<Action>,
     picks: readonly { x: number; y: number }[],
-    binds: readonly string[] = [],
   ): void {
     this.now += dt;
     this.obstacles.update();
@@ -251,7 +261,6 @@ export class ProvingFight {
     const keys = PLACE_ACTIONS.flatMap((a, at) => (pressed.has(a) ? [at] : []));
     const quick = (at: number) => Number(this.hud.bars.on(at) === 'quick');
     for (const at of keys.sort((a, b) => quick(b) - quick(a))) this.hud.bars.key(at);
-    for (const keys of binds) this.hud.bars.bound(keys);
     for (const ask of this.asked.splice(0)) ask();
     this.hud.deeds.give();
     this.combat.step(dt);

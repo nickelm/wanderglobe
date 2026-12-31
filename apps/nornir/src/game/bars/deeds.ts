@@ -1,7 +1,7 @@
 /**
  * What a fighter can do (WP-2.244): all of it by kind, for the book, and what stands on a new
- * character's bars. Where each stands is as the fixed keys had it: the first bar's keys are the
- * digits', the second's first seven what F, G, B, N, J, K and U were.
+ * character's bars. The first place is for coming at the enemy (D-1512), the next four are the styles'
+ * or the spells', and the third bar begins with _Second wind_ and the ways to move by oneself.
  */
 import { CARES, placed, placedSecond, tending } from '../classes';
 import type { Spell } from '../classes';
@@ -35,13 +35,18 @@ const caresOf = ({ cares }: Having['spec']) => CARES.filter((c) => cares?.[c]);
 export function homesOf({ spec, lines, swap }: Having): Homes {
   const { spells } = spec;
   const second = (i: number) => BAR_PLACES + i;
-  const all: [Deed, number][] = [];
-  // 5 is _Second wind_'s.
-  placed(spells).forEach((s, i) => s && all.push([spell(s), i < 4 ? i : i + 1]));
+  const third = (i: number) => 2 * BAR_PLACES + i;
+  const all: [Deed, number][] = [['engage', 0]];
+  placed(spells).forEach((s, i) => s && all.push([spell(s), i + 1]));
   if (!casts(spells))
-    if (lines) STYLE_SLOTS.forEach((s, i) => all.push([`slot:${s}`, i]));
-    else all.push(['ability:strike', 0], ['ability:hamstring', 1]);
-  all.push(['ability:secondWind', 4]);
+    if (lines) STYLE_SLOTS.forEach((s, i) => all.push([`slot:${s}`, i + 1]));
+    else all.push(['ability:strike', 1], ['ability:hamstring', 2]);
+  all.push(
+    ['ability:secondWind', third(0)],
+    ['face', third(1)],
+    ['stick', third(2)],
+    ['follow', third(3)],
+  );
   if (swap) all.push(['swap', 5]);
   for (const c of charmsOf(spec)) all.push([`charm:${c}`, 5 + CHARM_SLOTS.indexOf(c)]);
   for (const c of caresOf(spec)) all.push([`care:${c}`, 5 + CARES.indexOf(c)]);
@@ -53,7 +58,7 @@ export function homesOf({ spec, lines, swap }: Having): Homes {
   // After three spells; a Runemaster has a fourth there, and _Quick Cast_ where it has nothing.
   if (spec.quickCast) {
     const taken = new Set(all.map(([, at]) => at));
-    all.push(['quick', [3, 8, second(8)].find((at) => !taken.has(at))!]);
+    all.push(['quick', [4, 8, second(8)].find((at) => !taken.has(at))!]);
   }
   return all;
 }
@@ -81,6 +86,10 @@ export function bookOf({ spec, lines, swap }: Having): Chapter[] {
         ...(spec.breaksFree ? (['free'] as const) : []),
         ...caresOf(spec).map((c): Deed => `care:${c}`),
         ...(swap ? (['swap'] as const) : []),
+        'engage',
+        'stick',
+        'face',
+        'follow',
         'target',
       ],
     },

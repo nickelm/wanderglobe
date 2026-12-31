@@ -4940,25 +4940,41 @@ _Done when_: Shift-E can heal the frame under the mouse without a turn or a chan
 
 ### WP-2.260 Movement: slopes, falls, every people alike
 
-**Status 2026-12-31: built; waits for Niklas's review** (D-1484 to D-1486). Scope: one speed on every slope; a dead stop at ground too steep, with what brushes past it; landings counted square into the ground; the same step and gap for every people. On 88 to 320 straight runs per kind of ground over seed 1983's drawn relief, the mean speed on ordinary ground rose from 6.5 to 8.3 m/s to 8.9, with 3 stops in 2,328 runs; on bare rock it rose from 5 to between 7 and 8 m/s, 16 to 22% of the runs stopped, and at each stop at least 3 of 16 ways led on.
+**Status: signed off 2026-12-31** (Niklas: "sign off on WP-2.260, merge and proceed"; D-1484 to D-1486). Scope: one speed on every slope; a dead stop at ground too steep, with what brushes past it; landings counted square into the ground; the same step and gap for every people. On 88 to 320 straight runs per kind of ground over seed 1983's drawn relief, the mean speed on ordinary ground rose from 6.5 to 8.3 m/s to 8.9, with 3 stops in 2,328 runs; on bare rock it rose from 5 to between 7 and 8 m/s, 16 to 22% of the runs stopped, and at each stop at least 3 of 16 ways led on.
 
 _Done when_: a run keeps 9 m/s up, down and across a slope of 39°; it stops in one step at 50° and more; a jump at a run down any slope one can climb costs nothing; a test holds all peoples to the same figures.
 
+**After the review** (D-1522): all peoples cross water at the same speed, small ones too, since the water's depth sets it and not the body's height. The creator and the foes call the Norse peoples by the names of P-075: kobolds in place of vättar, frostalver in place of alver.
+
 ### WP-2.261 The interface, stage 1: foundation
 
-**Status 2026-12-31: built; waits for Niklas's review with WP-2.262.** P-084, by Niklas's brief and design of 2026-12-31 (D-1507). Scope, all in `apps/nornir/src/app/interface/`: a read-only view of the game's state; clicks that go through the input layer's named actions; three stores apart from each other (skin, layout, bindings); the skins _Vellum_, _Night_ and _Contrast_, one JSON file each; an icon registry as data; windows that are locked, dragged when unlocked, each with its own background and size, with a reset, and named layouts that a key switches.
+**Status: signed off 2026-12-31 with WP-2.262.** P-084, by Niklas's brief and design of 2026-12-31 (D-1507). Scope, all in `apps/nornir/src/app/interface/`: a read-only view of the game's state; clicks that go through the input layer's named actions; three stores apart from each other (skin, layout, bindings); the skins _Vellum_, _Night_ and _Contrast_, one JSON file each; an icon registry as data; windows that are locked, dragged when unlocked, each with its own background and size, with a reset, and named layouts that a key switches.
 
 _Done when_: changing the skin leaves layout and bindings as they are, and the reverse; a moved window is where it was after a reload, and on the screen after any resize; every skin's text holds 4.5 to 1 at every background over snow, night and bright grass, by a test.
 
 ### WP-2.262 The interface, stage 2: the main view
 
-**Status 2026-12-31: built; waits for Niklas's review.** Cost: 1.0 to 1.4 ms a frame on a server without a graphics card, against the budget of 1 (P-084, _What it costs_); not measured on the G14. Known gaps: four of the seven tabs (P, I, N, G) only say that they come with the main window; the quests are samples; names of people close together overlap. Scope: own health, endurance and mana at the bottom center; the friendly target at its left and the enemy one at its right; the group in four rows of two; the compass ribbon with the zone's name, and the round map as an option; messages, quests and the bank of seven tabs; names and health bars above heads, on and off apart for enemies and friends, limited by distance and number. The bars stay those of WP-2.244, in the new look. On the proving ground on a computer; a phone keeps the interim interface (D-1513).
+**Status: signed off 2026-12-31** (Niklas: "Yes, I really like it"). Cost: 1.0 to 1.4 ms a frame on a server without a graphics card, against the budget of 1 (P-084, _What it costs_); not measured on the G14. Known gaps: four of the seven tabs (P, I, N, G) only say that they come with the main window; the quests are samples; names of people close together overlap. Scope: own health, endurance and mana at the bottom center; the friendly target at its left and the enemy one at its right; the group in four rows of two; the compass ribbon with the zone's name, and the round map as an option; messages, quests and the bank of seven tabs; names and health bars above heads, on and off apart for enemies and friends, limited by distance and number. The bars stay those of WP-2.244, in the new look. On the proving ground on a computer; a phone keeps the interim interface (D-1513).
 
 _Done when_: healing a friend and striking an enemy by turns needs no change of target; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost a frame with eight in the group and thirty bars above heads is measured.
 
-### WP-2.263 to WP-2.265 The interface, stages 3 to 5
+### WP-2.263 The interface, stage 3: quickbars and actions
 
-Quickbars and actions; the main window; quality (P-084, _Stages_). They wait for Niklas's word after stage 2.
+**Status: signed off 2026-12-31** (P-084; D-1511, D-1512, D-1523 to D-1526). Begun after he approved the look of stage 2. Scope, on the proving ground on a computer:
+
+- **Slots** (`interface/slot.ts`) say why a thing cannot be done, in a word and by their border: `far`, `turn` or `hidden` with a dashed one, `mana` or `winded` with a dotted foot. The next style of a chain, and the answer to a block, a parry or an evade, has a thick border, a notch and the word `now` while its moment lasts.
+- **Friendly abilities** go to the friendly target, else to oneself (D-1511).
+- **_Face_, _Stick_, _Follow_** (`game/character/pursuit.ts`, `proving/pursuing.ts`), and _Stick or face_ in slot 1. _Face_ stops the player dead with the keys still held; a spell may begin in the same moment.
+- **Quickbinds** (`input/keymap.ts`, `interface/quickbinds.ts`; Alt with B). Any key, with Ctrl, Alt or Shift or alone, and the mouse's wheel button and side buttons press any slot. A taken key swaps, and the player is told. The mouse's keys work over the group's window too. `src/game/bars/binds.ts` is gone.
+- **Ctrl with a number.** In full screen (Alt with Enter) the page asks the browser for its keys, which Chromium gives. If the page is left with Ctrl held, it offers Shift for the second bar when one returns. Shift with a number never changes the pace.
+
+Not verified: a browser that changes tabs with Ctrl and a number (tried by a test of the events alone), the keyboard lock on a real screen, keyboards other than the American, and the G14. The world has none of it yet (D-1513).
+
+_Done when_: healing and striking by turns needs no change of target; keys are given, swapped, told and there after a reload, with neither skin nor layout touched; a cast begins in the moment after _Face_ on the run; _Stick_ stays in reach of one who runs, circles or turns back.
+
+### WP-2.264 and WP-2.265 The interface, stages 4 and 5
+
+The main window; quality (P-084, _Stages_). Next.
 
 ### WP-2.190 Grown settlements
 
@@ -5281,7 +5297,7 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.9 The field at world scale** (P-027.4). It begins with the slower pace of D-1168. _Done when:_ a simulated year passes the prototype's checks within the budgets.
 
 - **WP-3.18 The ruins, a second pass: masonry, color, floors, cover** (P-083). _Done when:_ no wall, gable or tower of a ruin is a stretched model; what stops a body is within half a meter of what is drawn; a burned ruin shows stone, gray and black in one view and a dark ruin in sand takes the sand's color at its foot; temples have floors, villas a lined pool and every ruin of more than 20 houses a wall that hides a standing figure; a large ruin has at most twice the triangles it had. Built and signed off 2026-12-31 (D-1497 to D-1500; report in `docs/history/ruins-second-pass.md`).
-- **WP-3.19 Graves and small remains** (P-083). _Done when:_ every ruin with a temple has a graveyard whose middle the game can ask for; dead trees stand by the ruin's age; within 2 km of a starting village a small remain lies every 300 to 400 m on average, thinning to the usual density at 4 km.
+- **WP-3.19 Graves and small remains** (P-083). _Done when:_ every ruin with a temple has a graveyard whose middle the game can ask for; dead trees stand by the ruin's age; within 2 km of a starting village a small remain lies every 300 to 400 m on average, thinning to the usual density at 4 km. _Signed off 2026-12-31_ (D-1501 to D-1503, `docs/history/graves-and-small-remains.md`); the world track draws the dead trees that a site lists.
 
 The order from here (D-1466, D-1477; the two packages of P-083 put first by Niklas on 2026-12-30): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, WP-3.18, WP-3.19, levels 1 to 50 over the homelands (no number yet), WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.
 

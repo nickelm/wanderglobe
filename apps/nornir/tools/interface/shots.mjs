@@ -9,7 +9,8 @@
  *
  * `cost` counts all the main thread does a frame (script, style, layout, paint) with eight in the group
  * and thirty moving names, against the same page with the interface hidden. `play` drags, locks,
- * reloads and restores a layout, and changes the skin, and fails if anything else moved with it.
+ * reloads and restores a layout, changes the skin, and gives, swaps and reloads keys, and fails if
+ * anything else changed with it.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -66,6 +67,21 @@ async function backdrop(page, ground) {
   await page.waitForTimeout(300);
 }
 
+/** The slot of a bar, both from 1, among all: the second bar stands first on the page. */
+const at = (bar, slot) => [10, 0, 20][bar - 1] + slot - 1;
+/** Slots and their new keys, as the design's page has them. */
+const GIVEN = [
+  [at(1, 7), 'Shift+KeyE'],
+  [at(1, 3), 'KeyR'],
+  [at(2, 3), 'Shift+KeyF'],
+  [at(3, 1), 'KeyO'],
+];
+async function give(page, slot, keys) {
+  await page.locator('.ni-slot').nth(slot).click();
+  await page.keyboard.press(keys);
+  await page.waitForTimeout(120);
+}
+
 const alt = async (page, key) => {
   await page.keyboard.press(`Alt+${key}`);
   await page.waitForTimeout(250);
@@ -88,6 +104,12 @@ if (does('shots'))
       await shot('unlocked', '', (p) => alt(p, 'KeyK'));
       await shot('map', '', (p) => alt(p, 'KeyM'));
       await shot('clear', '&back=0');
+      await shot('quickbinds', '', async (p) => {
+        await alt(p, 'KeyB');
+        for (const [at, keys] of GIVEN) await give(p, at, keys);
+        await p.locator('.ni-slot').nth(at(1, 9)).click();
+        await p.waitForTimeout(200);
+      });
       console.log(`shots  ${skin} over ${ground}`);
     }
 
@@ -179,6 +201,46 @@ if (does('play')) {
   check('and has the same skin', (await skinOf()) === 'night');
   await alt(page, 'KeyL');
   check('and back', same(await box('group'), group2));
+
+  // Keys: given, swapped, told, kept over a reload; and nothing else moves with them.
+  const caps = (p = page) =>
+    p.$$eval('.ni-slot', (all) => all.map((s) => s.querySelector('.ni-slot-key').textContent));
+  const line = () => page.textContent('.ni-quick-line');
+  const lastSaid = () =>
+    page.$$eval('.ni-message', (all) => all.map((m) => m.textContent).join('|'));
+  const first = await caps();
+  await alt(page, 'KeyB');
+  await give(page, at(1, 7), 'Shift+KeyE');
+  check(
+    'a slot has a key beside its number',
+    /^Shift E: Great heal\.$/.test(await line()),
+    await line(),
+  );
+  await give(page, at(1, 6), 'KeyE');
+  check('a taken key is told', /Turn right has/.test(await line()), await line());
+  await give(page, at(1, 7), 'KeyE');
+  check(
+    'two slots swap, and it says so',
+    /Small heal has Shift E/.test(await line()),
+    await line(),
+  );
+  await page.click('.ni-quickbinds :text-is("Shift")');
+  check('the second bar goes with Shift', (await page.textContent('.ni-bars')).includes('Shift'));
+  await alt(page, 'KeyB');
+  await page.keyboard.press('Shift+Digit1');
+  await page.waitForTimeout(150);
+  check('Shift and 1 press its first slot', /Guard\./.test(await lastSaid()), await lastSaid());
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(150);
+  check('and the swapped key its new one', /Great heal\./.test(await lastSaid()));
+  check('the corners keep their numbers', (await caps()).join() === first.join());
+  check('no window moved with the keys', same(await box('group'), group2));
+  await page.close();
+  page = await open('still&bare', 1, context);
+  await page.keyboard.press('Shift+KeyE');
+  await page.waitForTimeout(150);
+  check('a reload keeps the keys', /Small heal\./.test(await lastSaid()), await lastSaid());
+  check('and the skin', (await skinOf()) === 'night');
 
   await page.setViewportSize({ width: 900, height: 560 });
   await page.waitForTimeout(250);

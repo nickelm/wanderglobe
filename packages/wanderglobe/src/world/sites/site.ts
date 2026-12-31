@@ -20,7 +20,7 @@ import type { Reach } from '../settlements/grown/groundOps';
 import { PatchFiller, patchTiles } from '../settlements/grown/groundPatch';
 
 /**
- * A stretch of a wall come down, a stone set upright or a boulder; of the tall ones, a gable with an
+ * A stretch of a wall come down, a stone set upright, a headstone or a boulder; of the tall ones, a gable with an
  * empty window, a pier, or a tower's corner, whose two walls meet at the left of its near side. Of an
  * arcade, a bay with its arch, the stump of one at its left pier, a length of the channel on top,
  * and a block that still stands: a pier or a wall. Of what lies on the ground, a paved floor and a
@@ -29,6 +29,7 @@ import { PatchFiller, patchTiles } from '../settlements/grown/groundPatch';
 export type SiteShape =
   | 'wall'
   | 'standing'
+  | 'headstone'
   | 'boulder'
   | 'gable'
   | 'pier'
@@ -118,8 +119,19 @@ export interface LaidSite {
    * `fade` m farther out. The fields do not read it yet (P-083).
    */
   wild?: { reach: number; fade: number };
+  /** Trees that stand there by the host's will. The world view does not draw them yet (P-083). */
+  trees?: readonly SiteTree[];
   /** Sites that only this one could name, such as the parts of a line it has found: held from now on. */
   more?: readonly Site[];
+}
+
+/** A tree of the kit, by its name there. */
+export interface SiteTree {
+  kind: 'oak-dead' | 'fir-dead';
+  /** Unit direction of its foot, the way it faces (rad, clockwise from north), and its size as a share of its own. */
+  dir: readonly [number, number, number];
+  heading: number;
+  scale: number;
 }
 
 export interface SiteClearing {
