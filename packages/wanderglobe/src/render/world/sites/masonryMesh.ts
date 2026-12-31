@@ -428,7 +428,7 @@ function basin(s: SiteStone, set: Setter, fall: (x: number, z: number) => number
     // The bottom in two rings of tiles.
     set.kind = MASON_KIND.slab;
     for (const [r0, r1] of [
-      [0.02, 0.5],
+      [0, 0.5],
       [0.5, 1],
     ] as const) {
       set.tone = 1.05 + 0.2 * die(d, 10 + 2 * r0);

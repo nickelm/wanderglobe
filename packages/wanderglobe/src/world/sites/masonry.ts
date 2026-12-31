@@ -40,7 +40,7 @@ export const MASONRY = {
   kerb: 0.55,
   sides: 12,
   /** How far a pool's bottom lies over the pit that was dug for it (m): the drawn ground's facets are 3 m wide and would come through it. */
-  bed: 0.75,
+  bed: 1,
 } as const;
 
 /** Shapes built of cells rather than drawn from a model. */
