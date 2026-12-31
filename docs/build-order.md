@@ -4991,7 +4991,7 @@ _Done when_: every class has its seven pages at levels 1, 20 and 50; a thing goe
 
 ### WP-2.265 The interface, stage 5: quality
 
-**Status: built 2026-12-31, waits for sign-off** (P-084, section 9; D-1563 to D-1565). On the proving ground on a computer. Scope:
+**Status: signed off 2026-12-31** (P-084, section 9; D-1563 to D-1565). On the proving ground on a computer. Scope:
 
 - **The skins' panel** (`interface/look.ts`; Alt with I): four cards with a check on the chosen one, a picture over grass, snow and night, and the size. The fourth skin, _Fjord_, is one file.
 - **The size** of the whole interface, 80 to 150%, in a store of its own.

@@ -1,6 +1,6 @@
 # P-084: The game's interface, after Niklas's design
 
-Status: in build order
+Status: done (WP-2.261 to WP-2.265; the world gets it with WP-2.275)
 Date: 2026-12-31
 Origin: Niklas, 2026-12-31: a brief and a design of four pages (the main view, the same unlocked, the main window, quickbinds and skins)
 Phase: 2 on the proving ground; the same parts serve the world

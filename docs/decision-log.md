@@ -9052,17 +9052,23 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-31 (Niklas: "Agree and sign off. Please proceed."). Holds as recommended.
 
-### D-1563 · 2026-12-31 · open · Skins are chosen in a panel over the game, and are on at once
+### D-1563 · 2026-12-31 · holds · Skins are chosen in a panel over the game, and are on at once
 
 **Question.** The design has quickbinds and skins side by side on a page of their own. **Recommended**, and so in the code: two panels at the edges of the screen, quickbinds at the right (as in WP-2.263) and skins at the left (Alt with I), so that the slots stay in reach and the game behind them shows the skin. The design's picture of a landscape is a strip of grass, snow and night behind the same window.
 
-### D-1564 · 2026-12-31 · open · The size of the interface is neither the skin's nor a layout's
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
+
+### D-1564 · 2026-12-31 · holds · The size of the interface is neither the skin's nor a layout's
 
 **Question.** The brief asks for a scale setting, and a layout has a size for each window already. **Recommended**, and so in the code: one size for all of it, 80, 90, 100, 110, 125 or 150%, on top of what the screen gives and of each window's own; it goes for every layout and skin. Above 110% the first layout's windows overlap on a screen of 1456 × 819. The panel says so and offers to unlock them, instead of moving windows that the player has placed.
 
-### D-1565 · 2026-12-31 · open · A bar's full part is told by its brightness as well
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
+
+### D-1565 · 2026-12-31 · holds · A bar's full part is told by its brightness as well
 
 **Question.** In _Vellum_ endurance and its empty part were equally bright (1.1 to 1), and health in _Night_ nearly so; somebody who sees no colors could not read them. **Recommended**, and so in the code: at least 2.4 to 1 between the full and the empty part in every skin, held by a test. The empty part is light in _Vellum_, as in the design, and dark in the others, with a thin border; _Vellum_'s endurance and mana are a little darker than in the design.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
 
 ### D-1521 · 2026-12-31 · holds · No phone, tablet or controller for now
 
