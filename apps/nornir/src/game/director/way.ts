@@ -210,7 +210,7 @@ export class WayFinder {
     const n = pts.length;
     const crow = span(...pts[0]!, ...pts[n - 1]!) * radius;
     return (
-      (bins.size * 10_000) / line.length +
+      (2 * bins.size * 10_000) / line.length +
       0.5 * Math.min(1, (seen.size * 30_000) / line.length) +
       0.8 * (crow / line.length) +
       0.5 * (this.wild(...pts[n - 1]!) / LEVELS.top) +
