@@ -9283,3 +9283,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-969 · 2026-12-31 · holds · Mesa country is on by default
 
 **Question** (WP-2.155, after D-967). The forms were merged switched off, until the sluggishness in play was solved (WP-2.175). **Decided** 2026-12-31 (Niklas: "I thought we had decided mesas/buttes were fine? If so, can we bring them in?", then "Now proceed to mesas."). The next step of WP-2.155 turns them on in every new world, with a new generator version and the contract's types. The contract's digests are shown before and after, and move only once he has approved them.
+
+### D-1549 · 2026-12-31 · holds · Peoples with Celtic roots build with the greens
+
+**Decision** (P-087, D-1527). The history names the pack `celtic-greens` for every culture on a Celtic base, wherever it lives, as it names `norse-longhouses` for the Norse (D-1469). `HISTORY_VERSION` rises to 15, so that a world kept from before is settled anew; its towns, names and past stay the same, and only the Celtic ones are built differently.
