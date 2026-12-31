@@ -21,7 +21,7 @@ import type { KitManifest } from './kitManifest';
 import type { HeightAt } from './levels';
 import { arcs, footprint, footprintCorners, onLine } from './lines';
 import type { Footprint } from './lines';
-import { between, inside, Room, Taken } from './room';
+import { between, gateAngle, inside, Room, Taken } from './room';
 import { practiceYards } from './practiceYards';
 import type { Yard } from './practiceYards';
 import type { StylePack } from './stylePack';
@@ -417,7 +417,8 @@ export class Life {
         if (at === null) continue;
         const gx = x + ux * at;
         const gy = y + uy * at;
-        const g = footprint(gx, gy, exact.atan2(uy, ux), 0.66 * GATE, 0.2);
+        const line = exact.atan2(uy, ux);
+        const g = footprint(gx, gy, line, 0.66 * GATE, 0.2);
         // Right before a dry land's door or court the way stays open: its gate is the house's.
         if (this.dry && this.room.meets(g, 1.6, Taken.House)) continue;
         if (this.room.meets(g, 0, Taken.All & ~(Taken.Fence | Taken.Path))) continue;
@@ -426,7 +427,7 @@ export class Life {
           x: gx,
           y: gy,
           z: this.o.ground(gx, gy),
-          angle: exact.atan2(uy, ux),
+          angle: gateAngle(this.room, gx, gy, line, GATE),
           stretch: GATE,
           scale: 1,
           grade: 0,

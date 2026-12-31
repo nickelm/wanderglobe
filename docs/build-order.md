@@ -5241,6 +5241,8 @@ World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and
 
 **Built** 2026-12-31, signed off the same day. Nineteen parts join the northern kit (two of them for WP-2.267), which grows from 3.1 to 4.4 MB, and `grown/greens.ts` places them. The class trainers' places lie in the small pavilions and are reached on foot. Lamps burn in a color of the pack's own; those in the green's tree and a third of the posts' in several, and the trees' crowns carry small lights (Niklas, 2026-12-31). No plan of another pack changes. Frame time at Freksolm against the same village in the northern pack, on the software renderer, two runs each: 8% more from the hill, 2% more on the green, 3% less from the hill at dusk; two runs of one view differ by 2 to 17%.
 
+**After sign-off**, 2026-12-31. The history names the pack since `HISTORY_VERSION` 15 (D-1549): on seed 1983, 852 of 3,245 places. Forty-eight of them, from 13 to 8,296 people, were grown and walked. Every green has its tree or its stones; two doors of the city Gevrone were shut, by a garden gate whose open leaf stood before the porch. A gate now opens to the roomier side (`gateAngle`, `room.ts`), in every pack.
+
 ### WP-2.267 Oval houses
 
 World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short middle under one steep thatch, for cottages, farmhouses and workshops; the middle keeps its rooms, doors and walking rules. _Done when_ a village reads as round houses from the next hill, and every door and room can be walked.
