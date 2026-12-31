@@ -3,6 +3,7 @@
  * lamp's glass, glow and light agree on one color, the crown lights sit on the drawn leaves, and
  * no other pack has any of it.
  */
+import { Triangle, Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import {
   crownLights,
@@ -96,6 +97,23 @@ describe('lights in the crowns', () => {
           ).toBeGreaterThan(FESTOON.gap - 0.01);
       }
     }
+  });
+
+  it('stand clear of the leaves, or they would sink into them', () => {
+    const m = buildModel(MODEL_SPECS['tree-oak']!);
+    const v = (i: number) => new Vector3().fromArray(m.position, 3 * i);
+    const faces = Array.from(
+      { length: m.triangles },
+      (_, t) => new Triangle(v(3 * t), v(3 * t + 1), v(3 * t + 2)),
+    );
+    const p = crownPoints('tree-oak');
+    const [at, near] = [new Vector3(), new Vector3()];
+    const clear = Array.from({ length: p.length / 3 }, (_, i) => {
+      at.fromArray(p, 3 * i);
+      return Math.min(...faces.map((f) => f.closestPointToPoint(at, near).distanceTo(at)));
+    }).sort((a, b) => a - b);
+    expect(clear[Math.floor(clear.length / 4)]).toBeGreaterThan(0.6 * FESTOON.off);
+    expect(clear[clear.length - 1]).toBeLessThan(1.1 * FESTOON.off);
   });
 
   it('are held to a number a town can draw, spread over all its trees', () => {
