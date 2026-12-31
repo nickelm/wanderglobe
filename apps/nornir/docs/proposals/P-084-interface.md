@@ -110,7 +110,7 @@ Only what moves (names, compass, cast, the next blow) is drawn on every frame; t
 
 With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server, after two runs; with stage 4, 0.82 and 0.68 ms, the main window shut. The window's own cost is not measured: it is for use out of combat.
 
-## Questions for Niklas
+## Questions for Niklas (answered)
 
 1. **Fonts under the OFL** (D-1509). D-698 allows CC0 assets alone. Recommended: allow fonts under the OFL as well; the engine ships three already.
 2. **The tabs' letters** (D-1510). P copied the place, and K, B, N and G were slots of the second bar. Recommended: the tabs have them; copying is Alt with P.
@@ -120,4 +120,4 @@ With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server,
 
 ## Decision
 
-Niklas's brief of 2026-12-31 accepts the design and its stages (D-1507). The questions are open; the code follows the recommendations meanwhile.
+Niklas's brief of 2026-12-31 accepts the design and its stages (D-1507). On the same day he accepted every recommendation, stage by stage, and the look ("Yes, I really like it"), and set the phone aside (D-1521).

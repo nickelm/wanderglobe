@@ -4976,7 +4976,7 @@ _Done when_: healing and striking by turns needs no change of target; keys are g
 
 ### WP-2.264 The interface, stage 4: the main window
 
-**Status: awaits sign-off** (P-084, section 8; D-1541 to D-1545 open). On the proving ground on a computer. Scope:
+**Status: signed off 2026-12-31** (P-084, section 8; D-1541 to D-1545). On the proving ground on a computer. Scope:
 
 - **The window** (`interface/mainWindow.ts`, `interface/tabs.ts`): Character, Inventory, Abilities, Styles, Magic, Specialization and Group fill the screen, with the three quickbars at the foot.
 - **The pages** (`proving/mainPages.ts`) read the rules' data. _Train this line_ sends a caster's points to another line; a member of the group becomes the friendly target or the main assist; the script opens from there.
