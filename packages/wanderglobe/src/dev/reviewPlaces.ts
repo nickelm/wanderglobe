@@ -35,6 +35,9 @@
  * package's id, then in file order). `appendReviewPlace` adds or replaces an entry (by seed,
  * package and name); the render preview writes one per view with `REVIEW=<package>`
  * (tools/render.preview.ts), from the eye the frame was drawn from. Pure: no three.js.
+ *
+ * A package's entries go when it is signed off (Niklas, 2026-12-31: "We should get rid of some review
+ * places"), so that the list holds what is still to be looked at; git keeps the old ones.
  */
 import { withLocalTime } from '../core/calendar';
 import type { OrbitParams, WorldCalendar } from '../core/calendar';

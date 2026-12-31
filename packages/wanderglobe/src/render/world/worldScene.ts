@@ -394,6 +394,7 @@ export class WorldScene {
       this.terrain.land,
       FLOOR_KIT,
     );
+    this.forestFloor.giants = () => this.forest.giants;
     this.grass = new GrassLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
@@ -681,6 +682,8 @@ export class WorldScene {
   }
 
   private samples: Mesh[] | null = null;
+  /** The grown trees the samples were made with. */
+  private sampled: unknown = null;
 
   /**
    * Draws the scene before there is a world in it, with one of each mesh that every world has, so
@@ -691,6 +694,10 @@ export class WorldScene {
     const pipelines = DrawingPipelines.of(this.renderer);
     if (!pipelines || this.terrain.currentWorld) return true;
     const { renderer, scene, camera } = this;
+    // The grown trees' impostors are baked meanwhile; with them the forest has other materials.
+    const grown = this.forest.step();
+    if (this.sampled !== this.forest.grown) this.endAhead();
+    this.sampled = this.forest.grown;
     this.samples ??= [
       ...this.forest.sample(),
       ...this.groundCover.sample(renderer),
@@ -719,7 +726,7 @@ export class WorldScene {
       scene.remove(...this.samples);
       scene.children.forEach((c, i) => (c.visible = had[i]!));
     }
-    return pipelines.skipped === before;
+    return grown && pipelines.skipped === before;
   }
 
   /** Drops what `drawAhead` drew; the pipelines stay with their materials. */
@@ -1076,6 +1083,7 @@ export class WorldScene {
         fovY: (this.camera.fov * Math.PI) / 180,
         aspect: this.camera.aspect,
       };
+      this.forest.step();
       this.forest.update(o.eye, aboveGround, cull);
       this.groundCover.update(
         o.eye,

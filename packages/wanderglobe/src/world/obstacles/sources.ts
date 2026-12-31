@@ -9,6 +9,7 @@ import { tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import type { WorldSeed } from '../../core/rng';
+import { canopySeed } from '../canopy';
 import type { FloorKind } from '../forestFloor';
 import type { CoverKind } from '../groundCover';
 import { coverPlanter, COVER_SPLIT, COVER_TILE_LEVEL } from '../placement/cover';
@@ -17,7 +18,9 @@ import { floorPlanter } from '../placement/floor';
 import type { FloorContext } from '../placement/floor';
 import type { CoverGround, PlacementGround } from '../placement/ground';
 import { plantTrees, TREE_SPLIT, TREE_TILE_LEVEL } from '../placement/trees';
-import type { TreeContext, TreeInstances, TreeSpacing } from '../placement/trees';
+import type { TreeContext, TreeKind, TreeSpacing } from '../placement/trees';
+import { treeShaper } from '../placement/treeShapes';
+import type { GrownShapes } from '../placement/treeShapes';
 import { SettlementFrame } from '../settlements/frame';
 import type { PackedPlan } from '../settlements/pack';
 import { BLOCK_LEVEL, inBlock } from './field';
@@ -76,6 +79,9 @@ function blockExtent(b: TileKey, R: number): { center: Vec3d; reach: number } {
 export interface PlacedTrees {
   origin: Readonly<Vec3d>;
   lists: Iterable<readonly [string, Float32Array]>;
+  /** The grown trees' shapes (WP-2.248c) and which each instance has; the older models' without. */
+  grown?: GrownShapes;
+  shapes?: ReadonlyMap<string, Uint8Array>;
 }
 
 /** The trees placed for part (i, j) of a level-9 tile, `part` null while they are not. */
@@ -92,27 +98,35 @@ export function treeSource(
       const placed = of(b);
       if (!placed) return false;
       const keep = inPart(b, partOf(b, TREE_TILE_LEVEL, TREE_SPLIT));
-      for (const [key, data] of placed.lists) treeSolids(key, data, placed.origin, keep, put);
+      for (const [key, data] of placed.lists) {
+        const grown = placed.grown?.[key.slice(0, key.indexOf('/')) as TreeKind];
+        treeSolids(key, data, placed.origin, keep, put, grown, placed.shapes?.get(key));
+      }
       return true;
     },
   };
 }
 
-/** `treeSource` with the placement run here, a part at a time; `ground` null while its data is not in. */
+/**
+ * `treeSource` with the placement run here, a part at a time; `ground` null while its data is not in.
+ * With `grown`, the trees have the grown trees' shapes and trunks.
+ */
 export function plantedTrees(
   ground: (tile: TileKey) => PlacementGround | null,
   seed: WorldSeed,
   ctx: TreeContext,
   spacing?: TreeSpacing,
+  grown?: GrownShapes,
 ): ObstacleSource {
-  const placed = new Map<string, TreeInstances>();
+  const placed = new Map<string, PlacedTrees>();
+  const shaped = grown ? { ...ctx, shape: treeShaper(grown, canopySeed(seed)) } : ctx;
   return treeSource((tile, i, j) => {
     const id = `${tileKeyString(tile)}/${i}${j}`;
     let p = placed.get(id);
     if (!p) {
       const at = ground(tile);
       if (!at) return null;
-      placed.set(id, (p = plantTrees(at, seed, ctx, { i, j }, spacing)));
+      placed.set(id, (p = { ...plantTrees(at, seed, shaped, { i, j }, spacing), grown }));
     }
     return p;
   });

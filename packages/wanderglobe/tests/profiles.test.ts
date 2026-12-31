@@ -123,6 +123,7 @@ describe('the memory budget (WP-2.153)', () => {
       plannerRest: Infinity,
       trailWorkers: 1,
       pipelinesBeside: true,
+      grownTrees: true,
     });
     expect(SHADOW_SIZE).toBe(2048);
     expect(URBAN_TEXTURE_SIZE).toBe(2048);
@@ -137,12 +138,19 @@ describe('the memory budget (WP-2.153)', () => {
       ...groundRest
     } = GROUND_PROFILE.budgets;
     for (const k of Object.keys(ground) as (keyof typeof ground)[])
-      if (k !== 'terrainYields' && k !== 'mapCitiesAhead' && k !== 'pipelinesBeside')
+      if (
+        k !== 'terrainYields' &&
+        k !== 'mapCitiesAhead' &&
+        k !== 'pipelinesBeside' &&
+        k !== 'grownTrees'
+      )
         expect(memory[k], k).toBeLessThan(ground[k]);
     expect(memory.terrainYields).toBe(true);
     expect(memory.mapCitiesAhead).toBe(false);
     // A phone's page ended when it compiled many at once: it goes on one by one, as it draws.
     expect(memory.pipelinesBeside).toBe(false);
+    // The grown trees' impostors alone would take a tenth of what a phone's page may have.
+    expect(memory.grownTrees).toBe(false);
     expect(tileMemoryMiB).toBeLessThan(groundTiles);
     // A phone leaves the shade between houses out (WP-2.258).
     expect([occlusionRange, groundOcclusion]).toEqual([0, 150]);

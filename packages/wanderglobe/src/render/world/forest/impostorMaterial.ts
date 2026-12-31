@@ -104,6 +104,13 @@ export const FOREST_TIERS = {
   shellFull: [5000, 6000] as const,
 } as const;
 
+/** How the grown trees' impostors are lit (`GROWN_LOOK`), and how thin their leaves are on the whole. */
+export interface GrownImpostorLook {
+  clusters: number;
+  fall: readonly [number, number];
+  thin: number;
+}
+
 /** Settings of the impostor tier the forest layer changes at run time. */
 export class ImpostorStyle {
   readonly meshRange = uniform(FOREST_TIERS.meshRange);
@@ -147,6 +154,14 @@ export interface ImpostorLayer {
   /** Mean luminance of its crown, and its fill on the side turned from the sun (D-255). */
   crownLuma: number;
   crownFill: number;
+  /** A grown tree (WP-2.248c), lit and turned as its mesh is (`GROWN_LOOK`); with `ImpostorDeps.grown`. */
+  grown?: boolean;
+  /** A grown crown's rim under the low sun (`GROWN_LOOK.rim`): its leaves', or its needles'. */
+  rim?: number;
+  /** The share of the snow's cover its crown takes, on the whole (all of it without). */
+  snow?: number;
+  /** A leafless grown tree: from this height (m) up it is twigs, lit and snowed on as a crown is. */
+  twigs?: number;
 }
 
 export interface ImpostorDeps {
@@ -159,6 +174,8 @@ export interface ImpostorDeps {
   exaggeration: F;
   /** Trees people planted: their leaves follow the local summer (`plantedTemperature`). */
   planted?: boolean;
+  /** Some layers are grown trees; the shader is the older one to the letter without. */
+  grown?: GrownImpostorLook;
 }
 
 export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
@@ -175,7 +192,9 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     'vec4',
   );
   const fills = uniformArray(
-    d.layers.map((l) => new Vector4(l.crownFill, 0, 0, 0)),
+    d.layers.map(
+      (l) => new Vector4(l.crownFill, l.grown ? 1 + (l.twigs ?? 0) : 0, l.snow ?? 1, l.rim ?? 0),
+    ),
     'vec4',
   );
 
@@ -199,6 +218,11 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
   const vFall = varyingProperty('vec4', 'vImpFall');
   // The tree's center over its foot, in its own frame (m): the leaf clusters' frame (WP-2.54a).
   const vOffset = varyingProperty('vec3', 'vImpOffset');
+  // Of a grown tree: where its twigs begin (m), 1 (0 on the others), its snow and its rim.
+  const vOwn = varyingProperty('vec4', 'vImpOwn');
+  /** What a grown tree takes in place of an older one's `was`. */
+  const own = (was: F, grown: (look: GrownImpostorLook) => F): F =>
+    d.grown ? (mix(was, grown(d.grown), vOwn.y) as F) : was;
   const apInscatter = varyingProperty('vec3', 'vImpInscatter');
   const apTransmittance = varyingProperty('vec3', 'vImpTransmittance');
 
@@ -247,6 +271,10 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
         (fills.element(layer) as unknown as Node<'vec4'>).x,
       ),
     );
+    if (d.grown) {
+      const f = fills.element(layer) as unknown as Node<'vec4'>;
+      vOwn.assign(vec4(max(f.y.sub(1), 0).mul(s), clamp(f.y, 0, 1), f.z, f.w));
+    }
     const ap = lighting.atmosphere.aerialPerspective(rel as V3, 3, true);
     apInscatter.assign(ap.inscatter);
     apTransmittance.assign(ap.transmittance);
@@ -379,7 +407,14 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     const shade = vUp.w;
     const plain = color.div(max(alpha, 1e-4)).mul(abs(shade)).toVar();
     // The near trees' seasons (forestLayer.ts): crowns by their green, fall colors by value.
-    const crown = clamp(plain.y.sub(plain.x).mul(20), 0, 1).toVar();
+    const green = clamp(plain.y.sub(plain.x).mul(20), 0, 1) as F;
+    // A grown crown's shaded leaves are too dark for that: how green, not how much green.
+    const crown = own(green, () => {
+      const leafy = clamp(plain.y.sub(plain.x).div(max(plain.y, 1e-4)).mul(6), 0, 1);
+      const height = dot(surface, tUp).add(vOffset.y);
+      const twigs = smoothstep(vOwn.x, vOwn.x.mul(1.12), height).mul(step(0.01, vOwn.x));
+      return max(leafy, twigs) as F;
+    }).toVar();
     // The near crowns' leaf clusters (WP-2.54a) at the point the depth gives, in the tree's frame
     // from its foot, as the mesh trees read them.
     const paintMul = float(1).toVar();
@@ -393,8 +428,9 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       () => {
         const p = vec3(dot(surface, tAx), dot(surface, tUp), dot(surface, tAz)).add(vOffset);
         const leaf = leafTone(p as V3, footprint as F, vMisc.y as F);
-        paintMul.assign(mix(float(1), leaf.tone, crown));
-        lean.assign(leaf.lean.mul(crown));
+        const much = own(crown as F, (g) => crown.mul(g.clusters) as F);
+        paintMul.assign(mix(float(1), leaf.tone, much));
+        lean.assign(leaf.lean.mul(much));
       },
     );
     const raw = plain.mul(paintMul).toVar();
@@ -403,7 +439,11 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     // Planted trees keep to their own summer; the snow keeps to the ground's.
     const leafT = d.planted ? land.plantedTemperature(sample, vMisc.x as F, tUp as V3) : t;
     const turns = vFall.x.mul(step(0, shade));
-    const value = clamp(dot(raw, vec3(...LUMA)).div(max(vFall.z, 1e-4)), 0.35, 1.8);
+    const luma = dot(raw, vec3(...LUMA)).div(max(vFall.z, 1e-4)) as F;
+    const value = own(
+      clamp(luma, 0.35, 1.8) as F,
+      (g) => clamp(luma.mul(g.fall[0]), 0.2, g.fall[1]) as F,
+    );
     let albedo: V3 = mix(
       raw,
       foliage(raw as V3, leafT, vFall.y as F, value as F),
@@ -420,7 +460,11 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       .mul(crown)
       .mul(smoothstep(0.05, 0.4, dot(normal, tUp)));
     albedo = land.wet(albedo);
-    albedo = mix(albedo, land.snowColor, snow.mul(0.95)) as V3;
+    albedo = mix(
+      albedo,
+      land.snowColor,
+      d.grown ? snow.mul(vOwn.z).mul(0.95) : snow.mul(0.95),
+    ) as V3;
     // Lit from the sky's side as the far crowns are (D-255), with the forest's light.
     const skyward = smoothstep(250, 1200, length(C)).mul(0.8).mul(crown);
     const clustered = switched(
@@ -436,9 +480,9 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       lightNormal,
       positionWorld as V3,
       at,
-      view as unknown as V3,
+      (d.grown ? normalize(view.add(lightNormal.mul(crown).mul(vOwn.w))) : view) as unknown as V3,
       vFall.w.mul(crown) as F,
-      float(0.6).sub(ref.w.mul(0.3)) as F,
+      own(float(0.6).sub(ref.w.mul(0.3)) as F, (g) => float(g.thin) as F),
       crown as F,
     );
     return lighting.applyAerial(lit, apInscatter as V3, apTransmittance as V3);

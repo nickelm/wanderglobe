@@ -1,0 +1,33 @@
+{
+  "seed": "1983",
+  "generatorVersion": 45,
+  "given": true,
+  "globalResolution": 512,
+  "name": "woods-fir",
+  "description": "For the grown trees' gate (WP-2.248c), with ?trees=grown and without: inside a conifer forest (the taiga of the biome shots), 150 m at 3 m/s and a full turn",
+  "hour": 11,
+  "keys": [
+    {
+      "t": 0,
+      "lat": 0.9371292345842014,
+      "lon": -2.3051444822361367,
+      "height": 2,
+      "pitch": 0
+    },
+    {
+      "t": 50.0,
+      "lat": 0.9369292748431266,
+      "lon": -2.304766773527625,
+      "height": 2,
+      "pitch": 0
+    },
+    {
+      "t": 80.0,
+      "lat": 0.9369292748431266,
+      "lon": -2.304766773527625,
+      "height": 2,
+      "turn": 6.283185307179586,
+      "pitch": 0.05
+    }
+  ]
+}
