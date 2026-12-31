@@ -67,7 +67,7 @@ export interface PackedPlan {
    * What the ground's fields need of a grown plan, which they are made without (`groundOnly`): the
    * streets that are bridges, and what its pasture runs whole up to (boxes x0, y0, x1, y1, m).
    */
-  grew?: { bridges: number[]; ends: number[] };
+  grew?: { bridges: number[]; ends: number[]; trodden?: number[][] };
   /** Set where grass comes up to the ways of a wet land's settlement; kept by the ground's fields. */
   damp?: true;
 }
@@ -318,6 +318,7 @@ export function packPlan(p: SettlementPlan): PackedPlan {
           grew: {
             bridges: grown.streets.flatMap((s, k) => (s.bridge ? [k] : [])),
             ends: grown.ends ?? [],
+            trodden: grown.trodden ?? [],
           },
         }
       : {}),
@@ -363,6 +364,9 @@ export class FieldIndex {
   /** ax, ay, bx, by, half-width, kind per segment. */
   private readonly seg: number[] = [];
 
+  /** How many of the segments are streets'; the trodden paths' follow. */
+  readonly streets: number;
+
   constructor(readonly plan: PackedPlan) {
     const { streetPoints, streetOffsets: so, streetKinds: sk } = plan;
     // A wet land's grass comes up to its ways' edges, so a stretch of way that no texel names
@@ -382,6 +386,21 @@ export class FieldIndex {
           Math.min(sp[i + 1]!, sp[i + 3]!),
           Math.max(sp[i]!, sp[i + 2]!),
           Math.max(sp[i + 1]!, sp[i + 3]!),
+          k,
+        );
+      }
+    }
+    this.streets = this.seg.length / 6;
+    for (const own of plan.grew?.trodden ?? []) {
+      const p = simplify([...own], 0.25);
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const k = this.seg.length / 6;
+        this.seg.push(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, 0.5, StreetKind.Path);
+        this.segs.addBox(
+          Math.min(p[i]!, p[i + 2]!),
+          Math.min(p[i + 1]!, p[i + 3]!),
+          Math.max(p[i]!, p[i + 2]!),
+          Math.max(p[i + 1]!, p[i + 3]!),
           k,
         );
       }
@@ -418,18 +437,23 @@ export class FieldIndex {
 
   /** The segment whose edge is nearest (x, y) within `reach` (its index), or −1. */
   nearestSegment(x: number, y: number, reach: number): number {
+    // A path gives way to a street that is painted within a texel or two.
+    let path = reach;
+    let trod = -1;
     let best = reach;
     let id = -1;
     const s = this.seg;
     this.segs.near(x, y, reach + 8, (k) => {
       const o = k * 6;
       const d = segDist(x, y, s[o]!, s[o + 1]!, s[o + 2]!, s[o + 3]!).d - s[o + 4]!;
-      if (d < best) {
+      if (k >= this.streets) {
+        if (d < path) [path, trod] = [d, k];
+      } else if (d < best) {
         best = d;
         id = k;
       }
     });
-    return id;
+    return trod >= 0 && best > 2 && path < best ? trod : id;
   }
 
   /** The segments whose boxes come within `reach` m of (x, y). */
@@ -605,45 +629,64 @@ function nameLost(
   const step = CHUNK / T;
   const table = T * T;
   const un = (v: number) => v / SEG_SCALE - SEG_ORIGIN;
+  const ends = (n: number): [number, number, number, number] => {
+    const o = table + n * SEG_WORDS;
+    const [a, b] = [out[o]!, out[o + 1]!];
+    return [un(a & 0xffff), un(a >>> 16), un(b & 0xffff), un(b >>> 16)];
+  };
   /** How far (x, y) lies off the edge of the segment a texel names (m). */
   const off = (texel: number, x: number, y: number): number => {
     const n = out[texel]! & 0xffff;
     if (n === NO_SEGMENT) return Infinity;
-    const o = table + n * SEG_WORDS;
-    const [a, b] = [out[o]!, out[o + 1]!];
-    const { d } = segDist(x, y, un(a & 0xffff), un(a >>> 16), un(b & 0xffff), un(b >>> 16));
-    return d - (out[o + 2]! & 255) / 16;
+    return segDist(x, y, ...ends(n)).d - (out[table + n * SEG_WORDS + 2]! & 255) / 16;
+  };
+  const at = (v: number) => Math.max(0, Math.min(T - 1.001, v / step - 0.5));
+  /** The four texels the ground at (x, y) reads. */
+  const round = (x: number, y: number): number[] => {
+    const o = Math.floor(at(y)) * T + Math.floor(at(x));
+    return [o, o + 1, o + T, o + T + 1];
+  };
+  /** Points every meter along a line that lie in the chunk. */
+  const along = ([ax, ay, bx, by]: readonly number[], f: (x: number, y: number) => void): void => {
+    const n = Math.max(1, Math.ceil(exact.hypot(bx! - ax!, by! - ay!)));
+    for (let q = 0; q < n; q++) {
+      const x = ax! + ((bx! - ax!) * (q + 0.5)) / n;
+      const y = ay! + ((by! - ay!) * (q + 0.5)) / n;
+      if (x >= 0 && y >= 0 && x < CHUNK && y < CHUNK) f(x, y);
+    }
+  };
+  /** The points of the segment a texel names which that texel alone paints. */
+  const alone = (t: number): boolean => {
+    const n = out[t]! & 0xffff;
+    if (n === NO_SEGMENT) return false;
+    const [cx, cy] = [((t % T) + 0.5) * step, (Math.floor(t / T) + 0.5) * step];
+    let only = false;
+    along(ends(n), (x, y) => {
+      if (only || Math.abs(x - cx) > step || Math.abs(y - cy) > step) return;
+      const four = round(x, y);
+      only = four.includes(t) && !four.some((q) => q !== t && off(q, x, y) <= 0);
+    });
+    return only;
   };
   const half = CHUNK / 2;
   for (const k of index.segmentsNear(x0 + half, y0 + half, half)) {
     const [ax, ay, bx, by] = index.segment(k) as [number, number, number, number];
-    const length = exact.hypot(bx - ax, by - ay);
-    const n = Math.max(1, Math.ceil(length));
-    for (let q = 0; q < n; q++) {
-      const x = ax + ((bx - ax) * (q + 0.5)) / n - x0;
-      const y = ay + ((by - ay) * (q + 0.5)) / n - y0;
-      if (x < 0 || y < 0 || x >= CHUNK || y >= CHUNK) continue;
-      const at = (v: number) => Math.max(0, Math.min(T - 1.001, v / step - 0.5));
+    const path = k >= index.streets;
+    along([ax - x0, ay - y0, bx - x0, by - y0], (x, y) => {
+      const four = round(x, y);
+      if (four.some((t) => off(t, x, y) <= 0)) return;
       const [tx, ty] = [at(x), at(y)];
-      const o = Math.floor(ty) * T + Math.floor(tx);
-      const round = [o, o + 1, o + T, o + T + 1];
-      if (round.some((t) => off(t, x, y) <= 0)) continue;
-      const names = round.map((t) => out[t]! & 0xffff);
-      let best = -1;
-      let near = Infinity;
-      round.forEach((t, c) => {
-        if (names[c] !== NO_SEGMENT && names.indexOf(names[c]!) === names.lastIndexOf(names[c]!))
-          return;
-        const d = exact.hypot((t % T) - tx, Math.floor(t / T) - ty);
-        if (d < near) {
-          near = d;
-          best = t;
-        }
-      });
-      // Four different ones: the one that lies farthest from here gives way.
-      if (best < 0) best = round.reduce((p, t) => (off(t, x, y) > off(p, x, y) ? t : p));
+      const byNear = four
+        .map((t) => [t, exact.hypot((t % T) - tx, Math.floor(t / T) - ty)] as const)
+        .sort((p, q) => p[1] - q[1] || p[0] - q[0])
+        .map(([t]) => t);
+      // A texel nothing else depends on; for a street, else the one that lies farthest from here.
+      let best = byNear.find((t) => !alone(t));
+      if (best === undefined && !path)
+        best = four.reduce((p, t) => (off(t, x, y) > off(p, x, y) ? t : p));
+      if (best === undefined) return;
       const seg = add(k);
       if (seg !== NO_SEGMENT) out[best] = ((out[best]! & 0xffff0000) | seg) >>> 0;
-    }
+    });
   }
 }

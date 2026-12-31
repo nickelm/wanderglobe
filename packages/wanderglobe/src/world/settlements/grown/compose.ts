@@ -53,6 +53,7 @@ export function composeHouse(
     faces: d.faces,
     boxes: d.boxes,
     clips: d.clips,
+    roofs: d.roofs,
     warp,
     colors,
     doors: warp.bow

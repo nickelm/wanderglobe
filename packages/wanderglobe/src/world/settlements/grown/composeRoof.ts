@@ -12,7 +12,7 @@ import type { Rng } from '../../../core/rng';
 import { toward } from './composeColors';
 import { gableBoards } from './composeHearth';
 import { baysOf, UP, type Draft } from './composeDraft';
-import type { Tints, V3 } from './composeTypes';
+import type { RoofPlane, Tints, V3 } from './composeTypes';
 import { HIP_PITCH, rectOf, type Mass, type Side } from './grammarMasses';
 import { cross, quatOfAxes, type Quat } from './warp';
 
@@ -248,6 +248,15 @@ function cutsOf(d: Draft, m: Mass, roofs: Roofs): number[] {
   return out;
 }
 
+/** How far the straw and the turf of a strip swell over its nominal thickness (m). */
+const PLUMP = 0.03;
+
+/** What stays known of a slope once it is laid. */
+export function planeOf(s: Slope, drop: number, top: number, clip: number[]): RoofPlane {
+  const { o, along, out, pitch, from, to, length } = s;
+  return { o, along, out, pitch, from, to, drop, length, top, clip };
+}
+
 /** Rows up a slope above the eave strip, stretched to end at the ridge. */
 export function rowsOf(
   length: number,
@@ -285,6 +294,7 @@ function laySlope(d: Draft, s: Slope, c: Cover, lay: Lay, r: Rng, mends: Rng): v
   const drop = c.drop * ke;
   const top = c.eaveLength * ke - drop;
   const rows = rowsOf(s.length, top, c.fieldLength);
+  d.roofs.push(planeOf(s, drop, c.thick + PLUMP, lay.clip));
   const cols = baysOf(s.to - s.from, d.bay, false);
   const unit = d.part(c.field).info.size[0];
   // On a wall that faces +z or −x the strip's x runs with `along`; stretch alone cannot tell.
@@ -369,6 +379,7 @@ function layHip(
   const clip = slopes.map((s) => d.clip(s.normal, dot(s.normal, s.o) + c.thick + 0.05));
   const drop = c.drop * ke;
   const rows = rowsOf(h.length, c.eaveLength * ke - drop, c.fieldLength);
+  d.roofs.push(planeOf(h, drop, c.thick + PLUMP, clip));
   const unit = d.part(c.field).info.size[0];
   for (const b of baysOf(h.to - h.from, d.bay, false)) {
     const a = h.from + b.at;
@@ -434,6 +445,7 @@ function planes(d: Draft, roofs: Roofs): void {
   for (const s of roofs.slopes) {
     const clip = cutsOf(d, s.mass, roofs);
     const drop = rule.eaves / exact.cos(s.pitch);
+    d.roofs.push(planeOf(s, drop, roofs.thick, clip));
     const quad = (a0: number, q0: number, a1: number, q1: number, o0: number, o1: number) => {
       const p = [
         onSlope(s, a0, q0, o0),
