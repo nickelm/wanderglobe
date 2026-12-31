@@ -1503,6 +1503,14 @@ export class Combat {
 
   // --- Inside --------------------------------------------------------------------------------
 
+  /** A fighter has stopped dead where it is now posed (_Face_): it stands, and may begin a cast at once. */
+  halt(id: string): void {
+    const f = this.get(id);
+    f.was = f.feet.clone();
+    f.velocity.set(0, 0, 0);
+    f.movedAt = -Infinity;
+  }
+
   /** Reads a fighter's velocity from where the host has put it since the last step. */
   private pace(f: Fighter, dt: number): void {
     if (!f.was) f.was = f.feet.clone();

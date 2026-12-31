@@ -1,8 +1,10 @@
 /**
- * Where the interface keeps what a player chose (P-084): the skin and the layouts, each in the browser
- * under a key of its own, apart from each other and from the bars and binds (`proving/barsStore.ts`).
- * Without storage they last as long as the page.
+ * Where the interface keeps what a player chose (P-084): the skin, the layouts and the keys, each in the
+ * browser under a key of its own, apart from each other and from what stands in the slots
+ * (`proving/barsStore.ts`). Without storage they last as long as the page.
  */
+import type { Keymap } from '../input/actions';
+import { readKeys, writeKeys } from '../input/keymap';
 import { DEFAULT_LAYOUT, readLayout } from './layout';
 import type { Layout } from './layout';
 import { isSkin } from './skin';
@@ -127,5 +129,28 @@ export class LayoutStore {
 
   private write(): void {
     write(this.keep, LAYOUT_KEY, { now: this.now, all: [...this.all] });
+  }
+}
+
+const KEYS_KEY = 'nornir.interface.keys';
+
+/** The keys as a player has changed them; only what differs from the `first` ones is kept. */
+export class KeyStore {
+  private now: Keymap;
+
+  constructor(
+    private readonly keep: Keeper,
+    readonly first: Keymap,
+  ) {
+    this.now = readKeys(read(keep, KEYS_KEY), first);
+  }
+
+  get map(): Keymap {
+    return this.now;
+  }
+
+  set map(map: Keymap) {
+    this.now = map;
+    write(this.keep, KEYS_KEY, writeKeys(map, this.first));
   }
 }

@@ -1,7 +1,8 @@
 /**
  * The bars a player fills (WP-2.244, P-074, D-1448): three of ten places, each with one thing to do in
- * it or nothing. Plain data: what is done by a place is a short text, so that a save, or a player who
- * sends a friend their bars, needs no more than this. No function here changes what it is given.
+ * it or nothing. Plain data: what is done by a place is a short text, with whom it is for where that is
+ * not the usual (`spell:heal@weakest`), so that a save, or a player who sends a friend their bars, needs
+ * no more than this. No function here changes what it is given.
  */
 import {
   CARES,
@@ -35,8 +36,24 @@ export type Deed =
   | `ability:${AbilityId}`
   | (typeof PLAIN_DEEDS)[number];
 
-/** Quick Cast, the other weapon, all strengthenings, the group's chant, Charge, breaking free, the next foe. */
-const PLAIN_DEEDS = ['quick', 'swap', 'buffs', 'rally', 'surge', 'free', 'target'] as const;
+/**
+ * Quick Cast, the other weapon, all strengthenings, the group's chant, Charge, breaking free, the next
+ * foe; and how one moves by oneself (D-1512): `face`, `stick`, `follow`, and `engage`, which is the
+ * first or the second by what one fights with.
+ */
+const PLAIN_DEEDS = [
+  'quick',
+  'swap',
+  'buffs',
+  'rally',
+  'surge',
+  'free',
+  'target',
+  'face',
+  'stick',
+  'follow',
+  'engage',
+] as const;
 
 export const DEEDS: ReadonlySet<string> = new Set([
   ...PLAIN_DEEDS,
@@ -58,9 +75,35 @@ export const DEEDS: ReadonlySet<string> = new Set([
 ]);
 export const isDeed = (x: unknown): x is Deed => typeof x === 'string' && DEEDS.has(x);
 
+/**
+ * Whom a place is for: as the thing itself would choose, the chosen friend, oneself, the group's tank,
+ * whoever of the group is hurt worst, whoever's frame the mouse is over, or the main assist's target.
+ */
+export const WHOMS = ['usual', 'chosen', 'me', 'tank', 'weakest', 'under', 'assist'] as const;
+export type Whom = (typeof WHOMS)[number];
+
+/** What is on a place: a deed, and after an @ whom it is for, where that is not the usual. */
+export type Placed = Deed | `${Deed}@${Exclude<Whom, 'usual'>}`;
+
+export const placedFor = (deed: Deed, on: Whom): Placed =>
+  on === 'usual' ? deed : `${deed}@${on}`;
+export function partsOf(p: Placed): { deed: Deed; on: Whom } {
+  const [deed, on = 'usual'] = p.split('@');
+  return { deed: deed as Deed, on: on as Whom };
+}
+const isPlaced = (x: unknown): x is Placed => {
+  if (typeof x !== 'string') return false;
+  const [deed, on, ...more] = x.split('@');
+  return (
+    isDeed(deed) &&
+    more.length === 0 &&
+    (on === undefined || (on !== 'usual' && (WHOMS as readonly string[]).includes(on)))
+  );
+};
+
 export interface Bars {
   /** What each place does, the first bar's ten first; null for nothing. */
-  readonly places: readonly (Deed | null)[];
+  readonly places: readonly (Placed | null)[];
   /** What was given a place once: it does not come back by itself after the player took it off. */
   readonly seen: readonly Deed[];
 }
@@ -69,14 +112,14 @@ export const NO_BARS: Bars = { places: Array.from({ length: PLACES }, () => null
 
 const inside = (at: number): boolean => Number.isInteger(at) && at >= 0 && at < PLACES;
 
-const withPlaces = (b: Bars, set: readonly (readonly [number, Deed | null])[]): Bars => {
+const withPlaces = (b: Bars, set: readonly (readonly [number, Placed | null])[]): Bars => {
   const places = [...b.places];
   for (const [at, deed] of set) places[at] = deed;
   return { ...b, places };
 };
 
 /** Puts something on a place, in place of what is there. It may stand on more than one. */
-export const put = (b: Bars, at: number, deed: Deed | null): Bars =>
+export const put = (b: Bars, at: number, deed: Placed | null): Bars =>
   inside(at) ? withPlaces(b, [[at, deed]]) : b;
 
 /** Moves what is on one place to another; what is there comes back in exchange. */
@@ -115,7 +158,7 @@ export function readBars(raw: unknown): Bars | null {
   return {
     places: NO_BARS.places.map((_, i) => {
       const deed: unknown = places[i];
-      return isDeed(deed) ? deed : null;
+      return isPlaced(deed) ? deed : null;
     }),
     seen: Array.isArray(seen) ? [...new Set(seen.filter(isDeed))] : [],
   };

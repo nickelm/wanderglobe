@@ -43,7 +43,7 @@ describe('the shapes', () => {
     }
   });
 
-  it.each(SHAPES)('stand as tall as whoever takes them, from a vätte to a troll: $id', (s) => {
+  it.each(SHAPES)('stand as tall as whoever takes them, from a kobold to a troll: $id', (s) => {
     const { made, capsule } = s;
     let least = Infinity;
     let most = 0;

@@ -40,6 +40,11 @@ export const CHARACTER_TUNING = {
   stepDown: 0.3,
   /** Water deeper than this is swum, the feet this far under its surface (m); Infinity: never. */
   swimDepth: 1.1,
+  /**
+   * Water deeper than this is crossed at a swimmer's speed, whoever wades or swims in it (m); in
+   * shallower water one runs as fast as on land, also who has to swim there (D-1522).
+   */
+  wade: 1.1,
   /** Speed in the water (m/s). */
   swim: 4,
   /** Jump lifts a swimmer onto an edge this near (m). */

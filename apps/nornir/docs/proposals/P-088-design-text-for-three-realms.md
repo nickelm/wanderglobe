@@ -1,6 +1,6 @@
 # P-088: The design document's text for three realms
 
-Status: open
+Status: done
 Date: 2026-12-31
 Origin: P-072, whose questions Niklas answered on 2026-12-28; it promised this text
 Phase: all
@@ -155,4 +155,4 @@ Accept the text as a whole, with an answer to the third point above. I then put 
 
 ## Decision
 
-Open.
+Accepted as recommended (Niklas, 2026-12-31), the list of companions in place of the rally flags included. The text is in `design.md` since version 0.18.

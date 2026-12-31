@@ -6,7 +6,7 @@
 import type { Action, TabAction } from '../input/actions';
 import { Bank } from './bank';
 import { Compass } from './compass';
-import { el } from './dom';
+import { button, el } from './dom';
 import { GroupWindow } from './group';
 import './interface.css';
 import type { Layout } from './layout';
@@ -51,6 +51,7 @@ export class Interface {
   private readonly plates = new Plates();
   private readonly map = new RoundMap();
   private readonly bank: Bank;
+  private readonly slots: ReturnType<typeof slotsWindow>;
 
   constructor(
     root: HTMLElement,
@@ -73,9 +74,13 @@ export class Interface {
     w.add('compass', this.compass.el);
     w.add('map', this.map.el);
     w.add('group', this.group.el);
-    w.add('bars', slotsWindow(host.rows));
+    this.slots = slotsWindow(host.rows);
+    w.add('bars', this.slots.el);
     w.add('targets', this.targets.el);
     w.add('bank', this.bank.el);
+    w.toolbar.append(
+      button('ni-button', 'Which keys press the slots', () => ask('quickbinds'), 'Quickbinds'),
+    );
     this.el.append(this.plates.el, w.el, w.toolbar);
     root.append(this.el);
     this.wear();
@@ -115,6 +120,11 @@ export class Interface {
   private relayout(l: Layout): void {
     this.layouts.layout = l;
     this.windows.refresh();
+  }
+
+  /** Says what goes with the numbers of the three bars. */
+  nameBars(names: readonly string[]): void {
+    this.slots.name(names);
   }
 
   /** Shows or hides the second bar or the third. */

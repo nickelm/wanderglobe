@@ -22,6 +22,9 @@
  *   also a moment after the drag ends while it stands (`always`), or never (`never`); F8 switches
  *   between `moving` and `never` (D-097).
  * - **Zoom.** The wheel, one notch a step, or a pinch.
+ * - **Led.** While the character goes after somebody by itself (`led`: _Stick_, _Follow_), a right drag
+ *   orbits as a left one does. After a turn on the spot (`turned`: _Face_) the camera stays a moment
+ *   where it was and then swings behind, unless it is told never to.
  * - **Backspace** puts the camera back behind the character, its zoom at the rig's.
  * - **Clicks.** A left click on the view (a press that moved less than the input layer's
  *   `CLICK_SLOP` before its release, so a drag never counts) and a touch screen's tap are
@@ -86,6 +89,8 @@ export interface ControlsFrame {
   touch?: TouchSteer | null;
   /** The character cannot act (fallen): no movement, turn or jump; the camera still moves. */
   still?: boolean;
+  /** The character steers itself: the mouse turns the camera alone. */
+  led?: boolean;
 }
 
 /** What the character is asked to do this frame, and what the page acts on. */
@@ -111,6 +116,15 @@ export class ChaseControls {
   follow: CameraFollow = 'moving';
   /** Time since an orbit was last held (s). */
   private sinceOrbit = Infinity;
+  /** Whether the camera swings behind a character that stands. */
+  private swings = false;
+
+  /** The character turned on the spot by `by` rad: the camera comes after it. */
+  turned(by: number, chase: ChaseView): void {
+    const yaw = chase.lookYaw - by;
+    chase.lookYaw = yaw - 2 * Math.PI * Math.round(yaw / (2 * Math.PI));
+    this.swings = this.follow !== 'never';
+  }
 
   /** Applies one frame to `character` and `chase`; returns what the character is asked to do. */
   frame(intent: Intent, f: ControlsFrame, character: Turnable, chase: ChaseView): Steer {
@@ -131,7 +145,8 @@ export class ChaseControls {
     const rpp = f.radPerPixel;
     // Mouselook: the heading follows, first swinging to where an orbit left the camera.
     const { dx: lookDx, dy: lookDy } = intent.look;
-    if ((lookDx || lookDy) && !still) {
+    if ((lookDx || lookDy) && f.led) chase.look(lookDx, lookDy, rpp);
+    else if ((lookDx || lookDy) && !still) {
       if (chase.lookYaw !== 0) {
         character.turn(chase.lookYaw);
         chase.lookYaw = 0;
@@ -152,15 +167,18 @@ export class ChaseControls {
     // An orbit left in place eases back behind the character (the pitch stays).
     const orbiting = f.orbiting || (t?.orbiting ?? false);
     this.sinceOrbit = orbiting ? 0 : this.sinceOrbit + f.dt;
-    const moving = steer.forward !== 0 || steer.sidestep !== 0 || (!still && (t?.turn ?? 0) !== 0);
+    const moving =
+      f.led || steer.forward !== 0 || steer.sidestep !== 0 || (!still && (t?.turn ?? 0) !== 0);
     const follow =
       this.follow === 'always'
         ? moving || this.sinceOrbit > FOLLOW_DELAY
         : this.follow === 'moving' && moving;
-    if (!orbiting && follow && chase.lookYaw !== 0) {
+    if (orbiting) this.swings = false;
+    if (!orbiting && (follow || this.swings) && chase.lookYaw !== 0) {
       chase.lookYaw *= Math.exp(-f.dt / FOLLOW_EASE);
       if (Math.abs(chase.lookYaw) < 1e-4) chase.lookYaw = 0;
     }
+    if (chase.lookYaw === 0) this.swings = false;
     chase.lookHeld = orbiting;
     return steer;
   }

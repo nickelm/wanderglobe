@@ -16,14 +16,14 @@
  *
  * | At level 30                | Class     | Health                              | A second | Wind-up |
  * | -------------------------- | --------- | ----------------------------------- | -------- | ------- |
- * | rövare, bärsärk, ulvhedin, | lightTank | 595, dvärg 648, alv 542, vätte 569, | 23.5     | 0.5 s   |
+ * | rövare, bärsärk, ulvhedin, | lightTank | 595, dvärg 648, alv 542, kobold 569, | 23.5     | 0.5 s   |
  * | galtbärsärk                |           | troll 621                           |          |         |
- * | huskarl                    | tank      | 606, dvärg 658, alv 553, vätte 579, | 24.5     | 0.5 s   |
+ * | huskarl                    | tank      | 606, dvärg 658, alv 553, kobold 579, | 24.5     | 0.5 s   |
  * |                            |           | troll 632                           |          |         |
  * | draug                      |           | 780                                 | 22.5     | 1.0 s   |
  * | bjära                      |           | 54                                  | its bite | 0.4 s   |
  *
- * A dvärg winds up for 0.7 s, an alv for 0.4 s, a vätte for 0.45 s and a troll for 0.8 s, whatever the
+ * A dvärg winds up for 0.7 s, a frostalv for 0.4 s, a kobold for 0.45 s and a troll for 0.8 s, whatever the
  * kind.
  *
  * _Stands_ is how far from its target a foe stands to fight, between the bodies. It begins a blow at
@@ -382,7 +382,7 @@ export const FOES = {
       gear: { weapon: 'oneHanded', type: 'axe', offHand: 'shield', weight: 'mail', wear: 0.3 },
     },
     /**
-     * An alv who robs: in leather with a sword, in pairs. It
+     * A frostalv who robs: in leather with a sword, in pairs. It
      * sees farther than the others and stands farther off than a människa, strikes sooner than the
      * others with the same sword, and gives ground at 40% of its health, to come back soon.
      */
@@ -398,7 +398,7 @@ export const FOES = {
       gear: { weapon: 'oneHanded', type: 'sword', offHand: 'none', weight: 'leather', wear: 0.2 },
     },
     /**
-     * A vätte who robs, in worn-out leather with a knife. A band may be of five, who stand all round
+     * A kobold who robs, in worn-out leather with a knife. A band may be of five, who stand all round
      * whom they rob.
      */
     'rovare.vatte': {

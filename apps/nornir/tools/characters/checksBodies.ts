@@ -1,6 +1,6 @@
 /**
  * Who the checks look at: every people's plain member, and each shape on those who may take it
- * (D-1029). A beast is as tall as its bearer, so it is looked at from the smallest vätte to the
+ * (D-1029). A beast is as tall as its bearer, so it is looked at from the smallest kobold to the
  * largest troll; a row of a report says which, as `bear.troll`.
  */
 import { defaultAppearance } from '../../src/game/character/appearance';
@@ -40,7 +40,7 @@ export function shapedBody(shape: string, people: string, height?: number): Chec
   };
 }
 
-/** The smallest vätte's, a människa's, a dvärg's, an alv's and the largest troll's. */
+/** The smallest kobold's, a människa's, a dvärg's, a frostalv's and the largest troll's. */
 export const shapedBodies = (shape: string): CheckedBody[] => [
   shapedBody(shape, 'vatte', peopleById('vatte')!.height.min),
   shapedBody(shape, 'dvarg'),

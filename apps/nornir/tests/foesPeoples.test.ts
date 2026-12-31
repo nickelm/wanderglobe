@@ -241,7 +241,7 @@ describe('the rövare of every people: the fight, by its row', () => {
     expect(Math.max(...times) - Math.min(...times)).toBeLessThan(0.35);
   });
 
-  it('five vättar stand all round the player, clear of each other', () => {
+  it('five kobolds stand all round the player, clear of each other', () => {
     const a = foesArena();
     a.place(0, 0, 0);
     const { foes } = a.spawn('rovare', 0, 12, { people: 'vatte', count: 5 });
@@ -312,21 +312,21 @@ describe('the rövare of every people: determinism and the characters', () => {
     const human = fights('a människa', 'human', 1);
     const dvarg = fights('a dvärg', 'dvarg', 1);
     const dvargar = fights('two dvärgar', 'dvarg', 2);
-    const alver = fights('two alver', 'alv', 2);
-    const vatte = fights('a vätte of 7', 'vatte', 1, 7);
-    const four = fights('four vättar of 7', 'vatte', 4, 7);
-    const five = fights('five vättar of 7', 'vatte', 5, 7);
+    const frostalver = fights('two frostalver', 'alv', 2);
+    const vatte = fights('a kobold of 7', 'vatte', 1, 7);
+    const four = fights('four kobolds of 7', 'vatte', 4, 7);
+    const five = fights('five kobolds of 7', 'vatte', 5, 7);
     console.table(rows);
     // Each can be beaten, one more of them always costs more.
-    for (const r of [dvarg, dvargar, alver, vatte, four, five]) expect(r.won).toBe(r.of);
+    for (const r of [dvarg, dvargar, frostalver, vatte, four, five]) expect(r.won).toBe(r.of);
     // The dvärg has a tenth more health than a människa: it takes about as long to fell, and hurts more.
     expect(dvarg.time).toBeGreaterThan(human.time - 0.5);
     expect(dvarg.health).toBeLessThan(human.health);
     expect(dvargar.health).toBeLessThan(dvarg.health - 120);
-    // The alver run, both of them, and strike often.
-    expect(alver.fled).toBe(2);
-    expect(alver.health).toBeLessThan(570);
-    // A vätte alone is nothing; the band is a fight.
+    // The frostalver run, both of them, and strike often.
+    expect(frostalver.fled).toBe(2);
+    expect(frostalver.health).toBeLessThan(570);
+    // A kobold alone is nothing; the band is a fight.
     expect(vatte.health).toBeGreaterThan(570);
     expect(four.health).toBeLessThan(vatte.health - 60);
     expect(five.health).toBeLessThan(four.health - 30);

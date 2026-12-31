@@ -1220,11 +1220,36 @@
   white-space: nowrap;
 }
 
+/* The small slots have room for a word only where something is in the way. */
 .ni-row:not(.ni-bar-group-0 *) .ni-slot-badge {
+  padding-left: 0;
+  font-size: 10.5px;
+  line-height: 11px;
+  background: var(--tile);
+}
+
+.ni-row:not(.ni-bar-group-0 *) .ni-slot-aim {
+  top: 4px;
+  bottom: auto;
+}
+
+.ni-row:not(.ni-bar-group-0 *) .ni-slot:is(.ni-out, .ni-lacks, .ni-open) .ni-slot-icon {
+  transform: translateY(-3px) scale(0.85);
+}
+
+.ni-row:not(.ni-bar-group-0 *) .ni-slot:not(.ni-out, .ni-lacks, .ni-open) .ni-slot-badge {
   display: none;
 }
 
-/* What cannot be done: pale and struck through. What is out of reach: a dashed red border. */
+/* What waits shows its seconds alone. */
+.ni-waits .ni-slot-badge {
+  display: none;
+}
+
+/*
+ * What cannot be done: pale and struck through. What is out of reach: a dashed red border. What there
+ * is too little for: a dotted one at its foot in the color of what is short. Each has its word too.
+ */
 .ni-slot.ni-short .ni-slot-icon {
   opacity: 0.4;
 }
@@ -1243,6 +1268,30 @@
   border: 2px dashed var(--enemy) !important;
 }
 
+.ni-slot.ni-lacks {
+  border-bottom: 4px dotted var(--mana) !important;
+}
+
+.ni-slot[data-lacks='endurance'] {
+  border-bottom-color: var(--endurance) !important;
+}
+
+/* A style whose moment is now: a thick bright border, and a notch at the top. */
+.ni-slot.ni-open {
+  border: 3px solid var(--accent) !important;
+  box-shadow: 0 0 0 1px var(--shade);
+}
+
+.ni-slot.ni-open::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  border: 6px solid transparent;
+  border-top: 8px solid var(--accent);
+  transform: translateX(-50%);
+}
+
 .ni-slot.ni-held {
   border: 3px solid var(--chosen) !important;
   box-shadow: 0 0 0 1px var(--shade);
@@ -1259,6 +1308,136 @@
 
 .ni-slot.pg-taken {
   outline: 2px solid var(--chosen);
+}
+
+/* ---- The quickbinds ---- */
+
+.ni-quickbinds {
+  position: absolute;
+  top: 92px;
+  right: 22px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 400px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 330px);
+  min-height: 260px;
+  padding: 14px 16px;
+  background: var(--back);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+  corner-shape: var(--corner-shape);
+  pointer-events: auto;
+}
+
+.ni-quickbinds[hidden] {
+  display: none;
+}
+
+.ni-quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ni-quick-title {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.ni-quick-line,
+.ni-quick-where,
+.ni-quick-note {
+  color: var(--soft);
+}
+
+.ni-quick-line {
+  min-height: 2.6em;
+}
+
+.ni-quick-rows {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.ni-quick-row {
+  display: grid;
+  grid-template-columns: 158px 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border-radius: var(--corner-small);
+}
+
+.ni-quick-caps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ni-quick-pair {
+  display: flex;
+  gap: 4px;
+}
+
+.ni-quick-key {
+  flex: 1;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.ni-quick-name {
+  font-weight: 700;
+}
+
+.ni-quick-what .ni-field {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  margin-top: 3px;
+}
+
+.ni-quick-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ni-quick-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.ni-quick-note {
+  font-size: 13px;
+}
+
+.ni-offer {
+  position: absolute;
+  top: 92px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 420px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 16px;
+  transform: translateX(-50%);
+  background: var(--back);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+  pointer-events: auto;
 }
 
 /* ---- What the fight's own interface still draws: refusals, a fall, the numbers ---- */

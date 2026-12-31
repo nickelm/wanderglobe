@@ -491,7 +491,7 @@ describe('foe looks: a member of its people, armed by its kind', () => {
     expect(g.foes.map((f) => f.people!.id)).toEqual(['vatte', 'vatte', 'vatte']);
   });
 
-  it('makes every vätte that fights old at first sight: gray, bearded, hard-faced, heavy', () => {
+  it('makes every kobold that fights old at first sight: gray, bearded, hard-faced, heavy', () => {
     const vatte = peopleById('vatte')!;
     const human = peopleById('human')!;
     const gray = ['#77736d', '#b9b5ad', '#ece8df'];
