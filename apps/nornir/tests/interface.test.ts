@@ -26,7 +26,7 @@ import {
   TILES,
   worstOver,
 } from '../src/app/interface/skin';
-import { LAYOUT_LIMITS, LayoutStore, SkinStore } from '../src/app/interface/stores';
+import { LAYOUT_LIMITS, LayoutStore, ScaleStore, SkinStore } from '../src/app/interface/stores';
 import { BarsStore } from '../src/app/proving/barsStore';
 
 /** The browser's storage, for a test. */
@@ -118,6 +118,16 @@ describe('what a player keeps', () => {
     expect(again.names).toContain('Default');
   });
 
+  it('has the size of all of it again after a reload, and only a size that there is', () => {
+    const { keep } = storage();
+    const scales = new ScaleStore(keep);
+    expect(scales.scale).toBe(1);
+    scales.scale = 1.25;
+    expect(new ScaleStore(keep).scale).toBe(1.25);
+    scales.scale = 7;
+    expect(new ScaleStore(keep).scale).toBe(1);
+  });
+
   it('has room for so many, and none without a name', () => {
     const store = new LayoutStore(() => null);
     expect(store.saveAs('  ')).toBe(false);
@@ -173,6 +183,16 @@ describe('a skin', () => {
       for (const t of TILES)
         expect(contrastOf(s.tileInk, s.tiles[t])).toBeGreaterThanOrEqual(READABLE);
   });
+
+  it.each(SKIN_IDS)(
+    '%s tells the full part of a bar from the empty one without its color',
+    (id) => {
+      const s = SKINS[id];
+      for (const on of [s.health, s.endurance, s.mana, s.enemy])
+        expect(contrastOf(on, s.trough)).toBeGreaterThanOrEqual(2.4);
+      expect(contrastOf(s.thinMana, s.shade)).toBeGreaterThanOrEqual(3);
+    },
+  );
 
   it.each(SKIN_IDS)('%s tells a cell’s words from each of its colors', (id) => {
     const s = SKINS[id];

@@ -4985,13 +4985,24 @@ _Done when_: healing and striking by turns needs no change of target; keys are g
 - Slots and refusals say _endurance_, no longer _vigor_.
 - The workbench (`/interface.html`, `?class=tank`) has the real bars and pages, with six of the rules' fighters behind them.
 
-Not verified: the G14, and a class's items beyond the fifteen samples. Known gap: the test panel's _Class_ row does not show a line that was trained in the window.
+Not verified: the G14, and a class's items beyond the fifteen samples.
 
 _Done when_: every class has its seven pages at levels 1, 20 and 50; a thing goes into a slot by all three ways, changes places, is cleared and is there after a reload; a fight shuts the window; each tab stands in screenshots in _Vellum_ and _Night_.
 
 ### WP-2.265 The interface, stage 5: quality
 
-The skins' screen with _Fjord_, the scale setting, every measurement and screenshot of the brief (P-084, _Stages_). Next.
+**Status: built 2026-12-31, waits for sign-off** (P-084, section 9; D-1563 to D-1565). On the proving ground on a computer. Scope:
+
+- **The skins' panel** (`interface/look.ts`; Alt with I): four cards with a check on the chosen one, a picture over grass, snow and night, and the size. The fourth skin, _Fjord_, is one file.
+- **The size** of the whole interface, 80 to 150%, in a store of its own.
+- **Text measured as drawn** (`ONLY=read` of `tools/interface/shots.mjs`): at least 4.5 to 1 in every skin, over every ground, at every opacity.
+- **Never by color alone**: a goal's mark is hollow; a bar's full part differs from the empty one in brightness.
+- **The cost**: fewer pieces that the browser has to sort in each frame (P-084, _What it costs_).
+- The test panel's _Class_ row shows what the main window trains.
+
+Not verified: the G14's frame rate; a browser other than Chromium, where a diamond is still a turned square; the main window's own cost.
+
+_Done when_: healing and striking by turns changes no target; keys are given and swap; a layout is moved, locked, reloaded and restored; the skin changes in the middle of the game with nothing else moved; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost with eight in the group and thirty bars is under 1 ms on average.
 
 ### WP-2.190 Grown settlements
 

@@ -14,6 +14,9 @@ import type { SlotLook } from './slot';
 import { TABS } from './tabs';
 import type { CardView, MoreView, SectionView } from './view';
 
+/** What it needs at the least (px), however large the player has the interface. */
+const LEAST = { width: 1060, height: 560 };
+
 export interface MainHost {
   page(tab: TabAction): readonly SectionView[];
   more(tab: TabAction, card: string): MoreView | null;
@@ -118,6 +121,8 @@ export class MainWindow {
   private readonly lines: HTMLElement[];
   private readonly labels: { el: HTMLButtonElement; name: Slot<string>; shown: Slot<boolean> }[];
   private tab: TabAction | null = null;
+  /** The player's own size of all, over the screen's. */
+  private own = 1;
   /** The card that was chosen last on each tab. */
   private readonly chosen = new Map<TabAction, string>();
   private readonly cards = new Map<string, Card>();
@@ -131,6 +136,7 @@ export class MainWindow {
       keyOf(a: TabAction): string;
       ask(a: TabAction): void;
       quickbinds(): void;
+      look(): void;
       /** Shows the second bar (1) or the third (2) in the main view, or hides it there. */
       toggleBar(bar: number): void;
       close(): void;
@@ -201,6 +207,7 @@ export class MainWindow {
           'div',
           this.clear,
           button('ni-button', 'Which keys press the slots', () => names.quickbinds(), 'Quickbinds'),
+          button('ni-button', 'The skin and the size of the interface', () => names.look(), 'Skin'),
           button(
             'ni-button',
             'The bars of a new character of your class',
@@ -240,9 +247,17 @@ export class MainWindow {
     this.fit();
   }
 
+  /** Draws it larger or smaller, as far as its three rows of slots have room. */
+  set scale(k: number) {
+    this.own = k;
+    this.fit();
+  }
+
   private fit(): void {
-    if (this.tab !== null)
-      this.el.style.setProperty('--fit', fitOf(window.innerWidth, window.innerHeight).toFixed(3));
+    if (this.tab === null) return;
+    const { innerWidth: w, innerHeight: h } = window;
+    const most = Math.min(w / LEAST.width, h / LEAST.height);
+    this.el.style.setProperty('--fit', Math.min(fitOf(w, h) * this.own, most).toFixed(3));
   }
 
   /** Says what goes with the numbers of the bars, and which show in the main view. */

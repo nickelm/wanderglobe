@@ -1,5 +1,6 @@
 {
   "name": "Contrast",
+  "swatch": "red",
   "back": "#000000",
   "panel": "#161616",
   "ink": "#ffffff",
@@ -13,7 +14,7 @@
   "shade": "#000000",
   "cell": "#000000",
   "cellInk": "#ffffff",
-  "trough": "#4a4a4a",
+  "trough": "#000000",
   "health": "#007a33",
   "hurt": "#8a5a00",
   "low": "#c01818",

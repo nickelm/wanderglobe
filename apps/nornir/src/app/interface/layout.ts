@@ -89,6 +89,9 @@ export const DEFAULT_LAYOUT: Layout = {
   bars: { ctrl: true, alt: true },
 };
 
+/** The sizes of the whole interface that a player may choose, over what the screen gives it. */
+export const SCALES = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const;
+
 /** How much larger or smaller than designed all is drawn on this screen. */
 export const fitOf = (width: number, height: number): number =>
   Math.max(SCREEN.least, Math.min(1, width / SCREEN.width, height / SCREEN.height));

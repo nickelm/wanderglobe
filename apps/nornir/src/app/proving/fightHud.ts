@@ -516,7 +516,7 @@ export class FightHud {
     // Numbers that come together stack a little.
     let over = 0;
     for (const f of this.floats) if (f.id === id && now - f.born < 0.3) over += f.tall;
-    el.style.marginTop = `${-over}px`;
+    el.style.marginTop = `calc(${-over}px * var(--scale, 1))`;
     this.floatLayer.appendChild(el);
     const tall = kind.includes('critical') ? FLOAT_TALL.critical : FLOAT_TALL.plain;
     this.floats.push({ el, id, born: now, tall });

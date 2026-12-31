@@ -91,7 +91,7 @@ export interface QuickbindsHost {
 }
 
 export class Quickbinds {
-  readonly el = el('ni-quickbinds');
+  readonly el = el('ni-panel ni-quickbinds');
   private readonly rows = el('ni-quick-rows');
   private readonly line = textOf(this.el.appendChild(el('ni-quick-line')));
   private readonly foot = el('ni-quick-foot');
