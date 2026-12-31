@@ -19,6 +19,24 @@ import { groundContext, GROUND } from '../settlements/grown/groundOps';
 import type { Reach } from '../settlements/grown/groundOps';
 import { PatchFiller, patchTiles } from '../settlements/grown/groundPatch';
 
+/**
+ * A stretch of a wall come down, a stone set upright or a boulder; of the tall ones, a gable with an
+ * empty window, a pier, or a tower's corner, whose two walls meet at the left of its near side. Of an
+ * arcade, a bay with its arch, the stump of one at its left pier, a length of the channel on top,
+ * and a block that still stands: a pier or a wall.
+ */
+export type SiteShape =
+  | 'wall'
+  | 'standing'
+  | 'boulder'
+  | 'gable'
+  | 'pier'
+  | 'tower'
+  | 'arch'
+  | 'arch-broken'
+  | 'conduit'
+  | 'block';
+
 /** A stretch of old masonry or a single stone, standing on the edited ground. */
 export interface SiteStone {
   /** Unit direction of its middle. */
@@ -29,11 +47,13 @@ export interface SiteStone {
   size: readonly [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
+  shape: SiteShape;
   /**
-   * A stretch of a wall come down, a stone set upright or a boulder; of the tall ones, a gable with
-   * an empty window, a pier, or a tower's corner, whose two walls meet at the left of its near side.
+   * Where its top is, for what is built to a height of its own rather than on the ground (m over the
+   * sea): `size` then reaches from there down to its foot, wherever the ground is. `ground` is what
+   * lies under it, as the host read it.
    */
-  shape: 'wall' | 'standing' | 'boulder' | 'gable' | 'pier' | 'tower';
+  stands?: { top: number; ground: number };
   /** What it is, as a ray's hit and a body's contact name it. */
   what: string;
 }
@@ -58,12 +78,19 @@ export interface SiteGround {
   prepare(dir: Readonly<Vec3d>, size: number): Generator<void>;
   /** Height above the sea (m). */
   height(dir: Readonly<Vec3d>): number;
+  /**
+   * The land's height (m) and whether the sea or a lake covers it, without its small relief, its
+   * roads and its rivers: a thousandth of what `height` costs, for a search over many kilometers.
+   */
+  land(dir: Readonly<Vec3d>): { height: number; wet: boolean };
   /** Whether water stands or flows there. */
   wet(dir: Readonly<Vec3d>): boolean;
   /** How densely trees stand there, 0 to 1. */
   forest(dir: Readonly<Vec3d>): number;
   /** Whether a settlement, a road or a tunnel's mouth comes within `size` m. */
   taken(dir: Readonly<Vec3d>, size: number): boolean;
+  /** Whether a road or a tunnel's mouth itself comes within `size` m, with no room left beside it. */
+  way(dir: Readonly<Vec3d>, size: number): boolean;
 }
 
 /** A site as the host laid it. */
@@ -75,6 +102,16 @@ export interface LaidSite {
   operators: readonly EditOperator[];
   stones: readonly SiteStone[];
   look?: SiteLook;
+  /** Where no trees grow: lines of unit directions, and how far on both sides (m). */
+  clear?: readonly SiteClearing[];
+  /** Sites that only this one could name, such as the parts of a line it has found: held from now on. */
+  more?: readonly Site[];
+}
+
+export interface SiteClearing {
+  a: readonly [number, number, number];
+  b: readonly [number, number, number];
+  reach: number;
 }
 
 /** A place of the host's. */
@@ -182,6 +219,7 @@ export function siteGround(host: SiteHost, site: Pick<Site, 'at' | 'reach'>): Si
           );
     },
     height: (d) => read(d).height,
+    land: (d) => reader.land(d) ?? { height: -1, wet: true },
     wet: (d) => read(d).wet,
     forest: (d) => read(d).forest,
     taken: (d, size) => {
@@ -191,6 +229,11 @@ export function siteGround(host: SiteHost, site: Pick<Site, 'at' | 'reach'>): Si
         context.roads.some((r) => far(r, x, y) < size + SITE.road) ||
         context.mouths.some((r) => far(r, x, y) < size + GROUND.mouthClear)
       );
+    },
+    way: (d, size) => {
+      const [x, y] = frame.toPlane(d.x, d.y, d.z);
+      const near = (r: Reach) => far(r, x, y) < size;
+      return context.roads.some(near) || context.mouths.some(near);
     },
   };
 }

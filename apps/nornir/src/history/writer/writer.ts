@@ -25,8 +25,21 @@ export interface Stone {
   size: [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
-  shape: 'wall' | 'standing' | 'boulder' | 'gable' | 'pier' | 'tower';
-  what: 'wall' | 'kerb' | 'marker' | 'milestone';
+  shape:
+    | 'wall'
+    | 'standing'
+    | 'boulder'
+    | 'gable'
+    | 'pier'
+    | 'tower'
+    // of an aqueduct (`aqueducts.ts`)
+    | 'arch'
+    | 'arch-broken'
+    | 'conduit'
+    | 'block';
+  /** Where its top is and what ground lies under it (m), where it is built to a height of its own. */
+  stands?: { top: number; ground: number };
+  what: 'wall' | 'kerb' | 'marker' | 'milestone' | 'aqueduct';
 }
 
 export interface Written {

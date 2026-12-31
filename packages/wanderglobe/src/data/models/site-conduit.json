@@ -1,0 +1,29 @@
+{
+  "name": "A length of a water channel on its wall, under cover slabs (WP-3.14, P-080); unit size: x 1 along it centered, y from −1 at its foot to 0 at its top, z ±0.5 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "stone",
+    "course": "stone-dark"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "stone",
+      "center": [0, -0.55, 0],
+      "size": [1, 0.72, 0.86]
+    },
+    {
+      "type": "box",
+      "group": "course",
+      "center": [0, -0.95, 0],
+      "size": [1, 0.1, 1]
+    },
+    {
+      "type": "box",
+      "group": "course",
+      "center": [0, -0.1, 0],
+      "size": [1, 0.2, 0.98]
+    }
+  ]
+}

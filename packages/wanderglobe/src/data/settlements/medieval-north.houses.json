@@ -345,7 +345,8 @@
       "lowerDoor": "undercroft-door-bay",
       "dormer": "dormer-eyebrow",
       "upperWindow": "window-shuttered",
-      "interior": "common room"
+      "interior": "common room",
+      "kitchen": 3.6
     },
     "smithy": {
       "length": [10.2, 11.4],
@@ -524,6 +525,7 @@
       "door": "door-great",
       "window": "window-shuttered",
       "extras": ["sign", "guild", "ridge lamp"],
+      "tower": 4000,
       "hip": 0,
       "windows": 0.9,
       "lit": 0.7,
@@ -536,7 +538,8 @@
       ],
       "lowerDoor": "undercroft-door-bay",
       "upperWindow": "window-shuttered",
-      "interior": "guild hall"
+      "interior": "guild hall",
+      "kitchen": 3.6
     },
     "storehouse": {
       "length": [8.4, 14.4],

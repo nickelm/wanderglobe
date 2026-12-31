@@ -1,0 +1,16 @@
+{
+  "name": "A pier or a stretch of wall that still stands (WP-3.14, P-080); unit size: x 1 along it centered, y from −1 at its foot to 0 at its top, z ±0.5 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "stone"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "stone",
+      "center": [0, -0.5, 0],
+      "size": [1, 1, 1]
+    }
+  ]
+}

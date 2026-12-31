@@ -24,7 +24,7 @@ import { kitOf, packForStyle, PACKS } from '../src/world/settlements/grown/packs
 import { buildSolids, houseSolids } from '../src/world/settlements/grown/solids';
 import type { House, HouseState, HouseType } from '../src/world/settlements/grown/types';
 import { validatePack } from '../src/world/settlements/grown/validate';
-import { bowAt, warpPoint } from '../src/world/settlements/grown/warp';
+import { bowAt, rotate, warpPoint, warpRigid } from '../src/world/settlements/grown/warp';
 import { REGION_KITS } from '../src/world/settlements/regionKits';
 import { checkPlan } from '../tools/grownChecks';
 import { sampleHouse } from '../tools/grownHouseSamples';
@@ -437,5 +437,21 @@ describe('the doors under low eaves', () => {
           }
       }
     expect(bad).toEqual([]);
+  });
+
+  it('stand upright with all that is in and on them, also what stands lower than the floor', () => {
+    const over = new Set<string>();
+    for (const type of TYPES)
+      for (let n = 0; n < 8; n++) {
+        const b = compose(sampleHouse(pack, type, n, { slope: (n % 2) * 0.8 }));
+        for (const p of b.parts) {
+          const was = rotate(p.turn, [0, 1, 0])[1];
+          const is = rotate(warpRigid(b.warp, p.at, p.turn, p.about).turn, [0, 1, 0])[1];
+          if (Math.abs(is - was) > 0.3) over.add(`${type}: ${p.part}`);
+        }
+        // Smoke leaves over the eaves, a forge's too (Niklas in Freksholm, 2026-12-30).
+        for (const q of b.smokes) if (q[1] < b.masses[0]!.y1) over.add(`${type}: smoke`);
+      }
+    expect([...over]).toEqual([]);
   });
 });

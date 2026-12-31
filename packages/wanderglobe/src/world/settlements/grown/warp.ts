@@ -274,7 +274,8 @@ export function warpRigid(
   const c = warpPoint(p, x, y, z, [0, 0, 0]);
   const e = 0.25;
   // The bent axes, up first so that a door leans with its wall, then made square.
-  const lo = warpPoint(p, x, Math.max(0, y - e), z, [0, 0, 0]);
+  // Never from over the point: a thing that stands lower than the floor would turn over.
+  const lo = warpPoint(p, x, Math.min(y, Math.max(0, y - e)), z, [0, 0, 0]);
   const hi = warpPoint(p, x, y + e, z, [0, 0, 0]);
   const l = warpPoint(p, x - e, y, z, [0, 0, 0]);
   const r = warpPoint(p, x + e, y, z, [0, 0, 0]);

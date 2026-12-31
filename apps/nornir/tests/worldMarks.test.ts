@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { WorldStore } from '@nickelm/wanderglobe/world';
 import type { OpenedWorld } from '@nickelm/wanderglobe/world';
 import { describe, expect, it, vi } from 'vitest';
-import type { Mark, OldLand, OldRoad } from '../src/history';
+import type { Aqueduct, Mark, OldLand, OldRoad } from '../src/history';
 import { MARK_STORE, WorldMarks } from '../src/app/worldMarks';
 
 const mark: Mark = {
@@ -35,7 +35,17 @@ const land: OldLand = {
   reach: Float32Array.of(30),
   now: 3000,
 };
-const remains = { marks: [mark], roads: [road], land };
+const aqueduct: Aqueduct = {
+  id: 11,
+  name: 'the Aqueduct of Lynag',
+  dir: [0, 0, 1],
+  ruin: 7,
+  runs: false,
+  state: 'broken',
+  cut: true,
+  look: { color: '#928E89', moss: 0.5, soot: 0 },
+};
+const remains = { marks: [mark], roads: [road], land, aqueducts: [aqueduct] };
 const told = vi.hoisted(() => ({ times: 0, from: null as unknown }));
 vi.mock('../src/app/worldHistory', () => ({
   tellHistory: (from: unknown) => {

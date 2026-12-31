@@ -188,8 +188,10 @@ export function materialTone(material: F, uv: V2): V3 {
   const layer = int(max(material.add(0.5), 0)).toVar();
   const safe = select(has, layer, int(0));
   const t = texture(tex, uv.div(layerMeters(safe))).depth(safe);
+  // The rock's layer holds one tone and three masks (mottle, lichen, moss), not a color.
+  const tone = select(layer.equal(int(MATERIAL.rock)), vec3(t.x), t.xyz);
   const on = select(has, float(1), float(0)).mul(OBJECT_PAINT.built).mul(MATERIAL_KIT_READY);
-  return mix(vec3(1), t.xyz.mul(MATERIAL_TONE_MAX), on) as V3;
+  return mix(vec3(1), tone.mul(MATERIAL_TONE_MAX), on) as V3;
 }
 
 /**

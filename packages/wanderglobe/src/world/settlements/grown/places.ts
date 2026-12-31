@@ -224,6 +224,7 @@ const INSIDE: readonly [PlaceKind, string, string | null][] = [
   ['racks', 'racks', 'racks'],
   ['practice post', 'practice post', null],
   ['notice board', 'notice board', null],
+  ['kitchen', 'cook', 'cook'],
 ];
 
 interface RoomPlace {

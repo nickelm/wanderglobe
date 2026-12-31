@@ -18,7 +18,7 @@ import { Vec3d } from '../../../core/vec3d';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import type { StructureItem } from '../../../world/obstacles';
 import { siteGround, siteTiles } from '../../../world/sites/site';
-import type { LaidSite, Site, SiteField, SiteTown } from '../../../world/sites/site';
+import type { LaidSite, Site, SiteClearing, SiteField, SiteTown } from '../../../world/sites/site';
 import { placeStone, stoneSolids } from '../../../world/sites/stones';
 import { kitModel, mergeParts } from '../infra/bridgeKit';
 import { kitMesh, kitStoneMaterial } from '../infra/bridgeLayer';
@@ -75,6 +75,9 @@ export class SiteLayer {
   /** Told of a site the host refused to lay, with its reason. */
   onRefused: ((site: Site, why: string) => void) | null = null;
 
+  /** Told of the ground a laid site keeps free of trees. */
+  onClear: ((lines: readonly SiteClearing[]) => void) | null = null;
+
   private held: Held[] = [];
   private field: SiteField | null = null;
   /** Where the eye was when the layer last looked round. */
@@ -102,6 +105,11 @@ export class SiteLayer {
     this.towns = towns;
   }
 
+  /** Those settlements: where they are and how far their houses reach. */
+  get settlements(): readonly SiteTown[] {
+    return this.towns;
+  }
+
   /** The host's sites on the world shown; a new list takes the place of the old, whose ground stays. */
   setSites(sites: readonly Site[]): void {
     this.clear();
@@ -113,7 +121,9 @@ export class SiteLayer {
   addSites(sites: readonly Site[]): void {
     for (const site of sites) this.hold(site, false);
     this.stats.sites = this.held.length;
+    // The next frame looks round again, wherever the eye is.
     this.near = [];
+    this.looked.set(0, 0, 0);
   }
 
   /** The host's sites without number on the world shown, beside those in its list; null for none. */
@@ -283,6 +293,8 @@ export class SiteLayer {
     const edits = this.terrain.currentWorld?.edits;
     if (edits && got.operators.length > 0)
       this.terrain.refreshGround(edits.adoptSite(h.site.key, got.operators) ?? []);
+    if (got.clear?.length) this.onClear?.(got.clear);
+    if (got.more?.length) this.addSites(got.more);
     if (got.stones.length === 0) return;
     h.item = {
       center: new Vec3d(...got.dir),
@@ -299,11 +311,12 @@ export class SiteLayer {
 
   /** The drawn ground under a site's stones, null while any of it is loading (which is asked for). */
   private groundUnder(s: LaidSite): ((d: Readonly<Vec3d>) => number) | null {
-    const ground = finestGround(this.terrain)?.ground;
+    const onGround = s.stones.filter((x) => !x.stands);
+    const ground = onGround.length > 0 ? finestGround(this.terrain)?.ground : () => 0;
     if (!ground) return null;
     const known = new Map<string, number>();
     const name = (d: Readonly<Vec3d>): string => `${d.x},${d.y},${d.z}`;
-    for (const { dir } of s.stones) {
+    for (const { dir } of onGround) {
       const d = new Vec3d(...dir);
       const h = ground(d);
       if (h === null) return null;
@@ -342,7 +355,7 @@ export class SiteLayer {
     const { stones, dir } = h.laid!;
     const ground = this.groundUnder(h.laid!);
     if (!ground) return;
-    const feet = stones.map((s) => ground(new Vec3d(...s.dir)));
+    const feet = stones.map((s) => s.stands?.ground ?? ground(new Vec3d(...s.dir)));
     // Another site's earth moved other ground than this.
     if (h.mesh && feet.every((y, i) => Math.abs(y - h.feet[i]!) < 0.01)) {
       h.version = version;

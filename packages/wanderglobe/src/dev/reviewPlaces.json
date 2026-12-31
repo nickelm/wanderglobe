@@ -63,43 +63,356 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.258",
+      "package": "WP-2.251",
       "date": "2026-12-30",
-      "name": "shade between houses: a street of Paelarthod",
-      "look": "Computers only. The walls darken under the eaves and round the shutters, the fence and the hedge stand on the ground. Switch it off and on in the debug panel: Post-processing, Shade in corners.",
+      "name": "the bell tower of Meiga",
+      "look": "A town of 8,600 people on a slope. The tower stands on the guild hall: boards between posts, an open loft with the bell, a shingled spire, a banner on each side, red here. Walk away and see how long you keep it in view.",
       "eye": {
-        "lat": 34.303496,
-        "lon": -78.740551,
+        "lat": 21.685231,
+        "lon": -70.664062,
         "height": 1.7,
-        "heading": 146.84,
+        "heading": 0.0,
         "pitch": 1.15
       },
       "clock": {
         "day": 200,
-        "hour": 12
+        "hour": 11
+      },
+      "town": "bell tower",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.251",
+      "date": "2026-12-30",
+      "name": "the bell tower of Rosmaet, a Norse city",
+      "look": "The same tower on a longhouse, with blue banners.",
+      "eye": {
+        "lat": 41.51005,
+        "lon": 116.367188,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "town": "bell tower",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.251",
+      "date": "2026-12-30",
+      "name": "the bell tower of Grenkeng, an earthen town",
+      "look": "Three steps of mud with an open head on four piers. The banners are undyed linen with dark steps (D-1432), here and on the masts.",
+      "eye": {
+        "lat": -2.359427,
+        "lon": 106.523438,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "town": "bell tower",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.251",
+      "date": "2026-12-30",
+      "name": "the bell tower of Goyeng, on posts",
+      "look": "A thatched lookout on four posts over the hall, with linen banners.",
+      "eye": {
+        "lat": 1.628177,
+        "lon": 67.851562,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "town": "bell tower",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.252",
+      "date": "2026-12-30",
+      "name": "the kitchen of an inn in Dinoyiel",
+      "look": "Behind the bar: a cooking hearth, a table, shelves, stores and the cook’s place. Walk out through the open way into the room. The back door stays shut.",
+      "eye": {
+        "lat": 34.323637,
+        "lon": -78.664843,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 19
+      },
+      "town": "inn kitchen",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.252",
+      "date": "2026-12-30",
+      "name": "the kitchen of the guild hall in Dinoyiel",
+      "look": "Behind the racks, under the gallery.",
+      "eye": {
+        "lat": 34.323637,
+        "lon": -78.664843,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 19
+      },
+      "town": "guildhall kitchen",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.252",
+      "date": "2026-12-30",
+      "name": "the kitchen of a Norse guild hall, Rosmaet",
+      "look": "The hall is 2.4 m longer than before; the kitchen lies at its end.",
+      "eye": {
+        "lat": 41.51005,
+        "lon": 116.367188,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 19
+      },
+      "town": "guildhall kitchen",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.253",
+      "date": "2026-12-30",
+      "name": "a lane of steps in Shawarsonn",
+      "look": "The steepest town of seed 3: the ground falls 41%. Climb the steps; the houses stand level on their plinths.",
+      "eye": {
+        "lat": 13.802982,
+        "lon": -136.783972,
+        "height": 1.8,
+        "heading": 71.48,
+        "pitch": 12.0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
       },
       "settled": "given",
-      "history": "nornir-13"
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.253",
+      "date": "2026-12-30",
+      "name": "the main street of Shawarsonn",
+      "look": "It runs straight down the mountainside, about 320 m in 844 m. On the left, slabs of a lane lie at a slant on the paving. Both are in D-1436.",
+      "eye": {
+        "lat": 13.823292,
+        "lon": -136.781412,
+        "height": 2,
+        "heading": 315.71,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.253",
+      "date": "2026-12-30",
+      "name": "where flights of steps meet in Keshaw",
+      "look": "At the bend the slabs of two flights overlap (D-1436).",
+      "eye": {
+        "lat": -1.762632,
+        "lon": -92.476884,
+        "height": 1.8,
+        "heading": 340.18,
+        "pitch": -8.62
+      },
+      "clock": {
+        "day": 355,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.253",
+      "date": "2026-12-30",
+      "name": "a lane of steps in Meiga",
+      "look": "A town of 8,600 people on a slope of 23%.",
+      "eye": {
+        "lat": 21.65323,
+        "lon": -70.641537,
+        "height": 1.8,
+        "heading": 95.32,
+        "pitch": 12.15
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
     },
     {
       "seed": "1983",
       "package": "WP-2.258",
       "date": "2026-12-30",
-      "name": "shade between houses: a yard in Paelarthod",
-      "look": "Under the thatch, in the porch and at the bench's feet it is darker; the open ground and the sky stay as they are. Walk and turn: nothing may shimmer.",
+      "name": "shade between houses: a street of Dinoyiel",
+      "look": "Computers only. The walls darken under the eaves and round the shutters, the fence and the hedge stand on the ground. Switch it off and on in the debug panel: Post-processing, Shade in corners.",
       "eye": {
-        "lat": 34.27922,
-        "lon": -78.707757,
+        "lat": 34.323637,
+        "lon": -78.664843,
         "height": 1.7,
-        "heading": 232.32,
+        "heading": 0.0,
         "pitch": 1.15
       },
       "clock": {
         "day": 200,
         "hour": 12
       },
+      "town": "street",
       "settled": "given",
-      "history": "nornir-13"
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.258",
+      "date": "2026-12-30",
+      "name": "shade between houses: a smithy in Dinoyiel",
+      "look": "Under the eaves and in the forge’s bay it is darker; the open ground and the sky stay as they are. Walk and turn: nothing may shimmer.",
+      "eye": {
+        "lat": 34.323637,
+        "lon": -78.664843,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "town": "smithy",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.14",
+      "date": "2026-12-30",
+      "name": "the Aqueduct of Dinog over its river",
+      "look": "Dry since the year 2193, when farmers had bored so many holes in it that nothing was left for the town. Two rows of arches, some of them fallen. Walk through under the arches: the piers stop you, the openings do not.",
+      "eye": {
+        "lat": 8.939369,
+        "lon": -59.414786,
+        "height": 17.0,
+        "heading": 105.05,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "aqueduct-dinog"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.14",
+      "date": "2026-12-30",
+      "name": "the Aqueduct of Meiga, in use",
+      "look": "Finished in 1888. Three rows of arches over a river, the tallest of the world's aqueducts. Follow it to either end: on one side the tower at the edge of Meiga, on the other the spring's house in the hill.",
+      "eye": {
+        "lat": 21.642218,
+        "lon": -70.906725,
+        "height": 24.8,
+        "heading": 218.65,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "aqueduct-meiga"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.14",
+      "date": "2026-12-30",
+      "name": "the Aqueduct of Akewodan from 3 km",
+      "look": "A ruin for nineteen centuries, on the hills straight ahead. Do you notice it, and would you walk there?",
+      "eye": {
+        "lat": -45.267508,
+        "lon": 160.565739,
+        "height": 2,
+        "heading": 320.42,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "aqueduct-akewodan-3km"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.14",
+      "date": "2026-12-30",
+      "name": "the Aqueduct of Resolm over two roads",
+      "look": "Two wide arches let the roads through. No light should fall between the arches where they meet.",
+      "eye": {
+        "lat": 43.982044,
+        "lon": -108.076423,
+        "height": 3,
+        "heading": 345.76,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "aqueduct-resolm-road"
     },
     {
       "seed": "1983",

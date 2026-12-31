@@ -39,6 +39,7 @@ import {
   smokePlaces,
   WALL,
 } from './interiorHall';
+import { kitchen, KITCHEN_WAY } from './interiorKitchen';
 import { turn, UPRIGHT, warpPoint, type Quat, type WarpParams } from './warp';
 
 /** Stair: a riser at most, and a tread (m). */
@@ -163,30 +164,37 @@ export function composeInterior(d: Draft, door: MainDoor, warp: WarpParams): Int
   // An inn's gallery lies at the end farther from the door, the hearth at the other; in a guild
   // hall one comes in under the gallery's edge and has the length of the hall before one.
   const lies = roomOf(d, doorX);
-  const { inner, guild, way: g, from: hearthX, long } = lies;
+  const { inner, guild, way: g, from: hearthX, long, full } = lies;
   const fire = longFire(d, lies);
   const second = main.levels[1];
   const risers = second ? Math.ceil(second.y0 / RISER) : 0;
   const run = risers * TREAD;
   const doorAt = Math.abs(doorX - hearthX);
   // Where the gallery begins, from the hearth's wall: past the door and past the stair's foot.
-  const edge = Math.max(doorAt + door.width / 2 + 0.45, run + FOOT);
-  const gallery = second !== undefined && long - edge >= 3 && inner.z1 - inner.z0 > 5;
+  const past = Math.max(doorAt + door.width / 2 + 0.45, run + FOOT);
+  // A guild hall's gallery lies over its kitchen, however little of it is left before that.
+  const edge = guild && long < full ? Math.max(run + FOOT, Math.min(past, long)) : past;
+  const deep = guild && long < full ? (edge <= long ? full - edge : 0) : long - edge;
+  const gallery = second !== undefined && deep >= 3 && inner.z1 - inner.z0 > 5;
   const at = (s: number) => hearthX + g * s;
 
+  if (d.backDoor) {
+    const half = d.backDoor.width / 2 + 0.2;
+    room.lightsOn.back.push([d.backDoor.x - half, d.backDoor.x + half]);
+  }
   windows(room, main.levels, inner);
   shell(room, door, inner, ground, upper);
   if (guild) {
     if (gallery) {
       stair(room, at, inner, edge, second.y0, risers);
       underStair(room, at, inner, edge, second.y0);
-      landing(room, at, inner, edge, long, second.y0, r, 2);
+      landing(room, at, inner, edge, full, second.y0, r, 2);
     }
     const open = long * (fire ? 0.78 : 0.62);
     guildHall(room, at, inner, door, gallery ? edge : open, long, gallery ? run : 0, r, fire);
   } else if (fire) {
     const barFrom = long - Math.min(4.5, long * 0.35);
-    const counter = Math.max(barFrom + 0.9, long - 2.7);
+    const counter = Math.max(barFrom + 0.9, long - 2.4);
     longTables(room, at, inner, door, counter, r);
     aisles(room, inner, door, (x) => Math.abs(x - hearthX) < counter - 1.2);
     bar(room, at, inner, barFrom, long, r);
@@ -197,7 +205,7 @@ export function composeInterior(d: Draft, door: MainDoor, warp: WarpParams): Int
     if (gallery) {
       stair(room, at, inner, edge, second.y0, risers);
       underStair(room, at, inner, edge, second.y0);
-      landing(room, at, inner, edge, long, second.y0, r);
+      landing(room, at, inner, edge, full, second.y0, r);
     }
     const barFrom = gallery ? edge : long - Math.min(4.5, long * 0.35);
     bar(room, at, inner, barFrom, long, r);
@@ -210,6 +218,8 @@ export function composeInterior(d: Draft, door: MainDoor, warp: WarpParams): Int
     longHearth(room, at, z, fire, r);
     smokeHoles(room, smokePlaces(d, doorX, 2) ?? [], z);
   }
+  if (long < full)
+    kitchen(room, at, inner, long, full, gallery ? second.y0 - SLAB : null, r.fork('kitchen'));
   room.spots.push({ what: 'entry', at: [doorX, 0, inner.z1 - 0.9], facing: [0, 0, -1] });
   warm(room);
   return {
@@ -720,8 +730,14 @@ function landing(
       { shade: 0.6, chamfer: 0 },
     );
   }
-  // Two posts carry the edge; a guild hall's leave the board by the door free.
-  for (const t of rooms ? [0.2, 0.55] : [0.36, 0.72]) {
+  // Two posts carry the edge; a guild hall's leave the way in free, and an inn's the bar.
+  for (const t of rooms
+    ? room.d.rule.kitchen
+      ? [0.02, 0.4]
+      : [0.2, 0.55]
+    : room.d.rule.kitchen
+      ? [0.43, 0.98]
+      : [0.36, 0.72]) {
     const z = z0 + STAIR + (z1 - z0 - STAIR) * t;
     room.piece('post', 'post', [at(edge), 0, z - 0.14], [at(edge + 0.28), y - SLAB, z + 0.14], {
       shade: 0.85,
@@ -794,9 +810,10 @@ function bar(
   r: Rng,
 ): void {
   const { z0, z1 } = inner;
-  const s = Math.max(from + 0.9, long - 2.7);
+  const s = Math.max(from + 0.9, long - (room.d.rule.kitchen ? 2.4 : 2.7));
   const a = z0 + 0.05;
-  const b = z1 - 1.5;
+  // The way past it leads into the kitchen, where there is one.
+  const b = z1 - (room.d.rule.kitchen ? KITCHEN_WAY.inn.to + 0.12 : 1.5);
   room.piece('counter', 'board', [at(s), 0, a], [at(s + 0.6), 1.02, b], {
     shade: 0.8,
     chamfer: 0.03,
@@ -856,7 +873,7 @@ function bar(
   for (let i = 0; i < stools; i++) {
     const z = a + 1.6 + (i + 0.5) * 1.1;
     // Room for a troll between them.
-    if (Math.abs(z - mid) < 1.05) continue;
+    if (Math.abs(z - mid) < 1.05 || (room.d.rule.kitchen && z > mid)) continue;
     room.piece('stool', 'post', [at(s - 0.72), 0, z - 0.19], [at(s - 0.34), 0.62, z + 0.19], {
       shade: 0.85,
       chamfer: 0.06,
@@ -941,8 +958,11 @@ function tables(
     );
   // Past the door, by the window under the gallery.
   const s = Math.max(doorAt + doorWidth / 2 + 1.5, edge + 0.4);
-  if (long - 2.9 - s > 0.3)
-    table((s + long - 2.5) / 2, z1 - 1.05, Math.min(1, (long - 2.6 - s) / 2 + 0.2), 0.38);
+  // Where a kitchen lies behind the bar, the way to it stays free before the counter's end.
+  const till = long - (room.d.rule.kitchen ? 4.6 : 2.5);
+  if (till - s > 0.7 && !room.d.rule.kitchen)
+    table((s + till) / 2, z1 - 1.05, Math.min(1, (till - 0.1 - s) / 2 + 0.2), 0.38);
+  else if (till - s > 1.4) table((s + till) / 2, z1 - 1.05, Math.min(1, (till - s) / 2), 0.38);
 }
 
 /** A ring of candles over the hall and lanterns on the walls. */
@@ -1076,7 +1096,11 @@ function guildHall(
 
   // The sparring floor: canvas over straw, framed flush with the boards, clear of the stair.
   const near = fire ? fire[1] + 1.5 : DAIS_DEPTH + 1.5;
-  const far = Math.min(near + 6.4, edge - 0.9);
+  const doorS = Math.abs(door.anchor.at[0] - at(0));
+  // Before a kitchen the posts have to stand between the floor and the door.
+  const cooked = room.d.rule.kitchen !== undefined && !fire;
+  const wide = cooked ? Math.max(4.8, Math.min(6.4, doorS - door.width / 2 - near - 2.45)) : 6.4;
+  const far = Math.min(near + wide, edge - 0.9);
   // Among posts it lies between their rows.
   const back = fire ? z0 + 1.8 : run > 0 && far > edge - run - 0.7 ? z0 + STAIR + 1 : z0 + 0.9;
   const front = z1 - (fire ? 1.8 : 1.15);
@@ -1116,26 +1140,35 @@ function guildHall(
   room.spots.push({ what: 'sparring floor', at: c, facing: [0, 0, 1] });
 
   // Under the gallery: racks along the end wall, posts to strike at, the trainer beside them.
-  const racks = z1 - z0 > 6.5 ? [zm - 2.3, zm + 0.2] : [zm - 0.8];
+  const cook = room.d.rule.kitchen !== undefined;
+  // Close together where the way past them leads into the kitchen.
+  const racks = z1 - z0 <= 6.5 ? [zm - 0.8] : cook ? [zm - 2.45, zm - 0.45] : [zm - 2.3, zm + 0.2];
   for (const z of racks) room.part('weapon-rack', at(long - 0.35), 0, z, home, r);
-  room.part('armor-stand', at(long - 0.7), 0, z1 - 1.5, home, r);
+  room.part('armor-stand', at(long - 0.7), 0, cook ? z1 - 0.6 : z1 - 1.5, home, r);
   const deep = long - edge;
-  const doorS = Math.abs(door.anchor.at[0] - at(0));
   // Between the floor and the door where there is room, else under the gallery.
   const open = doorS - door.width / 2 - far > 2.4;
   const posts = fire
     ? [zm - 1.3, zm + 1.3]
-    : open
-      ? [zm + 0.1, zm + 2.2]
-      : deep > 5.5
-        ? [zm - 2.2, zm + 1.6]
-        : [];
-  const ps = open || fire ? far + 1.3 : edge + deep * 0.42;
+    : cooked
+      ? doorS - door.width / 2 - far > 3.7
+        ? [zm + 0.1, zm + 2.1]
+        : [zm + 0.1]
+      : open
+        ? [zm + 0.1, zm + 2.2]
+        : deep > 5.5
+          ? [zm - 2.2, zm + 1.6]
+          : [];
+  const ps = cooked ? far + 0.8 : open || fire ? far + 1.3 : edge + deep * 0.42;
   for (const z of posts) {
     room.part('practice-post', at(ps), 0, z, home, r);
     room.spots.push({ what: 'practice post', at: [at(ps - 1.3), 0, z], facing: away });
   }
-  room.spots.push({ what: 'racks', at: [at(long - 1.9), 0, zm - 0.3], facing: home });
+  room.spots.push({
+    what: 'racks',
+    at: [at(long - 1.9), 0, cook ? zm - 1.2 : zm - 0.3],
+    facing: home,
+  });
 
   // Benches along the front wall for those who watch, and the board beside the door.
   const dx = door.anchor.at[0];
@@ -1152,8 +1185,9 @@ function guildHall(
       });
     room.spots.push({ what: 'seat', at: [(lo + hi) / 2, 0.48, z1 - 0.35], facing: [0, 0, -1] });
   };
-  bench(at(DAIS_DEPTH + 0.5), dx - away[0] * w);
-  const board = dx + away[0] * (w + 0.75);
+  // The board on the door's far side, or on the near one where the kitchen's way in lies there.
+  bench(at(DAIS_DEPTH + 0.5), dx - away[0] * (cook ? w + 1.7 : w));
+  const board = dx + (cook ? -1 : 1) * away[0] * (w + 0.75);
   if (room.part('notice-board', board, 0, z1 - 0.32, [0, 0, -1], r))
     room.spots.push({ what: 'notice board', at: [board, 0, z1 - 1.5], facing: [0, 0, 1] });
 
