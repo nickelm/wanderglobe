@@ -32,6 +32,7 @@ import {
 import type { Basis, Dress, SlotColors, TintedMesh } from '../../common/kit/cellMesh';
 import type { KitMesh } from '../../common/kit/kitGlb';
 import { KIT_SLOTS, SLOT_INDEX } from '../../common/kit/kitGlb';
+import { glassOf, lampLight } from './festoon';
 import { layArea, layRetaining, layStair, layStrip, PlanMesh } from '../../common/kit/paving';
 import type { GroundHeight, PlanSpot } from '../../common/kit/paving';
 import { MATERIAL } from '../../../workers/materialKit';
@@ -47,6 +48,7 @@ import {
   boxMesh,
   isPale,
   PALE_PANE,
+  isColored,
   paleColors,
   paletteColors,
   plantModel,
@@ -467,7 +469,7 @@ export class CellJob {
       b,
       {
         ...dress,
-        ...(isPale(part) ? { colors: paleColors(dress.colors) } : {}),
+        ...(isPale(part) && !isColored(part) ? { colors: paleColors(dress.colors) } : {}),
         seed,
         lantern: this.src.kit.lantern(part),
       },
@@ -541,6 +543,8 @@ export class CellJob {
       seed: p.seed,
       moss: 0.35 * hash01(p.seed, 9),
     };
+    const light = lampLight(src.pack, p);
+    if (light) dress.colors.set(glassOf(light), 3 * SLOT_INDEX.pane);
     if (level === Level.Near) this.instance(p.part, b, scale, p.seed, dress, p.grade, PROP_SINK[0]);
     else
       this.merge(

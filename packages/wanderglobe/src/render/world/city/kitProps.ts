@@ -98,6 +98,8 @@ const PLAIN_COLORS = slotColors({});
 
 /** The pane of a pale lamp (WP-2.266): the kit material burns it in its own color. */
 export const PALE_PANE = '#BFE0DC';
+/** The kit parts whose lamp may take a color of its own: a lamp and little else (festoon.ts). */
+export const isColored = (part: string): boolean => /^lamp-(hung|bough)$/.test(part);
 /** Whether a part's lamps burn pale: those of the green villages' own parts. */
 export const isPale = (part: string): boolean => /^(lamp|spire|pavilion|bank)-/.test(part);
 const PALE_COLORS = slotColors({ pane: PALE_PANE });
@@ -121,9 +123,16 @@ export interface PartGeometry {
 /**
  * Packs a part for instancing. An instance carries three tints; in a group of slots the one with
  * the most vertices takes the instance's color and the others their plain color from here. The
- * steps on a `flag` (its `canvas`) take the mineral's tint, which no flag needs.
+ * steps on a `flag` (its `canvas`) take the mineral's tint, which no flag needs, and the `glass`
+ * of a lamp that has a color of its own (festoon.ts) the accent's.
  */
-export function packPart(m: KitMesh, lantern: boolean, flag = false, pale = false): PartGeometry {
+export function packPart(
+  m: KitMesh,
+  lantern: boolean,
+  flag = false,
+  pale = false,
+  glass = false,
+): PartGeometry {
   const plain = pale ? PALE_COLORS : PLAIN_COLORS;
   const n = m.slot.length;
   const count = new Map<number, number>();
@@ -132,6 +141,10 @@ export function packPart(m: KitMesh, lantern: boolean, flag = false, pale = fals
   if (flag) {
     owners[2] = SLOT_INDEX.canvas;
     count.delete(SLOT_INDEX.canvas);
+  }
+  if (glass) {
+    owners[0] = SLOT_INDEX.pane;
+    for (const s of KIT_SLOTS) if (GROUP[s] === 1) count.delete(SLOT_INDEX[s]);
   }
   for (const [s, c] of count) {
     const g = GROUP[KIT_SLOTS[s]!] - 1;
@@ -311,7 +324,7 @@ export class KitLibrary {
     if (!m) return null;
     g = plantModel(part)
       ? packPlant(m)
-      : packPart(m, this.lantern(part), isFlag(part), isPale(part));
+      : packPart(m, this.lantern(part), isFlag(part), isPale(part), isColored(part));
     this.parts.set(key, g);
     return g;
   }

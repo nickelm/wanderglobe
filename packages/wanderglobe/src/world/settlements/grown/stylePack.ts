@@ -427,6 +427,9 @@ export interface StylePack {
   };
   /** The light of its lamps (linear rgb) where it is not the warm one. */
   lamp?: [number, number, number];
+  /** Lamps in several colors (linear rgb): all that hang in the green's tree and a share of the
+   * posts'; and small lights in the crowns of a share of the trees, so many on a full-grown one. */
+  festoon?: { colors: [number, number, number][]; posts: number; trees: number; lights: number };
   /** The kit's own parts for things the settlement keeps, by the names `life.ts` uses. */
   props?: Record<string, string>;
   /** What stands on and about its greens (`greens.ts`); absent, a great tree and its benches. */

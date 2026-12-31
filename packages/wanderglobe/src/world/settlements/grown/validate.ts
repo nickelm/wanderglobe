@@ -202,6 +202,15 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
       if (kit && !kit.parts[id]) say('greens', `the kit has no part ${id}`);
   }
 
+  if (pack.festoon) {
+    const { colors, posts, trees, lights } = pack.festoon;
+    if (!colors.length) say('festoon.colors', 'none');
+    for (const c of colors) for (const v of c) number('festoon.colors', v, 0, 1);
+    number('festoon.posts', posts, 0, 1);
+    number('festoon.trees', trees, 0, 1);
+    number('festoon.lights', lights, 1, 400);
+  }
+
   if (!pack.warp) say('warp', 'none');
   else {
     range('warp.sag', pack.warp.sag, 0);

@@ -45,15 +45,15 @@ interface Candidate {
   y: number;
   z: number;
   d: number;
+  color: readonly [number, number, number];
 }
 
 export class LanternLights {
-  /** About the eye (m), and strength. */
-  readonly values = Array.from({ length: LANTERN_LIGHTS }, () => new Vector4());
+  /** Of each light its place about the eye (m) and its strength, and after all of them the colors. */
+  readonly values = Array.from({ length: 2 * LANTERN_LIGHTS }, () => new Vector4());
   private readonly data = uniformArray(this.values, 'vec4');
   private readonly up = uniform(new Vector3(0, 1, 0));
   private readonly lit = uniform(0, 'int');
-  private readonly color = uniform(new Vector3(...LANTERN_LOOK.color));
   private readonly found: Candidate[] = [];
 
   get count(): number {
@@ -64,19 +64,19 @@ export class LanternLights {
     this.found.length = 0;
   }
 
-  /** A burning lantern at an offset from the eye (m). */
-  add(x: number, y: number, z: number): void {
-    const d = Math.hypot(x, y, z);
-    if (d < LANTERN_LOOK.reach) this.found.push({ x, y, z, d });
-  }
-
-  /** Lights the nearest of those added, in the color of the nearest settlement's lamps; `night` 0..1 is the hour's share, `eye` tells what is up. */
-  finish(
-    night: number,
-    eye?: Readonly<Vec3d>,
+  /** A burning lantern at an offset from the eye (m), and the color it burns in (linear rgb). */
+  add(
+    x: number,
+    y: number,
+    z: number,
     color: readonly [number, number, number] = LANTERN_LOOK.color,
   ): void {
-    this.color.value.set(...color);
+    const d = Math.hypot(x, y, z);
+    if (d < LANTERN_LOOK.reach) this.found.push({ x, y, z, d, color });
+  }
+
+  /** Lights the nearest of those added; `night` 0..1 is the hour's share, `eye` tells what is up. */
+  finish(night: number, eye?: Readonly<Vec3d>): void {
     if (eye) this.up.value.set(eye.x, eye.y, eye.z).normalize();
     const { found, values } = this;
     found.sort((a, b) => a.d - b.d);
@@ -87,6 +87,7 @@ export class LanternLights {
       const c = found[i]!;
       const fade = Math.min(1, Math.max(0, (edge - c.d) / (0.25 * edge)));
       values[i]!.set(c.x, c.y, c.z, fade * night * LANTERN_LOOK.strength);
+      values[LANTERN_LIGHTS + i]!.set(...c.color, 0);
     }
     this.lit.value = n;
   }
@@ -104,7 +105,8 @@ export class LanternLights {
           const fall = end.mul(end).div(q.div(LANTERN_LOOK.half ** 2).add(1));
           const over = dot(to, this.up).negate();
           const hood = mix(1, LANTERN_LOOK.above, smoothstep(0, LANTERN_LOOK.hood, over));
-          sum.addAssign(this.color.mul(l.w.mul(fall).mul(hood)));
+          const color = this.data.element(i.add(LANTERN_LIGHTS)) as unknown as Node<'vec4'>;
+          sum.addAssign(color.xyz.mul(l.w.mul(fall).mul(hood)));
         });
       });
       return sum;
