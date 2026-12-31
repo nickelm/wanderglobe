@@ -9273,3 +9273,13 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1430 · 2026-12-31 · holds · Ground that rolls under the trees before dappled light
 
 **Question.** What follows the trees? Dappled light (WP-2.232a, D-1426) was next. **Decided** 2026-12-31 (Niklas: "maybe we save dappled lights for later and do the next more important thing. How are we with the fine detail in terrain? I expect forests to be somewhat uneven when you walk around; these forests are like a village green. There should be small undulation."). WP-2.158 comes first and gives woods a relief of their own, on the vertices the ground already has. WP-2.232a follows later.
+
+### D-968 · 2026-12-31 · holds · The rolling woods are judged before finer ground is built
+
+**Question** (WP-2.158). The finest vertices are 3 m apart, so no shape shorter than about 8 m shows. Is one more tile level needed, with vertices 1.5 m apart near the walker? **Recommendation.** Judge the woods' new relief first. Build the finer level as a package of its own only if the ground still looks too smooth underfoot.
+
+**Decided** 2026-12-31 (Niklas: "Yes, merge and signing off. Now proceed to mesas. I will see rolling woods later on G14."). Holds as recommended, with WP-2.158 signed off before its run on the G14.
+
+### D-969 · 2026-12-31 · holds · Mesa country is on by default
+
+**Question** (WP-2.155, after D-967). The forms were merged switched off, until the sluggishness in play was solved (WP-2.175). **Decided** 2026-12-31 (Niklas: "I thought we had decided mesas/buttes were fine? If so, can we bring them in?", then "Now proceed to mesas."). The next step of WP-2.155 turns them on in every new world, with a new generator version and the contract's types. The contract's digests are shown before and after, and move only once he has approved them.

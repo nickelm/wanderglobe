@@ -3816,6 +3816,8 @@ Niklas at Othlay: "The hedges are not really working; they are not soft enough, 
 
 **Open question.** _Shapes finer than 8 m?_ The finest vertices are 3 m apart, so nothing shorter shows. One more level, 1.5 m apart within about 50 m of the walker, would carry ruts, roots' mounds and stones' hollows. It adds a ring of tiles round the walker and touches every reader of the finest ground. Recommendation: judge this relief first; build that level as a package of its own only if the ground still looks too smooth underfoot.
 
+**Signed off** 2026-12-31 (Niklas; D-968). His look on the G14 is owed.
+
 ### WP-2.248 and WP-2.249 Better trees
 
 Accepted 2026-12-30 (D-1450, P-078: `packages/wanderglobe/docs/proposals/P-078-trees-of-many-shapes.md`). A script in headless Blender grows the trees, and the engine keeps its bark, leaf paint, light, wind and seasons.
