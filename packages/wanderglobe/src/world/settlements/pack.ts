@@ -65,9 +65,9 @@ export interface PackedPlan {
   grown?: GrownPlan;
   /**
    * What the ground's fields need of a grown plan, which they are made without (`groundOnly`): the
-   * streets that are bridges.
+   * streets that are bridges, and the water its commons lie along (boxes x0, y0, x1, y1, m).
    */
-  grew?: { bridges: number[] };
+  grew?: { bridges: number[]; wet: number[] };
   /** Set where grass comes up to the ways of a wet land's settlement; kept by the ground's fields. */
   damp?: true;
 }
@@ -313,7 +313,14 @@ export function packPlan(p: SettlementPlan): PackedPlan {
         }
       : {}),
     ...(grown ? { grown: { ...p, grown, buildings: [], blocks: [], parcels: [] } } : {}),
-    ...(grown ? { grew: { bridges: grown.streets.flatMap((s, k) => (s.bridge ? [k] : [])) } } : {}),
+    ...(grown
+      ? {
+          grew: {
+            bridges: grown.streets.flatMap((s, k) => (s.bridge ? [k] : [])),
+            wet: grown.wet ?? [],
+          },
+        }
+      : {}),
     ...(grown?.dressing?.damp ? { damp: true as const } : {}),
   };
 }
@@ -475,7 +482,7 @@ const EDGE_FADE = 24;
  * FIELD_TEXELS m, each a u32 with the nearest street segment's index in the chunk's
  * table (bits 0–15; NO_SEGMENT if none within STREET_REACH m), the ground class of the
  * block under it (bits 16–23; NO_BLOCK outside) and how much of the town's ground it is (bits
- * 24–31): 255 well inside, less over a pasture's last EDGE_FADE m, 0 outside.
+ * 24–31): 255 well inside, less over a pasture's last EDGE_FADE m, 0 on open land.
  * Then the segment table: per segment its ends in chunk-local quantized meters (two
  * u16 each, x low) and its half-width in sixteenths of a meter with its class above.
  * The shader measures the exact distance to the segments of the four texels round a
@@ -548,15 +555,23 @@ export function chunkField(index: FieldIndex, ci: number, cj: number): Uint32Arr
       const b = index.blockAt(x0 + (i - M + 0.5) * step, y0 + (j - M + 0.5) * step);
       under[j * W + i] = b >= 0 ? info[b * 4 + 1]! : NO_BLOCK;
     }
+  // Pasture runs up to the water, whose own banks end it: only open land counts as outside.
+  const open = Uint8Array.from(under, (g) => Number(g === NO_BLOCK));
+  const wet = index.plan.grew?.wet ?? [];
+  for (let k = 0; k < wet.length; k += 4) {
+    const at = (v: number, v0: number) => Math.max(0, Math.min(W, Math.round((v - v0) / step + M)));
+    const [i0, i1] = [at(wet[k]! - step, x0), at(wet[k + 2]! + step, x0)];
+    const [j0, j1] = [at(wet[k + 1]! - step, y0), at(wet[k + 3]! + step, y0)];
+    for (let j = j0; j < j1; j++) open.fill(0, j * W + i0, j * W + i1);
+  }
   const inside = (i: number, j: number): number => {
     const own = under[(j + M) * W + i + M]!;
-    if (own === NO_BLOCK) return 0;
-    if (!grown || own !== Ground.Croft) return 255;
+    if (open[(j + M) * W + i + M]) return 0;
+    if (!grown || (own !== Ground.Croft && own !== NO_BLOCK)) return 255;
     let d = EDGE_FADE;
     for (let b = 0; b <= 2 * M; b++)
       for (let a = 0; a <= 2 * M; a++)
-        if (under[(j + b) * W + i + a] === NO_BLOCK)
-          d = Math.min(d, exact.hypot(a - M, b - M) * step);
+        if (open[(j + b) * W + i + a]) d = Math.min(d, exact.hypot(a - M, b - M) * step);
     return Math.round((255 * d) / EDGE_FADE);
   };
   for (let j = 0; j < T; j++) {

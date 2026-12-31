@@ -17,7 +17,7 @@ import { PACKS } from '../src/world/settlements/grown/packs';
 import { planSettlement } from '../src/world/settlements/plan';
 import { Ground, Style, Tier } from '../src/world/settlements/types';
 import type { SettlementInput } from '../src/world/settlements/types';
-import { place, plain, valley } from './grownSites';
+import { place, plain, river, valley } from './grownSites';
 import {
   Ruin,
   GeometryWriter,
@@ -110,6 +110,42 @@ describe('city rendering data', () => {
       if (a[0] === Ground.Croft && b[0] === Ground.Croft)
         expect(Math.abs(a[1] - b[1])).toBeLessThanOrEqual(90);
     }
+  });
+
+  it('keeps the pasture whole up to the water that runs through it', () => {
+    const site = place('town', 3000, river());
+    const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
+    const wet = grown.grown.wet!;
+    expect(wet.length / 4).toBeGreaterThan(20);
+    const index = new FieldIndex(groundOnly(packPlan(grown)));
+    const step = CHUNK / 128;
+    let banks = 0;
+    let whole = 0;
+    for (const [ci, cj] of [
+      [-1, -1],
+      [0, -1],
+      [-1, 0],
+      [0, 0],
+    ] as const) {
+      const f = chunkField(index, ci, cj);
+      for (let j = 1; j < 127; j++)
+        for (let i = 1; i < 127; i++) {
+          if (((f[j * 128 + i]! >>> 16) & 255) !== Ground.Croft) continue;
+          const [x, y] = [ci * CHUNK + (i + 0.5) * step, cj * CHUNK + (j + 0.5) * step];
+          let near = false;
+          for (let k = 0; k < wet.length && !near; k += 4)
+            near =
+              x > wet[k]! - step &&
+              x < wet[k + 2]! + step &&
+              y > wet[k + 1]! - step &&
+              y < wet[k + 3]! + step;
+          if (!near) continue;
+          banks++;
+          if (f[j * 128 + i]! >>> 24 === 255) whole++;
+        }
+    }
+    expect(banks).toBeGreaterThan(20);
+    expect(whole / banks).toBeGreaterThan(0.8);
   });
 
   it("paints a grown town's lanes to where they meet others", () => {

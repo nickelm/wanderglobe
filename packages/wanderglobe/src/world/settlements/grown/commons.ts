@@ -34,14 +34,17 @@ function boundsOf(p: Poly): [number, number, number, number] {
   return b;
 }
 
-/** The commons as rows of cells: x0, y0, x1, y1 (m) each. */
+/**
+ * The commons as rows of cells, x0, y0, x1, y1 (m) each: the `pasture`, and the `wet` ones it leaves
+ * to the water that runs through it.
+ */
 export function commonsOf(
   blocks: readonly { polygon: Poly }[],
   streets: readonly Pick<Street, 'points'>[],
   halfWidth: (street: number) => number,
   patch: GroundPatch,
   wall: Poly | null = null,
-): number[] {
+): { pasture: number[]; wet: number[] } {
   const c = COMMONS.cell;
   const r = Math.round(COMMONS.gap / 2 / c);
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -52,7 +55,7 @@ export function commonsOf(
     x1 = Math.max(x1, b[2]);
     y1 = Math.max(y1, b[3]);
   }
-  if (!(x1 > x0)) return [];
+  if (!(x1 > x0)) return { pasture: [], wet: [] };
   const i0 = Math.floor(x0 / c) - r - 1;
   const j0 = Math.floor(y0 / c) - r - 1;
   const nx = Math.ceil(x1 / c) + r + 2 - i0;
@@ -95,7 +98,8 @@ export function commonsOf(
   const wide = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) wide[j * nx + i] = Number(near(built, 1, i, j));
-  const out: number[] = [];
+  const pasture: number[] = [];
+  const wet: number[] = [];
   /** The steepest rise from (x, y) over `span` m. */
   const rise = (x: number, y: number, span: number): number => {
     const h = patchHeight(patch, x, y);
@@ -118,20 +122,23 @@ export function commonsOf(
     return false;
   };
   for (let j = 0; j < ny; j++) {
-    let from = -1;
+    let from = 0;
+    let was: number[] | null = null;
     for (let i = 0; i <= nx; i++) {
-      let on = false;
+      let now: number[] | null = null;
       if (i < nx) {
         const [x, y] = mid(i, j);
         const between = wide[j * nx + i] === 1 && !near(wide, 0, i, j);
-        on = ((between && rise(x, y, c) < COMMONS.steep) || kept(x, y)) && !patchWater(patch, x, y);
+        const water = patchWater(patch, x, y);
+        if (between && water) now = wet;
+        else if (!water && ((between && rise(x, y, c) < COMMONS.steep) || kept(x, y)))
+          now = pasture;
       }
-      if (on && from < 0) from = i;
-      if (!on && from >= 0) {
-        out.push((i0 + from) * c, (j0 + j) * c, (i0 + i) * c, (j0 + j + 1) * c);
-        from = -1;
-      }
+      if (now === was) continue;
+      was?.push((i0 + from) * c, (j0 + j) * c, (i0 + i) * c, (j0 + j + 1) * c);
+      from = i;
+      was = now;
     }
   }
-  return out;
+  return { pasture, wet };
 }
