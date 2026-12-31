@@ -9,6 +9,7 @@ import { bannerOf, BANNERS } from '../src/render/world/city/dyes';
 import { isPackId } from '../src/world/settlements/packIds';
 import { Style } from '../src/world/settlements/types';
 import { growSettlement } from '../src/world/settlements/grown';
+import { EXPECTED_GREENS } from '../src/world/settlements/grown/grammarParts';
 import { buildHouse, kitOf, PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan } from '../src/world/settlements/grown/types';
 import { bringLife } from '../src/world/settlements/grown/life';
@@ -60,6 +61,18 @@ describe('the pack', () => {
     expect(validatePack(pack, kit)).toEqual([]);
     expect(isPackId(pack.id)).toBe(true);
     expect(bannerOf(Style.Nordic, pack.id)).toBe(BANNERS.green);
+  });
+
+  it('has its green’s parts as large as the grammar takes them to be', () => {
+    for (const [id, e] of Object.entries(EXPECTED_GREENS)) {
+      const p = kit.parts[id];
+      expect(p, id).toBeDefined();
+      expect(p!.class, id).toBe(e.cls);
+      for (let j = 0; j < 3; j++) {
+        expect(p!.size[j], `${id} ${j}`).toBeGreaterThan(0.95 * e.size[j]!);
+        expect(p!.size[j], `${id} ${j}`).toBeLessThan(1.05 * e.size[j]!);
+      }
+    }
   });
 
   it('names what a kit lacks', () => {
