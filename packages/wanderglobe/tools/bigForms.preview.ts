@@ -352,8 +352,8 @@ it('measures the mesa countries', async () => {
         views.push({
           seed,
           name: `C${id}ramp${k}`,
+          // No `ground`: that is counted from the level-6 bake, some 10 m under a ramp's own foot.
           cam: cam({ score: 0, d, heading, h: ground(d) }, 1.8, 7),
-          ground: 1.8,
         });
       }
       const ways = mesas.map((f) => wayUp(f, ground));
