@@ -446,6 +446,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1504 to D-1506: `claude/quirky-noether-jmjqxs`, spare, from WP-3.19, 2026-12-30.
 - P-090, WP-2.272 to WP-2.274, D-1528 to D-1540: `ccr-53dac411-bt2g4y`, guardians of the villages, and what comes next in settlements, 2026-12-31.
 - P-089, WP-3.20 to WP-3.24, D-1549 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
+- WP-2.275 to WP-2.278, D-1563 to D-1572: `claude/dazzling-bohr-upjos0`, the interface’s last stage, then the interface in the world, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 
 ## Known Gaps
 
