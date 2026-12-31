@@ -255,6 +255,12 @@ export class CharacterController {
     this.heading = wrap(this.heading + d);
   }
 
+  /** Stands still at once where it has ground under it; in the air and in a slide it goes on. */
+  halt(): void {
+    if (this.sliding || !(this.body.onGround || this.swimming)) return;
+    this.velocity.forward = this.velocity.right = 0;
+  }
+
   /** One step of `dt` seconds. */
   step(dt: number): void {
     const t = this.tune;

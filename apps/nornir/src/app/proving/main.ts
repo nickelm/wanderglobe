@@ -141,6 +141,7 @@ import { ActionMenu } from '../character/actionMenu';
 import { loadCharacterAssets } from '../character/assets';
 import { sceneSurface } from '../character/material';
 import { armedWith, inArmory, nextArms } from './armory';
+import { Pursuing } from './pursuing';
 import { ProvingScene } from './scene';
 import { ScriptPanel } from './scriptPanel';
 import { ProvingTouch } from './touch';
@@ -176,10 +177,10 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
   assassin: 'sword.dagger',
 };
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
-const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · Alt P copy place · R reset · Tab target, click select, Esc clear`;
+const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock or Mouse 4 autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · Alt P copy place · R reset · Tab target, click select, Esc clear`;
 /** What the interface adds (P-084). */
 const HELP_UI =
-  ' · K L B the book · Alt N names of enemies · Alt F of friends · Alt M map · Alt K unlock the windows · Alt L next layout';
+  ' · K L B the book · Alt N names of enemies · Alt F of friends · Alt M map · Alt B quickbinds · Alt Enter full screen · Alt K unlock the windows · Alt L next layout';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
@@ -269,6 +270,8 @@ async function start(): Promise<void> {
   let clearAir = () => {};
   /** After a teleport the figure starts afresh. */
   let snap = () => {};
+  /** Nobody is gone after any more after a reset or a load. */
+  let stopGoing = () => {};
   /** The saves (WP-2.130), once the page has opened its attempt. */
   let session: ProvingSession | null = null;
   const reset = () => {
@@ -283,6 +286,7 @@ async function start(): Promise<void> {
     chase.resetView();
     chase.reset();
     fight?.revive();
+    stopGoing();
   };
   fight = new ProvingFight(
     ground,
@@ -374,7 +378,14 @@ async function start(): Promise<void> {
     },
     ground,
     course ? 'The Proving Course' : 'The Proving Ground',
+    { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
   );
+  const pursuing = new Pursuing(fight, player, input, controls, chase, (text) =>
+    notice(text, performance.now()),
+  );
+  fight.onGo = (how, id) => pursuing.go(how, id);
+  fight.goes = () => pursuing.now;
+  stopGoing = () => pursuing.end();
   // The traces after everybody they are beside.
   scene.extras.push(wolves, foes, traces);
   let wolfModel: WolfModel | null = null;
@@ -528,7 +539,6 @@ async function start(): Promise<void> {
   friendLabel.textContent = 'Group';
   friendRow.appendChild(friendLabel);
   const befriend = (of: ClassId | null) => foes.befriend(PLAYER, of);
-  fight.hud.bars.listen(input, { KeyR: 'reset', 'Ctrl+KeyS': 'save' });
   void readLayout();
   fight.hud.deeds.group = foes.companyOf(PLAYER);
   for (const id of CLASS_IDS)
@@ -705,6 +715,7 @@ async function start(): Promise<void> {
         chase.resetView();
         chase.reset();
         fight!.revive();
+        stopGoing();
         const me = fight!.combat.get(PLAYER);
         const v = save.game.vitals;
         if (v) {
@@ -864,12 +875,21 @@ async function start(): Promise<void> {
     if (!cameras.detached) {
       ui?.act(intent.pressed);
       // The character's controls, as the shell's walk; fallen, it lies still until it rises.
+      const led = pursuing.now !== null;
       const s = controls.frame(
         intent,
-        { dt, radPerPixel: rpp, orbiting: input.orbiting, touch: t, still: fight.playerDead },
+        {
+          dt,
+          radPerPixel: rpp,
+          orbiting: input.orbiting || (led && input.dragging),
+          touch: t,
+          still: fight.playerDead,
+          led,
+        },
         c,
         chase,
       );
+      pursuing.heed(s, intent.pressed);
       c.input.forward = s.forward;
       c.input.sidestep = s.sidestep;
       c.input.turn = s.turn;
@@ -890,7 +910,8 @@ async function start(): Promise<void> {
         const p = ground.local(c.spot);
         copyPlace(p.x, p.y, c.heading, now);
       }
-      fight.frame(dt, player, intent.pressed, s.picks, intent.binds);
+      fight.frame(dt, player, intent.pressed, s.picks);
+      pursuing.frame(dt);
     } else {
       // The character stands where the free camera left it.
       c.input.forward = c.input.sidestep = c.input.turn = 0;

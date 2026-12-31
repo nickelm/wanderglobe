@@ -8938,11 +8938,11 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 ### D-1511 · 2026-12-31 · holds · Without a friendly target, a friendly ability goes to oneself
 
-**Decision** (Niklas, 2026-12-31; provisional, he may revise it). A heal or a gift goes to the friendly target, and to the player where there is none. Until WP-2.263 builds it, a heal without a chosen friend goes to whoever of the group is hurt worst (D-1347), which stays available as a choice for a key (D-1448).
+**Decision** (Niklas, 2026-12-31; provisional, he may revise it). A heal or a gift goes to the friendly target, and to the player where there is none. Built in WP-2.263. Before, a heal without a chosen friend went to whoever of the group was hurt worst (D-1347); that stays available as a slot's choice of person (D-1523).
 
 ### D-1512 · 2026-12-31 · holds · Slot 1 may hold Stick and Face in one
 
-**Decision** (Niklas, 2026-12-31; provisional, he may revise it). One action sticks to the target with a melee weapon drawn, and faces it when casting or with a ranged weapon. Both also exist on their own. Built with WP-2.263.
+**Decision** (Niklas, 2026-12-31; provisional, he may revise it). One action sticks to the target with a melee weapon drawn, and faces it when casting or with a ranged weapon. Both also exist on their own. Built in WP-2.263 (D-1525, D-1526).
 
 ### D-1513 · 2026-12-31 · open · Where the interface goes first
 
@@ -8975,6 +8975,22 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1520 · 2026-12-31 · open · What a tag tells
 
 **Question** (P-086). **Recommended**: one enemy at a time, by pointing at it for a second; the group sees its kind and level while one of them has it in sight and for 30 seconds more, 8 at the most. The hidden cannot be tagged, and between groups a tag gives no more than a name.
+
+### D-1523 · 2026-12-31 · open · A key presses a slot, and there is one set of keys
+
+**Question.** In WP-2.259 a key did a thing on a chosen person, for each class apart (D-1448). Niklas's brief has keys that press slots. **Recommended**, and so in the code (WP-2.263): a key presses a slot, whatever stands in it; whom it is for is kept with the slot; and the player has one set of keys for all classes, since a hand learns the place and not the spell. Taken keys swap. The keys made with WP-2.259 are not carried over. The second bar's old letters (F, J, U, minus and equals) are free.
+
+### D-1524 · 2026-12-31 · open · Where a new character's things stand
+
+**Question.** Slot 1 is now for _Stick_ or _Face_ (D-1512), so what stood there moves. **Recommended**, and so in the code: the four styles or the first spells stand in 2 to 5; _Second wind_ goes from 5 to Alt with 1; _Face_, _Stick_ and _Follow_ alone stand on Alt with 2, 3 and 4. All the rest stays. Bars that a player has already filled keep their order and get the new things in free slots.
+
+### D-1525 · 2026-12-31 · open · For whom slot 1 is Face, and for whom Stick
+
+**Question.** The brief: _Stick_ with a melee weapon drawn, _Face_ when casting or with a ranged weapon. A Healer holds a mace and mostly casts. **Recommended**, and so in the code: _Face_ for the Runemaster, the Spiritmaster, the Healer, the Shaman and a Hunter with the bow in hand; _Stick_ for all others and for a Hunter with the spear. The slot shows the picture of the one it now is.
+
+### D-1526 · 2026-12-31 · open · How Stick and Follow behave
+
+**Question.** The brief leaves the distances and the end open. **Recommended**, and so in the code: _Stick_ holds 1.4 m between the bodies, _Follow_ 3 m; both take up the other's speed. They end when the player moves, turns or jumps, when either dies, at 80 m, or with _Face_. A cast is not broken off by them: the player stands until it is done. _Follow_ goes after the friendly target, or the enemy where there is none. While they last, the right mouse button turns the camera alone. Neither finds a way round a wall.
 
 ### D-1484 · 2026-12-31 · open · One speed on every slope, and a dead stop at ground too steep
 

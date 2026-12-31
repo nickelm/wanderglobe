@@ -39,6 +39,7 @@ export async function readLayout(): Promise<void> {
 export function keyName(code: string): string {
   const own = layout?.get(code);
   if (own) return own.toUpperCase();
+  if (code.startsWith('Mouse')) return code.replace('Mouse', 'Mouse ');
   return NAMES[code] ?? code.replace(/^(Key|Digit)(?=.$)/, '').replace(/^Numpad/, 'Num ');
 }
 

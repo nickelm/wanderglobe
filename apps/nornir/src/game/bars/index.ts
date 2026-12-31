@@ -7,12 +7,13 @@ export {
   learn,
   move,
   NO_BARS,
+  partsOf,
+  placedFor,
   PLACES,
   put,
   readBars,
+  WHOMS,
 } from './bars';
-export type { Bars, Deed, Homes } from './bars';
-export { aim, bind, comboOf, isHeld, mayBind, readBinds, unbind, WHOMS } from './binds';
-export type { Bind, Binds, Pressed, Whom } from './binds';
+export type { Bars, Deed, Homes, Placed, Whom } from './bars';
 export { bookOf, casts, has, homesOf } from './deeds';
 export type { Chapter, Having } from './deeds';

@@ -8,9 +8,11 @@
  */
 import './workbench.css';
 import { PLACE_ACTIONS, TAB_ACTIONS, withInterface } from '../input/actions';
-import type { Action } from '../input/actions';
+import type { Action, Keymap } from '../input/actions';
+import { toggleFullScreen } from '../input/fullScreen';
 import { InputManager } from '../input/inputManager';
-import { comboName, keyName } from '../input/keyNames';
+import { keysAt } from '../input/keymap';
+import { comboName } from '../input/keyNames';
 import type { Deed } from '../../game/bars';
 import { lookOf } from '../proving/deedLook';
 import { el } from './dom';
@@ -18,9 +20,10 @@ import { loadFonts } from './fonts';
 import { Interface, WHOLE } from './interface';
 import { WINDOW_IDS, withWindow } from './layout';
 import { MESSAGES } from './notes';
+import { barNames, capOf, Quickbinds } from './quickbinds';
 import { isSkin, SKIN_IDS, SKINS } from './skin';
 import { SlotButton } from './slot';
-import { browserStorage, LayoutStore, SkinStore } from './stores';
+import { browserStorage, KeyStore, LayoutStore, SkinStore } from './stores';
 import type {
   CastView,
   EffectView,
@@ -224,17 +227,23 @@ setGround(query.get('ground') ?? 'grass');
 document.body.append(ground);
 
 const input = new InputManager({ window, element: ground, document });
-input.bindings = withInterface(input.bindings);
+const keys = new KeyStore(browserStorage, withInterface(input.bindings));
+input.bindings = keys.map;
 void loadFonts();
 
+/** One of each state that a slot can be in. */
+const OFF: Readonly<Record<number, 'far' | 'turn' | 'hidden'>> = { 2: 'far', 3: 'turn', 21: 'far' };
+let picks: ((at: number) => void) | null = null;
 const slots = PLACE_ACTIONS.map((a, at) => {
-  const slot = new SlotButton(a, String((at + 1) % 10), () => input.ask(a));
+  const slot = new SlotButton('', '', () => (picks ? picks(at) : input.ask(a)));
   slot.dress(DEEDS[at] ? lookOf(DEEDS[at]) : null);
   slot.show({
     held: at === 0,
     badge: at === 0 ? 'on' : '',
-    short: at === 9,
-    out: at === 2,
+    short: at === 9 || at === 7,
+    off: OFF[at],
+    lacks: at === 7 || at === 13 ? 'mana' : at === 23 ? 'endurance' : undefined,
+    open: at === 1,
     title: DEEDS[at] ?? '',
   });
   return slot;
@@ -259,11 +268,8 @@ const ui = new Interface(
   {
     ask: (a) => input.ask(a),
     keyOf: (a) => {
-      const [b] = input.bindings[a];
-      if (!b || !('key' in b)) return '';
-      return b.with
-        ? comboName(`${b.with[0].toUpperCase()}${b.with.slice(1)}+${b.key}`)
-        : keyName(b.key);
+      const [first] = keysAt(input.bindings, a);
+      return first ? comboName(first) : '';
     },
     say,
     rows,
@@ -272,6 +278,29 @@ const ui = new Interface(
   skins,
   layouts,
 );
+
+const showKeys = (map: Keymap): void => {
+  slots.forEach((slot, at) => (slot.cap = capOf(map, at)));
+  ui.nameBars(barNames(map));
+};
+showKeys(keys.map);
+const nameOf = (at: number): string | null => {
+  const words = DEEDS[at]?.split(':')[1].replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+  return words ? words[0].toUpperCase() + words.slice(1) : null;
+};
+const quick = new Quickbinds({
+  input,
+  store: keys,
+  ask: (a) => input.ask(a),
+  say,
+  nameAt: nameOf,
+  whomAt: () => ({ on: 'usual', of: [] }),
+  aim: () => undefined,
+  picks: (take) => (picks = take),
+  others: {},
+  changed: () => showKeys(keys.map),
+});
+ui.el.append(quick.el);
 
 const choice = (names: readonly (readonly [string, string])[], pick: (id: string) => void) => {
   const select = document.createElement('select');
@@ -315,8 +344,10 @@ function press(pressed: ReadonlySet<Action>): void {
   }
   if (pressed.has('clearFriend')) friend = null;
   PLACE_ACTIONS.forEach((a, i) => {
-    if (pressed.has(a) && DEEDS[i]) say(DEEDS[i]);
+    if (pressed.has(a) && DEEDS[i]) say(`${nameOf(i)}.`);
   });
+  if (pressed.has('quickbinds')) quick.open = !quick.open;
+  if (pressed.has('fullScreen')) void toggleFullScreen();
   if (TAB_ACTIONS.some((t) => pressed.has(t))) say('This tab comes with the main window.');
 }
 
@@ -345,4 +376,4 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-Object.assign(window, { ui, layouts });
+Object.assign(window, { ui, layouts, keys, quick });

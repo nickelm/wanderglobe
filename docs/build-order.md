@@ -4925,9 +4925,23 @@ _Done when_: changing the skin leaves layout and bindings as they are, and the r
 
 _Done when_: healing a friend and striking an enemy by turns needs no change of target; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost a frame with eight in the group and thirty bars above heads is measured.
 
-### WP-2.263 to WP-2.265 The interface, stages 3 to 5
+### WP-2.263 The interface, stage 3: quickbars and actions
 
-Quickbars and actions; the main window; quality (P-084, _Stages_). They wait for Niklas's word after stage 2.
+**Status 2026-12-31: built; waits for Niklas's review** (P-084; D-1511, D-1512, D-1523 to D-1526). Begun after he approved the look of stage 2. Scope, on the proving ground on a computer:
+
+- **Slots** (`interface/slot.ts`) say why a thing cannot be done, in a word and by their border: `far`, `turn` or `hidden` with a dashed one, `mana` or `winded` with a dotted foot. The next style of a chain, and the answer to a block, a parry or an evade, has a thick border, a notch and the word `now` while its moment lasts.
+- **Friendly abilities** go to the friendly target, else to oneself (D-1511).
+- **_Face_, _Stick_, _Follow_** (`game/character/pursuit.ts`, `proving/pursuing.ts`), and _Stick or face_ in slot 1. _Face_ stops the player dead with the keys still held; a spell may begin in the same moment.
+- **Quickbinds** (`input/keymap.ts`, `interface/quickbinds.ts`; Alt with B). Any key, with Ctrl, Alt or Shift or alone, and the mouse's wheel button and side buttons press any slot. A taken key swaps, and the player is told. The mouse's keys work over the group's window too. `src/game/bars/binds.ts` is gone.
+- **Ctrl with a number.** In full screen (Alt with Enter) the page asks the browser for its keys, which Chromium gives. If the page is left with Ctrl held, it offers Shift for the second bar when one returns. Shift with a number never changes the pace.
+
+Not verified: a browser that changes tabs with Ctrl and a number (tried by a test of the events alone), the keyboard lock on a real screen, keyboards other than the American, and the G14. The world has none of it yet (D-1513).
+
+_Done when_: healing and striking by turns needs no change of target; keys are given, swapped, told and there after a reload, with neither skin nor layout touched; a cast begins in the moment after _Face_ on the run; _Stick_ stays in reach of one who runs, circles or turns back.
+
+### WP-2.264 and WP-2.265 The interface, stages 4 and 5
+
+The main window; quality (P-084, _Stages_). Next.
 
 ### WP-2.190 Grown settlements
 
