@@ -863,6 +863,13 @@ export class CityLayer {
             streets.push([ax, ay, bx, by, half + margin]);
         }
       }
+      // Feet keep the way to each door short.
+      for (const q of plan.grown?.grown.trodden ?? [])
+        for (let k = 0; k + 3 < q.length; k += 2) {
+          const [ax, ay, bx, by] = [q[k]!, q[k + 1]!, q[k + 2]!, q[k + 3]!];
+          if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + 1))
+            streets.push([ax, ay, bx, by, 0.9]);
+        }
       const blocks: [Float32Array, number][] = [];
       const { blockPoints: bp, blockOffsets: bo, blockInfo: bi } = plan;
       for (let k = 0; k + 1 < bo.length; k++) {

@@ -4907,6 +4907,28 @@ As built:
 
 _Done when_: Shift-E can heal the frame under the mouse without a turn or a change of pace; a key in use is not taken unasked; and the keys are there after a reload.
 
+### WP-2.260 Movement: slopes, falls, every people alike
+
+**Status 2026-12-31: built; waits for Niklas's review** (D-1484 to D-1486). Scope: one speed on every slope; a dead stop at ground too steep, with what brushes past it; landings counted square into the ground; the same step and gap for every people. On 88 to 320 straight runs per kind of ground over seed 1983's drawn relief, the mean speed on ordinary ground rose from 6.5 to 8.3 m/s to 8.9, with 3 stops in 2,328 runs; on bare rock it rose from 5 to between 7 and 8 m/s, 16 to 22% of the runs stopped, and at each stop at least 3 of 16 ways led on.
+
+_Done when_: a run keeps 9 m/s up, down and across a slope of 39°; it stops in one step at 50° and more; a jump at a run down any slope one can climb costs nothing; a test holds all peoples to the same figures.
+
+### WP-2.261 The interface, stage 1: foundation
+
+**Status 2026-12-31: built; waits for Niklas's review with WP-2.262.** P-084, by Niklas's brief and design of 2026-12-31 (D-1507). Scope, all in `apps/nornir/src/app/interface/`: a read-only view of the game's state; clicks that go through the input layer's named actions; three stores apart from each other (skin, layout, bindings); the skins _Vellum_, _Night_ and _Contrast_, one JSON file each; an icon registry as data; windows that are locked, dragged when unlocked, each with its own background and size, with a reset, and named layouts that a key switches.
+
+_Done when_: changing the skin leaves layout and bindings as they are, and the reverse; a moved window is where it was after a reload, and on the screen after any resize; every skin's text holds 4.5 to 1 at every background over snow, night and bright grass, by a test.
+
+### WP-2.262 The interface, stage 2: the main view
+
+**Status 2026-12-31: built; waits for Niklas's review.** Cost: 1.0 to 1.4 ms a frame on a server without a graphics card, against the budget of 1 (P-084, _What it costs_); not measured on the G14. Known gaps: four of the seven tabs (P, I, N, G) only say that they come with the main window; the quests are samples; names of people close together overlap. Scope: own health, endurance and mana at the bottom center; the friendly target at its left and the enemy one at its right; the group in four rows of two; the compass ribbon with the zone's name, and the round map as an option; messages, quests and the bank of seven tabs; names and health bars above heads, on and off apart for enemies and friends, limited by distance and number. The bars stay those of WP-2.244, in the new look. On the proving ground on a computer; a phone keeps the interim interface (D-1513).
+
+_Done when_: healing a friend and striking an enemy by turns needs no change of target; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost a frame with eight in the group and thirty bars above heads is measured.
+
+### WP-2.263 to WP-2.265 The interface, stages 3 to 5
+
+Quickbars and actions; the main window; quality (P-084, _Stages_). They wait for Niklas's word after stage 2.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -5139,6 +5161,18 @@ World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's f
 World track (D-1436, decided 2026-12-30). Where a lane of steps meets a street or another flight, its slabs end at the paving instead of lying on it at a slant. The town's grass runs out into the wild ground without a hard edge, and no bare forest floor stays inside a wall where the trees are gone. _Done when_ Shawarsonn and Keshaw (seed 3) and Meiga (seed 1983) show none of the three in pictures. No new world.
 
 **Built** 2026-12-30, signed off 2026-12-31. Steps end 0.3 m before another street's paving: 63 of Shawarsonn's 452 flights and 61 of Keshaw's 301 lay across one, now none. That laid bare a second fault, which the slabs had covered: 1 to 2% of the lanes' length had no paint, mostly the last meters before a junction, because no cell of the ground's field named so short a piece; now a cell beside it does (147 m of Shawarsonn's lanes unpainted before, 11 m now). The pasture fades out over 24 m, and inside a wall it also covers a strip along the wall and the steep ground. The scene makes its fields from a plan without the grown part (`groundOnly`), so the plan now carries what they need of it (`grew`); the riverbed under a town's bridge, painted as street in the scene until now, stays bare too.
+
+### WP-2.268 Paths to the doors
+
+World track (D-1436, decided 2026-12-30; Niklas in Freksolm, 2026-12-30: the village did not look used). A trodden path leads from each front door to its street, and the grass keeps off it. _Done when_ a longhouse village and a town show their paths from the lane and from above, and no street loses its paint to one. No new world.
+
+**Built** 2026-12-31, signed off the same day. The plan already knew the way from each door to the street, because figures walk it; it now keeps those of the front doors (`trodden`), and the city ground paints them half a meter to each side, with an edge that wears out unevenly. The ground's field names one segment per cell of 7.8 m, so a path takes a cell only where no street and no earlier path depends on it. In the walled town measured (Lienarnaral Bylvar, 983 houses) 3.4% of the paths' 8.1 km stay unpainted, and 15 m of 10.5 km of streets, against 9 m without paths; its four fields take about 230 ms in the worker instead of 160 ms. Shorter grass round the houses is the grass layer's.
+
+### WP-2.269 The roofs' shapes for a runner
+
+World track (D-1436, D-1428; asked for by WP-2.246). `houseRoofs(build)` gives the drawn roofs of a house as sloping slabs: the middle of the top, the level direction it falls in, half its plan, its fall per meter and its thickness. _Done when_ the slabs lie on the drawn covering of every house type of the three packs with pitched roofs, and nobody would stand in the air over an eave. WP-2.246 reads them into the obstacle field.
+
+**Built** 2026-12-31, signed off the same day. The roofs keep their slopes as laid (`HouseBuild.roofs`), and `roofs.ts` bends them with the house and cuts them until each slab keeps within 4 cm of the covering's plane. Porches, lean-tos, dormers, ridges, half-round ends, chimneys and smoke hoods come from a table of their parts' tops. Against the meshed houses seen from above, the middle error is under 6 cm for every type, four fifths of a roof lie within 15 cm, and less than 5% stays bare or stands out beside it. A house takes 10 to 200 slabs and at most about 2 ms. Bell towers stay blocks; flat roofs are walked already. Nothing changes in play until WP-2.246 reads them.
 
 ### WP-2.266 The village of the Celtic realm
 

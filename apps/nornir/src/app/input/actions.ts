@@ -32,6 +32,7 @@ export type Action =
   | 'drawWeapon'
   | 'playerLight'
   | CombatKey
+  | InterfaceKey
   | BookmarkAction;
 
 /**
@@ -47,6 +48,48 @@ export const PLACE_ACTIONS: readonly PlaceAction[] = Array.from(
   { length: 30 },
   (_, i) => `place${i + 1}` as const,
 );
+
+/**
+ * What the interface does (P-084), by key or by a click on it, which asks for the same action
+ * (`InputManager.ask`): the seven tabs of the main window, the friends of the group and oneself as the
+ * friendly target, that friend's own target and its lead of the group, the names above heads, the round
+ * map, the windows' lock and the next layout.
+ */
+export const TAB_ACTIONS = [
+  'tabCharacter',
+  'tabInventory',
+  'tabAbilities',
+  'tabStyles',
+  'tabMagic',
+  'tabSpecialization',
+  'tabGroup',
+] as const;
+export type TabAction = (typeof TAB_ACTIONS)[number];
+/** The cells of the group's window, eight at the most. */
+export const FRIEND_ACTIONS = [
+  'friend1',
+  'friend2',
+  'friend3',
+  'friend4',
+  'friend5',
+  'friend6',
+  'friend7',
+  'friend8',
+] as const;
+export const INTERFACE_ACTIONS = [
+  ...TAB_ACTIONS,
+  ...FRIEND_ACTIONS,
+  'friendSelf',
+  'clearFriend',
+  'assistFriend',
+  'leadFriend',
+  'enemyNames',
+  'friendNames',
+  'roundMap',
+  'lockWindows',
+  'nextLayout',
+] as const;
+export type InterfaceKey = (typeof INTERFACE_ACTIONS)[number];
 
 /** The free camera's bookmarks: a number key recalls, Shift with it stores. */
 export const BOOKMARK_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -129,10 +172,41 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
     PlaceAction,
     readonly Binding[]
   >),
+  // The interface's have keys only where it is on (`withInterface`).
+  ...(Object.fromEntries(INTERFACE_ACTIONS.map((a) => [a, []])) as unknown as Record<
+    InterfaceKey,
+    readonly Binding[]
+  >),
   ...(Object.fromEntries(
     BOOKMARK_SLOTS.map((n) => [`bookmark${n}`, [{ key: `Digit${n}` }]]),
   ) as unknown as Record<BookmarkAction, readonly Binding[]>),
 };
+
+const TAB_KEYS = ['KeyP', 'KeyI', 'KeyK', 'KeyL', 'KeyB', 'KeyN', 'KeyG'];
+
+/**
+ * The keys where the interface is on (D-1510): the seven letters of its tabs, taken from whatever had
+ * them on the ground, and its switches with Alt. Copying the place moves from P to Alt with P. In the
+ * free camera, which has no interface, the letters stay as they were.
+ */
+export function withInterface(
+  bindings: Readonly<Record<Action, readonly Binding[]>>,
+): Readonly<Record<Action, readonly Binding[]>> {
+  const out = { ...bindings };
+  for (const a of CONTEXT_ACTIONS.ground)
+    out[a] = out[a].filter((b) => !('key' in b && !b.with && TAB_KEYS.includes(b.key)));
+  TAB_ACTIONS.forEach((a, i) => (out[a] = [{ key: TAB_KEYS[i] }]));
+  const alt = (key: string): readonly Binding[] => [{ key, with: 'alt' }];
+  return {
+    ...out,
+    copyView: alt('KeyP'),
+    enemyNames: alt('KeyN'),
+    friendNames: alt('KeyF'),
+    roundMap: alt('KeyM'),
+    lockWindows: alt('KeyK'),
+    nextLayout: alt('KeyL'),
+  };
+}
 
 export type InputContext = 'ground' | 'air' | 'swim' | 'freeCamera' | 'ui';
 
@@ -149,7 +223,12 @@ const MOVEMENT: readonly Action[] = [
   'snapback',
 ];
 
-const COMBAT_KEYS: readonly CombatKey[] = ['targetNext', 'clearTarget', ...PLACE_ACTIONS];
+const COMBAT_KEYS: readonly (CombatKey | InterfaceKey)[] = [
+  'targetNext',
+  'clearTarget',
+  ...PLACE_ACTIONS,
+  ...INTERFACE_ACTIONS,
+];
 
 /** The actions live in each context; the rest read as released there. */
 export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> = {

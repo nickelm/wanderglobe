@@ -16,6 +16,7 @@ import {
 } from '../src/app/challenge/words';
 import { budgetOf } from '../src/game/challenge';
 import type { Challenge } from '../src/game/challenge';
+import type { Landing } from '../src/game/character/movement';
 import type { GameState } from '../src/game/save';
 
 const R = 500_000;
@@ -78,7 +79,7 @@ function page() {
   );
   return p;
 }
-const fall = (speed: number) => ({ speed, depth: 0 }) as never;
+const fall = (speed: number) => ({ speed, into: speed, height: 0, depth: 0 }) satisfies Landing;
 
 describe('the play', () => {
   it('holds the clock at the start, then runs; the slot is written at once and every minute', () => {

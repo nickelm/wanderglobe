@@ -69,6 +69,17 @@ export class ProvingPanel {
     this.toggle.textContent = on ? '–' : '+';
   }
 
+  /** Folds all of it but the title, and lets the title's button open it. */
+  tuck(): void {
+    this.el.classList.add('pg-panel-under', 'pg-panel-tucked');
+    this.toggle.textContent = '+';
+    this.toggle.title = 'The proving ground: foes, group, class, gear, saves, readout';
+    this.toggle.addEventListener('click', () => {
+      const tucked = this.el.classList.toggle('pg-panel-tucked');
+      this.open = !tucked;
+    });
+  }
+
   /** Writes the readout, at most every 150 ms. */
   update(now: number, c: CharacterController, stats: FrameStats): void {
     if (now - this.last < 150 || this.body.hidden) return;
@@ -89,7 +100,7 @@ export class ProvingPanel {
         : doing[c.state];
     const water = r.water !== null ? `${c.waterDepth.toFixed(2)} m deep` : 'dry';
     const f = c.lastFall;
-    const fall = f ? `${f.speed.toFixed(1)} m/s (${f.height.toFixed(1)} m)` : '–';
+    const fall = f ? `${f.speed.toFixed(1)} m/s, ${f.into.toFixed(1)} into it` : '–';
     const lines = [
       `speed   ${c.speed.toFixed(2)} m/s ${c.input.run ? 'run' : 'walk'}`,
       `slope   ${slope}`,

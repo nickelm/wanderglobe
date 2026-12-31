@@ -5,6 +5,8 @@ Date: 2026-12-30
 Origin: Niklas, 2026-12-29 (below); builds on P-019 (controls), P-070 (the group's window) and P-072 (scripts)
 Phase: 2 on the proving ground; the same parts serve the world later
 
+**Since 2026-12-31**, sections 3, 5 and 6, and the last two packages, are replaced by Niklas's own design (P-084, D-1507). The bars and binds as data stay.
+
 ## Question
 
 > We will need a game UI proposal at some point. Should be able to control your own quickbars as well as lock them. Could have more than one quickbar; access buttons with Ctrl-(num) and Alt-(num) for #2 and #3. Later will also need quickbinds (programmable); could hit Shift-E for greater spec heal, for example, and Shift-W for spreadheal (my own healer binds).
@@ -70,7 +72,7 @@ An example, a Healer's binds:
 
 With the character, in its save: bars, binds and places on the screen. It can be copied out and pasted in as text, as scripts can, so that players can share a layout.
 
-### 6. The main window (proposed 2026-12-30, D-1483, open)
+### 6. The main window (proposed 2026-12-30, D-1483; replaced by P-084)
 
 > I liked GhostUI for DAoC; maybe there are pictures to see? And DAoC UI had a tabbed main window where almost every item and ability could be turned into a button to place on a quickbar.
 

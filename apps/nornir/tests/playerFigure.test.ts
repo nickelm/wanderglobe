@@ -438,6 +438,19 @@ describe("the body's size", () => {
     expect(rigFor(PROVING_RIG, b).distance).toBeGreaterThan(PROVING_RIG.distance * 1.3);
   });
 
+  it('takes every people wherever a man goes, at the same speeds (D-1486)', () => {
+    const same = ['walk', 'run', 'swim', 'backpedal', 'accel', 'jumpHeight', 'stepHeight'] as const;
+    const also = ['radius', 'maxSlope', 'maxStand', 'edgeReach', 'fallSafe', 'fallLethal'] as const;
+    for (const p of PEOPLES) {
+      const of = defaultAppearance(p);
+      for (const height of [p.height.min, p.height.mean, p.height.max]) {
+        const { tuning } = playerBody({ ...of, height });
+        for (const k of [...same, ...also])
+          expect(tuning[k], `${p.id} ${height} m ${k}`).toBe(CHARACTER_TUNING[k]);
+      }
+    }
+  });
+
   it('gives every people a body that can walk', () => {
     for (const p of PEOPLES) {
       const { tuning } = body(p.id);
