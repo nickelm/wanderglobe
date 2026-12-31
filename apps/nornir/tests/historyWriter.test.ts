@@ -124,7 +124,46 @@ describe("the historian's writer", () => {
   it('gives a village no hall that it never had', () => {
     const t = first('addRuin', (x) => x.edit.call === 'addRuin' && x.edit.temple === 0);
     const [w] = write(t);
-    expect(w.stones.every((s) => s.shape === 'wall')).toBe(true);
+    expect(w.stones.every((s) => s.shape === 'wall' || s.shape === 'floor')).toBe(true);
+  });
+
+  it('leaves walls to hide behind in every ruin of a town, and keeps grass off its floors', () => {
+    const ruins = record.traces.filter((t) => t.edit.call === 'addRuin');
+    let paved = 0;
+    for (const t of ruins.filter((_, k) => k % 12 === 0)) {
+      if (t.edit.call !== 'addRuin') continue;
+      const [w] = write(t);
+      const even = w.stones.filter((s) => s.even);
+      if (t.edit.radius > 90) expect(even.length, String(t.id)).toBeGreaterThan(1);
+      for (const s of even) {
+        expect(s.size[2]).toBeGreaterThanOrEqual(2.3);
+        expect(s.lean).toBe(0);
+      }
+      const floors = w.stones.filter((s) => s.shape === 'floor');
+      paved += floors.length;
+      // One strip a floor, as wide as it and over its middle.
+      expect(w.clear).toHaveLength(floors.length);
+      floors.forEach((s, k) => {
+        const { a, b, reach } = w.clear![k];
+        const middle = new Vec3d(...a).add(new Vec3d(...b)).normalize();
+        expect(middle.distanceTo(new Vec3d(...s.dir)) * radius).toBeLessThan(0.1);
+        expect(reach).toBeCloseTo(s.size[1] / 2, 6);
+        const long = new Vec3d(...a).distanceTo(new Vec3d(...b)) * radius + 2 * reach;
+        expect(long).toBeCloseTo(Math.max(s.size[0], s.size[1]), 1);
+      });
+      if (t.edit.temple > 0) expect(Math.max(...floors.map((s) => s.size[0]))).toBeGreaterThan(12);
+    }
+    expect(paved).toBeGreaterThan(50);
+  });
+
+  it('lines the pool of a villa, deeper than its bottom lies', () => {
+    const [w, ground] = write(first('addVilla'));
+    const pool = w.stones.find((s) => s.shape === 'basin')!;
+    const deep = raised(w, ground)(new Vec3d(...pool.dir));
+    expect(deep).toBeLessThan(-1.6);
+    // Its kerb stands a hand or two over the yard.
+    expect(deep + pool.size[2]).toBeGreaterThan(0.1);
+    expect(deep + pool.size[2]).toBeLessThan(0.6);
   });
 
   it('builds a villa inside its yard, with its bath sunk and its rooms raised', () => {

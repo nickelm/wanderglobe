@@ -41,7 +41,7 @@ import type { ChannelSource } from '../../../world/edits/channels';
 import { RiverWater } from '../../../world/query/river';
 import { FORD_RIVER_LEVEL, fordLine } from '../../../world/structures/fordLine';
 import type { BridgeRecord, FordRecord } from '../../../world/structures/bridgeRecords';
-import { bounceOn } from '../city/kitMaterial';
+import { bounceOn, fillOn } from '../city/kitMaterial';
 import { castShadows } from '../lighting/objectShadow';
 import type { RetainingWall } from '../../../world/edits/retaining';
 import { finestGround } from '../terrain/finestGround';
@@ -93,7 +93,9 @@ export function kitStoneMaterial(
   const normal = normalize(soften(attribute('normal', 'vec3') as V3, soft.xyz as V3)) as V3;
   // The painted kit's stone and timber (WP-2.55a).
   const paint = attribute('paint', 'vec3');
-  const flat = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
+  // Aged stone has its occlusion in its color, and the attribute's place for what aged it.
+  const bare = attribute('color', 'vec3') as V3;
+  const flat = aged ? bare : (bare.mul(attribute('ao', 'float')) as V3);
   const round = attribute('tint', 'vec3').mul(soft.w) as V3;
   const painted = soften(flat, round).mul(
     materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>),
@@ -104,7 +106,12 @@ export function kitStoneMaterial(
   const albedo = aged ? aged(painted, normal, facing, at.up as V3) : painted;
   let shaded = lighting.shadeDiffuse(albedo, normal, relative, at) as V3;
   // The lit ground's light on a face turned from the sun, as on the houses' walls.
-  if (bounce) shaded = shaded.add(bounceOn(lighting, albedo, facing, at.up, relative, at)) as V3;
+  // Aged stone takes the least light a house takes, and knows the land it stands in: bare sand
+  // throws back more than a meadow.
+  if (aged) shaded = shaded.add(fillOn(lighting, albedo, facing, normal, at)) as V3;
+  const land = aged ? (attribute('dust', 'vec3') as V3) : undefined;
+  if (bounce)
+    shaded = shaded.add(bounceOn(lighting, albedo, facing, at.up, relative, at, land)) as V3;
   m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
   return m;
 }

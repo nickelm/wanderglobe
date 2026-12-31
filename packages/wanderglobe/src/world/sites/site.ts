@@ -23,7 +23,8 @@ import { PatchFiller, patchTiles } from '../settlements/grown/groundPatch';
  * A stretch of a wall come down, a stone set upright or a boulder; of the tall ones, a gable with an
  * empty window, a pier, or a tower's corner, whose two walls meet at the left of its near side. Of an
  * arcade, a bay with its arch, the stump of one at its left pier, a length of the channel on top,
- * and a block that still stands: a pier or a wall.
+ * and a block that still stands: a pier or a wall. Of what lies on the ground, a paved floor and a
+ * pool's round lining, whose height is counted from its bottom.
  */
 export type SiteShape =
   | 'wall'
@@ -35,7 +36,9 @@ export type SiteShape =
   | 'arch'
   | 'arch-broken'
   | 'conduit'
-  | 'block';
+  | 'block'
+  | 'floor'
+  | 'basin';
 
 /** A stretch of old masonry or a single stone, standing on the edited ground. */
 export interface SiteStone {
@@ -54,6 +57,10 @@ export interface SiteStone {
    * lies under it, as the host read it.
    */
   stands?: { top: number; ground: number };
+  /** A wall that kept its height from end to end. */
+  even?: boolean;
+  /** The share of a floor that is left, 0 to 1; all of it where the host does not say. */
+  kept?: number;
   /** What it is, as a ray's hit and a body's contact name it. */
   what: string;
 }
@@ -65,6 +72,8 @@ export interface SiteLook {
   /** How much moss there is on them, and how much soot of a fire, 0 to 1. */
   moss?: number;
   soot?: number;
+  /** How far dust and earth in the color of the land around have settled on them, 0 to 1. */
+  dust?: number;
 }
 
 /** The ground a site is laid on. */
@@ -102,8 +111,13 @@ export interface LaidSite {
   operators: readonly EditOperator[];
   stones: readonly SiteStone[];
   look?: SiteLook;
-  /** Where no trees grow: lines of unit directions, and how far on both sides (m). */
+  /** Where no trees and no grass grow: lines of unit directions, and how far on both sides (m). */
   clear?: readonly SiteClearing[];
+  /**
+   * How far the land round it has gone wild: nobody plows within `reach` m of it, and all do again
+   * `fade` m farther out. The fields do not read it yet (P-083).
+   */
+  wild?: { reach: number; fade: number };
   /** Sites that only this one could name, such as the parts of a line it has found: held from now on. */
   more?: readonly Site[];
 }

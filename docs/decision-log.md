@@ -9093,3 +9093,25 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Question** (WP-2.246 (a)). Longhouses' roofs fall at 42° to 49° and the northern houses' at 36° to 50°, while Nornir's body slides on more than 46°. Do roofs get a limit of their own, so that every low one bears a runner? **Recommendation.** Yes, 52° for roofs; the ground's limit stays.
 
 **Decided** 2026-12-30 (Niklas: "It's okay to slide off a steep roof; that should be the same regardless of whether it is terrain or roof. I just want the right shape for the collision."). One limit for ground and roofs: a body stands on a turf roof and slides off steep thatch. The collision follows the drawn shape of the roof.
+
+### D-1497 · 2026-12-30 · holds · A ruin's walls are built stone by stone in code
+
+**Decision** (WP-3.18, P-083). Walls, gables and towers of a host's sites no longer come from stretched models. Each is a grid of cells the size of a stone, 0.62 by 0.42 m, and every cell stands or has fallen. The mesh follows the edge between the two and breaks it; the arches of doors and windows keep a dressed edge. The boxes a body meets cover the same cells, merged where their tops lie within half a meter.
+
+**Rationale.** Niklas found the gable "too blocky" and accepts that organic ruins cost polygons. A model stretched from 1 m to 16 m stretches its steps with it, so no better model would have helped. Only the outline costs triangles here: a wall takes about 200, a temple's gable about 1,900.
+
+### D-1498 · 2026-12-30 · holds · Soot in patches, dust in the color of the land
+
+**Decision** (WP-3.18, P-083). Smoke grays a stone before soot blackens it, the soot hides the stone's grain, and each wall has its own share, a fifth of them hardly any. Dust and earth in the color of the ground settle on what faces up and at the foot, more with age (all of it after 1,200 years) and more in dry land. The stone keeps the color of its bedrock, up to 45% of the land's color mixed in by the same dust. Its shaded side takes the least light a house's wall takes, and more light from the ground where the ground is bright, as sand is.
+
+**Rationale.** Niklas wants Halacar sooty where it was black, accepts the bedrock's color in the desert, and asks that the stones be weathered "so they are not so stark against the surroundings".
+
+### D-1499 · 2026-12-30 · holds · Floors, a lined pool, and walls to hide behind
+
+**Decision** (WP-3.18, P-083). Temples and guild halls keep between 30 and 95% of their paving by the ruin's state, a third of the houses keep half as much, and earth has drifted onto all of it. No grass grows there. A villa's pool has a kerb, sides and a tiled bottom with silt on one side. Of the town walls between two gates, three neighboring pieces stand at an even height in four cases out of five, and one house in fourteen keeps its back wall and a side; all of these are 2.3 m high or more.
+
+**Rationale.** Niklas asked for paved temples, broken floors in houses, a pool lined with stone, and some walls of even height as full cover from arrows and spells.
+
+### D-1500 · 2026-12-30 · holds · The land round a ruin goes wild with its age
+
+**Decision** (P-083). A site says how far round it nobody plows (`LaidSite.wild`). For the first 50 years that is the ruin itself; it then grows evenly and reaches 3.5 times the ruin's radius, and at least 300 m more than it, after 300 years. The world track makes the fields read it, and near a living town that town's fields win.

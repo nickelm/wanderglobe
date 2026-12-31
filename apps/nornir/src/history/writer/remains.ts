@@ -16,7 +16,7 @@ import type { Rng } from '@nickelm/wanderglobe/core';
 import type { EditOperator } from '@nickelm/wanderglobe/edits';
 import { clamp01, lerp, sine } from '../maths';
 import type { Base, TraceState } from '../record/types';
-import { MARK_TUNING } from './marks';
+import { dustOf, MARK_TUNING } from './marks';
 import type { MarkLook } from './marks';
 import { districtAt, stateAt } from './oldLand';
 import type { OldLand } from './oldLand';
@@ -414,6 +414,7 @@ export class RemainsField {
       color: land.color[region],
       moss: MARK_TUNING.moss[state] * land.damp[region],
       soot: kind === 'burnt hall' ? 0.9 : 0,
+      dust: dustOf(land.now - year, land.damp[region]),
     };
     const heading = r.range(0, 2 * PI);
     const ref = REMAINS_TUNING.ref + cell;
