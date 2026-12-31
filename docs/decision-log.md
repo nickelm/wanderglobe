@@ -9088,6 +9088,28 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (WP-3.14). The share of the bays that fell follows from the ruin's state, from an eighth of one that still stands to four fifths of a buried one. Bays fall 2 to 12 at a time and leave stumps, short piers and rubble. Where an army cut it, a gap of 6 to 14 bays lies near the town. Trees keep 9 m off an aqueduct in use and 4.5 m off a dry one.
 
+### D-1497 · 2026-12-30 · holds · A ruin's walls are built stone by stone in code
+
+**Decision** (WP-3.18, P-083). Walls, gables and towers of a host's sites no longer come from stretched models. Each is a grid of cells the size of a stone, 0.62 by 0.42 m, and every cell stands or has fallen. The mesh follows the edge between the two and breaks it; the arches of doors and windows keep a dressed edge. The boxes a body meets cover the same cells, merged where their tops lie within half a meter.
+
+**Rationale.** Niklas found the gable "too blocky" and accepts that organic ruins cost polygons. A model stretched from 1 m to 16 m stretches its steps with it, so no better model would have helped. Only the outline costs triangles here: a wall takes about 200, a temple's gable about 1,900.
+
+### D-1498 · 2026-12-30 · holds · Soot in patches, dust in the color of the land
+
+**Decision** (WP-3.18, P-083). Smoke grays a stone before soot blackens it, the soot hides the stone's grain, and each wall has its own share, a fifth of them hardly any. Dust and earth in the color of the ground settle on what faces up and at the foot, more with age (all of it after 1,200 years) and more in dry land. The stone keeps the color of its bedrock, up to 45% of the land's color mixed in by the same dust. Its shaded side takes the least light a house's wall takes, and more light from the ground where the ground is bright, as sand is.
+
+**Rationale.** Niklas wants Halacar sooty where it was black, accepts the bedrock's color in the desert, and asks that the stones be weathered "so they are not so stark against the surroundings".
+
+### D-1499 · 2026-12-30 · holds · Floors, a lined pool, and walls to hide behind
+
+**Decision** (WP-3.18, P-083). Temples and guild halls keep between 30 and 95% of their paving by the ruin's state, a third of the houses keep half as much, and earth has drifted onto all of it. No grass grows there. A villa's pool has a kerb, sides and a tiled bottom with silt on one side. Of the town walls between two gates, three neighboring pieces stand at an even height in four cases out of five, and one house in fourteen keeps its back wall and a side; all of these are 2.3 m high or more.
+
+**Rationale.** Niklas asked for paved temples, broken floors in houses, a pool lined with stone, and some walls of even height as full cover from arrows and spells.
+
+### D-1500 · 2026-12-30 · holds · The land round a ruin goes wild with its age
+
+**Decision** (P-083). A site says how far round it nobody plows (`LaidSite.wild`). For the first 50 years that is the ruin itself; it then grows evenly and reaches 3.5 times the ruin's radius, and at least 300 m more than it, after 300 years. The world track makes the fields read it, and near a living town that town's fields win.
+
 ### D-1527 · 2026-12-31 · holds · Villages of the Celtic realm look their own
 
 **Decision** (P-087; Niklas, 2026-12-31). Settlements of the Celtic realm get a style pack of their own in two stages. First the village on the northern houses: open pavilions, one slender tower with a pointed cap in a village and up to three in a town, wattle and hedges, pale lamps, and on the green either a great old tree or a ring of plain standing stones, one of the two per settlement (WP-2.266). Then oval houses, two half-round ends on a short middle under one thatch (WP-2.267). True round houses wait for P-069's round homesteads. Towns keep a wall, as a turf bank with a hedge and timber gates. All peoples of the realm share the one look first; variations by people may follow.

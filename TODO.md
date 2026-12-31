@@ -435,9 +435,10 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1453 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - WP-2.260, D-1484 to D-1486: `claude/dazzling-bohr-upjos0`, movement: one speed on slopes, falls, the same for every people, 2026-12-30.
 - D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
-- P-083, WP-3.18, WP-3.19, D-1497 to D-1506: `claude/quirky-noether-jmjqxs`, the second pass on the ruins (masonry, color, floors, full walls; then graveyards and more small remains near the starts), 2026-12-30.
+- D-1501 to D-1506: `claude/quirky-noether-jmjqxs`, WP-3.19 (graveyards, dead trees and more small remains near the starts), 2026-12-30.
 - P-084 to P-086, WP-2.261 to WP-2.265, D-1507 to D-1526: `claude/dazzling-bohr-upjos0`, the game interface after Niklas’s design of 2026-12-31 (five stages), a first mount, the field glass, 2026-12-31.
 - WP-2.268, WP-2.269, D-1528 to D-1534: `ccr-53dac411-bt2g4y`, spares for the Celtic villages (P-087), 2026-12-31.
+- P-088: `claude/dazzling-bohr-upjos0`, the design document’s new text for three realms (P-072), 2026-12-31.
 
 ## Known Gaps
 
@@ -648,6 +649,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.12** small remains (P-080, D-1478 to D-1480): signed off 2026-12-30 ([report](docs/history/small-remains.md)).
 - [x] **WP-3.17** a richer history, with **WP-3.13** villas, tall ruins and burned towns: signed off 2026-12-30 ([report](docs/history/lives-of-towns.md); D-1482, D-1487 to D-1492). `HISTORY_VERSION` 14 moves and renames seed 1983's towns, so the settlements' review places of nornir-13 are to be laid out again on their track.
 - [x] **WP-3.14** aqueducts (P-080, D-1493 to D-1496): signed off 2026-12-30 ([report](docs/history/aqueducts.md)). Known gaps: a low stretch is left open where a road crosses it, no fountain in the town shows its water, and a small remain or a villa may stand in the line.
+- [x] **WP-3.18** the ruins, a second pass (P-083, D-1497 to D-1500): masonry built stone by stone, soot in patches, dust in the land's color, floors, a lined pool, walls to hide behind. Signed off 2026-12-31 ([report](docs/history/ruins-second-pass.md)). Unmeasured: frame time on the G14. The fields do not read `LaidSite.wild` yet (world track).
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [x] **WP-2.258** occlusion near the eye (P-081, D-1467): signed off 2026-12-30. Unmeasured: its time on the G14, and shimmer in grass and leaves.

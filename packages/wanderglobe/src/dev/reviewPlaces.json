@@ -3,6 +3,153 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-3.18",
+      "date": "2026-12-31",
+      "name": "Haelmaed: the temple's floor",
+      "look": "The gable is now built stone by stone and broken along its edge. Paving lies between the piers, with slabs missing and earth on it, and no grass on top. Is the gable still too blocky?",
+      "eye": {
+        "lat": 45.504531,
+        "lon": 98.608792,
+        "height": 2.4,
+        "heading": 306.44,
+        "pitch": -4.58
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-1393-floor"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.18",
+      "date": "2026-12-31",
+      "name": "Haelmaed: a burned wall from close by",
+      "look": "Bare stone, gray smoke and black soot side by side, and no white specks. Earth lies along the foot of the wall.",
+      "eye": {
+        "lat": 45.507664,
+        "lon": 98.601682,
+        "height": 1.8,
+        "heading": 97.8,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-1393-wall"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.18",
+      "date": "2026-12-31",
+      "name": "Lienar Thraeth: stones in the sand",
+      "look": "The stone keeps the color of its bedrock and has taken on some of the sand's; near the ground sand covers it. Does it still stand out too much?",
+      "eye": {
+        "lat": -31.939101,
+        "lon": -60.901318,
+        "height": 7,
+        "heading": 0.0,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-169-whole"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.18",
+      "date": "2026-12-31",
+      "name": "Halacar: a burned town",
+      "look": "Before, every stone was black. Now each wall has its own share of soot.",
+      "eye": {
+        "lat": -32.198897,
+        "lon": 140.973143,
+        "height": 1.8,
+        "heading": 45.84,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-2436-middle"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.18",
+      "date": "2026-12-31",
+      "name": "Farv: walls to hide behind",
+      "look": "A few houses kept a back wall and a side at an even height of 2.3 m or more. Do they work as cover from arrows? The low stretches beside them can be jumped.",
+      "eye": {
+        "lat": 33.613749,
+        "lon": 86.730338,
+        "height": 1.8,
+        "heading": 299.95,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-2505-cover"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.18",
+      "date": "2026-12-31",
+      "name": "Gogrith: the lined pool",
+      "look": "A kerb, sides and a tiled bottom with silt on one side. Climb in and out again.",
+      "eye": {
+        "lat": -4.876851,
+        "lon": 136.250622,
+        "height": 2.8,
+        "heading": 236.36,
+        "pitch": -17.19
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-3733-pool"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.18",
+      "date": "2026-12-31",
+      "name": "Kaltraene: floors in a villa in dry country",
+      "look": "The middle hall and two rooms keep part of their paving.",
+      "eye": {
+        "lat": 40.353202,
+        "lon": -158.177651,
+        "height": 2.4,
+        "heading": 93.45,
+        "pitch": -4.58
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "mark-3770-floor"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.251",
       "date": "2026-12-30",
       "name": "the bell tower of Meiga",

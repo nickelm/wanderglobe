@@ -457,7 +457,7 @@ export class WorldScene {
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
     this.sites = new SiteLayer(this.terrain, this.lighting);
-    // Trees and the shell over them leave the ground a site keeps clear.
+    // Trees and the shell over them leave the ground a site keeps clear, and what grows low there too.
     this.sites.onClear = (lines) => {
       this.terrain.currentWorld?.infra?.keepClear(lines);
       const R = options.radius;
@@ -467,13 +467,17 @@ export class WorldScene {
         const far = from.distanceTo(to) / 2 + (reach + CROWN_REACH) / R;
         return { middle: from.add(to).scale(0.5), far };
       });
-      const touched = (t: TileKey): boolean => {
+      const touched = (t: TileKey, more = 0): boolean => {
         const { c, angle } = tileCap(t);
-        return round.some(({ middle, far }) => c.distanceTo(middle) < angle + far);
+        return round.some(({ middle, far }) => c.distanceTo(middle) < angle + far + more / R);
       };
-      this.forest.dropWhere(touched);
-      this.groundCover.dropWhere(touched);
-      this.terrain.lowerShell(touched);
+      this.forest.dropWhere((t) => touched(t));
+      this.groundCover.dropWhere((t) => touched(t));
+      this.forestFloor.dropWhere((t) => touched(t, FLOOR_KIT.reach));
+      const eye = this.scratch.copy(this.lastEye).normalize();
+      if (round.some(({ middle, far }) => eye.distanceTo(middle) < far + GRASS_NEAR / R))
+        this.grass.refresh();
+      this.terrain.lowerShell((t) => touched(t));
     };
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     this.openings = new OpeningLayer(this.terrain, this.lighting);
