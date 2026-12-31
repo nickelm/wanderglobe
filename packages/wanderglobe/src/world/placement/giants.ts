@@ -21,7 +21,7 @@ import type { PieceSpot } from './floor';
 
 export const GIANTS = {
   /** The share of the set pieces' places in a wood that hold one, times the place's taste for them. */
-  share: 0.11,
+  share: 0.2,
   /** Its least and greatest size. */
   size: [1.15, 1.5],
 } as const;
@@ -42,7 +42,7 @@ const CELLS = (1 << COVER_TILE_LEVEL) * COVER_SPLIT * PIECE.cells;
 const KEPT = 20_000;
 const AXIS = new Vec3d(0.0001, 1, 0.0002);
 
-/** What either of the two giants takes of the ground at size 1, with the room a trunk keeps from it. */
+/** What either of the two giants takes of the ground at size 1, without the gap round it. */
 let ground: readonly { x: number; z: number; r: number }[] | null = null;
 let reach = 0;
 function takes(): typeof ground & object {
@@ -50,7 +50,7 @@ function takes(): typeof ground & object {
     ground = [...feetOf('floor-giant-fir'), ...feetOf('floor-giant-broad')];
     for (const f of ground)
       reach = Math.max(reach, exact.hypot(f.x, f.z) * GIANTS.size[1] + f.r * GIANTS.size[1]);
-    reach += PIECE.trunk + PIECE.lane;
+    reach += PIECE.trunk + PIECE.gap;
   }
   return ground;
 }
@@ -79,7 +79,7 @@ export class FallenGiants {
     return g;
   }
 
-  /** Whether a trunk at `d` (unit) would stand in a giant, or leave no way past it. */
+  /** Whether a trunk at `d` (unit) would stand in a giant or in the gap round it (`PIECE.gap`). */
   over(d: Readonly<Vec3d>): boolean {
     const feet = takes();
     const { face, u, v } = directionToCubeFace(d, this.uv);
@@ -95,7 +95,7 @@ export class FallenGiants {
         for (const f of feet)
           if (
             exact.hypot(f.x * g.scale - x, f.z * g.scale - z) <
-            f.r * g.scale + PIECE.trunk + PIECE.lane
+            f.r * g.scale + PIECE.trunk + PIECE.gap
           )
             return true;
       }

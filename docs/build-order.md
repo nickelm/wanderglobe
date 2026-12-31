@@ -3945,6 +3945,8 @@ The triangles fall because trees are now culled one by one; today a whole part i
 - **No tree was ever placed where the pipelines compile beside the page.** The baker drew each tree with a mesh of its own and let it go at once. With the mesh went the pipeline that was still being made, and the next frame asked for it anew. The meshes now stay until they are drawn, all kinds' pipelines are asked for at once, and woods in view wait 30 s at most, then stand with impostors still to bake. `tests/gpu/grownForest.test.ts` now also bakes with `DrawingPipelines` on, which nothing here did before.
 - **A fallen giant left the picture while part of it was still in view.** The floor's pieces were judged by their foot alone. One larger than 2 m is now kept until all of it is out of view.
 - **Review places** of signed-off packages are gone from the list: 179 of 231.
+- **A gap round each fallen giant** (Niklas: "This fallen giant does not seem to have any space around it"). The trees left it a lane of 0.65 m, and most giants had none torn for them but were squeezed between trunks. Each now has 5 m of open ground all round (`PIECE.gap`), and one tears its gap more often (`GIANTS.share` 0.2). In the made-up wood of 1.3 km², 102 giants become 64, and 2.7% of the trees give way instead of 0.5%.
+- **No dots at 40 m.** The two forms were exchanged pixel for pixel, so the light came through where their outlines differ. The middle form now comes in whole over the near one before that goes; trees between 36 and 44 m are drawn twice.
 
 **What to look at.** Three review places on seed 1983: a leafy wood, a conifer wood and a view over the forest, each with and without `?trees=grown`. Look at the trees 40 m off while walking, and for a line at 200 m and at 2 km.
 

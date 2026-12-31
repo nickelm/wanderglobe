@@ -52,6 +52,8 @@ export const PIECE = {
   /** What a trunk takes at the ground, and the lane a body needs between it and a solid. */
   trunk: 1.15,
   lane: 0.65,
+  /** The open ground round a fallen giant where the trees give way for it: the gap it tore. */
+  gap: 5,
   /** How far solids keep off a road's or a path's clearing, and off water. */
   clear: 0.6,
   water: 2,
@@ -649,9 +651,12 @@ export function* floorPlanter(
    * one has no trunks to ask for, only that it lies in the wood where they gave way.
    */
   const fits = (w: Want, given = false): boolean => {
+    const main = w.kind === 'floor-giant-fir' || w.kind === 'floor-giant-broad';
     const ct = exact.cos(w.turn);
     const st = exact.sin(w.turn);
     const list = feetOf(w.kind);
+    // A giant in a wood whose trees give way finds its gap made, or takes one that is as wide.
+    const lane = main && ctx.giants ? PIECE.gap : PIECE.lane;
     // The trunks first: they turn most places down, and cost the least to ask.
     for (const f of list) {
       const x = w.x + (f.x * ct - f.z * st) * w.scale;
@@ -662,7 +667,7 @@ export function* floorPlanter(
         if (forestAt(s[0], s[1]) < CANOPY_THRESHOLD + 0.03) return false;
         continue;
       }
-      const need = f.r * w.scale + PIECE.trunk + PIECE.lane;
+      const need = f.r * w.scale + PIECE.trunk + lane;
       if (trunkGap(s[0], s[1], need + 0.01) < need) return false;
     }
     for (const f of list) {
