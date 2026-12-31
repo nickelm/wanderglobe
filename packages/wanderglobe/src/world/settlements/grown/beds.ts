@@ -4,6 +4,7 @@
  * feet and carts can take, that stretch becomes steps.
  */
 import * as exact from '../../../core/exact';
+import { segDist } from '../geom';
 import type { Crossing } from './crossings';
 import { arcs, cut, onLine } from './lines';
 import { boxOf } from './net';
@@ -21,6 +22,9 @@ const BED = {
   stiff: 5,
   /** Shortest run of steps (m). */
   least: 5,
+  /** Shortest stretch between two meeting streets that still has steps, and their distance from the paving (m). */
+  tread: 1.2,
+  apart: 0.3,
   /** Risers in one flight before a landing. */
   flight: 7,
   /** Steepest tilt of a square (m per m). */
@@ -295,7 +299,16 @@ function split(
     for (let k = 0; k + 1 < zs.length; k++)
       if (local[k + 1]! - local[k]! > 0.3)
         steep = Math.max(steep, Math.abs(zs[k + 1]! - zs[k]!) / (local[k + 1]! - local[k]!));
-    if (role === 'steps') flights(t, points, local, zs, list.length, w.halfWidth, stairs);
+    if (role === 'steps') {
+      const met = meetings(t, w).map(([a, by]) => [((a - a0) / (a1 - a0)) * len, by] as const);
+      let from = 0;
+      for (const [a, by] of [...met, [len + 1, 1] as const]) {
+        const to = Math.min(len, a - by);
+        if (to - from >= BED.tread)
+          flights(t, points, local, zs, from, to, list.length, w.halfWidth, stairs);
+        from = Math.max(from, a + by);
+      }
+    }
     const mid = paved.at(w, 0.5 * (a0 + a1));
     const bed: Bed = { way: w.index, a0, a1, role, points, z: zs, grade: steep, paved: mid };
     list.push(bridge ? { ...bed, paved: false, over: bridge } : bed);
@@ -347,31 +360,68 @@ function split(
   ashore(at, L);
 }
 
-/** Flights with landings between them along a stretch of steps. */
+/**
+ * Where other streets meet a way: how far along it, in order, and how much of it their paving
+ * takes to either side. Steps end there, or their slabs would lie across that paving.
+ */
+function meetings(t: Town, w: Way): [number, number][] {
+  const { ways, joints } = t.net;
+  const out: [number, number][] = [];
+  const meet = (a: number, other: Way, b: number): void => {
+    const me = onLine(w.points, w.arc, a);
+    const it = onLine(other.points, other.arc, b);
+    // Two ways that meet at a slant share more of their length; along one another, no more yet.
+    const sin = Math.max(0.35, Math.abs(me.tx * it.ty - me.ty * it.tx));
+    const cos = Math.abs(me.tx * it.tx + me.ty * it.ty);
+    out.push([a, (other.halfWidth + w.halfWidth * cos) / sin + BED.apart]);
+  };
+  for (const j of joints) {
+    if (j.i === w.index) meet(j.a, ways[j.j]!, j.b);
+    else if (j.j === w.index) meet(j.b, ways[j.i]!, j.a);
+  }
+  // An end that lies on another street's paving without a joint meets it all the same.
+  for (const a of [0, w.arc[w.arc.length - 1]!]) {
+    const { x, y } = onLine(w.points, w.arc, a);
+    for (const other of ways) {
+      if (other === w || out.some(([q]) => Math.abs(q - a) < 0.8)) continue;
+      const { points: p, arc } = other;
+      for (let i = 0; i + 1 < arc.length; i++) {
+        const near = segDist(x, y, p[i * 2]!, p[i * 2 + 1]!, p[i * 2 + 2]!, p[i * 2 + 3]!);
+        if (near.d >= other.halfWidth) continue;
+        meet(a, other, arc[i]! + near.t * (arc[i + 1]! - arc[i]!));
+        break;
+      }
+    }
+  }
+  return out.sort((p, q) => p[0] - q[0]);
+}
+
+/** Flights with landings between them along a stretch of steps, from `from` to `to`. */
 function flights(
   t: Town,
   p: number[],
   s: number[],
   z: number[],
+  from: number,
+  to: number,
   street: number,
   halfWidth: number,
   out: StairFlight[],
 ): void {
   const { riser, tread } = t.pack.levels;
-  const L = s[s.length - 1]!;
-  const rise = z[z.length - 1]! - z[0]!;
-  const n = Math.ceil(Math.abs(rise) / riser);
-  if (n < 1) return;
-  const count = Math.max(1, Math.ceil(n / BED.flight));
+  const L = to - from;
   const zAt = (a: number): number => {
     for (let k = 0; k + 1 < s.length; k++)
       if (a <= s[k + 1]!)
         return z[k]! + ((z[k + 1]! - z[k]!) * (a - s[k]!)) / Math.max(1e-6, s[k + 1]! - s[k]!);
     return z[z.length - 1]!;
   };
+  const n = Math.ceil(Math.abs(zAt(to) - zAt(from)) / riser);
+  if (n < 1) return;
+  const count = Math.max(1, Math.ceil(n / BED.flight));
   for (let f = 0; f < count; f++) {
-    const a0 = (L * f) / count;
-    const a1 = (L * (f + 1)) / count;
+    const a0 = from + (L * f) / count;
+    const a1 = from + (L * (f + 1)) / count;
     const z0 = zAt(a0);
     const z1 = zAt(a1);
     const risers = Math.max(1, Math.ceil(Math.abs(z1 - z0) / riser - 1e-6));

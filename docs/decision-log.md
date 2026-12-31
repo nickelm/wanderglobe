@@ -9115,3 +9115,9 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1500 · 2026-12-30 · holds · The land round a ruin goes wild with its age
 
 **Decision** (P-083). A site says how far round it nobody plows (`LaidSite.wild`). For the first 50 years that is the ruin itself; it then grows evenly and reaches 3.5 times the ruin's radius, and at least 300 m more than it, after 300 years. The world track makes the fields read it, and near a living town that town's fields win.
+
+### D-1527 · 2026-12-31 · holds · Villages of the Celtic realm look their own
+
+**Decision** (P-087; Niklas, 2026-12-31). Settlements of the Celtic realm get a style pack of their own in two stages. First the village on the northern houses: open pavilions, one slender tower with a pointed cap in a village and up to three in a town, wattle and hedges, pale lamps, and on the green either a great old tree or a ring of plain standing stones, one of the two per settlement (WP-2.266). Then oval houses, two half-round ends on a short middle under one thatch (WP-2.267). True round houses wait for P-069's round homesteads. Towns keep a wall, as a turf bank with a hedge and timber gates. All peoples of the realm share the one look first; variations by people may follow.
+
+**Rationale.** Celtic and English cultures build with the same pack today, so only names and flags tell them apart. An oval house reads as round from a hill at about a third of the cost, and its rooms, doors and walking keep their rules.
