@@ -23,6 +23,7 @@
  */
 
 import * as exact from '../core/exact';
+import type { LeafKind } from './leafKit';
 
 /** The bark's kinds (the near trees' per-mesh `bark`), and their layers in the bark array. */
 export const BARK = { furrowed: 0, plated: 1, birch: 2 } as const;
@@ -87,6 +88,11 @@ export const LEAF_KIT = { cells: 4, texels: 16 } as const;
 
 /** The leaves' tone encoding: a byte b stands for b / 255 · LEAF_TONE_MAX. */
 export const LEAF_TONE_MAX = 2;
+
+/** What the worker is asked for: the kit, or the grown trees' leaf atlas of a kind (WP-2.248c). */
+export interface ForestKitRequest {
+  leaves?: LeafKind;
+}
 
 /** The forest kit's level-0 data. */
 export interface ForestKit {

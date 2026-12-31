@@ -189,6 +189,11 @@ export interface WorldSwitches {
    * northern one or the older planner's. Read where the world is shown (`Engine.openWorld`).
    */
   earthen: boolean;
+  /**
+   * `?trees=grown`: the grown trees in the woods (P-078, WP-2.248c), where the profile has the memory
+   * for them; off until they are approved. Read where a world is opened (`Engine.openWorld`), once a page.
+   */
+  grownTrees: boolean;
   /** `?deform=…&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's sample records, for review. */
   deform: { kind: DeformSample; at: Vec3d; heading: number } | null;
   /** `?settle=1`: the settle pass over the banks (D-580; off by default). */
@@ -235,6 +240,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
     retainingWalls: get('retainingWalls') === '1',
     bigForms: get('bigForms') === '1',
     earthen: get('earthen') === null ? EARTHEN_BY_DEFAULT : get('earthen') !== '0',
+    grownTrees: get('trees') === 'grown',
     deform,
     settle: get('settle') === '1',
     checks: checks === null ? null : checks !== '0',

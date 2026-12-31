@@ -92,6 +92,7 @@ import type { MeshOptions } from '../../common/terrain/tileMesh';
 import { coverGround } from '../../common/terrain/placementGround';
 import { COVER_SPLIT, COVER_TILE_LEVEL, coverOrigin } from '../../../world/placement/cover';
 import type { CoverContext } from '../../../world/placement/cover';
+import type { FallenGiants } from '../../../world/placement/giants';
 import type { PlacedItems } from '../../../world/obstacles';
 import { riverStretches } from '../../../world/placement/rivers';
 import { treeDataTile } from '../../../world/placement/trees';
@@ -169,6 +170,8 @@ const ROOT_EVERY = 0.5;
  * its own x and z (m/m, 0 upright).
  */
 export const COVER_FLOATS = 19;
+/** Where an item's scale is among them. */
+const SCALE = 9;
 
 /** Tip lean (fraction of the plant's height) per m/s of wind across it, and its most. */
 const LEAN_PER_SPEED = 0.05;
@@ -379,9 +382,12 @@ export function coverGeometry(model: BuiltModel, rock: boolean) {
     tint,
     part,
     height: Math.max(1e-3, model.bounds.max[1]),
+    size: Math.hypot(...[0, 1, 2].map((c) => farther(model.bounds.min[c]!, model.bounds.max[c]!))),
     axisY: barkN > 0 ? barkY / barkN : 0,
   };
 }
+
+const farther = (a: number, b: number) => Math.max(Math.abs(a), Math.abs(b));
 
 const NO_FLOATS = new Float32Array(0);
 const NO_ITEMS: PlacedItems = { origin: new Vec3d(), lists: new Map() };
@@ -438,6 +444,34 @@ const VIEW_MARGIN = 0.22;
 export const FILL_STEP_MS = 2;
 /** Items looked at between two looks at the clock. */
 const FILL_CHECK = 128;
+
+/**
+ * An item larger than this (m) is kept while any of it can be in view, wherever its foot is, and by
+ * the eye's step to the next fill: a fallen giant is 30 m long.
+ */
+const LARGE = 2;
+
+/**
+ * Whether a sphere of `reach` m at (x, y, z) from the eye lies outside the cone round `f` whose
+ * half-angle has this cosine and sine.
+ */
+export function outsideCone(
+  x: number,
+  y: number,
+  z: number,
+  f: { readonly x: number; readonly y: number; readonly z: number },
+  cos: number,
+  sin: number,
+  reach: number,
+): boolean {
+  const d2 = x * x + y * y + z * z;
+  if (d2 <= reach * reach) return false;
+  const along = x * f.x + y * f.y + z * f.z;
+  const aside = Math.sqrt(Math.max(0, d2 - along * along));
+  // The nearest point of the cone is on its side, or, for what is behind it, its tip.
+  if (along * cos + aside * sin <= 0) return true;
+  return aside * cos - along * sin > reach;
+}
 
 /** One model's items as a fill leaves them, until they are drawn. */
 interface Filled {
@@ -546,6 +580,8 @@ export class GroundCoverLayer {
   private readonly filledForward = new Vec3d();
   private clearings: CoverContext['clear'];
   private clearNear: CoverContext['clearNear'];
+  /** The fallen giants the trees give way for (`CoverContext.giants`); the forest layer's. */
+  giants: (() => FallenGiants | null) | null = null;
   /** Whether a direction lies on a planned settlement's built ground (`CityLayer.builtAt`). */
   cityBuilt: ((d: Readonly<Vec3d>) => boolean | null) | null = null;
   /** What the settlements' own plans put on their ground (the city layer's `planted`). */
@@ -1151,6 +1187,7 @@ export class GroundCoverLayer {
       fieldSeed: canopySeed(world.seed),
       understory: COVER_PLACEMENT.more,
       planted: this.planted,
+      giants: this.giants?.() ?? undefined,
     };
     const plant = (this.plant ??= this.kit.planter(world.seed, R));
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, this.kit.lease);
@@ -1345,6 +1382,7 @@ export class GroundCoverLayer {
       ? Math.atan(Math.tan(view.fovY / 2) * Math.hypot(1, view.aspect)) + VIEW_MARGIN
       : Math.PI;
     const coneCos = Math.cos(Math.min(Math.PI, halfDiag));
+    const coneSin = Math.sin(Math.min(Math.PI, halfDiag));
     // The rooted items' slots in the roots' buffers (WP-2.54b), kind after kind.
     const roots = this.roots;
     const rooting = PAINT_COVER.roots.value > 0.5;
@@ -1369,6 +1407,7 @@ export class GroundCoverLayer {
       const range = Math.min(simple(what.to), ranges[ki]! + REFILL_STEP);
       const r2 = range * range;
       const near2 = from * from;
+      const { size } = this.geometries.get(model)!;
       const lists: { chunk: Chunk; data: Float32Array; roots?: Float32Array; of: number[] }[] = [];
       let capacity = 0;
       for (const c of this.chunks.values()) {
@@ -1429,8 +1468,9 @@ export class GroundCoverLayer {
           const dist2 = px * px + py * py + pz * pz;
           if (dist2 > r2 || dist2 < near2) continue;
           if (forward && dist2 > 100) {
-            const dist = Math.sqrt(dist2);
-            if ((px * forward.x + py * forward.y + pz * forward.z) / dist < coneCos) continue;
+            const wide = size * data[o + SCALE]!;
+            const reach = wide > LARGE ? wide + REFILL_STEP : 0;
+            if (outsideCone(px, py, pz, forward, coneCos, coneSin, reach)) continue;
           }
           // The same layout, the base relative to the anchor (the eye) instead of the chunk.
           const w = count * COVER_FLOATS;

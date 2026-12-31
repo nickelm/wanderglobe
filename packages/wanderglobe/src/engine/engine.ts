@@ -41,6 +41,7 @@ import { settleBanks } from '../render/common/terrain/settleBanks';
 import { WorldScene } from '../render/world/worldScene';
 import { WorldMapScene } from '../render/map/mapScene';
 import type { ObserverCamera } from '../render/world/camera/observerCamera';
+import { loadTrees } from '../render/common/models/treeKit';
 import { showWorld } from '../render/showWorld';
 import type { ShownWorld } from '../render/showWorld';
 import { drawAhead, firstPicture } from '../render/firstPicture';
@@ -314,6 +315,9 @@ export class Engine {
     const { watch } = this;
     watch.closed();
     const { onTimings, switches, params } = options;
+    // Before the first tree is placed: every tree then has its shape.
+    if (switches?.grownTrees && this.view.profile.budgets.memory.grownTrees)
+      this.view.forest.grow(loadTrees(), this.renderer);
     const ahead = drawAhead(this.view, {
       radius: params.radius,
       forms: switches?.bigForms ?? false,

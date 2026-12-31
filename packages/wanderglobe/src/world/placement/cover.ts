@@ -18,6 +18,7 @@ import { coverClass, coverInCell } from '../groundCover';
 import type { CoverClass, CoverItem, CoverKind, CoverSite } from '../groundCover';
 import type { CoverGround } from './ground';
 import { riverGap } from './rivers';
+import type { FallenGiants } from './giants';
 import type { RiverStretch } from './rivers';
 
 /** Quads along a tile's edge, as its mesh has them (`TILE_SEGMENTS` of the renderer's quadtree). */
@@ -65,6 +66,8 @@ export interface CoverContext {
    * and stones of an earthen settlement), on whatever ground the masks clear.
    */
   planted?: (center: Readonly<Vec3d>, reach: number) => readonly PlantedCover[];
+  /** The fallen giants among the trees, where the trees give way (WP-2.248c); without, only in glades. */
+  giants?: FallenGiants;
 }
 
 /** One item placed by plan. */

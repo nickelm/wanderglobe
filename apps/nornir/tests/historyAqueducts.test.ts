@@ -46,7 +46,7 @@ const one = (o: Partial<Aqueduct> = {}): Aqueduct => ({
   runs: true,
   state: 'standing',
   cut: false,
-  look: { color: '#928E89', moss: 0.1, soot: 0 },
+  look: { color: '#928E89', moss: 0.1, soot: 0, dust: 0.5 },
   ...o,
 });
 const lay = (a: Aqueduct): AqueductLaid[] => {

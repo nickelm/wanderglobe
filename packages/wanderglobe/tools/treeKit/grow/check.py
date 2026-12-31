@@ -2,7 +2,7 @@
 
 import numpy as np
 
-BUDGET = (1500, 420)
+from .export import BUDGET
 
 
 def notes(t):
@@ -15,11 +15,10 @@ def notes(t):
         if b.parent >= 0:
             root = b.curve.at(0)[0]
             p, _, r = tree.bones[b.parent].curve.at(b.at)
-            if np.linalg.norm(root - p) > r:
+            if np.linalg.norm(root - p) > r + 1e-6:
                 out.append(f"{b.kind} {i} leaves its parent {np.linalg.norm(root - p):.2f} m off its axis")
-        if b.kind != "bole" and b.mass < 0:
-            out.append(f"{b.kind} {i} ends in no mass")
-        elif b.mass >= 0:
+        # Dead wood and a conifer's leader carry no mass.
+        if b.mass >= 0 and not tree.boughs:
             m = tree.masses[b.mass]
             d = (b.curve.at(1)[0] - m.center) / (m.radius, m.tall, m.radius)
             if np.linalg.norm(d) > 0.8:
