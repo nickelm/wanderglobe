@@ -66,6 +66,11 @@ export class RoundMap {
       }
       ctx.fill();
       ctx.stroke();
+      // A goal is hollow, an enemy full.
+      if (kind === 'goal') {
+        ctx.fillStyle = colors['--shade'];
+        ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+      }
     }
     // Oneself: an arrowhead where the camera looks.
     ctx.save();

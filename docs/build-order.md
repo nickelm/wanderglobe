@@ -4985,13 +4985,24 @@ _Done when_: healing and striking by turns needs no change of target; keys are g
 - Slots and refusals say _endurance_, no longer _vigor_.
 - The workbench (`/interface.html`, `?class=tank`) has the real bars and pages, with six of the rules' fighters behind them.
 
-Not verified: the G14, and a class's items beyond the fifteen samples. Known gap: the test panel's _Class_ row does not show a line that was trained in the window.
+Not verified: the G14, and a class's items beyond the fifteen samples.
 
 _Done when_: every class has its seven pages at levels 1, 20 and 50; a thing goes into a slot by all three ways, changes places, is cleared and is there after a reload; a fight shuts the window; each tab stands in screenshots in _Vellum_ and _Night_.
 
 ### WP-2.265 The interface, stage 5: quality
 
-The skins' screen with _Fjord_, the scale setting, every measurement and screenshot of the brief (P-084, _Stages_). Next.
+**Status: signed off 2026-12-31** (P-084, section 9; D-1563 to D-1565). On the proving ground on a computer. Scope:
+
+- **The skins' panel** (`interface/look.ts`; Alt with I): four cards with a check on the chosen one, a picture over grass, snow and night, and the size. The fourth skin, _Fjord_, is one file.
+- **The size** of the whole interface, 80 to 150%, in a store of its own.
+- **Text measured as drawn** (`ONLY=read` of `tools/interface/shots.mjs`): at least 4.5 to 1 in every skin, over every ground, at every opacity.
+- **Never by color alone**: a goal's mark is hollow; a bar's full part differs from the empty one in brightness.
+- **The cost**: fewer pieces that the browser has to sort in each frame (P-084, _What it costs_).
+- The test panel's _Class_ row shows what the main window trains.
+
+Not verified: the G14's frame rate; a browser other than Chromium, where a diamond is still a turned square; the main window's own cost.
+
+_Done when_: healing and striking by turns changes no target; keys are given and swap; a layout is moved, locked, reloaded and restored; the skin changes in the middle of the game with nothing else moved; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost with eight in the group and thirty bars is under 1 ms on average.
 
 ### WP-2.190 Grown settlements
 
@@ -5340,7 +5351,12 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.18 The ruins, a second pass: masonry, color, floors, cover** (P-083). _Done when:_ no wall, gable or tower of a ruin is a stretched model; what stops a body is within half a meter of what is drawn; a burned ruin shows stone, gray and black in one view and a dark ruin in sand takes the sand's color at its foot; temples have floors, villas a lined pool and every ruin of more than 20 houses a wall that hides a standing figure; a large ruin has at most twice the triangles it had. Built and signed off 2026-12-31 (D-1497 to D-1500; report in `docs/history/ruins-second-pass.md`).
 - **WP-3.19 Graves and small remains** (P-083). _Done when:_ every ruin with a temple has a graveyard whose middle the game can ask for; dead trees stand by the ruin's age; within 2 km of a starting village a small remain lies every 300 to 400 m on average, thinning to the usual density at 4 km. _Signed off 2026-12-31_ (D-1501 to D-1503, `docs/history/graves-and-small-remains.md`); the world track draws the dead trees that a site lists.
 
-The order from here (D-1466, D-1477; the two packages of P-083 put first by Niklas on 2026-12-30): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, WP-3.18, WP-3.19, levels 1 to 50 over the homelands (no number yet), WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.
+- **WP-3.20 The level map** (P-089, D-1550 to D-1552). The director's first piece, headless: zones, roads and settlements read through the contract, a start and a way for each realm, named areas with bands of levels. _Done when:_ on ten seeds every realm has a start on a road or path with slopes under 15% within 500 m; its way passes through every level from 1 to 50 with no jump of more than three between neighbors; no area on it is farther than 15 minutes' run from the next up to level 20, and 45 after that; a map of each seed shows it; the same seed gives the same map. Built and signed off 2026-12-31; report in `docs/history/levels.md`.
+- **WP-3.21 The level map in the game** (P-089). "Begin here", the title on entering an area, bands on the world map, the map made in a worker and kept with the world. _Done when:_ from a new hero to the first step outside takes no more than choosing a realm; walking the first 10 km of each realm shows a title at every border and never two within 20 s.
+- **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. To be agreed with the sessions of the fight and the companions first.
+- **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.
+
+The order from here (D-1466, D-1477; the two packages of P-083 put first by Niklas on 2026-12-30, foes before facts and finds on 2026-12-31): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, WP-3.18, WP-3.19, WP-3.20 to WP-3.23, WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.
 
 Thresholds and the monument layer (P-026) follow WP-3.8. Works in the ground, underground sites and commissions wait for phase 4 (P-060).
 

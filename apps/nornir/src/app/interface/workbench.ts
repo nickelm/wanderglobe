@@ -30,7 +30,7 @@ import { barNames, capOf, firstKeys, Quickbinds } from './quickbinds';
 import { isSkin, SKIN_IDS, SKINS } from './skin';
 import { SlotButton } from './slot';
 import type { SlotLook } from './slot';
-import { browserStorage, KeyStore, LayoutStore, SkinStore } from './stores';
+import { browserStorage, KeyStore, LayoutStore, ScaleStore, SkinStore } from './stores';
 import type {
   CastView,
   EffectView,
@@ -293,6 +293,9 @@ const skins = new SkinStore(browserStorage);
 const skin = query.get('skin');
 if (isSkin(skin)) skins.skin = skin;
 const layouts = new LayoutStore(browserStorage);
+const scales = new ScaleStore(browserStorage);
+const scale = query.get('scale');
+if (scale !== null) scales.scale = Number(scale);
 const back = query.get('back');
 if (back !== null)
   layouts.layout = WINDOW_IDS.reduce(
@@ -323,6 +326,7 @@ const ui = new Interface(
   },
   skins,
   layouts,
+  scales,
 );
 
 const showKeys = (map: Keymap): void => {

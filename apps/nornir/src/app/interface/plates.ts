@@ -56,7 +56,7 @@ class Plate {
     );
   }
 
-  show(p: PlateView, bare: boolean): void {
+  show(p: PlateView, bare: boolean, scale: number): void {
     this.bare.set(bare);
     this.name.set(p.name);
     this.health(p.health);
@@ -64,28 +64,30 @@ class Plate {
     this.target.set(p.target);
     this.far.set(p.away > PLATES.far && !p.target);
     this.holds.show(p.holds);
-    this.move(p.at);
+    this.move(p.at, scale);
   }
 
-  move(at: PlateView['at']): void {
+  move(at: PlateView['at'], scale: number): void {
     this.gone.set(at === null);
     if (!at) return;
     // Half a pixel is as fine as the eye sees it move.
-    const x = Math.round(2 * at.x) / 2;
-    const y = Math.round(2 * at.y) / 2;
+    const x = Math.round((2 * at.x) / scale) / 2;
+    const y = Math.round((2 * at.y) / scale) / 2;
     this.at.set(`translate(${x}px, ${y}px) translate(-50%, -100%)`);
   }
 }
 
 export class Plates {
   readonly el = el('ni-plates');
+  /** How much larger than designed they are drawn: the style sheet zooms their layer. */
+  scale = 1;
   private readonly shown = new Map<string, Plate>();
   /** Plates that nobody has now, kept for the next. */
   private readonly spare: Plate[] = [];
 
   /** Moves those that are shown to where their heads are now. */
   move(head: Motion['head']): void {
-    for (const [id, plate] of this.shown) plate.move(head(id));
+    for (const [id, plate] of this.shown) plate.move(head(id), this.scale);
   }
 
   show(all: readonly PlateView[], names: Named): void {
@@ -104,7 +106,7 @@ export class Plates {
         else this.el.append(plate.el);
         this.shown.set(p.id, plate);
       }
-      plate.show(p, !named(p, names));
+      plate.show(p, !named(p, names), this.scale);
     }
   }
 }

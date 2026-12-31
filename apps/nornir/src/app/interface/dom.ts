@@ -48,8 +48,8 @@ export const flagOf = (e: Element, cls: string): Slot<boolean> =>
 export const shownOf = (e: HTMLElement): Slot<boolean> => new Slot((on) => (e.hidden = !on));
 export const titleOf = (e: HTMLElement): Slot<string> => new Slot((t) => (e.title = t));
 
-/** A bar's fill, moved by a transform so that nothing is laid out anew; `share` in steps of 1/500. */
+/** A bar's fill, drawn so wide that nothing is laid out anew; `share` in steps of 1/500. */
 export function fillOf(e: HTMLElement): (share: number) => void {
-  const slot = new Slot<number>((k) => (e.style.transform = `scaleX(${k / 500})`));
+  const slot = new Slot<number>((k) => (e.style.backgroundSize = `${k / 5}% 100%`));
   return (share) => slot.set(Math.round(500 * Math.max(0, Math.min(1, share))));
 }

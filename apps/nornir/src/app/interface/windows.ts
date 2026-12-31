@@ -25,6 +25,9 @@ interface Pane {
   size: { width: number; height: number };
 }
 
+/** So far (px, as designed) may two windows reach into each other before it counts: their edges are empty. */
+const EDGE = 24;
+
 const percent = (v: number): string => `${Math.round(100 * v)}%`;
 
 export class Windows {
@@ -33,6 +36,8 @@ export class Windows {
   private readonly panes = new Map<WindowId, Pane>();
   private readonly sizes: ResizeObserver;
   private fit = 1;
+  /** The player's own size of all, over the screen's. */
+  private own = 1;
   private skin: Skin | null = null;
   private isLocked = true;
   /** The window the bar's sliders are for; null for all. */
@@ -99,6 +104,12 @@ export class Windows {
     this.fit = fitOf(window.innerWidth, window.innerHeight);
   }
 
+  /** Draws all of them larger or smaller; none leaves the screen. */
+  set scale(k: number) {
+    this.own = k;
+    this.resize();
+  }
+
   /** Makes a window of what it shows. */
   add(id: WindowId, content: HTMLElement): void {
     const pane = el('ni-window');
@@ -157,7 +168,7 @@ export class Windows {
   }
 
   private resize(): void {
-    this.fit = fitOf(window.innerWidth, window.innerHeight);
+    this.fit = fitOf(window.innerWidth, window.innerHeight) * this.own;
     for (const id of WINDOW_IDS) this.put(id);
   }
 
@@ -165,10 +176,39 @@ export class Windows {
     return { width: window.innerWidth, height: window.innerHeight };
   }
 
+  /** How much larger than designed it is drawn: never larger than the screen. */
+  private sizeOf(id: WindowId, p: Place): number {
+    const { width, height } = this.panes.get(id)!.size;
+    const { screen } = this;
+    const most =
+      width && height ? Math.min(screen.width / width, screen.height / height) : Infinity;
+    return Math.min(this.fit * p.size, most);
+  }
+
+  /** Whether one of them lies over another, as they may at a large size. */
+  get overlap(): boolean {
+    const edge = EDGE * this.fit;
+    const all = [...this.panes.keys()]
+      .map((id) => [id, this.store.layout.windows[id]] as const)
+      .filter(([, p]) => p.shown)
+      .map(([id, p]) => ({ ...this.corner(id), ...this.drawn(id, p) }));
+    return all.some((a, i) =>
+      all
+        .slice(i + 1)
+        .some(
+          (b) =>
+            a.x + a.width > b.x + edge &&
+            b.x + b.width > a.x + edge &&
+            a.y + a.height > b.y + edge &&
+            b.y + b.height > a.y + edge,
+        ),
+    );
+  }
+
   /** A window's size as it is drawn. */
   private drawn(id: WindowId, p: Place): { width: number; height: number } {
     const { width, height } = this.panes.get(id)!.size;
-    const k = this.fit * p.size;
+    const k = this.sizeOf(id, p);
     return { width: width * k, height: height * k };
   }
 
@@ -182,7 +222,7 @@ export class Windows {
     if (!pane) return;
     const p = this.store.layout.windows[id];
     const { x, y } = this.corner(id);
-    pane.where.set(`translate(${x}px, ${y}px) scale(${(this.fit * p.size).toFixed(3)})`);
+    pane.where.set(`translate(${x}px, ${y}px) scale(${this.sizeOf(id, p).toFixed(3)})`);
     pane.back.set(p.back);
     if (this.skin) pane.outline.set(outlined(this.skin, p.back));
     pane.hidden.set(!p.shown);

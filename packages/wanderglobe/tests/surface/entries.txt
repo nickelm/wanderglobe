@@ -18,6 +18,7 @@
   HeightService
   LayeredGround
   NO_INTERIORS
+  NO_ZONE
   type PastEvent
   type PastEventKind
   type PhysicalWorld
@@ -29,6 +30,8 @@
   type WorldGiven
   type WorldGraph
   type WorldGraphInput
+  type ZoneRecord
+  type Zones
   buildWorld
   lineOfSight
   terrainEditsFor

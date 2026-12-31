@@ -5,9 +5,10 @@
  *   node apps/nornir/tools/interface/shots.mjs
  *   env: PORT (4397), W, H (1456 x 819), SCALE (2), SKINS (vellum,night), GROUNDS (grass,snow,night),
  *        BACKDROPS (a folder with grass.png, snow.png and night.png to stand behind it; else plain
- *        grounds), ONLY (shots, cost or play), OUT (apps/nornir/tools/out/interface)
+ *        grounds), ONLY (shots, read, cost or play), OUT (apps/nornir/tools/out/interface)
  *
- * `cost` counts all the main thread does a frame (script, style, layout, paint) with eight in the group
+ * `read` measures the contrast of every word on the screen, as drawn, in every skin over every ground with
+ * the windows' backgrounds from none to whole. `cost` counts all the main thread does a frame (script, style, layout, paint) with eight in the group
  * and thirty moving names, against the same page with the interface hidden. `play` drags, locks,
  * reloads and restores a layout, changes the skin, gives, swaps and reloads keys, and fills slots in the
  * main window, and fails if anything else changed with it.
@@ -121,6 +122,8 @@ if (does('shots'))
         await p.locator('.ni-slot').nth(at(1, 9)).click();
         await p.waitForTimeout(200);
       });
+      await shot('skin', '', (p) => alt(p, 'KeyI'));
+      await shot('large', '&scale=1.25');
       // The main window hides the world, so one ground will do.
       if (ground === list(env.GROUNDS, 'grass,snow,night')[0])
         for (const [name, key, of = ''] of TABS)
@@ -131,6 +134,108 @@ if (does('shots'))
           });
       console.log(`shots  ${skin} over ${ground}`);
     }
+
+/**
+ * For each text its contrast: the ink against what is drawn beneath and beside its strokes, from two
+ * pictures, with the letters and without them. The lowest tenth of a text's pixels counts.
+ */
+async function contrasts([withInk, without], texts) {
+  const pixels = async (b64) => {
+    const bitmap = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${b64}`)).blob(),
+    );
+    const to = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    to.drawImage(bitmap, 0, 0);
+    return to.getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+  const [a, b] = [await pixels(withInk), await pixels(without)];
+  const light = (r, g, bl) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bl);
+  };
+  const { width, height } = a;
+  return texts.flatMap(({ text, x, y, w, h }) => {
+    const found = [];
+    for (let j = Math.max(0, y | 0); j < Math.min(height, y + h); j++)
+      for (let i = Math.max(0, x | 0); i < Math.min(width, x + w); i++) {
+        const k = 4 * (j * width + i);
+        const off = [0, 1, 2].reduce((s, c) => s + Math.abs(a.data[k + c] - b.data[k + c]), 0);
+        if (off > 24) found.push([off, k]);
+      }
+    if (found.length < 12) return [];
+    found.sort((p, q) => q[0] - p[0]);
+    const core = found.slice(0, Math.ceil(found.length / 8));
+    const ink = light(
+      ...[0, 1, 2].map((c) => core.reduce((s, [, k]) => s + a.data[k + c], 0) / core.length),
+    );
+    const on = found
+      .map(([, k]) => light(b.data[k], b.data[k + 1], b.data[k + 2]))
+      .map((l) => (Math.max(ink, l) + 0.05) / (Math.min(ink, l) + 0.05))
+      .sort((p, q) => p - q);
+    return [{ text, of: on[Math.floor(on.length / 10)] }];
+  });
+}
+
+if (does('read')) {
+  const reader = await (await browser.newContext()).newPage();
+  const least = Number(env.LEAST ?? 4.5);
+  for (const skin of list(env.SKINS, 'vellum,night,fjord,contrast'))
+    for (const ground of list(env.GROUNDS, 'grass,snow,night')) {
+      const page = await open(`still&bare&skin=${skin}&ground=${ground}`, 2);
+      await backdrop(page, ground);
+      await page.addStyleTag({
+        content: '.no-ink .ni * { -webkit-text-fill-color: transparent !important }',
+      });
+      for (const back of [0, 0.25, 0.5, 0.75, 1]) {
+        const texts = await page.evaluate((back) => {
+          const { layouts, ui } = window;
+          const { layout } = layouts;
+          layouts.layout = {
+            ...layout,
+            windows: Object.fromEntries(
+              Object.entries(layout.windows).map(([id, w]) => [id, { ...w, back, shown: true }]),
+            ),
+          };
+          ui.windows.refresh();
+          const walk = document.createTreeWalker(ui.el, NodeFilter.SHOW_TEXT);
+          const all = [];
+          const range = document.createRange();
+          while (walk.nextNode()) {
+            const node = walk.currentNode;
+            if (
+              !node.data.trim() ||
+              !node.parentElement.checkVisibility({ visibilityProperty: true })
+            )
+              continue;
+            range.selectNodeContents(node);
+            const { x, y, width: w, height: h } = range.getBoundingClientRect();
+            const of = node.parentElement.className || node.parentElement.parentElement.className;
+            all.push({ text: `${of}: ${node.data}`, x: 2 * x, y: 2 * y, w: 2 * w, h: 2 * h });
+          }
+          return all;
+        }, back);
+        await page.waitForTimeout(150);
+        const inked = await page.screenshot();
+        await page.evaluate(() => document.body.classList.add('no-ink'));
+        const bare = await page.screenshot();
+        await page.evaluate(() => document.body.classList.remove('no-ink'));
+        const all = await reader.evaluate(
+          `(${contrasts})(${JSON.stringify([inked, bare].map((p) => p.toString('base64')))}, ${JSON.stringify(texts)})`,
+        );
+        all.sort((a, b) => a.of - b.of);
+        const low = all.filter((t) => t.of < least);
+        check(
+          `${skin} over ${ground} at ${100 * back}%: ${all.length} texts, the least ${all[0].of.toFixed(1)}`,
+          low.length === 0,
+          low
+            .slice(0, 8)
+            .map((t) => `${t.text} ${t.of.toFixed(1)}`)
+            .join('; '),
+        );
+      }
+      await page.context().close();
+    }
+}
 
 if (does('cost')) {
   const page = await open('bare&plates=30');
@@ -177,7 +282,7 @@ if (does('play')) {
   const box = (id, p = page) => p.locator(`.ni-window[data-window="${id}"]`).boundingBox();
   const same = (a, b) => Math.abs(a.x - b.x) < 1.5 && Math.abs(a.y - b.y) < 1.5;
   const slots = (p = page) =>
-    p.$$eval('.ni-slot:not(.pg-ghost *)', (all) =>
+    p.$$eval('.ni-slot:not(.ni-tile)', (all) =>
       all.map((s) => `${s.title}/${s.dataset.tile}`).join(),
     );
   const skinOf = (p = page) => p.$eval('.ni', (e) => e.dataset.skin);
@@ -217,6 +322,37 @@ if (does('play')) {
   check('and changes no slot', (await slots()) === had);
   check('the skin is on', (await skinOf()) === 'night');
 
+  await alt(page, 'KeyI');
+  await page.click('.ni-look-skin:has(:text-is("Fjord"))');
+  await page.waitForTimeout(150);
+  check('a card puts its skin on', (await skinOf()) === 'fjord');
+  check('and moves nothing', same(await box('group'), group2) && (await slots()) === had);
+  await page.click('.ni-look-skin:has(:text-is("Night"))');
+  const over = () => page.isVisible('.ni-look-over');
+  const wasOver = await over();
+  await page.click('.ni-look-sizes :text-is("125%")');
+  await page.waitForTimeout(200);
+  const large = await box('group');
+  check('it says that windows now lie over each other', (await over()) && !wasOver);
+  check('all is a quarter larger', Math.abs(large.width / group2.width - 1.25) < 0.01);
+  const outside = await page.$$eval('.ni-window:not(.ni-off), .ni-panel:not([hidden])', (all) =>
+    all
+      .filter((w) => {
+        const b = w.getBoundingClientRect();
+        return b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1;
+      })
+      .map((w) => w.dataset.window ?? w.className),
+  );
+  check('and all on the screen', outside.length === 0, outside.join());
+  await page.close();
+  page = await open('still&bare', 1, context);
+  check('a reload keeps the size', same(await box('group'), large));
+  await alt(page, 'KeyI');
+  await page.click('.ni-look-sizes :text-is("100%")');
+  await alt(page, 'KeyI');
+  await page.waitForTimeout(150);
+  check('and back to 100% all is where it was', same(await box('group'), group2));
+
   await alt(page, 'KeyL');
   check('the other layout is as it was', same(await box('group'), group));
   check('and has the same skin', (await skinOf()) === 'night');
@@ -225,7 +361,9 @@ if (does('play')) {
 
   // Keys: given, swapped, told, kept over a reload; and nothing else moves with them.
   const caps = (p = page) =>
-    p.$$eval('.ni-slot', (all) => all.map((s) => s.querySelector('.ni-slot-key').textContent));
+    p.$$eval('.ni-slot:not(.ni-tile)', (all) =>
+      all.map((s) => s.querySelector('.ni-slot-key').textContent),
+    );
   const line = () => page.textContent('.ni-quick-line');
   const lastSaid = () =>
     page.$$eval('.ni-message', (all) => all.map((m) => m.textContent).join('|'));

@@ -91,6 +91,20 @@ describe('a world settled by its history', () => {
     }
   });
 
+  it('builds nothing of a village whose last people have left (seed 99)', () => {
+    const { settlements } = settlementPlan(record, snapshot);
+    const gone = settlements.find((s) => !s.under && s.people < 200)!;
+    const empty = {
+      ...record,
+      settlements: record.settlements.map((s) =>
+        s.id === gone.id ? { ...s, people: [...s.people, { year: record.endYear, people: 0 }] } : s,
+      ),
+    };
+    const given = worldGiven(empty, snapshot).settlements;
+    expect(Math.min(...given.population!)).toBeGreaterThanOrEqual(1);
+    expect(given.names).not.toContain(gone.name);
+  });
+
   it('builds as each culture says its people build', () => {
     for (const c of record.cultures) expect(styleOf(c.building), c.building).toBeDefined();
     expect(s.style!.every((x) => x !== 255)).toBe(true);

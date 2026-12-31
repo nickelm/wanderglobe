@@ -1,11 +1,11 @@
 /**
- * Where the interface keeps what a player chose (P-084): the skin, the layouts and the keys, each in the
- * browser under a key of its own, apart from each other and from what stands in the slots
+ * Where the interface keeps what a player chose (P-084): the skin, the size of all of it, the layouts and
+ * the keys, each in the browser under a key of its own, apart from each other and from what stands in the slots
  * (`proving/barsStore.ts`). Without storage they last as long as the page.
  */
 import type { Keymap } from '../input/actions';
 import { readKeys, writeKeys } from '../input/keymap';
-import { DEFAULT_LAYOUT, readLayout } from './layout';
+import { DEFAULT_LAYOUT, readLayout, SCALES } from './layout';
 import type { Layout } from './layout';
 import { isSkin } from './skin';
 import type { SkinId } from './skin';
@@ -52,6 +52,27 @@ export class SkinStore {
   set skin(id: SkinId) {
     this.id = id;
     write(this.keep, SKIN_KEY, id);
+  }
+}
+
+const SCALE_KEY = 'nornir.interface.scale';
+
+/** How large the whole interface is, one of `SCALES`; it is neither the skin's nor a layout's. */
+export class ScaleStore {
+  private now: number;
+
+  constructor(private readonly keep: Keeper) {
+    const kept = read(keep, SCALE_KEY);
+    this.now = SCALES.find((k) => k === kept) ?? 1;
+  }
+
+  get scale(): number {
+    return this.now;
+  }
+
+  set scale(k: number) {
+    this.now = SCALES.find((s) => s === k) ?? 1;
+    write(this.keep, SCALE_KEY, this.now);
   }
 }
 

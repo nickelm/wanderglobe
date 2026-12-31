@@ -8,6 +8,7 @@
  * background's color, which it then reads against whatever lies behind.
  */
 import contrast from './skins/contrast.json';
+import fjord from './skins/fjord.json';
 import night from './skins/night.json';
 import vellum from './skins/vellum.json';
 
@@ -48,6 +49,8 @@ type Color = (typeof COLORS)[number];
 
 export interface Skin extends Readonly<Record<Color, string>> {
   readonly name: string;
+  /** The tile that stands for it on its card, beside its background and accent. */
+  readonly swatch: Tile;
   readonly names: Readonly<Record<'enemy' | 'chief' | 'friend', string>>;
   readonly tiles: Readonly<Record<Tile, string>>;
   /** Corners in px. */
@@ -66,8 +69,8 @@ export interface Skin extends Readonly<Record<Color, string>> {
   };
 }
 
-export const SKINS = { vellum, night, contrast } as unknown as Readonly<
-  Record<'vellum' | 'night' | 'contrast', Skin>
+export const SKINS = { vellum, night, fjord, contrast } as unknown as Readonly<
+  Record<'vellum' | 'night' | 'fjord' | 'contrast', Skin>
 >;
 export type SkinId = keyof typeof SKINS;
 export const SKIN_IDS = Object.keys(SKINS) as readonly SkinId[];

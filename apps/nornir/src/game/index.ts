@@ -12,7 +12,8 @@
  * a deterministic stage of the world: rng(worldSeed, "stream-name"), no Math.random. The rest
  * of the game (combat rolls, loot) may use Math.random. Core, world and history never import it.
  *
- * So far: character/controller.ts, the character controller (P-019, WP-2.21; cut from the
+ * So far: director/, the level map (WP-3.20, P-089): each realm's start, its way from level 1 to 50 and
+ * the named areas with their bands; character/controller.ts, the character controller (P-019, WP-2.21; cut from the
  * ground controller onto the engine's `KinematicBody` in WP-2.115); proving/, the proving ground,
  * a test level whose ground answers the body's `BodyGround` (WP-2.143, D-813), and its
  * training dummies; rules/, the attributes and Dark Age of Camelot's formulas for a swing and a blow

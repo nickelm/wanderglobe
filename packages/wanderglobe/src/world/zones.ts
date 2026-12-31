@@ -3,7 +3,8 @@
  * province and biome, 16–63 km across (the proposal's 100–400 km scaled to the
  * planet), each with a look recipe. Presentation data, like the alignment tier:
  * segmented once per world on the eroded global grid in the worker's finish and
- * stored with the world. Nothing that plans over the world reads zones.
+ * stored with the world. A game's director may plan on
+ * their ids, names and biomes (`/contract`, D-1550); no stage of the generator does.
  *
  *  1. Seeds on a jittered lattice of `seedSpacing` over the land.
  *  2. Region growing from every seed at once (Dijkstra): a step costs more
