@@ -3942,7 +3942,7 @@ The triangles fall because trees are now culled one by one; today a whole part i
 
 **Mended 2026-12-31, after Niklas's first look on the G14** ("I see only the canopy shells, not the real trees").
 
-- **No tree was ever placed where the pipelines compile beside the page.** The baker drew each tree with a mesh of its own and let it go at once. With the mesh went the pipeline that was still being made, and the next frame asked for it anew. The meshes now stay until they are drawn, all kinds' pipelines are asked for at once, and after 60 s the woods stand even with impostors still to bake. `tests/gpu/grownForest.test.ts` now also bakes with `DrawingPipelines` on, which nothing here did before.
+- **No tree was ever placed where the pipelines compile beside the page.** The baker drew each tree with a mesh of its own and let it go at once. With the mesh went the pipeline that was still being made, and the next frame asked for it anew. The meshes now stay until they are drawn, all kinds' pipelines are asked for at once, and woods in view wait 30 s at most, then stand with impostors still to bake. `tests/gpu/grownForest.test.ts` now also bakes with `DrawingPipelines` on, which nothing here did before.
 - **A fallen giant left the picture while part of it was still in view.** The floor's pieces were judged by their foot alone. One larger than 2 m is now kept until all of it is out of view.
 - **Review places** of signed-off packages are gone from the list: 179 of 231.
 

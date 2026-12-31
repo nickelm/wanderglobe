@@ -296,8 +296,8 @@ const TREE_MARGIN = 50;
 /** The atlas's species: the kit's kinds, then the leafless models. */
 export const IMPOSTOR_IDS: string[] = [...TREE_KINDS, ...new Set(Object.values(BARE))];
 
-/** How long the woods wait for their impostors before they stand without (ms). */
-const BAKE_PATIENCE_MS = 60_000;
+/** How long woods in view wait for their impostors before they stand without (ms). */
+const BAKE_PATIENCE_MS = 30_000;
 
 export class ForestLayer {
   readonly group = new Group();
@@ -350,7 +350,7 @@ export class ForestLayer {
   /** The grown trees are on their way: no tree is placed before they are there, or given up. */
   private growing = false;
   /** When the woods stand without waiting any longer for the impostors (`performance.now`, ms). */
-  private patience = 0;
+  private patience = Infinity;
   /** Whether the grown trees were asked for: the wood's giants then lie among the trees. */
   private asked = false;
   private fallen: { world: object; giants: FallenGiants } | null = null;
@@ -493,7 +493,6 @@ export class ForestLayer {
       grown: GROWN_IMPOSTORS,
     });
     this.grown = grown;
-    this.patience = performance.now() + BAKE_PATIENCE_MS;
     this.group.add(grown.group);
   }
 
@@ -768,6 +767,8 @@ export class ForestLayer {
     if (!show || this.growing) {
       // Trees on their way: whatever waits for the woods waits for them.
       if (show) {
+        if (this.grown)
+          this.patience = Math.min(this.patience, performance.now() + BAKE_PATIENCE_MS);
         this.stats.ready = 0;
         this.stats.pending = 1;
       }
