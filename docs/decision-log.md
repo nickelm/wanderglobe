@@ -9087,3 +9087,9 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1496 · 2026-12-30 · holds · A dry aqueduct falls in stretches
 
 **Decision** (WP-3.14). The share of the bays that fell follows from the ruin's state, from an eighth of one that still stands to four fifths of a buried one. Bays fall 2 to 12 at a time and leave stumps, short piers and rubble. Where an army cut it, a gap of 6 to 14 bays lies near the town. Trees keep 9 m off an aqueduct in use and 4.5 m off a dry one.
+
+### D-1527 · 2026-12-31 · holds · Villages of the Celtic realm look their own
+
+**Decision** (P-087; Niklas, 2026-12-31). Settlements of the Celtic realm get a style pack of their own in two stages. First the village on the northern houses: open pavilions, one slender tower with a pointed cap in a village and up to three in a town, wattle and hedges, pale lamps, and on the green either a great old tree or a ring of plain standing stones, one of the two per settlement (WP-2.266). Then oval houses, two half-round ends on a short middle under one thatch (WP-2.267). True round houses wait for P-069's round homesteads. Towns keep a wall, as a turf bank with a hedge and timber gates. All peoples of the realm share the one look first; variations by people may follow.
+
+**Rationale.** Celtic and English cultures build with the same pack today, so only names and flags tell them apart. An oval house reads as round from a hill at about a third of the cost, and its rooms, doors and walking keep their rules.

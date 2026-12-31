@@ -4986,6 +4986,14 @@ World track (D-1436, decided 2026-12-30). Where a lane of steps meets a street o
 
 **Built** 2026-12-30, waiting for sign-off. Steps end 0.3 m before another street's paving: 63 of Shawarsonn's 452 flights and 61 of Keshaw's 301 lay across one, now none. That laid bare a second fault, which the slabs had covered: 1 to 2% of the lanes' length had no paint, mostly the last meters before a junction, because no cell of the ground's field named so short a piece; now a cell beside it does (147 m of Shawarsonn's lanes unpainted before, 11 m now). The pasture fades out over 24 m, and inside a wall it also covers a strip along the wall and the steep ground. The scene makes its fields from a plan without the grown part (`groundOnly`), so the plan now carries what they need of it (`grew`); the riverbed under a town's bridge, painted as street in the scene until now, stays bare too.
 
+### WP-2.266 The village of the Celtic realm
+
+World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and the natural ground inside settlements. A pack `celtic-greens` on the northern kit: pavilions, slender towers with pointed caps, a great tree or a ring of plain stones on the green, wattle, hedges and turf banks, pale lamps; class trainers stand in a pavilion or a grove. The history names the pack for cultures of the realm, one line in `given.ts`, which the history track adds. _Done when_ the same village in both packs, seen from the same hill without labels, tells its realm, no new part copies a known site or work, and a village's frame time stays within a tenth of today's.
+
+### WP-2.267 Oval houses
+
+World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short middle under one steep thatch, for cottages, farmhouses and workshops; the middle keeps its rooms, doors and walking rules. _Done when_ a village reads as round houses from the next hill, and every door and room can be walked.
+
 ### WP-2.256 A smithy in every starting village
 
 World track (Niklas, 2026-12-29). Looked at 2026-12-30, with the history's settlements (`HISTORY_VERSION` 14): all 30 starting villages of seeds 1983 and 3 have a standing smithy with its forge open to the street, as every pack asks for from 60 people on. Of 176 other villages of 60 to 400 people, two have none: Snelfarv (1983), which stands on piles (D-1258), and Des Thofeworth (3), which has no house at all. **Left:** a village set on a mountainside steeper than a house can stand on grows almost none: Zhingong (3, 152 people, a starting village) has three houses, Danin Marthernalm (3, 67) two. The settling stage has to move such places to gentler ground, as it moves those in water; at the next generator bump, since roads move with them.

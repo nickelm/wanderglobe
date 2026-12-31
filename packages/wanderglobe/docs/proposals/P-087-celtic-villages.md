@@ -1,6 +1,6 @@
 # P-087: Villages of the Celtic realm
 
-Status: open
+Status: in build order
 Date: 2026-12-30
 Origin: Niklas in Pael Kych (seed 1983), 2026-12-30, by the world track's session: "How can we make a celtic village look different from an English one? [...] Celtic would be more close to nature, maybe open pavilions, some more cupolas and pointed towers, more magic and less martial?" and "Yes to all four" to a proposal in two stages.
 Phase: 2, closing
@@ -58,7 +58,7 @@ What tells a village of the Celtic realm from an English one, at a glance from t
 
 **How we would judge it.** Niklas sees the same village from the same hill in both packs, with no labels, and names the realm of each. Then he walks one lane of each. New parts keep the kit's size and a village's frame time within a tenth of today's.
 
-## Questions for Niklas
+## Questions for Niklas (answered)
 
 1. Is (b), then (c), the right order, with (d) waiting for the round homesteads?
 2. A great tree or a ring of stones on the green: should each village draw one of the two?
@@ -66,3 +66,5 @@ What tells a village of the Celtic realm from an English one, at a glance from t
 4. Should the pack serve all peoples of the realm alike, or only some, with the elves' settlements getting more towers and the firbolgs' larger houses?
 
 ## Decision
+
+Accepted 2026-12-31 (D-1527): "Yes to your four questions; I like your recos." The new look on the northern houses comes first (WP-2.266), then oval houses (WP-2.267); true round houses wait for the round homesteads of P-069. Each green draws a great tree or a ring of plain stones. Towns keep a wall: a turf bank with a hedge and timber gates. All peoples of the realm share one look first.
