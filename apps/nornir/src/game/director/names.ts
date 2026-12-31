@@ -33,6 +33,9 @@ const COUNTRY: Partial<Record<BiomeName, readonly string[]>> = {
 };
 const ANY = ['Lands', 'Country', 'Reach', 'Wilds', 'Marches', 'Vale', 'Hollows', 'Rise'] as const;
 
+/** Before a zone's name, for land in it where nothing else has one. */
+const FAR = ['Outer', 'Far', 'Upper', 'Lower', 'Inner', 'Last', 'Bleak', 'Hidden', 'High'] as const;
+
 /** What an area can be named by, the greatest first: `rank` weighs it against its distance. */
 export interface Named {
   dir: readonly [number, number, number];
@@ -104,17 +107,10 @@ export function nameAreas(
       ANY.some((_, k) => take(`${named[id]!.name} ${ANY[(k + turn) % ANY.length]}`, named[id]!.by)),
     );
     if (byFar) continue;
-    let k = 1;
-    const base = zone?.name ?? 'the Wilds';
-    while (
-      !take(
-        k === 1
-          ? `Outer ${base.replace(/^the /i, '')}`
-          : `Outer ${base.replace(/^the /i, '')} ${k}`,
-        { kind: 'none' },
-      )
-    )
-      k++;
+    const base = (zone?.name ?? 'the Wilds').replace(/^the /i, '');
+    const nobody: NamedBy = { kind: 'none' };
+    if (FAR.some((_, k) => take(`${FAR[(k + turn) % FAR.length]} ${base}`, nobody))) continue;
+    for (let k = 2; !take(`${FAR[0]} ${base} ${k}`, nobody); k++);
   }
   return out;
 }

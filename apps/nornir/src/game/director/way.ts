@@ -81,7 +81,7 @@ export class WayFinder {
       const node = settlementOf(s.given);
       if (node < 0 || !this.web.joined(node)) return [];
       const way = this.from(home, node, town);
-      return way ? [{ s, node, way, worth: this.worth(s) + 0.4 * way.score }] : [];
+      return way ? [{ s, node, way, worth: this.worth(s, node) + 0.4 * way.score }] : [];
     });
     if (all.length === 0) return 'no road leads away from any village to begin in';
     // A whole way comes before everything, gentle ground before all that is left.
@@ -109,8 +109,10 @@ export class WayFinder {
     return (this.slope(s) ?? 0) <= START.slope;
   }
 
-  private worth(s: HomeStart): number {
-    return s.score - 2 * (this.slope(s) ?? 0) + 1.5 * this.room(s);
+  private worth(s: HomeStart, node: number): number {
+    // A dwelling under the ground shows a few houses above it: a village makes the better morning.
+    const houses = Math.min(1, this.world.graph.settlements.population[node]! / START.people);
+    return s.score - 2 * (this.slope(s) ?? 0) + 1.5 * this.room(s) + 0.6 * houses;
   }
 
   /** The share of land in the country round a village, where the first levels are played. */
@@ -207,6 +209,12 @@ export class WayFinder {
           folded++;
           break;
         }
+    const [after, share] = WAY.outward;
+    let back = 0;
+    pts.forEach((p, i) => {
+      const s = (line.length * i) / steps;
+      if (s > after! && span(...p, ...pts[0]!) * radius < share! * s) back++;
+    });
     const n = pts.length;
     const crow = span(...pts[0]!, ...pts[n - 1]!) * radius;
     return (
@@ -217,6 +225,7 @@ export class WayFinder {
       (line.capital ? 0.5 : 0) -
       (3 * foreign) / n -
       (3 * wet) / n -
+      (4 * back) / n -
       (3 * folded) / n
     );
   }

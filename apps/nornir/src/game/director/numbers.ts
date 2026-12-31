@@ -76,6 +76,8 @@ export const WAY = {
   sight: 3_500,
   /** Two parts of a way this far apart by road should not come nearer than this. */
   apart: [25_000, 9_000],
+  /** From the first distance along it on, a way should lie this share of the distance from its start. */
+  outward: [35_000, 0.45],
   /** How many ends are looked at. */
   ends: 240,
 } satisfies Record<string, unknown>;
@@ -84,6 +86,8 @@ export const START = {
   /** A start's ground: the slope (rise over run) a start may have within `within`, its mean. */
   slope: 0.15,
   within: 500,
+  /** People above the ground that make it a village rather than a few houses. */
+  people: 120,
   /** The country round it (m) that should be land. */
   room: 7_000,
 } satisfies Record<string, unknown>;
