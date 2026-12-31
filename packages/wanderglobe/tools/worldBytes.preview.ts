@@ -10,7 +10,7 @@
  * parts that differ are listed and the tool fails), KERNELS (a folder for the longer kernels'
  * texts), GIVEN (what a history left, by Nornir's `tools/history/given.preview.ts`: it is handed
  * over GIVEN_MS, 15,000, after the land is there). The paths laid after the opening are left out: a
- * world opens with its roads. URL (the app's switches, `bigForms=1&terraces=0`), OPENS (2: the world is
+ * world opens with its roads. URL (the app's switches, `bigForms=0&terraces=0`), OPENS (2: the world is
  * opened that often, from the browser's cache after the first time, and each must be the first's in
  * every part), CACHE (a file: the browser's cache is read from it where it is there, and written to
  * it at the end).
