@@ -38,7 +38,7 @@ export type Deed =
 /** Quick Cast, the other weapon, all strengthenings, the group's chant, Charge, breaking free, the next foe. */
 const PLAIN_DEEDS = ['quick', 'swap', 'buffs', 'rally', 'surge', 'free', 'target'] as const;
 
-const DEEDS: ReadonlySet<string> = new Set([
+export const DEEDS: ReadonlySet<string> = new Set([
   ...PLAIN_DEEDS,
   ...[
     ...Object.keys(SPELLS),

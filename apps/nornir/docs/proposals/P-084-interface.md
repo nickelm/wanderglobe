@@ -35,7 +35,7 @@ An audit of 2026-12-30.
 ### 1. How it is built
 
 - **DOM over the canvas**, in `apps/nornir/src/app/interface/`. No framework.
-- **One read-only state.** `GameView` (`view.ts`) is all that the interface knows of the game: oneself, two targets, the group, whoever has a name above the head, the compass, the quests, the messages. An adapter fills it each frame, today from the proving ground (`proving/gameView.ts`), later from the world. No part of the interface imports the combat rules.
+- **One read-only state.** `GameView` (`view.ts`) is all that the interface knows of the game: oneself, two targets, the group, whoever has a name above the head, the compass, the quests, the messages. An adapter fills it each frame, today from the proving ground (`proving/gameInterface.ts`), later from the world. No part of the interface imports the combat rules.
 - **One way back.** A click asks the input layer for a named action (`InputManager.ask`), the same that a key gives. What a key can do, a click does, and the reverse.
 - **Writes only on change.** Each part keeps what it last wrote. Sizes come from a `ResizeObserver`, so no frame reads the page's layout.
 
@@ -44,7 +44,7 @@ An audit of 2026-12-30.
 | Store    | Holds                                                                                       | Where                               |
 | -------- | ------------------------------------------------------------------------------------------- | ----------------------------------- |
 | Skin     | Colors, borders, corners, fonts, how icons are drawn                                        | One JSON file each, `skins/`        |
-| Layout   | Where each window is, its size, its background, whether it shows; which names show; by name | The browser, `layoutStore.ts`       |
+| Layout   | Where each window is, its size, its background, whether it shows; which names show; by name | The browser, `stores.ts`            |
 | Bindings | What stands in each slot, and the keys                                                      | The browser, `barsStore.ts` (P-074) |
 
 No store reads another. Later they move into the character's save (P-074).
@@ -63,6 +63,10 @@ Dark ink on vellum reads well while the vellum is dense. Thin it out over a nigh
 
 As the design has it: the group at the upper left, the compass ribbon with the zone's name in the middle, quests at the right, messages at the lower left, the two targets on either side of oneself above the first bar, the second and third bars beside it, and the bank of seven tabs at the lower right with _Names_, _Map_ and _Locked_ above it.
 
+Added to the design, since the brief or the fights ask for it: a diamond before an enemy's name and a dot before a friend's; what lies on oneself and on the targets, with how far each target is; what is being cast, over one's own frame, and the time to the next blow under it; a star for the main assist.
+
+**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with M the round map, Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
+
 ### 5. Icons
 
 Our own strokes in a square of 24, in one data file (`icons.json`). An entry may name an image in place of strokes, so painted icons need no code.
@@ -80,6 +84,12 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 | 3     | WP-2.263 | Quickbars and actions: range, missing resource and the next style of a chain; Face, Stick, Follow; keys that swap; mouse buttons; Ctrl with a number in the browser |
 | 4     | WP-2.264 | The main window with seven tabs, dragging anything to a slot                                                                                                        |
 | 5     | WP-2.265 | Quality: the skins' screen with the design's fourth skin, _Fjord_; the scale setting; every measurement and screenshot of the brief                                 |
+
+## What it costs
+
+`tools/interface/shots.mjs` measures all that the browser's main thread does for the interface in a frame, with eight in the group and thirty names that move: 1.0 to 1.4 ms over four runs, of which 0.25 is script, 0.13 style and 0.05 layout, with a layout in one frame of five. So it misses the 1 ms of D-1514 there: a server of 2.1 GHz without a graphics card, whose browser paints in software. The G14 is not measured.
+
+Only what moves (names, compass, cast, the next blow) is drawn on every frame; the rest 15 times a second, and at once after a key. Three things were costly and are gone: a layer for each name (2.5 ms a frame), a clip on each name's bar, and a hidden sweep in each slot.
 
 ## Questions for Niklas
 

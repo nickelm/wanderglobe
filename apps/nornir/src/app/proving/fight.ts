@@ -38,6 +38,7 @@ import { PLACE_ACTIONS } from '../input/actions';
 import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
+import type { BarsHost } from './barsView';
 import { FightView } from './fightView';
 import type { ProvingPlayer } from './player';
 
@@ -95,7 +96,14 @@ export class ProvingFight {
   constructor(
     readonly ground: ProvingGround,
     private readonly camera: PerspectiveCamera,
-    opts: { seed: number; attempt: number; touch: boolean; styles?: StyleMode },
+    opts: {
+      seed: number;
+      attempt: number;
+      touch: boolean;
+      styles?: StyleMode;
+      /** The bars' place in the game's interface (P-084), null for the interim one. */
+      bars?: BarsHost | null;
+    },
     rise: () => void,
   ) {
     this.combat = new Combat({ seed: opts.seed, attempt: opts.attempt, styles: opts.styles });
@@ -122,6 +130,7 @@ export class ProvingFight {
         rise,
       },
       opts.touch,
+      opts.bars,
     );
   }
 
@@ -175,13 +184,13 @@ export class ProvingFight {
   }
 
   /** Takes what a member of the group fights as the player's own target. */
-  private assistWith(id: string): void {
+  assistWith(id: string): void {
     const { target } = this.combat.get(id);
     if (target !== null) this.combat.select(PLAYER, target);
   }
 
   /** Makes a member the main assist, or leaves that to the tank again. */
-  private follow(id: string): void {
+  follow(id: string): void {
     const { group } = this.hud.deeds;
     if (group) group.chosen = group.chosen === id ? null : id;
   }

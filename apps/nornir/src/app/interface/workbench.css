@@ -1,0 +1,41 @@
+/* The interface's workbench (workbench.ts): a plain ground behind the interface, and a line of switches. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #111111;
+}
+
+.wb-ground {
+  position: fixed;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+}
+
+.wb-ground[data-ground='grass'] {
+  background-image: linear-gradient(#b9d3e6 0 42%, #a6cf4a 42% 70%, #86ac3c);
+}
+
+.wb-ground[data-ground='snow'] {
+  background-image: linear-gradient(#dfe9f2 0 40%, #fbfdff 40%);
+}
+
+.wb-ground[data-ground='night'] {
+  background-image: linear-gradient(#0a0f1c 0 45%, #04060a 45%);
+}
+
+.wb-switches {
+  position: fixed;
+  top: 206px;
+  left: 22px;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  font: 13px/1.3 sans-serif;
+}
+
+.wb-switches[hidden] {
+  display: none;
+}

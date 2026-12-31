@@ -25,14 +25,20 @@ export interface UnitView {
   readonly effects: readonly EffectView[];
 }
 
+/** What is being cast, and how much of it is done (0 to 1). */
+export interface CastView {
+  readonly text: string;
+  readonly done: number;
+  readonly color: string;
+}
+
 export interface SelfView extends UnitView {
   /** In points. */
   readonly points: number;
   readonly full: number;
   readonly endurance: number;
   readonly fighting: boolean;
-  /** What is being cast, and how much of it is done (0 to 1). */
-  readonly cast: { readonly text: string; readonly done: number; readonly color: string } | null;
+  readonly cast: CastView | null;
   /** How far it is to the next blow (0 to 1), and whether that blow will go. */
   readonly swing: { readonly done: number; readonly goes: boolean; readonly color: string | null };
 }
@@ -87,6 +93,16 @@ export interface MapView {
   /** Where the player is on it, 0 to 1 from the west and from the north. */
   readonly x: number;
   readonly y: number;
+}
+
+/** What moves on every frame, between two whole views (`Interface.show`, `Interface.move`). */
+export interface Motion {
+  readonly heading: number;
+  readonly cast: CastView | null;
+  /** How far it is to the next blow, 0 to 1. */
+  readonly swing: number;
+  /** Where the head of one that has a plate is on the screen now, null where it is not. */
+  readonly head: (id: string) => { readonly x: number; readonly y: number } | null;
 }
 
 export interface GameView {

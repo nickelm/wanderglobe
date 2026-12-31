@@ -10,10 +10,12 @@ Nornir owns the deployed site (D-684): `index.html` (the shell), `viewer.html` a
 index.html viewer.html effects.html   the site's pages
 proving.html                          the proving ground's page (no world)
 gallery.html                          the character gallery and the crowd bench (no world, P-051)
+interface.html                        the interface's workbench: every skin over any ground, with a made-up group (no world, no WebGPU, P-084)
 vite.config.ts                        the site's build at /wanderglobe/, and this workspace's tests
 src/app/                              the shell: main, the walk's ground (walkGround.ts), the trouble log's file (troubleReport.ts), start and build screens, HUD, weather line, time and
                                       touch controls, debug panel, input, the free camera, the places panel;
                                       proving/, the proving ground's page
+                                       interface/, the game's interface (P-084): a read-only view of the game, skins, layouts, windows, icons
 src/pages/                            the dev pages' entries
 src/history/                          the history simulation, which settles the world
 src/game/                             the director, characters, combat and quests (phases 4–9; so far the character controller, the proving ground and combat/, the minimal combat rules)

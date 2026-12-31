@@ -32,6 +32,7 @@ import { actionAt, actionName } from '../input/actions';
 import type { InputManager } from '../input/inputManager';
 import { comboName } from '../input/keyNames';
 import { AbilityButton } from './abilityButton';
+import type { AbilityLook } from './styleText';
 import type { BarsStore } from './barsStore';
 import type { Deeds } from './deedView';
 import { div, setText } from './dom';
@@ -64,6 +65,30 @@ export const keyOf = (at: number): string =>
 const placeWords = (at: number): string =>
   `${ORDINAL[Math.floor(at / BAR_PLACES)]} bar, ${(at + 1) % BAR_PLACES}`;
 
+/** A place's button, as either look has it. */
+export interface PlaceButton {
+  readonly el: HTMLButtonElement;
+  /** Its key, for its title. */
+  readonly key: string;
+  name?: string;
+  color?: string | null;
+  show(look: Readonly<AbilityLook>): void;
+  cooldown(left: number, of: number): void;
+}
+
+/** The bars in the game's interface (P-084), which has their place, their look and their lock. */
+export interface BarsHost {
+  button(at: number, act: (e: PointerEvent) => void): PlaceButton;
+  dress(button: PlaceButton, deed: Deed | null): void;
+  /** Puts the three rows, the first bar's first, into their window. */
+  lay(rows: readonly HTMLElement[]): void;
+  /** Asks the input layer for what the key of a place asks. */
+  ask(at: number): void;
+  /** Whether a bar shows (0 the first), and how that is changed. */
+  shows(bar: number): boolean;
+  toggle(bar: number): void;
+}
+
 /** What is held between the book and a place; `from` the place it was taken off. */
 interface Hand {
   deed: Deed;
@@ -85,7 +110,7 @@ export class BarsView {
   readonly el = div('pg-bars');
   readonly book = div('pg-book');
   private readonly rows: HTMLDivElement[] = [];
-  private readonly buttons: AbilityButton[] = [];
+  private readonly buttons: PlaceButton[] = [];
   private readonly dots: HTMLButtonElement[] = [];
   private readonly lock: HTMLButtonElement;
   private readonly lockLine: SVGPathElement;
@@ -131,20 +156,24 @@ export class BarsView {
     private readonly store: BarsStore,
     private readonly touch: boolean,
     private readonly actions: { act(d: Deed): void; tab(): void; say(text: string): void },
+    /** The game's interface where that has the bars, null for the interim look. */
+    private readonly host: BarsHost | null = null,
   ) {
     const rows = div('pg-rows');
     for (let b = 0; b < BARS; b++) {
       const row = div('pg-row');
       for (let i = 0; i < BAR_PLACES; i++) {
         const at = b * BAR_PLACES + i;
-        const button = new AbilityButton(keyOf(at), '', (e) => this.down(e, at));
+        const act = (e: PointerEvent) => this.down(e, at);
+        const button = host ? host.button(at, act) : new AbilityButton(keyOf(at), '', act);
         button.el.dataset.place = String(at);
         this.buttons.push(button);
         row.appendChild(button.el);
       }
       this.rows.push(row);
     }
-    rows.append(...[...this.rows].reverse());
+    if (host) host.lay(this.rows);
+    else rows.append(...[...this.rows].reverse());
     // A swipe may begin between two places, or on an empty one.
     rows.addEventListener('pointerdown', (e) => {
       if (!(e.target as Element).closest('button')) this.down(e, null);
@@ -182,7 +211,7 @@ export class BarsView {
     reset.textContent = 'Start over';
     for (const b of [1, 2]) {
       const show = this.button('pg-book-word', `Show the ${ORDINAL[b]} bar`, () =>
-        this.store.toggle(b),
+        host ? host.toggle(b) : this.store.toggle(b),
       );
       show.textContent = PREFIX[b].trim();
       this.shown.push(show);
@@ -258,6 +287,21 @@ export class BarsView {
     if (deed) this.actions.act(deed);
   }
 
+  /** Does what stands on a place that was pressed, through the input layer where the host has it. */
+  private trigger(at: number): void {
+    if (this.host) this.host.ask(at);
+    else this.key(at);
+  }
+
+  /** Opens the book, or closes it. */
+  toggleBook(): void {
+    this.open(this.book.hidden === true);
+  }
+
+  private hides(bar: number): boolean {
+    return this.host ? !this.host.shows(bar) : this.store.hidden.has(bar);
+  }
+
   /** Takes its keys from the input layer; `others` are the page's own beside it, by their keys. */
   listen(input: InputManager, others: Readonly<Record<string, string>> = {}): void {
     this.input = input;
@@ -329,6 +373,7 @@ export class BarsView {
     this.locked = on;
     this.drop();
     this.el.classList.toggle('pg-unlocked', !on);
+    for (const row of this.rows) row.classList.toggle('pg-unlocked', !on);
     this.lockLine.setAttribute('d', on ? PADLOCK.shut : PADLOCK.open);
     this.lock.title = on ? 'Locked: unlock to move what is on the bars' : 'Lock the bars';
     this.lock.setAttribute('aria-pressed', String(on));
@@ -358,7 +403,7 @@ export class BarsView {
     if (e.button !== 0) return;
     const touch = e.pointerType === 'touch';
     const deed = at === null ? listed : this.bars.places[at];
-    if (this.locked && at !== null && !touch) return this.key(at);
+    if (this.locked && at !== null && !touch) return this.trigger(at);
     const hand = deed && !this.locked ? { deed, from: at } : null;
     this.press = {
       hand,
@@ -399,7 +444,7 @@ export class BarsView {
       if (press.hand && this.hand === press.hand) {
         const under = document.elementFromPoint(e.clientX, e.clientY);
         const place = under?.closest<HTMLElement>('[data-place]')?.dataset.place;
-        const beside = !under?.closest('.pg-bars');
+        const beside = !under?.closest('.pg-bars, .pg-row');
         if (place !== undefined) this.lay(this.hand, Number(place));
         else if (beside) this.lay(this.hand, null);
         this.drop();
@@ -407,7 +452,7 @@ export class BarsView {
       return;
     }
     if (this.locked) {
-      if (at !== null) this.key(at);
+      if (at !== null) this.trigger(at);
       return;
     }
     // A press: it puts down what is held, or takes up what is there.
@@ -433,9 +478,10 @@ export class BarsView {
     const { places } = this.bars;
     this.rows.forEach((row, b) => {
       const own = places.slice(b * BAR_PLACES, (b + 1) * BAR_PLACES);
+      // The interim look leaves out a bar with nothing on it.
       row.hidden = this.touch
         ? b !== this.page
-        : this.locked && (this.store.hidden.has(b) || !own.some(Boolean));
+        : this.locked && (this.hides(b) || (!this.host && !own.some(Boolean)));
       if (row.hidden) return;
       own.forEach((deed, i) => this.show(this.buttons[b * BAR_PLACES + i], deed));
     });
@@ -443,8 +489,9 @@ export class BarsView {
     if (!this.book.hidden) this.showBook();
   }
 
-  private show(button: AbilityButton, deed: Deed | null): void {
+  private show(button: PlaceButton, deed: Deed | null): void {
     const { el } = button;
+    this.host?.dress(button, deed);
     el.classList.toggle('pg-empty', deed === null);
     el.classList.toggle('pg-taken', this.hand !== null && this.hand.deed === deed);
     if (!deed) {
@@ -494,9 +541,7 @@ export class BarsView {
       b.el.classList.toggle('pg-taken', this.hand?.deed === deed);
       b.el.classList.toggle('pg-on-bar', this.bars.places.includes(deed));
     }
-    this.shown.forEach((b, i) =>
-      b.setAttribute('aria-pressed', String(!this.store.hidden.has(i + 1))),
-    );
+    this.shown.forEach((b, i) => b.setAttribute('aria-pressed', String(!this.hides(i + 1))));
     this.showKeys();
     const { asking, hand } = this;
     const how = this.touch
