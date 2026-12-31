@@ -9131,3 +9131,9 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (WP-3.19, P-083). Within 2 km of each of the villages where a player may begin, each quarter of a lattice cell may hold one more small remain, none wider than 40 m, so that a walk passes one every 300 to 400 m. The extra ones thin out evenly and end at 4 km. They follow the peoples who lived there, as all small remains do, and near a start none moves more than 60 m for better ground, so that no two meet.
 
 **Rationale.** Niklas wants many small old things near where play begins. Three candidate villages a faction get them, since the director has not chosen among them yet.
+
+### D-1527 · 2026-12-31 · holds · Villages of the Celtic realm look their own
+
+**Decision** (P-087; Niklas, 2026-12-31). Settlements of the Celtic realm get a style pack of their own in two stages. First the village on the northern houses: open pavilions, one slender tower with a pointed cap in a village and up to three in a town, wattle and hedges, pale lamps, and on the green either a great old tree or a ring of plain standing stones, one of the two per settlement (WP-2.266). Then oval houses, two half-round ends on a short middle under one thatch (WP-2.267). True round houses wait for P-069's round homesteads. Towns keep a wall, as a turf bank with a hedge and timber gates. All peoples of the realm share the one look first; variations by people may follow.
+
+**Rationale.** Celtic and English cultures build with the same pack today, so only names and flags tell them apart. An oval house reads as round from a hill at about a third of the cost, and its rooms, doors and walking keep their rules.

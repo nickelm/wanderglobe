@@ -3945,6 +3945,8 @@ The triangles fall because trees are now culled one by one; today a whole part i
 - **No tree was ever placed where the pipelines compile beside the page.** The baker drew each tree with a mesh of its own and let it go at once. With the mesh went the pipeline that was still being made, and the next frame asked for it anew. The meshes now stay until they are drawn, all kinds' pipelines are asked for at once, and woods in view wait 30 s at most, then stand with impostors still to bake. `tests/gpu/grownForest.test.ts` now also bakes with `DrawingPipelines` on, which nothing here did before.
 - **A fallen giant left the picture while part of it was still in view.** The floor's pieces were judged by their foot alone. One larger than 2 m is now kept until all of it is out of view.
 - **Review places** of signed-off packages are gone from the list: 179 of 231.
+- **A gap round each fallen giant** (Niklas: "This fallen giant does not seem to have any space around it"). The trees left it a lane of 0.65 m, and most giants had none torn for them but were squeezed between trunks. Each now has 5 m of open ground all round (`PIECE.gap`), and one tears its gap more often (`GIANTS.share` 0.2). In the made-up wood of 1.3 km², 102 giants become 64, and 2.7% of the trees give way instead of 0.5%.
+- **No dots at 40 m.** The two forms were exchanged pixel for pixel, so the light came through where their outlines differ. The middle form now comes in whole over the near one before that goes; trees between 36 and 44 m are drawn twice.
 
 **What to look at.** Three review places on seed 1983: a leafy wood, a conifer wood and a view over the forest, each with and without `?trees=grown`. Look at the trees 40 m off while walking, and for a line at 200 m and at 2 km.
 
@@ -5135,6 +5137,16 @@ World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's f
 ### WP-2.257 Steps that meet streets, and the edges of a town's ground
 
 World track (D-1436, decided 2026-12-30). Where a lane of steps meets a street or another flight, its slabs end at the paving instead of lying on it at a slant. The town's grass runs out into the wild ground without a hard edge, and no bare forest floor stays inside a wall where the trees are gone. _Done when_ Shawarsonn and Keshaw (seed 3) and Meiga (seed 1983) show none of the three in pictures. No new world.
+
+**Built** 2026-12-30, signed off 2026-12-31. Steps end 0.3 m before another street's paving: 63 of Shawarsonn's 452 flights and 61 of Keshaw's 301 lay across one, now none. That laid bare a second fault, which the slabs had covered: 1 to 2% of the lanes' length had no paint, mostly the last meters before a junction, because no cell of the ground's field named so short a piece; now a cell beside it does (147 m of Shawarsonn's lanes unpainted before, 11 m now). The pasture fades out over 24 m, and inside a wall it also covers a strip along the wall and the steep ground. The scene makes its fields from a plan without the grown part (`groundOnly`), so the plan now carries what they need of it (`grew`); the riverbed under a town's bridge, painted as street in the scene until now, stays bare too.
+
+### WP-2.266 The village of the Celtic realm
+
+World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and the natural ground inside settlements. A pack `celtic-greens` on the northern kit: pavilions, slender towers with pointed caps, a great tree or a ring of plain stones on the green, wattle, hedges and turf banks, pale lamps; class trainers stand in a pavilion or a grove. The history names the pack for cultures of the realm, one line in `given.ts`, which the history track adds. _Done when_ the same village in both packs, seen from the same hill without labels, tells its realm, no new part copies a known site or work, and a village's frame time stays within a tenth of today's.
+
+### WP-2.267 Oval houses
+
+World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short middle under one steep thatch, for cottages, farmhouses and workshops; the middle keeps its rooms, doors and walking rules. _Done when_ a village reads as round houses from the next hill, and every door and room can be walked.
 
 ### WP-2.256 A smithy in every starting village
 

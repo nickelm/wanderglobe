@@ -2,6 +2,85 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts. settled: which towns the world must have: absent, the engine's own (the app's ?history=0); given, those its history gave (the app's default); any, for the land alone.",
   "places": [
     {
+      "seed": "3",
+      "package": "WP-2.257",
+      "date": "2026-12-30",
+      "name": "the main street of Shawarsonn",
+      "look": "It runs straight down the mountainside, about 320 m in 844 m (it bends with WP-2.255). On the left the lane's steps end at the street's edge; their slabs used to lie across its paving.",
+      "eye": {
+        "lat": 13.823292,
+        "lon": -136.781412,
+        "height": 2,
+        "heading": 315.71,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.257",
+      "date": "2026-12-30",
+      "name": "the pasture inside the wall of Shawarsonn",
+      "look": "From 60 m up. The pasture along the wall and on the steep ground was bare forest floor, and the town's grass ended in a polygon; now it fades out.",
+      "eye": {
+        "lat": 13.813552,
+        "lon": -136.787312,
+        "height": 60,
+        "heading": 331.26,
+        "pitch": -25.78
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.257",
+      "date": "2026-12-30",
+      "name": "where flights of steps meet in Keshaw",
+      "look": "Where the lanes meet, the steps leave a landing free, and the side lane's paving reaches it.",
+      "eye": {
+        "lat": -1.762632,
+        "lon": -92.476884,
+        "height": 1.8,
+        "heading": 340.18,
+        "pitch": -8.62
+      },
+      "clock": {
+        "day": 355,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.248c",
+      "date": "2026-12-31",
+      "name": "a fallen giant in the gap it tore",
+      "look": "With ?trees=grown: about 5 m of open ground on every side of the trunk, and sky over it. Turn until the trunk leaves the view: it should not vanish early.",
+      "eye": {
+        "lat": 29.088091,
+        "lon": -96.987107,
+        "height": 2.7,
+        "heading": 6.0,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
       "seed": "1983",
       "package": "WP-3.18",
       "date": "2026-12-31",
