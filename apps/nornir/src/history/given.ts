@@ -6,7 +6,7 @@
 import type { StyleName, WorldGiven } from '@nickelm/wanderglobe/contract';
 import { settlementPlan } from './plan';
 import type { PlannedSettlement } from './plan';
-import type { HistoryRecord } from './record/types';
+import type { Base, HistoryRecord } from './record/types';
 import { stockEntity } from './sim/gazetteer';
 import type { HistorySnapshot } from './snapshot/format';
 
@@ -21,8 +21,11 @@ const STYLE_OF: readonly (readonly [words: RegExp, style: StyleName])[] = [
 export const styleOf = (building: string): StyleName | undefined =>
   STYLE_OF.find(([words]) => words.test(building))?.[1];
 
-/** The engine's houses for a people with Norse roots, wherever it lives (D-1469). */
-const NORSE_PACK = 'norse-longhouses';
+/** The engine's houses for a people by its roots, wherever it lives: Norse (D-1469) and Celtic (D-1527). */
+const PACKS: Partial<Record<Base, string>> = {
+  norse: 'norse-longhouses',
+  celtic: 'celtic-greens',
+};
 
 /** The fewest people over a hall or dwelling that a place is built for (the engine's smallest hamlet). */
 const LEAST_ABOVE = 12;
@@ -58,7 +61,7 @@ export function worldGiven(
     },
     cultures: record.cultures.map((c) => ({
       style: styleOf(c.building),
-      ...(c.base === 'norse' ? { pack: NORSE_PACK } : {}),
+      ...(c.base && PACKS[c.base] ? { pack: PACKS[c.base] } : {}),
       names: stock('hamlet', c.id),
       country: stock('country', c.id),
     })),
