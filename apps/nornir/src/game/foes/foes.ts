@@ -38,7 +38,7 @@
  *
  * **The kinds.** The rövare is the base machine as it is, on the bodies of all six peoples, told
  * apart by their rows alone: the människa in twos and threes; the dvärg in mail, long to fell and
- * never fleeing; the alv fast, light and soon in flight and back; the vätte weak, four or five to
+ * never fleeing; the frostalv fast, light and soon in flight and back; the kobold weak, four or five to
  * a band and all round its target; and the troll alone, never fleeing and slow to turn (2 rad/s).
  * The others run to their places round a target that moves; a lone troll turns where it stands
  * (`slot.keeps`), and begins no blow until it has come round. One who stands or walks round it

@@ -54,8 +54,9 @@ describe('the proving ground’s foes: what the address names', () => {
       ['dvarg', 'dvarg'],
       ['Dvärg', 'dvarg'],
       ['alv', 'alv'],
-      ['Vätte', 'vatte'],
-      ['rovare.vätte', 'vatte'],
+      ['Frostalv', 'alv'],
+      ['Kobold', 'vatte'],
+      ['rovare.kobold', 'vatte'],
     ])
       expect(foesOf(word), word).toEqual([{ kind: 'rovare', people }]);
     expect(foesOf('människa,vatte:5@-10,20')).toEqual([
@@ -65,7 +66,7 @@ describe('the proving ground’s foes: what the address names', () => {
     // The kind's usual people needs no naming.
     expect(foesOf('rovare.human:3')).toEqual([{ kind: 'rovare', count: 3 }]);
     // A bärsärk's does: without a name it is of a drawn people.
-    expect(foesOf('barsark.troll,barsark.människa:2,Bärsärk.Vätte')).toEqual([
+    expect(foesOf('barsark.troll,barsark.människa:2,Bärsärk.Kobold')).toEqual([
       { kind: 'barsark', people: 'troll' },
       { kind: 'barsark', people: 'human', count: 2 },
       { kind: 'barsark', people: 'vatte' },
@@ -86,7 +87,7 @@ describe('the proving ground’s foes: what the address names', () => {
     ]);
   });
 
-  it('keeps a number within one and the largest group, the five vättar', () => {
+  it('keeps a number within one and the largest group, the five kobolds', () => {
     expect(foesOf('rovare:0')).toEqual([{ kind: 'rovare', count: 1 }]);
     expect(foesOf('rovare:40')).toEqual([{ kind: 'rovare', count: 10 }]);
   });

@@ -33,13 +33,15 @@
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { CLASSES } from '../../game/classes';
 import type { Build } from '../../game/classes';
-import type { Deed } from '../../game/bars';
+import type { Placed } from '../../game/bars';
+import type { PursuitKind } from '../../game/character/pursuit';
 import { isAvoided, SPELL_COLORS } from '../../game/combat';
 import type { Combat, CombatEvent, Fighter, SwingState, Undone } from '../../game/combat';
 import { BarsStore } from './barsStore';
 import { BarsView } from './barsView';
 import type { BarsHost } from './barsView';
 import { Deeds } from './deedView';
+import type { Moving } from './deedView';
 import { div, setText } from './dom';
 import { brokenWords, hitWords, swingLook } from './styleText';
 import { GroupFrames } from './groupFrames';
@@ -51,9 +53,12 @@ import type { SwingWords } from './swingText';
 
 export interface HudActions extends GroupActions {
   /** Does what stands on a place of the bars. */
-  act(deed: Deed): void;
+  act(deed: Placed): void;
   /** Takes the other weapon in hand. */
   swap(): void;
+  /** Turns the player to somebody, or sends it after them, and whom it goes after now. */
+  go(how: Moving, id: string): void;
+  goes(): { kind: PursuitKind; id: string } | null;
   tab(): void;
   /** Says something that is no refusal. */
   say(text: string): void;
@@ -224,6 +229,8 @@ export class FightHud {
     this.deeds = new Deeds(combat, playerId, {
       swap: actions.swap,
       refuse: (text, action) => this.refuse(text, combat.time, action),
+      go: actions.go,
+      goes: actions.goes,
     });
     this.deeds.under = () => this.groupFrames.under;
     this.bars = new BarsView(this.deeds, new BarsStore(browserStorage), touch, actions, host);

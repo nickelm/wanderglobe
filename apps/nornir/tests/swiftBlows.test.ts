@@ -110,7 +110,7 @@ describe('the blows of a rage as a wolf', () => {
           expect(Math.abs(t - rage.due[i]), `${what}, blow ${i}`).toBeLessThan(1.5 / fps),
         );
         // The stroke of either hand is over before the arm is drawn back again. A frame's length
-        // is taken from what there is to spare: 0.025 s is left to an alv at 15 a second.
+        // is taken from what there is to spare: 0.025 s is left to a frostalv at 15 a second.
         expect(rage.spare, what).toBeGreaterThan(fps === 15 ? 0 : 0.05);
         // Into the next wind-up it goes slower than any blow it strikes unhurried.
         if (fps === 240) expect(rage.turning, what).toBeLessThan(0.8 * calm.fastest);

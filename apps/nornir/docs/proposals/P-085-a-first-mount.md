@@ -1,6 +1,6 @@
 # P-085: A first mount
 
-Status: open
+Status: prioritized
 Date: 2026-12-31
 Origin: Niklas, who wants mounts "very soon (after starter area)"; before that `gameplay-slice.md`, question 9 (2026-12-18)
 Phase: 2 for the ride on the proving ground; its place in the world follows the start area
@@ -49,4 +49,4 @@ The last three points come from OpenDAoC's source, read for its rules.
 
 ## Decision
 
-Open (D-1516 to D-1518).
+Accepted as recommended (Niklas, 2026-12-31; D-1516 to D-1518). It has a place in the build order after the interface.

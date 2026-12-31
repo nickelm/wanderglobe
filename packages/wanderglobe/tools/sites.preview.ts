@@ -9,8 +9,8 @@
  * them evenly out of the list, PART=k/n a share of those, or AT=lat,lon;… (degrees) with RANGE (50 m)
  * the sites of the module's `field` near those places, after the ruins they keep clear of. Writes `tools/out/sites-<seed>.json`, and
  * with SHOTS=<file> views of each for the render preview (`BIOME_SHOTS=`): from outside, from its
- * middle, from 8 m before its tallest wall, and of its largest floor, its pool and a wall that kept
- * its height, where it has them.
+ * middle, from 8 m before its tallest wall, and of its largest floor, its pool, its graves and a wall
+ * that kept its height, where it has them.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,7 +50,10 @@ function viewsOf(key: string, { dir, radius, stones }: LaidSite, R: number): obj
   const floor = floors.sort((a, b) => b.size[0] * b.size[1] - a.size[0] * a.size[1]).slice(0, 1);
   const pool = stones.filter((s) => s.shape === 'basin');
   const even = stones.filter((s) => s.even).slice(1, 2);
+  const graves = stones.filter((s) => s.what === 'grave');
+  const grave = graves.slice(graves.length / 2, graves.length / 2 + 1);
   return [
+    ...grave.map((s) => view('graves', at(s), 20, s.heading + 0.5, 5, -0.2)),
     ...floor.map((s) => view('floor', at(s), 0.5 * s.size[0] + 3, s.heading, 2.4, -0.08)),
     ...pool.map((s) => view('pool', at(s), 8, s.heading + 0.6, 2.8, -0.3)),
     ...even.map((s) => view('cover', at(s), 9, s.heading + Math.PI / 2 - 0.4, 1.8)),

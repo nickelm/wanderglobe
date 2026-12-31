@@ -1,8 +1,9 @@
 /**
  * The peoples as data (P-051): what a people's bodies are like and what they may be, wear and
  * grow. A record holds plain numbers and ids, so the history simulation can write real ones
- * later (phase 3). The five here are those of Norse myth and Nordic folklore, by their Swedish
- * names (D-916): humans, dvärgar, alver, vättar and trolls; their ids are plain letters. The
+ * later (phase 3). They are the Norse realm's (P-075), after myth and folklore: humans, dvärgar,
+ * frostalver, kobolds and trolls, with the Celtic realm's firbolgs. Their ids are plain letters, and
+ * older than two of the names: saved characters and the seeded draws hold `alv` and `vatte`. The
  * troll is folklore's: very large, strong, long-nosed, bark-skinned, with moss on its shoulders.
  *
  * Every human-like people's skin palette spans the whole range from deep to pale: a people is
@@ -316,8 +317,8 @@ export const PEOPLES: readonly People[] = [
   },
   {
     id: 'alv',
-    name: 'Alv',
-    plural: 'Alver',
+    name: 'Frostalv',
+    plural: 'Frostalver',
     frames: BODY_FRAMES,
     build: { min: 0, max: 0.35 },
     height: { min: 1.85, max: 2.25, mean: 2.05 },
@@ -373,8 +374,8 @@ export const PEOPLES: readonly People[] = [
   },
   {
     id: 'vatte',
-    name: 'Vätte',
-    plural: 'Vättar',
+    name: 'Kobold',
+    plural: 'Kobolds',
     frames: BODY_FRAMES,
     build: { min: 0, max: 0.6 },
     height: { min: 0.95, max: 1.25, mean: 1.1 },

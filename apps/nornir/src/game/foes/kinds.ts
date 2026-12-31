@@ -296,11 +296,11 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'alv',
-        text: 'Alver rob in pairs, quick and light: an alv gives ground when hurt and is soon back.',
+        text: 'Frostalver rob in pairs, quick and light: a frostalv gives ground when hurt and is soon back.',
       },
       {
         id: 'vatte',
-        text: 'A vätte is weak alone, so vättar rob four or five to a band, and stand all round you.',
+        text: 'A kobold is weak alone, so kobolds rob four or five to a band, and stand all round you.',
       },
       {
         id: 'firbolg',

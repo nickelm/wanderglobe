@@ -53,7 +53,7 @@ export const PLACE_ACTIONS: readonly PlaceAction[] = Array.from(
  * What the interface does (P-084), by key or by a click on it, which asks for the same action
  * (`InputManager.ask`): the seven tabs of the main window, the friends of the group and oneself as the
  * friendly target, that friend's own target and its lead of the group, the names above heads, the round
- * map, the windows' lock and the next layout.
+ * map, the windows' lock, the next layout, the list of quickbinds and the full screen.
  */
 export const TAB_ACTIONS = [
   'tabCharacter',
@@ -88,6 +88,8 @@ export const INTERFACE_ACTIONS = [
   'roundMap',
   'lockWindows',
   'nextLayout',
+  'quickbinds',
+  'fullScreen',
 ] as const;
 export type InterfaceKey = (typeof INTERFACE_ACTIONS)[number];
 
@@ -96,17 +98,18 @@ export const BOOKMARK_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 export type BookmarkAction = `bookmark${(typeof BOOKMARK_SLOTS)[number]}`;
 const BOOKMARK_ACTIONS = BOOKMARK_SLOTS.map((n) => `bookmark${n}` as BookmarkAction);
 
-/** A key held with another one. Alt stands for AltGr too, which some keyboards send as Ctrl and Alt. */
-export type Chord = 'ctrl' | 'alt';
+/** What is held with a key. Alt stands for AltGr too, which some keyboards send as Ctrl and Alt. */
+export type Chord = 'ctrl' | 'alt' | 'shift' | 'ctrl+shift' | 'alt+shift';
 /**
- * A physical key (`KeyboardEvent.code`), alone or `with` another, or a mouse button
- * (`MouseEvent.button`: 3 is Mouse 4).
+ * A physical key (`KeyboardEvent.code`) or a mouse button (`MouseEvent.button`: 3 is Mouse 4), alone or
+ * `with` others. `keymap.ts` writes them as text and changes them.
  */
-export type Binding = { key: string; with?: Chord } | { button: number };
+export type Binding = { key: string; with?: Chord } | { button: number; with?: Chord };
+export type Keymap = Readonly<Record<Action, readonly Binding[]>>;
 
 /**
  * The keys that worked the second bar's places before there were bars. They still do, until a player
- * binds them to something else (P-074).
+ * gives them to something else (P-074).
  */
 const SECOND_KEYS: Readonly<Record<number, string>> = {
   11: 'KeyF',
@@ -130,7 +133,7 @@ function placeKeys(n: number): Binding[] {
 }
 
 /** D-090's defaults: A and D sidestep, Q, E and the arrows turn, Shift toggles run. */
-export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
+export const DEFAULT_BINDINGS: Keymap = {
   moveForward: [{ key: 'KeyW' }, { key: 'ArrowUp' }],
   moveBack: [{ key: 'KeyS' }, { key: 'ArrowDown' }],
   sidestepLeft: [{ key: 'KeyA' }],
@@ -189,12 +192,13 @@ const TAB_KEYS = ['KeyP', 'KeyI', 'KeyK', 'KeyL', 'KeyB', 'KeyN', 'KeyG'];
  * them on the ground, and its switches with Alt. Copying the place moves from P to Alt with P. In the
  * free camera, which has no interface, the letters stay as they were.
  */
-export function withInterface(
-  bindings: Readonly<Record<Action, readonly Binding[]>>,
-): Readonly<Record<Action, readonly Binding[]>> {
+export function withInterface(bindings: Keymap): Keymap {
   const out = { ...bindings };
   for (const a of CONTEXT_ACTIONS.ground)
     out[a] = out[a].filter((b) => !('key' in b && !b.with && TAB_KEYS.includes(b.key)));
+  // The second bar's old letters are free for the quickbinds.
+  for (const at of Object.keys(SECOND_KEYS))
+    out[`place${at}` as Action] = out[`place${at}` as Action].filter((b) => b.with);
   TAB_ACTIONS.forEach((a, i) => (out[a] = [{ key: TAB_KEYS[i] }]));
   const alt = (key: string): readonly Binding[] => [{ key, with: 'alt' }];
   return {
@@ -205,6 +209,8 @@ export function withInterface(
     roundMap: alt('KeyM'),
     lockWindows: alt('KeyK'),
     nextLayout: alt('KeyL'),
+    quickbinds: alt('KeyB'),
+    fullScreen: alt('Enter'),
   };
 }
 
@@ -290,35 +296,13 @@ export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> 
   ui: [],
 };
 
-/** The action that a player would lose who gives `keys` (`Ctrl+KeyF`) to something else, null for none. */
-export function actionAt(
-  bindings: Readonly<Record<Action, readonly Binding[]>>,
-  keys: string,
-): Action | null {
-  const parts = keys.split('+');
-  if (parts.includes('Shift')) return null;
-  const held = parts.length > 1 ? (parts[0].toLowerCase() as Chord) : undefined;
-  const all = actionsFor(bindings, { key: parts.at(-1)!, ...(held && { with: held }) });
-  return all.find((a) => CONTEXT_ACTIONS.ground.includes(a)) ?? null;
-}
-
-/** What an action is called where a player is told that a key has it. */
-export function actionName(a: Action): string {
-  const at = /^place(\d+)$/.exec(a);
-  if (at) return `${['1st', '2nd', '3rd'][Math.floor((+at[1] - 1) / 10)]} bar, ${+at[1] % 10}`;
-  return a.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
-}
-
 /** The actions a key or button triggers under `bindings`. */
-export function actionsFor(
-  bindings: Readonly<Record<Action, readonly Binding[]>>,
-  input: Binding,
-): Action[] {
+export function actionsFor(bindings: Keymap, input: Binding): Action[] {
   const out: Action[] = [];
   for (const [action, list] of Object.entries(bindings) as [Action, readonly Binding[]][]) {
     for (const b of list) {
-      if ('key' in b && 'key' in input && b.key === input.key && b.with === input.with)
-        out.push(action);
+      if (b.with !== input.with) continue;
+      if ('key' in b && 'key' in input && b.key === input.key) out.push(action);
       if ('button' in b && 'button' in input && b.button === input.button) out.push(action);
     }
   }

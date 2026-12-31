@@ -33,6 +33,8 @@ export interface OldLand {
   damp: Float32Array;
   /** How far from its seat a district may reach (km); beyond lies the sea. */
   reach: Float32Array;
+  /** Unit directions of the villages where a player may begin, xyz interleaved. */
+  starts: Float32Array;
   /** The last year of the history. */
   now: number;
 }
@@ -89,6 +91,9 @@ export function oldLandOf(
     color: Array.from({ length: n }, (_, r) => colorOf(ROCKS[regions.stone[r]])),
     damp: Float32Array.from(regions.moisture, dampOf),
     reach: Float32Array.from(regions.area, (a) => T.reach * Math.sqrt(a)),
+    starts: Float32Array.from(
+      record.factions.flatMap((f) => f.starts.flatMap((x) => record.settlements[x.settlement].dir)),
+    ),
     now,
   };
 }

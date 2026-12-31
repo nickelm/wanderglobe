@@ -11,7 +11,7 @@ import type { EditOperator } from '@nickelm/wanderglobe/edits';
 import { clamp, lerp, sine } from '../maths';
 import type { HistoryRecord, Trace, TraceState } from '../record/types';
 import { markOf, wildOf } from './marks';
-import type { Mark, MarkLook } from './marks';
+import type { DeadTree, Mark, MarkLook } from './marks';
 import { Mason } from './mason';
 import { findSite, offsetBy, ringAt } from './site';
 import type { Ground } from './site';
@@ -28,6 +28,7 @@ export interface Stone {
   shape:
     | 'wall'
     | 'standing'
+    | 'headstone'
     | 'boulder'
     | 'gable'
     | 'pier'
@@ -46,7 +47,22 @@ export interface Stone {
   even?: boolean;
   /** The share of a floor that is left, 0 to 1. */
   kept?: number;
-  what: 'wall' | 'kerb' | 'marker' | 'milestone' | 'aqueduct' | 'floor';
+  what: 'wall' | 'kerb' | 'marker' | 'milestone' | 'aqueduct' | 'floor' | 'grave' | 'fence';
+}
+
+/** A dead tree, as the engine's site names it (`SiteTree`). */
+export interface Tree {
+  kind: DeadTree;
+  dir: [number, number, number];
+  heading: number;
+  scale: number;
+}
+
+/** Where a town buried its dead: open ground in the middle of its graves, for the game to use. */
+export interface Graveyard {
+  dir: [number, number, number];
+  /** How far its graves reach from there (m). */
+  radius: number;
 }
 
 /** A strip of ground kept free of trees and grass: `reach` m on both sides of a line. */
@@ -71,6 +87,10 @@ export interface Written {
   look?: MarkLook;
   /** The ground its floors cover, where no grass grows. */
   clear?: Clearing[];
+  /** The dead trees that stand there. */
+  trees?: Tree[];
+  /** Where its dead lie, of a town that had a temple. */
+  graveyard?: Graveyard;
   /** How far round it nobody plows, and over what more the fields come back (m); nothing for a mound. */
   wild?: { reach: number; fade: number };
   /** What the writer could not do, or left out, in words. */
@@ -131,6 +151,17 @@ export const WRITER_TUNING = {
   /** The share of a hall's floor that is left by the state of its walls; houses keep half of it, and only some. */
   floor: { standing: 0.95, weathered: 0.85, broken: 0.7, overgrown: 0.5, buried: 0.3 },
   floored: 0.35,
+  /** A graveyard: a grave's own ground (m), the most graves, and the open middle's radius (m). */
+  grave: { wide: 2.1, long: 3.2, most: 46, open: 3 },
+  /** How many graves still have their stone, and how many of those stones lie. */
+  graves: { standing: [0.95, 0.05], weathered: [0.85, 0.15], broken: [0.7, 0.3], overgrown: [0.55, 0.4], buried: [0.35, 0.6] }, // prettier-ignore
+  /** The wall round the graves: how far outside them, its height and thickness, a piece's length and the ways in (m). */
+  yard: { out: 1.7, tall: 1.15, thick: 0.55, piece: 3.4, gate: 2.4 },
+  /**
+   * Trees that a town's end killed fall within so many years; until then one stands for so many
+   * houses. Later, a tree dies among its graves now and then.
+   */
+  dead: { years: 120, houses: 9, most: 9, later: 0.6 },
 } as const;
 
 const PI = Math.PI;
@@ -205,7 +236,7 @@ export function* writeMark(
   yield;
   const marks =
     edit.call === 'addRuin'
-      ? ruin(site.dir, edit, ground.radius, mark.id, r, mark.roads)
+      ? ruin(site.dir, edit, ground.radius, mark, r)
       : edit.call === 'addVilla'
         ? villa(site.dir, edit, ground.radius, mark.id, r)
         : mound(site.dir, edit, ground.radius, mark.id, r);
@@ -231,15 +262,17 @@ const numbered = (w: Written): Written => ({
   })),
 });
 
-type Marks = Pick<Written, 'operators' | 'stones' | 'gates' | 'notes' | 'clear'>;
+type Marks = Pick<
+  Written,
+  'operators' | 'stones' | 'gates' | 'notes' | 'clear' | 'trees' | 'graveyard'
+>;
 
 function ruin(
   center: Vec3d,
   edit: Extract<Mark['edit'], { call: 'addRuin' }>,
   R: number,
-  ref: number,
+  { id: ref, roads, years, base, tree }: Mark,
   r: Rng,
-  roads: readonly number[],
 ): Marks {
   const T = WRITER_TUNING;
   const left = LEFT[edit.state];
@@ -330,6 +363,17 @@ function ruin(
   let built = 0;
   // The temple stands in the middle, its gable to the first gate; the guild hall between two ways.
   const temple = hallOf(edit.temple, edit.radius * (edit.walls > 1 ? 0.3 : 0.4));
+  // The dead of the town lie beside it, `rows` of graves; its tower stands on the other side.
+  const yard = {
+    rows: 5,
+    cols: Math.max(6, Math.floor((1.7 * temple.along) / T.grave.wide)),
+    from: temple.across + 4,
+  };
+  const inYard = (a: number, far: number): boolean => {
+    const [x, q] = [far * cosine(a - first), far * sine(a - first)];
+    const half = (yard.cols * T.grave.wide) / 2 + 11;
+    return edit.temple > 0 && Math.abs(x) < half && q < 0 && -q < yard.from + yard.rows * T.grave.long + 11; // prettier-ignore
+  };
   const guild = hallOf(edit.guild, edit.radius * 0.24);
   const guildAt = gateAt(0) + PI / gates;
   const guildFar = edit.radius * 0.6;
@@ -349,7 +393,7 @@ function ruin(
         edit.guild > 0 &&
         Math.abs(far - guildFar) < guild.across + 10 &&
         2 * Math.abs(sine((a - guildAt) / 2)) * far < guild.along + 11;
-      if (onStreet || byGuild || r.nextFloat() < 0.25) continue;
+      if (onStreet || byGuild || inYard(a, far) || r.nextFloat() < 0.25) continue;
       built++;
       const sturdy = built % Math.round(100 / T.sound) === 4;
       const [dir, turn] = [at(a, far + r.range(-2, 2)), a + r.range(-0.12, 0.12)];
@@ -359,6 +403,69 @@ function ruin(
   const tall = r.fork('tall');
   if (edit.temple > 0) hall(center, first, temple, edit.temple >= 14 && tall.chance(0.6));
   if (edit.guild > 0) hall(at(guildAt, guildFar), guildAt + PI / 2, guild, false);
+
+  const late = r.fork('graves');
+  const trees: Tree[] = [];
+  const die = (dir: Vec3d): void => {
+    if (tree) trees.push({ kind: tree, dir: plain(dir), heading: late.range(0, 2 * PI), scale: late.range(0.7, 1.1) }); // prettier-ignore
+  };
+  const graveyard = edit.temple > 0 ? graves() : undefined;
+  if (years < T.dead.years)
+    for (let k = Math.min(T.dead.most, Math.ceil(built / T.dead.houses)); k > 0; k--) {
+      // Beside the ways to the gates, where no house stood.
+      const a = gateAt(late.int(gates));
+      const far = edit.radius * late.range(edit.temple > 0 ? 0.55 : 0.2, 0.9);
+      die(at(a + (late.chance(0.5) ? 1 : -1) * (6 / far), far));
+    }
+
+  /** Graves in rows that look the way the temple does, round an open middle. */
+  function graves(): Graveyard {
+    const G = T.grave;
+    const [s, c] = [sine(first), cosine(first)];
+    const { rows, cols, from } = yard;
+    const y = -(from + (rows * G.long) / 2);
+    const place = (x: number, q: number): Vec3d =>
+      offsetBy(center, x * s + q * c, x * c - q * s, R);
+    const [share, lying] = T.graves[edit.state];
+    let dug = 0;
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        const x = (i - (cols - 1) / 2) * G.wide + late.range(-0.2, 0.2);
+        const q = y + (j - (rows - 1) / 2) * G.long + late.range(-0.3, 0.3);
+        const [there, falls] = [late.chance(0.85 * share), late.chance(lying)];
+        const [turn, lean, wide, tall] = [late.range(-0.1, 0.1), late.range(-0.3, 0.3), late.range(0.6, 0.85), late.range(0.75, 1.2)]; // prettier-ignore
+        const open = x * x + (q - y) * (q - y) < G.open * G.open;
+        if (!there || open || dug >= G.most) continue;
+        dug++;
+        // Headstones among the English; elsewhere rough stones, as those peoples set for their dead.
+        const shape = base === 'norse' || base === 'celtic' ? 'standing' : 'headstone';
+        const thick = falls ? 0.36 : shape === 'headstone' ? 0.17 : 0.32;
+        stones.push({ dir: plain(place(x, q)), heading: first + PI / 2 + turn, size: [wide, thick, tall], lean: falls ? (lean < 0 ? -1 : 1) * 1.5 : lean, shape, what: 'grave' }); // prettier-ignore
+      }
+    if (late.chance(T.dead.later))
+      die(place((late.chance(0.5) ? 0.5 : -0.5) * (cols + 4) * G.wide, y + late.range(-4, 4)));
+    // A low wall all round, with a way in from the temple and one across from it.
+    const Y = T.yard;
+    const half = [(cols * G.wide) / 2 + Y.out, (rows * G.long) / 2 + Y.out];
+    const fence = (x: number, q: number, turn: number, long: number): void => {
+      const [stands, low] = [late.chance(share), late.range(0.35, 0.75)];
+      if (!stands && late.chance(0.4)) return;
+      const height = Y.tall * (stands ? late.range(0.92, 1.05) : low);
+      stones.push({ dir: plain(place(x, y + q)), heading: first + turn, size: [long, Y.thick, height], lean: 0, shape: 'wall', even: stands, what: 'fence' }); // prettier-ignore
+    };
+    for (const e of [-1, 1]) {
+      const run = half[0] - Y.gate / 2;
+      const n = Math.round(run / Y.piece);
+      for (let k = 0; k < n; k++)
+        for (const o of [-1, 1])
+          fence(o * (Y.gate / 2 + ((k + 0.5) * run) / n), e * half[1], 0, run / n + 0.05);
+      const m = Math.round((2 * half[1]) / Y.piece);
+      for (let k = 0; k < m; k++)
+        fence(e * half[0], -half[1] + ((k + 0.5) * 2 * half[1]) / m, PI / 2, (2 * half[1]) / m + 0.05); // prettier-ignore
+    }
+    const reach = Math.sqrt(cols * G.wide * cols * G.wide + rows * G.long * rows * G.long) / 2;
+    return { dir: plain(place(0, y)), radius: reach };
+  }
 
   /** A hall of the best masonry the town had: its gable, or its tower too, outlasts all the rest. */
   function hall(dir: Vec3d, heading: number, h: Hall, tower: boolean): void {
@@ -442,7 +549,7 @@ function ruin(
   const ways = Array.from({ length: gates }, (_, k) =>
     plain(at(gateAt(k), edit.radius + T.bank.top + T.bank.height / T.bank.tan)),
   );
-  return { operators, stones, gates: ways, notes: [], clear };
+  return { operators, stones, gates: ways, notes: [], clear, trees, graveyard };
 }
 
 interface Hall {

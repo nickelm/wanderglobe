@@ -16,8 +16,8 @@
  *   gaining g (sin θ − μ cos θ) to 8 m/s, steered a little across it, until the ground is under 43°.
  * - **Steps and jumps** start from and end on ground that can be climbed: a stone on a slope too
  *   steep is no stair, and nothing is hopped up a face.
- * - **Water** (D-702). Water over 1.1 m deep is swum at its surface (`swimGround`); the banks are
- *   left by the slope rule, and where an edge stands close over the water, Jump lifts the
+ * - **Water** (D-702). Water over 1.1 m deep is swum at its surface (`swimGround`), by a body of
+ *   its own size from its own depth on; how fast one crosses it goes by the depth alone; the banks are left by the slope rule, and where an edge stands close over the water, Jump lifts the
  *   swimmer onto it.
  * - **Falls** (D-701). A landing is kept (`lastFall`) with the speed square into the
  *   ground (`into`), so a run down a slope lands softly; `fallHarm` gives what it costs.
@@ -255,6 +255,12 @@ export class CharacterController {
     this.heading = wrap(this.heading + d);
   }
 
+  /** Stands still at once where it has ground under it; in the air and in a slide it goes on. */
+  halt(): void {
+    if (this.sliding || !(this.body.onGround || this.swimming)) return;
+    this.velocity.forward = this.velocity.right = 0;
+  }
+
   /** One step of `dt` seconds. */
   step(dt: number): void {
     const t = this.tune;
@@ -279,7 +285,9 @@ export class CharacterController {
     let wantF = 0;
     let wantR = 0;
     if (len > 0) {
-      let top = swims ? t.swim : inp.run ? t.run : t.walk;
+      // The water's depth sets the speed, not the body's height: all peoples cross it alike.
+      const deep = (swims || body.onGround) && this.waterDepth > t.wade;
+      let top = deep ? t.swim : inp.run ? t.run : t.walk;
       top *= this.pace;
       if (inp.forward < 0) top *= t.backpedal;
       wantF = (top * inp.forward) / Math.max(1, len);

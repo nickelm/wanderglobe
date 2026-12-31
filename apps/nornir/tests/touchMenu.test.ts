@@ -20,7 +20,6 @@ const still = (over: Partial<Intent> = {}): Intent => ({
   zoom: 0,
   clicks: [],
   pressed: new Set(),
-  binds: [],
   ...over,
 });
 
