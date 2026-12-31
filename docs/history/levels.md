@@ -73,6 +73,7 @@ Every realm of every seed has its start and its way, and the check of the packag
 
 - All areas show on the map. The hero's own knowledge decides from WP-3.16 on.
 - The hero's realm is not kept in the save yet; WP-3.22 or WP-3.23 will need it.
+- The starts do not know of the big forms (WP-2.155), which keep clear of villages but may stand near one. Once they are on by default (generator 46), `graph.forms` says where they are and how far they reach.
 - The straight lines on the maps are the graph's, from settlement to settlement; the roads that are drawn bend with the land.
 
 `node apps/nornir/tools/levels/levels.mjs 1983 4` makes the maps again.
