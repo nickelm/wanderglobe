@@ -53,7 +53,7 @@ export const PLACE_ACTIONS: readonly PlaceAction[] = Array.from(
  * What the interface does (P-084), by key or by a click on it, which asks for the same action
  * (`InputManager.ask`): the seven tabs of the main window, the friends of the group and oneself as the
  * friendly target, that friend's own target and its lead of the group, the names above heads, the round
- * map, the windows' lock, the next layout, the list of quickbinds and the full screen.
+ * map, the windows' lock, the next layout, the list of quickbinds, the skins and the full screen.
  */
 export const TAB_ACTIONS = [
   'tabCharacter',
@@ -89,6 +89,7 @@ export const INTERFACE_ACTIONS = [
   'lockWindows',
   'nextLayout',
   'quickbinds',
+  'look',
   'fullScreen',
 ] as const;
 export type InterfaceKey = (typeof INTERFACE_ACTIONS)[number];
@@ -210,6 +211,7 @@ export function withInterface(bindings: Keymap): Keymap {
     lockWindows: alt('KeyK'),
     nextLayout: alt('KeyL'),
     quickbinds: alt('KeyB'),
+    look: alt('KeyI'),
     fullScreen: alt('Enter'),
   };
 }
