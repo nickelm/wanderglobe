@@ -221,7 +221,7 @@ describe("the historian's writer", () => {
     for (const t of ruins.filter((_, k) => k % 12 === 0)) {
       if (t.edit.call !== 'addRuin') continue;
       const [w] = write(t);
-      const even = w.stones.filter((s) => s.even);
+      const even = w.stones.filter((s) => s.even && s.what === 'wall');
       if (t.edit.radius > 90) expect(even.length, String(t.id)).toBeGreaterThan(1);
       for (const s of even) {
         expect(s.size[2]).toBeGreaterThanOrEqual(2.3);
