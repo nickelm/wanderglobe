@@ -16,7 +16,7 @@ Should villages have a guardian, what is it in each realm, and what does it do w
 - **The Celtic village** (P-087, WP-2.266) has a turf bank, timber gates, slender towers and pale lamps. Nobody defends it.
 - **The settlement's plain exports** give the game districts, landmarks and places. A guardian's post would be one more place.
 - **The game** has foes with rules of their own on the proving ground (`apps/nornir/src/game/foes/`). It has no guard and no tree that walks.
-- **Decisions that bear on it.** Hostile adventurers never enter a heartland (D-216), and the border keeps have guards of their own (D-214). Beings come from the sources of their land and are never blended (D-916, P-054, P-055). Gods, heroes and stories stay out (D-974).
+- **Decisions that bear on it.** Hostile adventurers never enter a realm's heartland (D-216). Border keeps with guards of their own (D-214) wait for the frontier zones (D-1382). Beings come from the sources of their land and are never blended (D-916, P-054, P-055). Gods, heroes and stories stay out (D-974).
 
 An incursion into a village is therefore the work of monsters: vargar in a hard winter, a draug that walks at night, or whatever follows a fleeing player home.
 
@@ -52,7 +52,7 @@ Ours, and no other game's: no face, no beard of leaves, no body of a man.
 The figures are first guesses.
 
 1. **It wakes** when a monster comes within 40 m of the settlement's edge, or attacks anyone inside.
-2. **It fights slowly and hard.** A sweep throws a foe back; a root holds one in place. Its level lies well over the zone's, as with the guards of the keeps.
+2. **It fights slowly and hard.** A sweep throws a foe back; a root holds one in place. Its level lies well over the zone's.
 3. **It stays home.** It goes no farther than 60 m from the settlement's edge.
 4. **It gives shelter.** A player in trouble can run for the gate. What the guardian kills gives no experience and no loot, so that nobody lets it do their hunting.
 5. **It goes back** to its post and closes. Its roots may set a little differently each time, which an attentive player notices.
