@@ -9188,9 +9188,9 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1501 · 2026-12-31 · holds · A town with a temple buried its dead beside it
 
-**Decision** (WP-3.19, P-083). Beside the temple, on the side away from its tower, lies a graveyard of five rows, 46 graves at most, round an open middle of 3 m. The state of the ruin decides how many graves keep their stone (95% where walls stand, 35% where they are buried) and how many of those stones lie (5 to 60%). English and unallied peoples set headstones; Norse and Celtic ones set rough upright stones. No house stands on the graves. The site names the middle (`Written.graveyard`), and `graveyardNear` finds the nearest one to any place, laying the ruins that could hold it.
+**Decision** (WP-3.19, P-083). Beside the temple, on the side away from its tower, lies a graveyard of five rows, 46 graves at most, round an open middle of 3 m. The state of the ruin decides how many graves keep their stone (95% where walls stand, 35% where they are buried) and how many of those stones lie (5 to 60%). English and unallied peoples set headstones; Norse and Celtic ones set rough upright stones. No house stands on the graves. A dry-stone wall 1.15 m high goes round them, with a way in from the temple and one across from it; its pieces fall as the headstones do. The site names the middle (`Written.graveyard`), and `graveyardNear` finds the nearest one to any place, laying the ruins that could hold it.
 
-**Rationale.** Niklas asked for tombstones, "some pushed over", and for a graveyard as a place where the dead wake. Whether they wake there is for the game to decide; the history names the place.
+**Rationale.** Niklas asked for tombstones, "some pushed over", for a graveyard as a place where the dead wake, and, once he had seen it, for "a fence or stone barrier around it". Whether they wake there is for the game to decide; the history names the place.
 
 ### D-1502 · 2026-12-31 · holds · Trees stand dead where a town fell within 120 years
 

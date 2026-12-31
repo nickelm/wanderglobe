@@ -6,7 +6,7 @@ Package WP-3.19 (P-083, D-1501 to D-1503), 2026-12-31. The ruins gain their dead
 
 ## Graveyards
 
-Every ruin whose town had a temple now has a graveyard beside it: 654 of the 1,552 ruins, villas and mounds of seed 1983. Up to 46 graves lie in five rows, on the side away from the temple's tower, and an open circle of 3 m is left in the middle.
+Every ruin whose town had a temple now has a graveyard beside it: 654 of the 1,552 ruins, villas and mounds of seed 1983. Up to 46 graves lie in five rows, on the side away from the temple's tower, and an open circle of 3 m is left in the middle. A low wall of stone goes round them, with a way in from the temple and another across from it.
 
 - **Whose they are shows.** English towns set headstones with rounded tops. Norse and Celtic ones set rough upright stones.
 - **Age shows.** Where a town's walls still stand, 95% of the graves have their stone and one stone in twenty lies. In a ruin that the earth has almost covered, a third are left and most of those lie.

@@ -53,7 +53,7 @@ function viewsOf(key: string, { dir, radius, stones }: LaidSite, R: number): obj
   const graves = stones.filter((s) => s.what === 'grave');
   const grave = graves.slice(graves.length / 2, graves.length / 2 + 1);
   return [
-    ...grave.map((s) => view('graves', at(s), 12, s.heading + 0.5, 3, -0.16)),
+    ...grave.map((s) => view('graves', at(s), 20, s.heading + 0.5, 5, -0.2)),
     ...floor.map((s) => view('floor', at(s), 0.5 * s.size[0] + 3, s.heading, 2.4, -0.08)),
     ...pool.map((s) => view('pool', at(s), 8, s.heading + 0.6, 2.8, -0.3)),
     ...even.map((s) => view('cover', at(s), 9, s.heading + Math.PI / 2 - 0.4, 1.8)),

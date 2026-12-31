@@ -47,7 +47,7 @@ export interface Stone {
   even?: boolean;
   /** The share of a floor that is left, 0 to 1. */
   kept?: number;
-  what: 'wall' | 'kerb' | 'marker' | 'milestone' | 'aqueduct' | 'floor' | 'grave';
+  what: 'wall' | 'kerb' | 'marker' | 'milestone' | 'aqueduct' | 'floor' | 'grave' | 'fence';
 }
 
 /** A dead tree, as the engine's site names it (`SiteTree`). */
@@ -155,6 +155,8 @@ export const WRITER_TUNING = {
   grave: { wide: 2.1, long: 3.2, most: 46, open: 3 },
   /** How many graves still have their stone, and how many of those stones lie. */
   graves: { standing: [0.95, 0.05], weathered: [0.85, 0.15], broken: [0.7, 0.3], overgrown: [0.55, 0.4], buried: [0.35, 0.6] }, // prettier-ignore
+  /** The wall round the graves: how far outside them, its height and thickness, a piece's length and the ways in (m). */
+  yard: { out: 1.7, tall: 1.15, thick: 0.55, piece: 3.4, gate: 2.4 },
   /**
    * Trees that a town's end killed fall within so many years; until then one stands for so many
    * houses. Later, a tree dies among its graves now and then.
@@ -369,8 +371,8 @@ function ruin(
   };
   const inYard = (a: number, far: number): boolean => {
     const [x, q] = [far * cosine(a - first), far * sine(a - first)];
-    const half = (yard.cols * T.grave.wide) / 2 + 9;
-    return edit.temple > 0 && Math.abs(x) < half && q < 0 && -q < yard.from + yard.rows * T.grave.long + 9; // prettier-ignore
+    const half = (yard.cols * T.grave.wide) / 2 + 11;
+    return edit.temple > 0 && Math.abs(x) < half && q < 0 && -q < yard.from + yard.rows * T.grave.long + 11; // prettier-ignore
   };
   const guild = hallOf(edit.guild, edit.radius * 0.24);
   const guildAt = gateAt(0) + PI / gates;
@@ -441,7 +443,26 @@ function ruin(
         stones.push({ dir: plain(place(x, q)), heading: first + PI / 2 + turn, size: [wide, thick, tall], lean: falls ? (lean < 0 ? -1 : 1) * 1.5 : lean, shape, what: 'grave' }); // prettier-ignore
       }
     if (late.chance(T.dead.later))
-      die(place((late.chance(0.5) ? 0.5 : -0.5) * (cols + 1) * G.wide, y + late.range(-4, 4)));
+      die(place((late.chance(0.5) ? 0.5 : -0.5) * (cols + 4) * G.wide, y + late.range(-4, 4)));
+    // A low wall all round, with a way in from the temple and one across from it.
+    const Y = T.yard;
+    const half = [(cols * G.wide) / 2 + Y.out, (rows * G.long) / 2 + Y.out];
+    const fence = (x: number, q: number, turn: number, long: number): void => {
+      const [stands, low] = [late.chance(share), late.range(0.35, 0.75)];
+      if (!stands && late.chance(0.4)) return;
+      const height = Y.tall * (stands ? late.range(0.92, 1.05) : low);
+      stones.push({ dir: plain(place(x, y + q)), heading: first + turn, size: [long, Y.thick, height], lean: 0, shape: 'wall', even: stands, what: 'fence' }); // prettier-ignore
+    };
+    for (const e of [-1, 1]) {
+      const run = half[0] - Y.gate / 2;
+      const n = Math.round(run / Y.piece);
+      for (let k = 0; k < n; k++)
+        for (const o of [-1, 1])
+          fence(o * (Y.gate / 2 + ((k + 0.5) * run) / n), e * half[1], 0, run / n + 0.05);
+      const m = Math.round((2 * half[1]) / Y.piece);
+      for (let k = 0; k < m; k++)
+        fence(e * half[0], -half[1] + ((k + 0.5) * 2 * half[1]) / m, PI / 2, (2 * half[1]) / m + 0.05); // prettier-ignore
+    }
     const reach = Math.sqrt(cols * G.wide * cols * G.wide + rows * G.long * rows * G.long) / 2;
     return { dir: plain(place(0, y)), radius: reach };
   }

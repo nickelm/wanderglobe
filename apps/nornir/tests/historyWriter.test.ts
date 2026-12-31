@@ -161,7 +161,15 @@ describe("the historian's writer", () => {
         if (Math.abs(g.lean) > 1) lying++;
         if (g.shape === 'headstone') headstones++;
       }
-      // No wall stands on the graves.
+      // A wall goes round them, with ways in, and no grave stands in it.
+      const fence = w.stones.filter((s) => s.what === 'fence');
+      expect(fence.length, t.state).toBeGreaterThan(5);
+      for (const s of fence) {
+        expect(far(s.dir, yard.dir)).toBeGreaterThan(8);
+        expect(s.size[2]).toBeLessThan(1.3);
+        for (const g of graves) expect(far(s.dir, g.dir)).toBeGreaterThan(1.2);
+      }
+      // No wall of a house stands on them.
       for (const s of w.stones)
         if (s.what === 'wall')
           for (const g of graves) expect(far(s.dir, g.dir)).toBeGreaterThan(1.5);
