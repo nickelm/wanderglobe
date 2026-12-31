@@ -523,6 +523,7 @@
       "door": "door-mud-great-bay",
       "window": "wall-mud-window-bay",
       "extras": ["sign", "guild"],
+      "tower": 4000,
       "upperWindow": "wall-mud-upper-window-bay",
       "windows": 0.6,
       "lit": 0.7,

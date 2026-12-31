@@ -17,6 +17,7 @@ import {
   lightFall,
   litRoomOf,
   placeIn,
+  ROOM_LIGHTS,
   ROOM_LOOK,
   sheltersOf,
 } from '../src/render/world/city/roomLight';
@@ -26,7 +27,7 @@ import { SettlementFrame } from '../src/world/settlements/frame';
 import { RockKind } from '../src/world/geology/rocks';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { INSIDE, meshHouse } from '../src/world/settlements/grown/composeMesh';
-import type { HouseBuild } from '../src/world/settlements/grown/composeTypes';
+import type { HouseBuild, HouseSolid } from '../src/world/settlements/grown/composeTypes';
 import type { KitManifest } from '../src/world/settlements/grown/kitManifest';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import type { HouseType } from '../src/world/settlements/grown/types';
@@ -191,6 +192,28 @@ describe('under the stair', () => {
         expect(Math.abs(x.at[0] - last.x) + x.half[0]).toBeLessThan(last.halfX + 0.02);
         expect(Math.abs(x.at[2] - last.z) + x.half[2]).toBeLessThan(last.halfZ + 0.03);
       }
+    },
+  );
+});
+
+describe('the kitchen', () => {
+  it.each(ROOMS)(
+    'lies behind a wall of the %s, with a hearth and the cook’s place (%i)',
+    (type, seed) => {
+      const { interior } = build('medieval-north', type, seed);
+      const { min, max } = interior!.rooms[0]!;
+      const cook = interior!.spots.find((s) => s.what === 'cook')!;
+      const parting = interior!.solids.filter((s) => s.what === 'wall' && s.halfX < 0.09);
+      expect(parting.length).toBe(2);
+      const deep = Math.min(...[min[0], max[0]].map((x) => Math.abs(parting[0]!.x - x)));
+      expect(deep).toBeGreaterThan(3.5);
+      // The way through is wide enough for the widest people, 1.55 m across.
+      const [a, b] = parting.sort((p, q) => p.z - q.z) as [HouseSolid, HouseSolid];
+      expect(b.z - b.halfZ - (a.z + a.halfZ)).toBeGreaterThan(1.9);
+      const entry = interior!.spots.find((s) => s.what === 'entry')!;
+      expect(Math.sign(cook.at[0] - a.x)).toBe(-Math.sign(entry.at[0] - a.x));
+      expect(interior!.boxes.some((x) => x.what === 'coals')).toBe(true);
+      expect(interior!.lights.length).toBeLessThanOrEqual(ROOM_LIGHTS);
     },
   );
 });

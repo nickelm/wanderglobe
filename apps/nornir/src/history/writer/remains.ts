@@ -21,7 +21,7 @@ import type { MarkLook } from './marks';
 import { districtAt, stateAt } from './oldLand';
 import type { OldLand } from './oldLand';
 import { offsetBy, ringAt } from './site';
-import type { Ground } from './site';
+import type { SiteLand } from './site';
 import { Mason } from './mason';
 import { mound } from './writer';
 import type { Stone } from './writer';
@@ -300,7 +300,7 @@ export interface RemainSite {
   reach: number;
   seen: number;
   after: string[];
-  lay(ground: Required<Ground>): Generator<
+  lay(ground: SiteLand): Generator<
     void,
     | {
         dir: [number, number, number];
@@ -489,7 +489,7 @@ export const remainsOn = (
 
 /** The best ground for a footprint near its seat: dry, even and open, the nearer the better; or what is in the way at most places. */
 function* spot(
-  ground: Required<Ground>,
+  ground: SiteLand,
   seat: Vec3d,
   size: number,
   free: (d: Vec3d) => boolean,

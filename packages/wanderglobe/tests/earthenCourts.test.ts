@@ -14,6 +14,7 @@ import earthJson from '../src/data/settlements/earthen-courts.kit.json';
 import northJson from '../src/data/settlements/medieval-north.kit.json';
 import { kitUrl } from '../src/render/common/kit/kitFiles';
 import { KIT_SLOTS, parseKit } from '../src/render/common/kit/kitGlb';
+import { isFlag } from '../src/render/world/city/dyes';
 import { packPart } from '../src/render/world/city/kitProps';
 import { KinematicBody } from '../src/world/body';
 import { localFrame } from '../src/world/edits/frame';
@@ -564,7 +565,10 @@ describe('the weight of earthen houses', () => {
     } as const;
     for (const [part, slot] of Object.entries(dyed))
       for (const lod of [0, 1, 2] as const) {
-        const owner = packPart(glb.kit.get(part)!.lods[lod]!, false).owners[0];
+        const { owners } = packPart(glb.kit.get(part)!.lods[lod]!, false, isFlag(part));
+        const owner = owners[0];
+        // The steps on a flag have a color of their own (D-1432).
+        if (isFlag(part)) expect(KIT_SLOTS[owners[2]]).toBe('canvas');
         expect(`${part} ${lod} ${KIT_SLOTS[owner]}`).toBe(`${part} ${lod} ${slot}`);
       }
   });

@@ -8,7 +8,7 @@ import { Vec3d } from '../../core/vec3d';
 import { partSolid, partSolids } from '../obstacles/solids';
 import type { PutSolid } from '../obstacles/solids';
 import type { Placement } from '../structures/bridges';
-import type { SiteStone } from './site';
+import type { SiteShape, SiteStone } from './site';
 
 /** The block every shape fills: x across its middle, y from −1 at its foot to 0 at its top, z from 0 to 1. */
 const SITE_BLOCK = 'tunnel-retaining';
@@ -30,8 +30,28 @@ const STEPPED: readonly SiteStone['shape'][] = ['wall', 'gable'];
 
 /** How thick a tower's walls are, as a share of its sides. */
 const TOWER_WALL = 0.25;
-/** The blocks that stop a body: all of a stone, but of a tower's corner its two walls. */
-function blocksOf(s: SiteStone, part: Placement): Placement[] {
+/** Shapes whose models lie on both sides of their middle line; the others' begin at their near side. */
+const CENTERED: readonly SiteShape[] = ['arch', 'arch-broken', 'conduit', 'block'];
+/** Of a bay, the share of its length that half a pier takes, and of its height over the arch's crown. */
+const BAY = { pier: 0.133, crown: 0.29 };
+
+/**
+ * The blocks that stop a body: all of a stone, but of a tower's corner its two walls, and of a bay
+ * its piers and what lies over the arch.
+ */
+function blocksOf(s: SiteStone, whole: Placement): Placement[] {
+  const part = CENTERED.includes(s.shape)
+    ? { ...whole, at: whole.at.clone().addScaled(whole.z, -0.5) }
+    : whole;
+  if (s.shape === 'arch' || s.shape === 'arch-broken') {
+    const pier = (end: number): Placement => ({
+      ...part,
+      at: part.at.clone().addScaled(part.x, (end * (1 - BAY.pier)) / 2),
+      x: part.x.clone().scale(BAY.pier),
+    });
+    if (s.shape === 'arch-broken') return [pier(-1)];
+    return [pier(-1), pier(1), { ...part, y: part.y.clone().scale(BAY.crown) }];
+  }
   if (s.shape !== 'tower') return [part];
   const near = { ...part, z: part.z.clone().scale(TOWER_WALL) };
   const side = {
@@ -42,7 +62,7 @@ function blocksOf(s: SiteStone, part: Placement): Placement[] {
   return [near, side];
 }
 
-/** The part of a stone that stands on `ground` (m over the sea). */
+/** The part of a stone that stands on `ground` (m over the sea), or where it `stands` of its own. */
 export function placeStone(s: SiteStone, ground: number, R: number): Placement {
   const up = new Vec3d(...s.dir).normalize();
   const pole = Math.abs(up.y) > 0.999 ? new Vec3d(1, 0, 0) : new Vec3d(0, 1, 0);
@@ -56,12 +76,10 @@ export function placeStone(s: SiteStone, ground: number, R: number): Placement {
   const across = flat.clone().scale(stand).addScaled(up, -tilt);
   const upward = up.clone().scale(stand).addScaled(flat, tilt);
   const [long, thick, high] = s.size;
-  const whole = high * (1 + SITE_FOOT);
-  const at = up
-    .clone()
-    .scale(R + ground)
-    .addScaled(upward, high)
-    .addScaled(across, -thick / 2);
+  const whole = s.stands ? high : high * (1 + SITE_FOOT);
+  const at = up.clone().scale(R + (s.stands?.top ?? ground));
+  if (!s.stands) at.addScaled(upward, high);
+  if (!CENTERED.includes(s.shape)) at.addScaled(across, -thick / 2);
   return {
     model: modelOf(s),
     at,
@@ -79,7 +97,7 @@ export function stoneSolids(
   put: PutSolid,
 ): void {
   for (const s of stones) {
-    const part = placeStone(s, ground(new Vec3d(...s.dir)), R);
+    const part = placeStone(s, s.stands ? 0 : ground(new Vec3d(...s.dir)), R);
     if (STEPPED.includes(s.shape)) partSolids(part, s.what, R, put);
     else
       for (const block of blocksOf(s, part))

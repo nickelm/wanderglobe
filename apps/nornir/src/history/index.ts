@@ -29,6 +29,8 @@ export { MARK_TUNING, markOf, marksOf, seatsOf } from './writer/marks';
 export type { Mark, SiteEdit } from './writer/marks';
 export { OLD_ROAD_TUNING, oldRoadsOf, roadHost, roadLeft, roadSites } from './writer/oldRoads';
 export type { OldRoad, RoadLeft, RoadSite } from './writer/oldRoads';
+export { AQUEDUCT, aqueductKey, aqueductsIn, aqueductSites, findCourse } from './writer/aqueducts';
+export type { Aqueduct, AqueductLaid, AqueductSite } from './writer/aqueducts';
 export { sitesOf } from './writer/sites';
 export { oldLandOf, OLD_LAND_TUNING } from './writer/oldLand';
 export type { OldLand, Tenure } from './writer/oldLand';

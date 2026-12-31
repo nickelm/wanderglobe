@@ -7,7 +7,7 @@ import { markKey } from './oldRoads';
 import { seatsOf } from './marks';
 import type { Mark } from './marks';
 import { SITE_TUNING } from './site';
-import type { Ground } from './site';
+import type { SiteLand } from './site';
 import { writeMark } from './writer';
 import type { Written } from './writer';
 
@@ -15,7 +15,7 @@ export interface MarkSite {
   key: string;
   at: [number, number, number];
   reach: number;
-  lay(ground: Required<Ground>): Generator<void, Written | string>;
+  lay(ground: SiteLand): Generator<void, Written | string>;
 }
 
 /**

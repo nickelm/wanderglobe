@@ -8,7 +8,7 @@ import { clamp, lerp } from '../maths';
 import type { HistoryRecord, TraceState } from '../record/types';
 import type { Mark } from './marks';
 import { headingTo, offsetBy } from './site';
-import type { Ground } from './site';
+import type { SiteLand } from './site';
 import { LEFT } from './writer';
 import type { Stone } from './writer';
 
@@ -236,7 +236,7 @@ export interface RoadSite {
   key: string;
   at: [number, number, number];
   reach: number;
-  lay(ground: Required<Ground>): Generator<
+  lay(ground: SiteLand): Generator<
     void,
     | {
         dir: [number, number, number];

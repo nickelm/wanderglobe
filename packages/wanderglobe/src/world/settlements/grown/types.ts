@@ -221,6 +221,8 @@ export interface House {
   lowZ: number;
   /** Finished ground before the main door (m), set by the layout; absent, the pack's plinth height under the floor. */
   frontZ?: number;
+  /** A bell tower stands on it: the guild hall of a large town (WP-2.251). */
+  tower?: true;
   /** How far the ground beside a house on posts lies over its doorstep, where it matters (m). */
   rise?: number;
   /**
@@ -347,7 +349,8 @@ export type PlaceKind =
   | 'high seat'
   | 'sparring floor'
   | 'racks'
-  | 'practice post';
+  | 'practice post'
+  | 'kitchen';
 
 /** Something one comes to (WP-2.207): stood before at (x, y), looking at it. */
 export interface Place extends Stand {

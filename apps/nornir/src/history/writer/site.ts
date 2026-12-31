@@ -22,7 +22,14 @@ export interface Ground {
   forest?(dir: Readonly<Vec3d>): number;
   /** Whether something else has the land within `size` meters: a town, a road, a tunnel's mouth, another trace. */
   taken?(dir: Readonly<Vec3d>, size: number): boolean;
+  /** The land without its small relief, roads and rivers: cheap, for a search over kilometers. */
+  land?(dir: Readonly<Vec3d>): { height: number; wet: boolean };
+  /** Whether a road or a tunnel's mouth itself comes within `size` meters. */
+  way?(dir: Readonly<Vec3d>, size: number): boolean;
 }
+
+/** The ground of a site near the eye: what ruins, roads and the small remains ask of it besides. */
+export type SiteLand = Ground & Required<Pick<Ground, 'prepare' | 'forest' | 'taken'>>;
 
 export interface Site {
   dir: Vec3d;

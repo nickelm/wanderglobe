@@ -18,9 +18,9 @@ import { expect, it } from 'vitest';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import type { Alignments } from '../src/world/networks/alignments';
-import type { LaidSite } from '../src/world/sites/site';
+import type { LaidSite, Site } from '../src/world/sites/site';
 import { siteLayerOf } from './hostOldWays';
-import { readField, readSites } from './hostSites';
+import { readField, readMore, readSites, townsOf } from './hostSites';
 import { walkabilityWorld } from './walkabilityWorld';
 
 const env = process.env;
@@ -43,19 +43,30 @@ function viewsOf(key: string, { dir, radius, stones }: LaidSite, R: number): obj
   ];
 }
 
+/** Without the sites it names, which hold functions. */
+const plainly = (got: LaidSite | string) =>
+  typeof got === 'string' ? got : { ...got, more: got.more?.map((x) => x.key) };
+
 it('lays the sites', async () => {
-  const sites = await readSites(env.SITES!);
   const w = await walkabilityWorld(SEED, { kept: true });
   const R = w.params.radius;
   const al = deserialize(readFileSync(env.ALIGNMENTS!)) as Alignments;
   const walked = await w.whole(al);
   const { edits } = walked;
   const lay = siteLayerOf(w, al, walked);
+  const first = new Map<string, LaidSite | string>();
+  const sites = [
+    ...(await readSites(env.SITES!)),
+    ...(await readMore(
+      env.SITES!,
+      townsOf(w.built.graph.settlements),
+      (key) => first.get(key) ?? null,
+    )),
+  ];
   const keys = env.KEYS?.split(',');
   const limit = Number(env.LIMIT ?? 24);
   const [part, parts] = (env.PART ?? '1/1').split('/').map(Number) as [number, number];
   const step = Math.max(1, sites.length / limit);
-  const first = new Map<string, LaidSite | string>();
   const field = env.AT ? await readField(env.SITES!, (key) => first.get(key) ?? null) : null;
   const passing = (env.AT ?? '').split(';').flatMap((at) => {
     const [lat, lon] = at.split(',').map((x) => Number(x) * DEG) as [number, number];
@@ -77,6 +88,7 @@ it('lays the sites', async () => {
 
   const rows = [];
   const shots: object[] = [];
+  // What a site names besides (`LaidSite.more`) is laid after it.
   for (const site of chosen) {
     const { got, ms, steps, worst } = await lay(site);
     first.set(site.key, got);
@@ -98,11 +110,12 @@ it('lays the sites', async () => {
       worst: Number(worst.toFixed(1)),
     });
     console.log(JSON.stringify(rows.at(-1)));
+    if (typeof got !== 'string') chosen.push(...((got.more as Site[] | undefined) ?? []));
     if (typeof got !== 'string' && got.stones.length > 0) shots.push(...viewsOf(site.key, got, R));
   }
   // Again, from the last to the first, on the ground that now holds them all.
   for (const site of [...chosen].reverse().slice(0, 8))
-    expect((await lay(site)).got, site.key).toEqual(first.get(site.key));
+    expect(plainly((await lay(site)).got), site.key).toEqual(plainly(first.get(site.key)!));
   mkdirSync(OUT, { recursive: true });
   writeFileSync(
     join(OUT, `sites-${SEED}${env.PART ? `-${part}` : ''}.json`),

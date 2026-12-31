@@ -1,6 +1,7 @@
 /**
  * `SITES=<module>`: what a host puts on the world by its own rules (P-079), for the headless tools.
- * The module exports `sites` (`Site[]`) and may export `field`, which gives the sites without number
+ * The module exports `sites` (`Site[]`) and may export `more`, further ones that ask for the towns and
+ * for where the others stand, and `field`, which gives the sites without number
  * (`SiteField`; FIELD=0 leaves them out); Nornir's ruins and mounds of seed 1983 are
  * `apps/nornir/tools/history/sites.ts`, which wants GIVEN, the world as that history settled it.
  */
@@ -27,6 +28,18 @@ export async function readSites(module: string): Promise<Site[]> {
   return ((await import(/* @vite-ignore */ resolve(module))) as { sites: Site[] }).sites;
 }
 
+/** What the host lays only once the towns of the world and its other sites' places are known. */
+export async function readMore(
+  module: string,
+  towns: readonly SiteTown[],
+  answer: Answer,
+): Promise<Site[]> {
+  const { more } = (await import(/* @vite-ignore */ resolve(module))) as {
+    more?: (towns: readonly SiteTown[], answer: Answer) => Site[];
+  };
+  return more?.(towns, answer) ?? [];
+}
+
 /** The settlements a site keeps clear of, as `showWorld` has them. */
 export const townsOf = (s: Pick<SettlementList, 'population' | 'points'>): SiteTown[] =>
   Array.from(s.population, (people, i) => ({
@@ -42,6 +55,9 @@ export async function setHostSites(
   if (!process.env.SITES) return;
   scene.sites.setTowns(townsOf(settlements));
   scene.sites.setSites(await readSites(process.env.SITES));
+  scene.sites.addSites(
+    await readMore(process.env.SITES, townsOf(settlements), (key) => scene.sites.answer(key)),
+  );
   scene.sites.setField(await readField(process.env.SITES, (key) => scene.sites.answer(key)));
   await setHostOldWays(scene);
 }

@@ -1107,7 +1107,9 @@ export class Panel {
     const last = s.states[s.states.length - 1];
     const ruined = last?.state === 'ruined';
     const now = settlementPeopleAt(s, model.end);
-    const traces = record.traces.filter((t) => t.settlement === id);
+    const own = record.traces.filter((t) => t.settlement === id);
+    const traces = own.filter((t) => t.kind !== 'aqueduct');
+    const water = own.filter((t) => t.kind === 'aqueduct');
     const capitals = record.realms.filter((r) => r.capitals.some((c) => c.settlement === id));
     const kept = record.treasures.filter((t) => t.places.some((p) => p.state === 'kept' && p.settlement === id)); // prettier-ignore
     const hall = record.halls.find((x) => x.settlement === id);
@@ -1159,6 +1161,14 @@ export class Panel {
         ],
         ...(s.under ? this.below(s) : []),
         ...(hall ? this.troubles(hall) : []),
+        [
+          'Water',
+          water.length > 0 &&
+            this.names(
+              water.map((t) => `trace/${t.id}` as EntityRef),
+              model.end,
+            ),
+        ],
         [
           'Left behind',
           traces.length > 0 &&
