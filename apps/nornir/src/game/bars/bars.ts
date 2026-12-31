@@ -25,7 +25,8 @@ export const PLACES = BARS * BAR_PLACES;
 
 /**
  * Something one can do. A `slot`, a `charm`, `buffs` and `rally` choose for themselves which style or
- * spell is for now; a `style` and a `spell` are that one alone.
+ * spell is for now; a `style` and a `spell` are that one alone. An `item` is one piece by its own id, which
+ * is put on or taken in hand.
  */
 export type Deed =
   | `spell:${SpellId}`
@@ -34,6 +35,7 @@ export type Deed =
   | `charm:${CharmSlot}`
   | `care:${Care}`
   | `ability:${AbilityId}`
+  | `item:${string}`
   | (typeof PLAIN_DEEDS)[number];
 
 /**
@@ -73,7 +75,13 @@ export const DEEDS: ReadonlySet<string> = new Set([
   ...CARES.map((c) => `care:${c}`),
   ...ABILITY_IDS.map((a) => `ability:${a}`),
 ]);
-export const isDeed = (x: unknown): x is Deed => typeof x === 'string' && DEEDS.has(x);
+const ITEM = /^item:[\w-]{1,64}$/;
+export const itemDeed = (id: string): Deed => `item:${id}`;
+/** The id of the item a deed is of, null for all else. */
+export const itemOf = (deed: Deed): string | null =>
+  deed.startsWith('item:') ? deed.slice('item:'.length) : null;
+export const isDeed = (x: unknown): x is Deed =>
+  typeof x === 'string' && (DEEDS.has(x) || ITEM.test(x));
 
 /**
  * Whom a place is for: as the thing itself would choose, the chosen friend, oneself, the group's tank,

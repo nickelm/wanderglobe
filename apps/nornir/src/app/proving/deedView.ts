@@ -5,7 +5,7 @@
  */
 import { spellName, tending } from '../../game/classes';
 import type { Care, LineStyleId, Spell, SpellId } from '../../game/classes';
-import { casts, has } from '../../game/bars';
+import { casts, has, itemOf } from '../../game/bars';
 import type { Deed, Having, Whom } from '../../game/bars';
 import { charmOffered, charmSlotOf, SPELL_COLORS, wanting, isStyle } from '../../game/combat';
 import type { AbilityId, CharmSlot, Combat, Fighter, StyleSlot, Wanting } from '../../game/combat';
@@ -23,6 +23,8 @@ import {
   styleLook,
 } from './styleText';
 import type { AbilityLook } from './styleText';
+import { itemFacts } from './itemLook';
+import type { Bag } from './bag';
 
 const CARE_NAMES: Readonly<Record<Care, string>> = {
   guard: 'Guard',
@@ -78,7 +80,7 @@ export interface DeedView {
   of: number;
 }
 
-const PLAIN: AbilityLook = {
+export const PLAIN: AbilityLook = {
   cost: '',
   held: false,
   badge: '',
@@ -107,6 +109,8 @@ export class Deeds {
   under: () => string | null = () => null;
   /** Whether the player gives the strengthenings that are wanting, one after another. */
   giving = false;
+  /** What the player carries (WP-2.264); null where there is no bag. */
+  bag: Bag | null = null;
   /** The weapon the player may change to, for who has two; null for who has not. */
   other: string | null = null;
 
@@ -162,6 +166,7 @@ export class Deeds {
       spec: this.me.spec,
       lines: this.combat.styles === 'lines',
       swap: this.other !== null,
+      items: this.bag?.ids,
     };
   }
 
@@ -338,6 +343,11 @@ export class Deeds {
         return;
       case 'swap':
         return this.host.swap();
+      case 'item': {
+        const no = this.bag!.wear(what);
+        if (no) this.host.refuse(no, deed);
+        return;
+      }
       case 'face':
       case 'stick':
       case 'follow':
@@ -463,6 +473,12 @@ export class Deeds {
         return this.buffsView(key);
       case 'swap':
         return plain(this.other ?? 'Other weapon', { short: !this.other });
+      case 'item': {
+        const item = this.bag?.find(itemOf(deed)!);
+        if (!item) return plain('An item you no longer have', { short: true });
+        const held = this.bag!.wears(item.id);
+        return plain(item.name, { held, title: said(item.name, itemFacts(item).join(' · ')) });
+      }
       case 'face':
       case 'stick':
       case 'follow':

@@ -9022,6 +9022,26 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-31 (Niklas: "I approve your recommendations above. Sign off."). Holds as recommended.
 
+### D-1541 · 2026-12-31 · open · The main window is for quiet, and bars change only there
+
+**Question.** The brief wants the window out of combat, and slots that nobody moves by accident in a fight. **Recommended**, and so in the code (WP-2.264): the window does not open in a fight, and shuts when one begins, with a line that says so. Slots are filled, moved and cleared in it and nowhere else, so the main view needs no lock for them. The character stands still while it is open.
+
+### D-1542 · 2026-12-31 · open · A slot with an item puts it on, in a fight too
+
+**Question.** The brief lets any item go into a slot and does not say what it does there. **Recommended**, and so in the code: it puts the item on, or takes it in hand; what was in its way goes into the bag. One that is worn already says so. This works in a fight as well: OpenDAoC's code has no refusal for it that we found, only for potions and the like. Armor changed in the middle of a fight is the doubtful case; it could be refused later.
+
+### D-1543 · 2026-12-31 · open · The bag holds samples until the game gives things out
+
+**Question.** Nothing in the game gives an item yet. **Recommended**, and so in the code: fifteen things from the item generator, the same every time, one of each way to fight and some to wear, under the mark _Sample_. The bag lasts as long as the page; what is worn is the character's and is kept. Figures that no rule reads yet are left out of an item's facts.
+
+### D-1544 · 2026-12-31 · open · Specialization shows the points, and spends them by plan
+
+**Question.** In the original a player spends points rank by rank. Here each class has a plan that spends them (D-1244). **Recommended**, and so in the code: the page shows each line's rank, its cost, the cost of the next rank and what the line gives; a caster may send the points to another line, as before. Spending them rank by rank becomes a package of its own after the interface.
+
+### D-1545 · 2026-12-31 · open · The book of the bars goes
+
+**Question.** WP-2.244's book lists all that can stand in a slot, and the main window now does that by tabs. **Recommended**, and so in the code: the new interface has no book; the interim one (`?ui=interim`, and touch) keeps it.
+
 ### D-1521 · 2026-12-31 · holds · No phone, tablet or controller for now
 
 **Decision** (Niklas, 2026-12-31: "We can maybe forget the phone and tablet. Not sure this will even run on them", and "forget the phone for now (and also the controller) support. It is too complex"). Nornir is made for a computer with a keyboard and a mouse. What works by touch today stays where it is, and nobody extends, tests or designs for it. New parts may leave it out.

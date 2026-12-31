@@ -10,23 +10,26 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CLASSES } from '../../game/classes';
 import type { Care } from '../../game/classes';
+import { itemOf } from '../../game/bars';
 import type { Deed, Whom } from '../../game/bars';
 import type { CombatEvent, Fighter } from '../../game/combat';
 import type { ProvingGround } from '../../game/proving';
 import { TabWatch, toggleFullScreen } from '../input/fullScreen';
 import { keysAt } from '../input/keymap';
-import { FRIEND_ACTIONS, PLACE_ACTIONS, TAB_ACTIONS, withInterface } from '../input/actions';
-import type { Action, TabAction } from '../input/actions';
+import { FRIEND_ACTIONS, PLACE_ACTIONS, withInterface } from '../input/actions';
+import type { Action } from '../input/actions';
 import type { InputManager } from '../input/inputManager';
 import { comboName } from '../input/keyNames';
 import { loadFonts } from '../interface/fonts';
 import { Interface, WHOLE } from '../interface/interface';
 import { MESSAGES } from '../interface/notes';
 import { PLATES } from '../interface/plates';
-import { barNames, capOf, offer, Quickbinds } from '../interface/quickbinds';
+import { barNames, capOf, firstKeys, offer, Quickbinds } from '../interface/quickbinds';
 import { isSkin } from '../interface/skin';
 import type { SkinId } from '../interface/skin';
 import { SlotButton } from '../interface/slot';
+import type { SlotLook } from '../interface/slot';
+import { tileOf } from '../interface/mainWindow';
 import { KeyStore, LayoutStore, SkinStore } from '../interface/stores';
 import type { Keeper } from '../interface/stores';
 import type {
@@ -43,8 +46,12 @@ import type { BarsHost, PlaceButton } from './barsView';
 import { WHOM_NAMES } from './barsView';
 import { lookOf } from './deedLook';
 import { PLAYER } from './fight';
-import type { ProvingFight } from './fight';
+import type { ProvingFight, Trained } from './fight';
 import { castOf } from './fightHud';
+import type { Bag } from './bag';
+import { currentCharacter } from '../character/current';
+import { itemLook } from './itemLook';
+import { mainHost, MainPages } from './mainPages';
 import { signsOn } from './icons';
 import type { Sign, SignId } from './icons';
 import { provingMap } from './provingMap';
@@ -77,13 +84,15 @@ const HARMS: ReadonlySet<SignId> = new Set<SignId>([
 const HOLDS: readonly SignId[] = ['sleep', 'stun', 'root'];
 const HELD = { sleep: 'Sleep', stun: 'Stun', root: 'Root' } as const;
 const LETTERS: Readonly<Record<Care, string>> = { guard: 'G', protect: 'P', intercept: 'I' };
-/** The tabs that open the book of WP-2.244 until the main window comes. */
-const BOOK_TABS: readonly TabAction[] = ['tabAbilities', 'tabStyles', 'tabMagic'];
+/** How long what was said last stands in the main window (s). */
+const NEWS = 4;
 /** How far over the feet of a body a name stands, beside its height (m). */
 const OVER = 0.3;
 /** How many are looked at a frame for whether they are in sight. */
 const LOOKS = 4;
 
+/** An item one does not carry any more. */
+const NO_ITEM: SlotLook = { icon: 'bag', tile: 'plain', aim: 'none' };
 /** Quests until there are some; the interface says that they are samples. */
 const SAMPLE_QUESTS: GameView['quests'] = [
   { name: 'The Miller’s Debt', line: 'Drive the raiders off, 3 of 6' },
@@ -102,6 +111,7 @@ export class GameInterface implements BarsHost {
   private readonly keysKept: KeyStore;
   private readonly buttons: SlotButton[] = [];
   private quick: Quickbinds | null = null;
+  private bag: Bag | null = null;
   /** The names of the keys of each place, for its title. */
   private keyWords: string[] = [];
   private rows: readonly HTMLElement[] = [];
@@ -143,10 +153,6 @@ export class GameInterface implements BarsHost {
     return this.keyWords[at];
   }
 
-  quickbinds(): void {
-    this.input.ask('quickbinds');
-  }
-
   /** Shows the keys as they are now: in the corners of the slots, in their titles, over the bars. */
   private showKeys(): void {
     const { map } = this.keysKept;
@@ -156,7 +162,22 @@ export class GameInterface implements BarsHost {
   }
 
   dress(button: PlaceButton, deed: Deed | null): void {
-    (button as SlotButton).dress(deed && lookOf(deed));
+    (button as SlotButton).dress(deed && this.lookAt(deed));
+  }
+
+  private lookAt(deed: Deed): SlotLook {
+    const item = itemOf(deed);
+    if (item === null) return lookOf(deed);
+    const own = this.bag?.find(item);
+    return own ? itemLook(own) : NO_ITEM;
+  }
+
+  picture(deed: Deed): HTMLElement {
+    return tileOf(this.lookAt(deed));
+  }
+
+  follows(at: Element): boolean {
+    return at.closest('.ni-main-foot') !== null;
   }
 
   lay(rows: readonly HTMLElement[]): void {
@@ -172,10 +193,6 @@ export class GameInterface implements BarsHost {
     return bar === 0 || (bar === 1 ? bars.ctrl : bars.alt);
   }
 
-  toggle(bar: number): void {
-    this.ui?.toggleBar(bar === 1 ? 'ctrl' : 'alt');
-  }
-
   // ---- The page's.
 
   /** Opens it over the page, once the fight is there. */
@@ -184,6 +201,8 @@ export class GameInterface implements BarsHost {
     company: Company,
     ground: ProvingGround,
     zone: string,
+    /** What the main window's pages ask of the page. */
+    more: { bag: Bag; train(of: Trained): void; script(): void },
     /** The page's own keys, which a slot may take. */
     others: Readonly<Record<string, string>> = {},
   ): void {
@@ -191,6 +210,19 @@ export class GameInterface implements BarsHost {
     this.company = company;
     this.ground = ground;
     this.zone = zone;
+    this.bag = fight.hud.deeds.bag = more.bag;
+    const pages = new MainPages({
+      ...more,
+      fight,
+      character: currentCharacter,
+      keysOf: (deed) =>
+        fight.hud.bars
+          .placesOf(deed)
+          .map((at) => firstKeys(this.keysKept.map, at))
+          .filter(Boolean)
+          .join(', '),
+      refuse: (text) => this.say(text),
+    });
     this.ui = new Interface(
       document.body,
       {
@@ -198,7 +230,16 @@ export class GameInterface implements BarsHost {
         keyOf: (a) => this.keyOf(a),
         say: (text) => this.say(text),
         rows: this.rows,
-        ready: new Set(BOOK_TABS),
+        main: mainHost(
+          pages,
+          fight.hud,
+          () => {
+            const last = this.said.at(-1);
+            return last && this.now - last.at < NEWS ? last.text : '';
+          },
+          () => (this.drawn = -Infinity),
+        ),
+        shut: () => (fight.combat.get(PLAYER).inCombat ? 'Not in a fight' : null),
       },
       this.skins,
       this.layouts,
@@ -223,7 +264,7 @@ export class GameInterface implements BarsHost {
       changed: () => this.showKeys(),
     });
     this.showKeys();
-    this.ui.el.append(bars.book, this.quick.el, bars.ghost, refusal, fallen);
+    this.ui.el.append(this.quick.el, bars.ghost, refusal, fallen);
     // Where the browser keeps Ctrl and a number for its tabs, Shift may go with the second bar.
     new TabWatch(window, document, () => {
       if (barNames(this.keysKept.map)[1] === 'Ctrl')
@@ -239,6 +280,15 @@ export class GameInterface implements BarsHost {
     deeds.under = () => this.ui!.under;
   }
 
+  /** Whether the main window is open; it shuts as a fight begins. */
+  get reading(): boolean {
+    if (!this.ui?.tab) return false;
+    if (!this.fight.combat.get(PLAYER).inCombat) return true;
+    this.ui.tab = null;
+    this.say('A fight: the main window shuts.');
+    return false;
+  }
+
   get skin(): SkinId {
     return this.skins.skin;
   }
@@ -250,7 +300,9 @@ export class GameInterface implements BarsHost {
 
   /** Off while the free camera flies. */
   set shown(on: boolean) {
-    if (this.ui && this.ui.el.hidden === on) this.ui.el.hidden = !on;
+    if (!this.ui || this.ui.el.hidden !== on) return;
+    if (!on) this.ui.tab = null;
+    this.ui.el.hidden = !on;
   }
 
   private keyOf(a: Action): string {
@@ -295,10 +347,17 @@ export class GameInterface implements BarsHost {
     if (!this.ui || pressed.size === 0) return;
     // What a key did shows at once.
     this.drawn = -Infinity;
-    this.ui.act(pressed);
     const { hud, combat } = this.fight;
-    const { deeds } = hud;
-    if (pressed.has('clearTarget') && combat.get(PLAYER).target === null) deeds.chosen = null;
+    const { deeds, bars } = hud;
+    const was = this.ui.tab;
+    this.ui.act(pressed);
+    if (was !== this.ui.tab && this.quick) this.quick.open = false;
+    if (was) {
+      // What is in the hand goes to the slot whose key is pressed.
+      const at = PLACE_ACTIONS.findIndex((a) => pressed.has(a));
+      if (at >= 0 && bars.held) bars.placeHeld(at);
+    } else if (pressed.has('clearTarget') && combat.get(PLAYER).target === null)
+      deeds.chosen = null;
     if (pressed.has('clearFriend')) deeds.chosen = null;
     if (pressed.has('friendSelf')) deeds.chosen = PLAYER;
     const all = deeds.group?.all ?? [];
@@ -311,17 +370,8 @@ export class GameInterface implements BarsHost {
       if (pressed.has('leadFriend') && chosen !== PLAYER) this.fight.follow(chosen);
     }
     const { quick } = this;
-    if (quick && pressed.has('quickbinds')) {
-      quick.open = !quick.open;
-      if (quick.open) hud.bars.closeBook();
-    }
+    if (quick && pressed.has('quickbinds')) quick.open = !quick.open;
     if (pressed.has('fullScreen')) void toggleFullScreen();
-    if (BOOK_TABS.some((t) => pressed.has(t))) {
-      if (quick) quick.open = false;
-      hud.bars.toggleBook();
-    }
-    if (TAB_ACTIONS.some((t) => pressed.has(t) && !BOOK_TABS.includes(t)))
-      this.say('This tab comes with the main window.');
   }
 
   // ---- The state.
@@ -457,10 +507,12 @@ export class GameInterface implements BarsHost {
     this.now = now / 1000;
     if (now - this.drawn >= WHOLE) {
       this.drawn = now;
-      this.ui.show(this.view(forward, this.now), now);
       this.quick?.show();
+      if (this.ui.tab) return this.ui.showMain();
+      this.ui.show(this.view(forward, this.now), now);
       return;
     }
+    if (this.ui.tab) return;
     const { combat } = this.fight;
     this.ui.move({
       heading: this.heading(forward),
