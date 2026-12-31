@@ -35,11 +35,13 @@ Round each of the 15 villages where a player may begin, three for every faction,
 
 The numbers say how far one walks from one remain to the next, counting those within 300 m of the path. The mean is 329 m, against 1.3 km in the rest of the settled land. From 2 km outward they thin, and at 4 km the land is as it was.
 
+![A stone circle in the wood, 320 m from Luanenaeth](images/remains-start-circle.webp)
+
 ## Checks
 
 - The graves of every town with a temple lie round their open middle, and no wall stands on them (`tests/historyWriter.test.ts`).
 - Round all 15 villages no two remains touch, and each is the same from wherever one looks (`tests/historyRemains.test.ts`).
-- TESTS
+- All 2,182 tests of the game and 3,187 of the engine passed, before the steep towns (WP-2.257) were merged in. The GPU tests were not run.
 
 ## What is left out
 
