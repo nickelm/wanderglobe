@@ -445,7 +445,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 - D-1504 to D-1506: `claude/quirky-noether-jmjqxs`, spare, from WP-3.19, 2026-12-30.
 - P-090, WP-2.272 to WP-2.274, D-1528 to D-1540: `ccr-53dac411-bt2g4y`, guardians of the villages, and what comes next in settlements, 2026-12-31.
-- P-089, WP-3.20 to WP-3.24, D-1549 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
+- WP-3.21 to WP-3.24, D-1554 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - WP-2.275 to WP-2.278, D-1563 to D-1572: `claude/dazzling-bohr-upjos0`, the interface’s last stage, then the interface in the world, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 
 ## Known Gaps
@@ -671,7 +671,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.14** aqueducts (P-080, D-1493 to D-1496): signed off 2026-12-30 ([report](docs/history/aqueducts.md)). Known gaps: a low stretch is left open where a road crosses it, no fountain in the town shows its water, and a small remain or a villa may stand in the line.
 - [x] **WP-3.18** the ruins, a second pass (P-083, D-1497 to D-1500): masonry built stone by stone, soot in patches, dust in the land's color, floors, a lined pool, walls to hide behind. Signed off 2026-12-31 ([report](docs/history/ruins-second-pass.md)). Unmeasured: frame time on the G14. The fields do not read `LaidSite.wild` yet (world track).
 - [x] **WP-3.19** graves and small remains (P-083, D-1501 to D-1503): a walled graveyard by every temple of a ruin, dead trees by age, more small remains round the starting villages. Signed off 2026-12-31 ([report](docs/history/graves-and-small-remains.md)). For the world track: draw `LaidSite.trees` and give them solids.
-- [ ] **WP-3.20** the level map (P-089, D-1550 to D-1553): built on `claude/quirky-noether-jmjqxs`, waits for sign-off ([report](docs/history/levels.md)).
+- [x] **WP-3.20** the level map (P-089, D-1550 to D-1553): signed off 2026-12-31 ([report](docs/history/levels.md)).
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.
