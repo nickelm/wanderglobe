@@ -1,0 +1,34 @@
+{
+  "name": "A headstone with a rounded top (WP-3.19, P-083) (unit size, as tunnel-retaining: x 1 along it centered, y from −1 at its foot to 0 at its top with the ground at −0.75, z from 0 to 1 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "#8C867C"
+  },
+  "parts": [
+    {
+      "type": "frustum",
+      "group": "stone",
+      "center": [0, -1, 0.5],
+      "base": [1, 1],
+      "top": [0.96, 0.9],
+      "height": 0.76
+    },
+    {
+      "type": "frustum",
+      "group": "stone",
+      "center": [0, -0.24, 0.5],
+      "base": [0.96, 0.9],
+      "top": [0.78, 0.86],
+      "height": 0.15
+    },
+    {
+      "type": "frustum",
+      "group": "stone",
+      "center": [0, -0.09, 0.5],
+      "base": [0.78, 0.86],
+      "top": [0.4, 0.8],
+      "height": 0.09
+    }
+  ]
+}

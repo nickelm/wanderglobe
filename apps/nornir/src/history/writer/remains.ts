@@ -68,6 +68,12 @@ export const REMAINS_TUNING = {
   step: 40,
   /** The share of its district's moss a place has in open land; all of it in a wood. */
   open: 0.3,
+  /**
+   * Round a village where a player may begin, more of them lie: `more` to a square kilometer beside
+   * the usual ones within `near` m, and none of these from `far` m on. Each lies in a quarter of its
+   * cell, reaches no farther than `small` m, and moves no farther for good ground than `move`.
+   */
+  start: { near: 2000, far: 4000, more: 4, small: 20, move: 60 },
   /** The steepest fall of the ground under one (m per m). */
   steep: 0.25,
   /** Operators of a place are numbered from here on, after those of the record's traces. */
@@ -291,6 +297,8 @@ export interface Remain {
   heading: number;
   look: MarkLook;
   ref: number;
+  /** How far it may move for good ground (m). */
+  move: number;
 }
 
 /** A site of the engine's (`Site` of `@nickelm/wanderglobe/world`). */
@@ -328,7 +336,8 @@ export type Standing = (
 export class RemainsField {
   readonly range = REMAINS_TUNING.range;
   private readonly cells: number;
-  private readonly known = new Map<number, Remain | null>();
+  private readonly known = new Map<number, Remain[]>();
+  private readonly starts: Vec3d[];
   private readonly sites = new WeakMap<Remain, RemainSite>();
   private readonly beside: { at: Vec3d; key: string; reach: number }[];
 
@@ -341,6 +350,10 @@ export class RemainsField {
     private readonly standing: Standing = () => null,
   ) {
     this.cells = Math.round((PI * radius) / 2 / REMAINS_TUNING.cell);
+    this.starts = Array.from(
+      { length: land.starts.length / 3 },
+      (_, i) => new Vec3d(...land.starts.subarray(3 * i, 3 * i + 3)),
+    );
     this.beside = marks.map((m) => ({ at: new Vec3d(...m.at), key: m.key, reach: m.reach }));
   }
 
@@ -365,35 +378,60 @@ export class RemainsField {
         const cell = (face * this.cells + of(v)) * this.cells + of(u);
         if (seen.has(cell)) continue;
         seen.add(cell);
-        const x = this.at(cell);
-        if (x && x.seat.distanceTo(at) * this.radius < range) out.push(x);
+        for (const x of this.at(cell)) if (x.seat.distanceTo(at) * this.radius < range) out.push(x);
       }
     return out;
   }
 
-  /** Every cell's number is under this. */
-  get count(): number {
-    return CUBE_FACE_COUNT * this.cells * this.cells;
-  }
-
-  /** What stood in a cell of the lattice, null for most where few people lived. */
-  at(cell: number): Remain | null {
+  /** What stood in a cell of the lattice: nothing in most where few people lived. */
+  private at(cell: number): Remain[] {
     const kept = this.known.get(cell);
     if (kept !== undefined) return kept;
     if (this.known.size > 5000) this.known.clear();
     const x = this.draw(cell);
-    this.known.set(cell, x);
-    return x;
+    const all = x ? [x] : [];
+    // Round a starting village each quarter of the cell may hold one more, clear of the cell's own.
+    if (this.dense(cell, 0.5, 0.5) > 0)
+      for (let k = 0; k < 4; k++) {
+        const more = this.draw(cell, k);
+        const room = more && REMAINS[more.kind].radius + more.move + 25;
+        const own = x && REMAINS[x.kind].radius + x.move;
+        if (more && (!x || more.seat.distanceTo(x.seat) * this.radius > room! + own!))
+          all.push(more);
+      }
+    this.known.set(cell, all);
+    return all;
   }
 
-  private draw(cell: number): Remain | null {
-    const { land, cells, radius } = this;
+  /** The direction of a place in a cell, 0 to 1 across it. */
+  private dir(cell: number, x: number, y: number): Vec3d {
+    const { cells } = this;
     const face = Math.floor(cell / (cells * cells)) as Parameters<typeof cubeFaceUvToDirection>[0];
     const [i, j] = [cell % cells, Math.floor(cell / cells) % cells];
-    const dir = (x: number, y: number): Vec3d =>
-      cubeFaceUvToDirection(face, (i + x) / cells, (j + y) / cells);
-    const r = rng(this.seed, 'remains').fork(String(cell));
-    const seat = dir(r.range(0.25, 0.75), r.range(0.25, 0.75));
+    return cubeFaceUvToDirection(face, (i + x) / cells, (j + y) / cells);
+  }
+
+  /** How much of the plenty round a starting village a place has, 0 to 1. */
+  private dense(cell: number, x: number, y: number): number {
+    const { near, far } = REMAINS_TUNING.start;
+    const at = this.dir(cell, x, y);
+    const m = this.starts.reduce((a, s) => Math.min(a, s.distanceTo(at) * this.radius), Infinity);
+    return clamp01((far - m) / (far - near));
+  }
+
+  /** The place of a cell, or of one of its quarters round a starting village. */
+  private draw(cell: number, quarter = -1): Remain | null {
+    const { land, radius } = this;
+    const T = REMAINS_TUNING;
+    const more = quarter >= 0;
+    const dir = (x: number, y: number): Vec3d => this.dir(cell, x, y);
+    const r = rng(this.seed, 'remains').fork(more ? `${cell}/${quarter}` : String(cell));
+    const seat = more
+      ? dir(
+          0.5 * (quarter % 2) + r.range(0.125, 0.375),
+          0.5 * Math.floor(quarter / 2) + r.range(0.125, 0.375),
+        )
+      : dir(r.range(0.25, 0.75), r.range(0.25, 0.75));
     // The lattice's cells are smaller toward the corners of the cube.
     const area =
       (dir(0, 0.5).distanceTo(dir(1, 0.5)) *
@@ -403,13 +441,20 @@ export class RemainsField {
       1e6;
     const region = districtAt(land, seat, radius);
     if (region < 0) return null;
+    const { tenures } = land;
     let pick = r.nextFloat() / area;
-    const tenure = land.tenures[region].find((t) => (pick -= t.per) < 0);
+    if (more) {
+      // As many as the village's surroundings ask for, by the peoples who lived there.
+      const share = (T.start.more * this.dense(cell, 0.5, 0.5) * area) / 4;
+      if (r.nextFloat() > share) return null;
+      pick = r.nextFloat() * tenures[region].reduce((sum, t) => sum + t.per, 0);
+    }
+    const tenure = tenures[region].find((t) => (pick -= t.per) < 0);
     if (!tenure) return null;
     // Left at any time while its people lived there, but not today.
     const year = Math.min(Math.floor(r.range(tenure.from, tenure.to)), land.now - 40);
     const state = stateAt(land, region, land.now - year);
-    const kind = this.kindOf(tenure.base, state, r);
+    const kind = this.kindOf(tenure.base, state, r, more ? T.start.small : Infinity);
     const look = {
       color: land.color[region],
       moss: MARK_TUNING.moss[state] * land.damp[region],
@@ -417,15 +462,17 @@ export class RemainsField {
       dust: dustOf(land.now - year, land.damp[region]),
     };
     const heading = r.range(0, 2 * PI);
-    const ref = REMAINS_TUNING.ref + cell;
-    const key = `remain-${cell}`;
-    return { key, kind, region, year, base: tenure.base, state, seat, heading, look, ref };
+    const count = CUBE_FACE_COUNT * this.cells * this.cells;
+    const ref = T.ref + (more ? count * (quarter + 1) : 0) + cell;
+    const key = more ? `remain-${cell}-${quarter}` : `remain-${cell}`;
+    const move = this.dense(cell, 0.5, 0.5) > 0 ? T.start.move : T.move;
+    return { key, kind, region, year, base: tenure.base, state, seat, heading, look, ref, move };
   }
 
-  private kindOf(base: Base | null, state: TraceState, r: Rng): RemainKind {
+  private kindOf(base: Base | null, state: TraceState, r: Rng, most: number): RemainKind {
     const old = state === 'overgrown' || state === 'buried' ? 0.12 : state === 'broken' ? 0.6 : 1;
     const kinds = (Object.keys(REMAINS) as RemainKind[]).filter(
-      (k) => REMAINS[k].base === null || REMAINS[k].base === base,
+      (k) => REMAINS[k].radius <= most && (REMAINS[k].base === null || REMAINS[k].base === base),
     );
     const weight = (k: RemainKind): number =>
       REMAINS[k].weight * (REMAINS[k].lasts === 'short' ? old : 1);
@@ -437,12 +484,12 @@ export class RemainsField {
     const T = REMAINS_TUNING;
     const { radius: R } = this;
     const { radius } = REMAINS[x.kind];
-    const near = this.beside.filter((m) => m.at.distanceTo(x.seat) * R < m.reach + T.move + radius);
+    const near = this.beside.filter((m) => m.at.distanceTo(x.seat) * R < m.reach + x.move + radius);
     const { standing, seed } = this;
     return {
       key: x.key,
       at: [x.seat.x, x.seat.y, x.seat.z],
-      reach: T.move + 1.2 * radius + 20,
+      reach: x.move + 1.2 * radius + 20,
       seen: T.seen,
       after: near.map((m) => m.key),
       *lay(ground) {
@@ -453,7 +500,7 @@ export class RemainsField {
         const free = (d: Vec3d): boolean =>
           !ground.taken(d, radius) &&
           taken.every((m) => m.at.distanceTo(d) * R > m.radius + radius + 25);
-        const center = yield* spot(ground, x.seat, radius, free);
+        const center = yield* spot(ground, x.seat, radius, free, x.move);
         if (typeof center === 'string') return center;
         const r = rng(seed, 'remains').fork(`${x.ref}/stones`);
         const m = new Mason(center, x.heading, x.state, R, x.ref, r);
@@ -494,14 +541,15 @@ function* spot(
   seat: Vec3d,
   size: number,
   free: (d: Vec3d) => boolean,
+  most: number,
 ): Generator<void, Vec3d | string> {
   const T = REMAINS_TUNING;
   const no = { 'taken by the present': 0, 'under water': 0, 'too steep': 0 };
   let best: Vec3d | null = null;
   let least = Infinity;
-  for (let far = 0; far <= T.move; far += T.step) {
+  for (let far = 0; far <= most; far += Math.min(T.step, most / 2)) {
     const n = far === 0 ? 1 : 6;
-    const cost = far / T.move;
+    const cost = far / most;
     if (cost >= least) break;
     for (const at of ringAt(seat, far, n, ground.radius, sine)) {
       if (!free(at)) {

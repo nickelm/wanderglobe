@@ -9115,3 +9115,19 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1500 · 2026-12-30 · holds · The land round a ruin goes wild with its age
 
 **Decision** (P-083). A site says how far round it nobody plows (`LaidSite.wild`). For the first 50 years that is the ruin itself; it then grows evenly and reaches 3.5 times the ruin's radius, and at least 300 m more than it, after 300 years. The world track makes the fields read it, and near a living town that town's fields win.
+
+### D-1501 · 2026-12-31 · holds · A town with a temple buried its dead beside it
+
+**Decision** (WP-3.19, P-083). Beside the temple, on the side away from its tower, lies a graveyard of five rows, 46 graves at most, round an open middle of 3 m. The state of the ruin decides how many graves keep their stone (95% where walls stand, 35% where they are buried) and how many of those stones lie (5 to 60%). English and unallied peoples set headstones; Norse and Celtic ones set rough upright stones. No house stands on the graves. The site names the middle (`Written.graveyard`), and `graveyardNear` finds the nearest one to any place, laying the ruins that could hold it.
+
+**Rationale.** Niklas asked for tombstones, "some pushed over", and for a graveyard as a place where the dead wake. Whether they wake there is for the game to decide; the history names the place.
+
+### D-1502 · 2026-12-31 · holds · Trees stand dead where a town fell within 120 years
+
+**Decision** (WP-3.19, P-083). A dead tree falls within about 120 years. Until then a ruin has one for every nine houses, nine at most, beside its old ways; later only the graveyard may have one, in six ruins of ten. The district's climate picks an oak or a fir, and deserts, tundra and ice have none. A site lists them (`LaidSite.trees`); the world track draws them from its tree kit and gives them solids.
+
+### D-1503 · 2026-12-31 · holds · Small remains lie closer together round a starting village
+
+**Decision** (WP-3.19, P-083). Within 2 km of each of the villages where a player may begin, each quarter of a lattice cell may hold one more small remain, none wider than 40 m, so that a walk passes one every 300 to 400 m. The extra ones thin out evenly and end at 4 km. They follow the peoples who lived there, as all small remains do, and near a start none moves more than 60 m for better ground, so that no two meet.
+
+**Rationale.** Niklas wants many small old things near where play begins. Three candidate villages a faction get them, since the director has not chosen among them yet.
