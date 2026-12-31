@@ -183,6 +183,26 @@
     },
     {
       "seed": "1983",
+      "package": "WP-2.271",
+      "date": "2026-12-31",
+      "name": "the yards and pastures of Freksolm",
+      "look": "Yards are of the lanes' soil, pastures have dry and lush patches, and the heath runs in between the houses.",
+      "eye": {
+        "lat": 51.315046,
+        "lon": 113.828589,
+        "height": 55,
+        "heading": 45.0,
+        "pitch": -34.38
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.248c",
       "date": "2026-12-31",
       "name": "a fallen giant in the gap it tore",
