@@ -232,7 +232,7 @@ async function measure(w: ChallengeWorld, rough: Pair, highest: number): Promise
   const sight = sightTop(village.at, top.at, height, fine, radius);
   const slope = meanSlope(village.at, fine, radius);
   const approach = gentlestApproach(top.at, fine, radius);
-  const estimate = CHALLENGE.clock.detour * runTime(heights, way.length / n);
+  const estimate = CHALLENGE.clock.detour * runTime(way.length);
   // A flank under 30° is as good as any; from 45° on no straight way leads up.
   const flankScore = 1 - 0.7 * clamp01((approach - 30 * DEG) / (15 * DEG));
   const seen = 0.5 + 0.5 * clamp01(sight.overHorizon / (6 * DEG));

@@ -278,6 +278,14 @@ export class InputManager {
     return intent;
   }
 
+  /**
+   * Asks for an action as a key does that is pressed once: what a click on the interface does (P-084).
+   * It is in the next intent, if it is live there.
+   */
+  ask(action: Action): void {
+    this.edge(action);
+  }
+
   /** Lets go of every key and button, and of the pointer lock. */
   releaseAll(): void {
     this.shiftAlone = false;

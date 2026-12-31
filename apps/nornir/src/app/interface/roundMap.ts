@@ -1,0 +1,85 @@
+/** The round map (P-084), an option beside the compass: the ground from above, north up, drawn at most ten times a second. */
+import { el } from './dom';
+import { skinVars } from './skin';
+import type { Skin } from './skin';
+import type { MapView, MarkView } from './view';
+
+const SIDE = 168;
+/** What it shows from edge to edge (m). */
+const ACROSS = 120;
+const EVERY = 100;
+
+export class RoundMap {
+  readonly el = el('ni-map');
+  private readonly canvas = el('ni-map-ground', 'canvas');
+  private readonly ctx = this.canvas.getContext('2d');
+  private last = -Infinity;
+  private colors: Record<string, string> = {};
+
+  constructor() {
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    this.canvas.width = this.canvas.height = SIDE * ratio;
+    this.canvas.style.width = this.canvas.style.height = `${SIDE}px`;
+    const { ctx } = this;
+    if (ctx) {
+      ctx.scale(ratio, ratio);
+      ctx.beginPath();
+      ctx.arc(SIDE / 2, SIDE / 2, SIDE / 2 - 0.5, 0, 2 * Math.PI);
+      ctx.clip();
+    }
+    this.el.append(this.canvas, el('ni-map-north', 'span', 'N'));
+  }
+
+  dress(skin: Skin): void {
+    this.colors = skinVars(skin);
+    this.last = -Infinity;
+  }
+
+  show(map: MapView | null, heading: number, marks: readonly MarkView[], now: number): void {
+    const { ctx, colors } = this;
+    if (!ctx || now - this.last < EVERY) return;
+    this.last = now;
+    const px = SIDE / ACROSS;
+    const c = SIDE / 2;
+    ctx.clearRect(0, 0, SIDE, SIDE);
+    ctx.fillStyle = colors['--shade'];
+    ctx.fillRect(0, 0, SIDE, SIDE);
+    if (map) {
+      const side = map.across * px;
+      ctx.drawImage(map.picture, c - map.x * side, c - map.y * side, side, side);
+    }
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = colors['--shade'];
+    for (const { kind, bearing, away } of marks) {
+      const r = Math.min(away * px, c - 7);
+      const x = c + r * Math.sin(bearing);
+      const y = c - r * Math.cos(bearing);
+      ctx.fillStyle = colors[kind === 'goal' ? '--wordsTitle' : `--name-${kind}`];
+      ctx.beginPath();
+      if (kind === 'friend') ctx.arc(x, y, 3.6, 0, 2 * Math.PI);
+      else {
+        ctx.moveTo(x, y - 5);
+        ctx.lineTo(x + 4.6, y);
+        ctx.lineTo(x, y + 5);
+        ctx.lineTo(x - 4.6, y);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Oneself: an arrowhead where the camera looks.
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate(heading);
+    ctx.fillStyle = colors['--words'];
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(5.5, 6);
+    ctx.lineTo(0, 3);
+    ctx.lineTo(-5.5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}

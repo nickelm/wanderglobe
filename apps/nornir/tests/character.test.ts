@@ -15,7 +15,7 @@ import {
   CharacterController,
   fallHarm,
   slideGain,
-  uphillShare,
+  speedInto,
 } from '../src/game/character/controller';
 
 const R = 500_000;
@@ -102,25 +102,27 @@ describe('the speeds (D-090)', () => {
     expect(c.velocity.forward).toBeCloseTo(-2.5 * 0.55, 2);
   });
 
-  it("slows a run uphill by Tobler's factor over flat ground's, to 40% and no less", () => {
-    expect(uphillShare(0)).toBe(1);
-    expect(uphillShare(-0.5)).toBe(1);
-    expect(uphillShare(0.1)).toBeCloseTo(Math.exp(-0.35), 9);
-    expect(uphillShare(tan(35))).toBe(0.4);
-    for (const [deg, share] of [
-      [5, Math.exp(-3.5 * tan(5))],
-      [10, Math.exp(-3.5 * tan(10))],
-      [30, 0.4],
-    ] as const) {
-      const c = character(slope(deg), 0, 1);
-      c.input.forward = 1;
-      run(c, 3);
-      expect(c.speed / 9).toBeCloseTo(share, 2);
-      // Down again at the full speed.
-      c.turn(Math.PI);
-      run(c, 1);
-      expect(c.speed).toBeCloseTo(9, 0);
-    }
+  it('runs and walks every slope it climbs as fast as flat ground, up, down and across', () => {
+    for (const deg of [5, 20, 30, 39])
+      for (const [heading, y] of [
+        [0, 1],
+        [180, 60],
+        [90, 30],
+      ] as const)
+        for (const [runs, speed] of [
+          [true, 9],
+          [false, 2.5],
+        ] as const) {
+          const c = character(slope(deg), 0, y, heading);
+          c.input.forward = 1;
+          c.input.run = runs;
+          let least = Infinity;
+          run(c, 3, (k) => {
+            if (k > 120) least = Math.min(least, c.speed);
+          });
+          expect(least, `${deg}°, heading ${heading}°`).toBeCloseTo(speed, 2);
+          expect(c.state).toBe('grounded');
+        }
   });
 });
 
@@ -225,17 +227,99 @@ describe('slopes (D-700)', () => {
     }
   });
 
-  it('goes on along a slope it cannot climb, and stops where it meets it head on', () => {
-    const c = character(slope(60), 0, -3, 45);
+  it('stops dead at a slope it cannot climb, at a run in one step, and only brushes past it', () => {
+    // From 41°, and up to where the rise is out of the feet's reach.
+    for (const deg of [42, 50, 60, 75])
+      for (const heading of [0, 30, 45, 60]) {
+        // At a slant the grade of the way is less, and it may climb.
+        if (tan(deg) * Math.cos(heading * DEG) < T.maxSlope + 0.02) continue;
+        const c = character(slope(deg), 0, -4, heading);
+        c.input.forward = 1;
+        let before = 0;
+        let slowest = Infinity;
+        run(c, 4, () => {
+          if (c.last.blocked) return true;
+          before = c.speed;
+        });
+        const label = `${deg}°, heading ${heading}°`;
+        expect(before, label).toBeGreaterThan(8);
+        expect(c.speed, label).toBe(0);
+        const spot = c.spot.clone();
+        run(c, 1, () => {
+          slowest = Math.min(slowest, c.speed);
+        });
+        expect(c.spot.distanceTo(spot) * R, label).toBeLessThan(0.02);
+        expect(yOf(c.spot), label).toBeLessThan(0.4);
+        // Turned away, it goes at once.
+        c.turn(Math.PI);
+        run(c, 1);
+        expect(c.speed, label).toBeGreaterThan(8.9);
+      }
+  });
+
+  it('runs along the foot of a steep slope without climbing it or sliding off', () => {
+    for (const deg of [50, 60, 75])
+      for (const into of [5, 10, 19]) {
+        const c = character(slope(deg), 0, -0.7, 90 - into);
+        c.input.forward = 1;
+        const states = new Set<string>();
+        let least = Infinity;
+        run(c, 5, (k) => {
+          states.add(c.state);
+          if (k > 100) least = Math.min(least, c.speed);
+        });
+        const label = `${deg}°, ${into}° into it`;
+        expect([...states], label).toEqual(['grounded']);
+        // What is left of the way asked for, along the foot.
+        expect(least, label).toBeCloseTo(9 * Math.cos(into * DEG), 1);
+        expect(yOf(c.spot), label).toBeLessThan(0.5);
+      }
+  });
+
+  it('follows a steep foot that bends, inward and outward, without a halt or a slide', () => {
+    const r = (d: Readonly<Vec3d>) => Math.hypot(xOf(d), yOf(d));
+    for (const inward of [true, false])
+      for (const bend of [8, 40])
+        for (const deg of [50, 75])
+          for (const into of [2, 16]) {
+            const c = character(
+              groundOf(
+                (x, y) => Math.max(0, (Math.hypot(x, y) - bend) * (inward ? 1 : -1)) * tan(deg),
+              ),
+              inward ? bend - 0.6 : bend + 0.4,
+            );
+            c.input.forward = 1;
+            const states = new Set<string>();
+            let least = Infinity;
+            run(c, 6, (k) => {
+              if (k > 120) {
+                states.add(c.state);
+                least = Math.min(least, c.speed);
+              }
+              // Round it counterclockwise, turned into it by so much.
+              const a = Math.atan2(yOf(c.spot), xOf(c.spot));
+              c.heading = -a + (inward ? 1 : -1) * into * DEG;
+            });
+            const label = `${inward ? 'in' : 'out'}ward, ${bend} m, ${deg}°, ${into}° into it`;
+            expect([...states], label).toEqual(['grounded']);
+            expect(least, label).toBeGreaterThan(8);
+            expect(Math.abs(r(c.spot) - bend), label).toBeLessThan(1);
+          }
+  });
+
+  it('goes on along the wall of a tunnel as it did', () => {
+    // A bore that runs east under a roof 3 m high, its wall at y = 2.
+    const g: BodyGround = {
+      height: () => 200,
+      layers: (d) =>
+        yOf(d) > 2 ? { floor: -Infinity, ceiling: -Infinity } : { floor: 100, ceiling: 103 },
+    };
+    const c = new CharacterController(R, g);
+    c.place(at(0, 0), 45 * DEG, 100);
     c.input.forward = 1;
     run(c, 3);
-    expect(yOf(c.spot)).toBeLessThan(0.6);
+    expect(yOf(c.spot)).toBeLessThan(2);
     expect(xOf(c.spot)).toBeGreaterThan(7);
-    const head = character(slope(60), 0, -3, 0);
-    head.input.forward = 1;
-    run(head, 3);
-    expect(Math.abs(xOf(head.spot))).toBeLessThan(0.05);
-    expect(head.speed).toBe(0);
   });
 
   it('comes to rest in a gully narrower than its footprint and walks out along it', () => {
@@ -367,7 +451,7 @@ describe('the jump', () => {
 describe('falls (D-701)', () => {
   it('cost nothing under 9.9 m/s, everything from 20.8, and by v² between', () => {
     const at_ = (speed: number, depth = 0) =>
-      fallHarm({ speed, height: (speed * speed) / (2 * T.gravity), depth });
+      fallHarm({ speed, into: speed, height: (speed * speed) / (2 * T.gravity), depth });
     expect(at_(9.9)).toBe(0);
     expect(at_(20.8)).toBe(1);
     expect(at_(30)).toBe(1);
@@ -402,6 +486,57 @@ describe('falls (D-701)', () => {
     expect(wet.lastFall!.speed).toBeGreaterThan(20);
     expect(fallHarm(wet.lastFall!)).toBe(0);
     expect(wet.state).toBe('swimming');
+  });
+});
+
+describe('landings on a slope (D-1485)', () => {
+  it('count the speed square into the ground, and never more than the fall', () => {
+    expect(speedInto(12, 0, 9)).toBe(12);
+    expect(speedInto(12, 1, 0)).toBeCloseTo(12 / Math.SQRT2, 9);
+    // As steep as the way it falls: it only grazes the ground.
+    expect(speedInto(9, 1, 9)).toBe(0);
+    // Uphill it is no harder than on flat ground.
+    expect(speedInto(12, tan(30), -9)).toBe(12);
+  });
+
+  it('cost nothing for a jump at a run down any slope it could climb', () => {
+    for (const deg of [10, 20, 30, 39.9]) {
+      const c = character(slope(deg), 0, 200, 180);
+      c.input.forward = 1;
+      run(c, 1);
+      c.input.jump = true;
+      run(c, 6, () => c.lastFall !== null);
+      const f = c.lastFall!;
+      // Straight down it is a long way: this is what it cost before.
+      if (deg > 30) expect(f.speed).toBeGreaterThan(18);
+      expect(f.into, `${deg}°`).toBeLessThan(T.fallSafe);
+      expect(fallHarm(f), `${deg}°`).toBe(0);
+    }
+  });
+
+  it('still cost a fall from a cliff onto a slope, standing or running up it', () => {
+    // A ledge 15 m over the foot of a 30° slope that falls away, and one that rises.
+    for (const up of [1, -1]) {
+      const c = character(
+        groundOf((_x, y) => (y > 0 ? -15 + up * y * tan(30) : 0)),
+        0,
+        -1,
+      );
+      c.input.forward = 1;
+      run(c, 6, () => c.lastFall !== null);
+      const harm = fallHarm(c.lastFall!);
+      const { speed, into, height } = c.lastFall!;
+      // As on flat ground from the same height; down the slope, softer.
+      if (up > 0) {
+        expect(into).toBe(speed);
+        expect(harm).toBeCloseTo((height - 5) / 17, 1);
+        expect(harm).toBeGreaterThan(0.1);
+      } else {
+        expect(into).toBeLessThan(speed * 0.8);
+        expect(harm).toBeLessThan((height - 5) / 17 / 2);
+        expect(harm).toBeGreaterThan(0);
+      }
+    }
   });
 });
 

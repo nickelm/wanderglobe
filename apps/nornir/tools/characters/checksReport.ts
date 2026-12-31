@@ -126,7 +126,7 @@ export function report(r: CheckResults): string {
     );
     if (r.feet.slopes)
       out.push(
-        'The same on a slope, a run slowed uphill as the controller has it: the slide along the ' +
+        'The same on a slope, at the same speeds: the slide along the ' +
           'slope, and how deep a foot that swings goes under the ground:',
         table(
           ['People', 'Slope, °', 'Move', 'm/s', 'Steps', 'Mean slide, mm', 'Worst, mm', 'Sunk, mm'],

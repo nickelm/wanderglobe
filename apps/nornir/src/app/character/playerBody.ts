@@ -2,9 +2,9 @@
  * What the body of the player's people changes in the walk (P-051): the controller's numbers and
  * the chase camera's. Headless.
  *
- * The controls and the speeds are those of a man, and stay so for every people that goes at a
- * man's pace and fits where he fits. A people of its own size gets its own capsule, height and
- * water depth; one with a gait of its own (`People.gait.speed`) its own speeds.
+ * The controls, the speeds, the jump, the step and the gap one fits through are a man's for every
+ * people (D-1486). A people of its own size only has its own height, which a low roof asks for,
+ * and its own depth to swim in; one with a gait of its own (`People.gait.speed`) its own speeds.
  */
 import type { ChaseRig } from '@nickelm/wanderglobe/render';
 import { CHARACTER_TUNING } from '../../game/character/controller';
@@ -71,11 +71,8 @@ export function playerBody(a: Appearance, shape: FigureShape | null = null): Pla
       walk: T.walk * pace,
       run: T.run * pace,
       swim: T.swim * pace,
-      stepHeight: T.stepHeight * Math.max(1, Math.min(1.6, size)),
       swimDepth: T.swimDepth * size,
       bodyHeight: capsule.height,
-      // Nobody is put through a gap a man has to walk round.
-      radius: Math.max(T.radius, capsule.radius),
     },
   };
 }

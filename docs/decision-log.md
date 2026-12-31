@@ -4776,13 +4776,13 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Question.** The controller refuses climbs over 50° on a 0.6 m probe and never slides; the challenge needs steep ground to be a readable "no". **Recommendation.** D-090's speeds (walk 2.5, run 9, swim 4 m/s) applied in Nornir ahead of WP-2.24; the slope over the capsule's footprint (three samples across 1 m); climb to 40°, stand to 46°, slide above it down the fall line at `g (sin θ − μ cos θ)`, capped at 8 m/s with 20% steering; a 0.35 m step only onto climbable ground; a 1.2 m jump only from climbable ground. The walkability field (D-704) takes the same limits as parameters. The figures are tuning values that WP-2.132 checks against seed 1983's upland.
 
-**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment, before WP-2.115, whose `KinematicBody` takes the limits and a footprint as parameters. The climb limit (40°) applies to the grade along the move and the stand and slide limit (46°) to the full gradient, so a path across a steep slope, which edits no ground (D-066), stays walkable along its line. A slide starts above 46° and stops below 43° (hysteresis against the 3 m facets' creases). The slope is read on the surface the feet stand on, snow included (D-251). The jump stays at today's 1.5 m. Uphill, the run speed scales by Tobler's factor normalized to flat ground, never under 40%, so the clock's estimate (D-696) and the controller share one speed model and steep ground costs time as well as being a "no".
+**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment, before WP-2.115, whose `KinematicBody` takes the limits and a footprint as parameters. The climb limit (40°) applies to the grade along the move and the stand and slide limit (46°) to the full gradient, so a path across a steep slope, which edits no ground (D-066), stays walkable along its line. A slide starts above 46° and stops below 43° (hysteresis against the 3 m facets' creases). The slope is read on the surface the feet stand on, snow included (D-251). The jump stays at today's 1.5 m. Uphill, the run speed scales by Tobler's factor normalized to flat ground, never under 40%, so the clock's estimate (D-696) and the controller share one speed model and steep ground costs time as well as being a "no". (D-1484 proposes one speed on every slope and a dead stop, and D-1486 the same step for every people; both are in the code since WP-2.260.)
 
 ### D-701 · 2026-12-17 · holds · Fall damage: the engine reports, the game rules
 
 **Recommendation.** `KinematicBody` reports the height of a fall when it lands (P-047, WP-2.115), with its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall; a slide that goes airborne counts from where it left the ground.
 
-**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. `KinematicBody` reports the vertical speed at impact as the primary figure, with the height it equals (v²/2g); it covers jumps, landings on slopes and slides that leave the ground. No damage under 9.9 m/s (5 m), all the health at 20.8 m/s (22 m), linear in v² between. Water catches a fall at the swim depth (D-702), since a channel reaches 1.5 m only where a river is 25 m wide (`riverIndex.ts`).
+**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. `KinematicBody` reports the vertical speed at impact as the primary figure, with the height it equals (v²/2g); it covers jumps, landings on slopes and slides that leave the ground. No damage under 9.9 m/s (5 m), all the health at 20.8 m/s (22 m), linear in v² between. Water catches a fall at the swim depth (D-702), since a channel reaches 1.5 m only where a river is 25 m wide (`riverIndex.ts`). (D-1485 proposes the speed square into the ground in place of the vertical one; in the code since WP-2.260.)
 
 ### D-702 · 2026-12-17 · holds · Swimming at a basic level
 
@@ -8914,9 +8914,79 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-30 (Niklas: "Yes to both. Proceed. Merge to main. The bolgs look great. I will turn to game UI later for details."). As recommended: ten places, a bind may choose whoever is hurt worst, one press is one act, Shift with a number stays free for binds. He gives details of the interface later, so what is built keeps to data that is easy to change.
 
-### D-1483 · 2026-12-30 · open · A main window with tabs, whose signs go to the bars
+### D-1483 · 2026-12-30 · superseded · A main window with tabs, whose signs go to the bars
 
 **Question** (Niklas, 2026-12-30: "DAoC UI had a tabbed main window where almost every item and ability could be turned into a button to place on a quickbar"). Today the book (WP-2.244) is one long list of what a character can do; attributes, equipment and the group stand in other panels of the proving ground, and nothing of them goes to a bar. **Recommended** (P-074, section 6): the book grows into one window with the original's six tabs (Attributes, Inventory, Skills, Spells, Styles, Group), and whatever has a sign in it can go to a place on a bar or have a key. It comes before the frames that move.
+
+**Superseded** 2026-12-31 by D-1507: Niklas's own design has seven tabs in a window that fills the screen.
+
+### D-1507 · 2026-12-31 · holds · The game's interface follows Niklas's design
+
+**Decision** (Niklas, 2026-12-31, a brief with a design of four pages). The interface is built after it (P-084), in five stages (WP-2.261 to WP-2.265), with a stop for his review after the second. It is a DOM overlay in `apps/nornir`, driven by a read-only view of the game's state; its actions go through the input layer's action map. Skin, layout and bindings are stored apart, and changing one never affects another. Two targets stand side by side, a friend at the left and an enemy at the right, and selecting one never clears the other. The look must not resemble any existing game. It replaces P-074's sections 3, 5 and 6, D-1483, and the "manuscript style" of D-713.
+
+### D-1508 · 2026-12-31 · holds · Windows hang from the nearest edge
+
+**Decision** (WP-2.261). A window's place is stored as a distance from the nearest edge or the middle of the screen, across and down, and not as a share of the screen: windows keep their distances to each other as the browser is resized, and a last step holds each within the screen. On a screen smaller than 1,280 by 700 px all of the interface is drawn smaller, down to 70%.
+
+### D-1509 · 2026-12-31 · open · Fonts under the Open Font License
+
+**Question.** The design is set in Alegreya and Alegreya Sans, which are under the SIL Open Font License 1.1. D-698 lets Nornir ship CC0 assets alone. The OFL allows shipping the files with a program, sold or not, with the license beside them; it forbids selling the fonts by themselves. The engine ships three fonts under it. **Recommended.** D-698 gains this exception for fonts. The code uses the two meanwhile, listed in `apps/nornir/assets/PROVENANCE.md`; without them the system's humanist face stands in.
+
+### D-1510 · 2026-12-31 · open · The letters of the seven tabs
+
+**Question.** The design gives P, I, K, L, B, N and G to the tabs of the main window. On the proving ground P copied the place, and K, B, N and G were old keys of slots on the second bar (P-074). **Recommended**, and so in the code where the interface is on: the tabs have their letters, copying the place is Alt with P, and the four slots keep Ctrl with their number and whatever key a player gives them. In the world P still copies the view, until the interface is there.
+
+### D-1511 · 2026-12-31 · holds · Without a friendly target, a friendly ability goes to oneself
+
+**Decision** (Niklas, 2026-12-31; provisional, he may revise it). A heal or a gift goes to the friendly target, and to the player where there is none. Until WP-2.263 builds it, a heal without a chosen friend goes to whoever of the group is hurt worst (D-1347), which stays available as a choice for a key (D-1448).
+
+### D-1512 · 2026-12-31 · holds · Slot 1 may hold Stick and Face in one
+
+**Decision** (Niklas, 2026-12-31; provisional, he may revise it). One action sticks to the target with a melee weapon drawn, and faces it when casting or with a ranged weapon. Both also exist on their own. Built with WP-2.263.
+
+### D-1513 · 2026-12-31 · open · Where the interface goes first
+
+**Question.** Fights are on the proving ground, and the world has none yet. A phone has a layout of its own there, which the design does not cover. **Recommended**, and so in the code: the proving ground on a computer has the new interface; the world gets it when the main window stands (after WP-2.264), with its map and the names of its places; the phone keeps the interim one until it has a design.
+
+### D-1514 · 2026-12-31 · holds · The interface may take 1 ms a frame
+
+**Decision** (Niklas, 2026-12-31). Under 1 ms a frame on average with eight in the group and thirty health bars above heads. It replaces the 0.3 ms of D-714 for the interface.
+
+### D-1515 · 2026-12-31 · holds · Ink gets an outline when its background is thin
+
+**Decision** (WP-2.261, for the brief's "text stays readable over snow, night and bright grass at every opacity setting"). Where a window's background alone gives its text less than 4.5 to 1 over the worst of the three grounds, the text has an outline of the background's color, and reads against that. A test checks each skin at each opacity.
+
+### D-1516 · 2026-12-31 · open · When a horse comes, and how fast it is
+
+**Question** (P-085). The original gives everyone a horse at level 35, at 135% of a run, and a better one at 150%. Niklas wants one soon after the start area. **Recommended**: the first at about level 10, at 135% (12 m/s), the better one at level 35, at 150% (13.5 m/s). The early date departs from the original, because our distances are longer.
+
+### D-1517 · 2026-12-31 · open · A horse is called, and a hit ends the ride
+
+**Question** (P-085). Is a horse a call or an animal that stands in the world? **Recommended**: the original's call. Five seconds standing still, then in the saddle; a hit, an attack or a harmful spell puts the rider on the ground; it does not add to a speed song.
+
+### D-1518 · 2026-12-31 · open · Which horse
+
+**Question** (P-085). Niklas chose a model on poly.pizza whose license could not be read from here. **Recommended**: the horse of Quaternius's CC0 animal pack, where our wolf comes from, until Niklas confirms the other's license.
+
+### D-1519 · 2026-12-31 · open · The field glass is an item, eight times
+
+**Question** (P-086). The original has none. **Recommended**: an item raised while standing still, 8 times the magnification, which also names the places it shows.
+
+### D-1520 · 2026-12-31 · open · What a tag tells
+
+**Question** (P-086). **Recommended**: one enemy at a time, by pointing at it for a second; the group sees its kind and level while one of them has it in sight and for 30 seconds more, 8 at the most. The hidden cannot be tagged, and between groups a tag gives no more than a name.
+
+### D-1484 · 2026-12-31 · open · One speed on every slope, and a dead stop at ground too steep
+
+**Question.** Niklas wants one speed on all slopes and an immediate stop where the ground is too steep; D-700 slowed a run uphill to 40% at the least and let a refused body go on along the slope. **Recommended**, and so in the code (WP-2.260): a run, a walk and the attempt's clock (D-696) take no notice of the grade. A climb over 40° stops the character dead. So does a step up or across onto ground over 46°, which it used to climb by a hand's breadth and slide off, again and again. One allowance: whoever runs at under 20° to the foot of a steep slope goes on along it, or every bank beside a path would be a snare. Rock walls in a tunnel, trunks, walls and ledges still let one pass. The slide (over 46°) stays.
+
+### D-1485 · 2026-12-31 · open · A landing counts by the speed square into the ground
+
+**Question.** Niklas wants less harm from running downhill. D-701 counts the speed straight down, so a jump at a run down a 39° slope cost most of one's health. **Recommended**, and so in the code (WP-2.260): the speed square into the ground counts, by D-701's figures. That jump costs nothing on any slope one can climb. Uphill a landing never costs more than on flat ground. On a deck, a roof or a stone the whole speed counts, as before.
+
+### D-1486 · 2026-12-31 · open · Every people moves alike
+
+**Question.** Niklas wants the same jump for every people; the speeds are the same already. A troll still stepped higher, and needed a wider gap. **Recommended**, and so in the code (WP-2.260): speeds, jump, step, gap, climb and falls are a man's for all. Two things still go by a body's height: how low a roof it fits under, and how deep it wades before it swims. The second makes a vätte swim, at 4 m/s, where a troll runs. **To decide**: whether that stays, or whoever wades deeper than a vätte does slows down to a swimmer's speed.
 
 ### D-1449 · 2026-12-30 · holds · The forest floor and the trees before the fields
 

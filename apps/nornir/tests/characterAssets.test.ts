@@ -763,7 +763,7 @@ describe('where it came from', () => {
     const list = read('THIRD_PARTY.md');
     for (const font of readdirSync(join(ROOT, 'packages/wanderglobe/assets/fonts')))
       expect(list).toContain(font);
-    for (const f of filesIn(ASSETS).filter((f) => f.startsWith('models/')))
-      expect(list).toContain(f);
+    for (const f of filesIn(ASSETS).filter((f) => /^(models|fonts)\//.test(f)))
+      expect(list).toContain(f.replace(/^fonts\//, ''));
   });
 });

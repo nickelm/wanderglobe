@@ -10,10 +10,12 @@ Nornir owns the deployed site (D-684): `index.html` (the shell), `viewer.html` a
 index.html viewer.html effects.html   the site's pages
 proving.html                          the proving ground's page (no world)
 gallery.html                          the character gallery and the crowd bench (no world, P-051)
+interface.html                        the interface's workbench: every skin over any ground, with a made-up group (no world, no WebGPU, P-084)
 vite.config.ts                        the site's build at /wanderglobe/, and this workspace's tests
 src/app/                              the shell: main, the walk's ground (walkGround.ts), the trouble log's file (troubleReport.ts), start and build screens, HUD, weather line, time and
                                       touch controls, debug panel, input, the free camera, the places panel;
                                       proving/, the proving ground's page
+                                       interface/, the game's interface (P-084): a read-only view of the game, skins, layouts, windows, icons
 src/pages/                            the dev pages' entries
 src/history/                          the history simulation, which settles the world
 src/game/                             the director, characters, combat and quests (phases 4–9; so far the character controller, the proving ground and combat/, the minimal combat rules)
@@ -23,7 +25,7 @@ docs/                                 design.md, the game's proposals, trouble/ 
 
 ## How the character moves
 
-`src/game/character/` (WP-2.122, D-700 to D-702): `movement.ts` holds the numbers and the curves, `controller.ts` the `CharacterController`, on the engine's `KinematicBody`. What a host sets: `input`, `heading`, `body`'s ground (`query.bodyGround(inset)`), `obstacles` (`view.obstacles`, or a field over a made level's own records), and `gate`, a rule of its own on where the body may go. What it reads after a step: `state` (`grounded`, `sliding`, `airborne`, `swimming`), `velocity` (along the heading, to the right, up), `climb`, `waterDepth`, `blocked` and `contact` (what held it), `landed` for the step of a landing and `lastFall` for the last one, `atEdge` (Jump would lift it out of the water). `fallHarm(fall)` gives the share of its health a landing costs; the host takes it (`Combat.fall`).
+`src/game/character/` (WP-2.122, D-700 to D-702): `movement.ts` holds the numbers and the curves, `controller.ts` the `CharacterController`, on the engine's `KinematicBody`. What a host sets: `input`, `heading`, `body`'s ground (`query.bodyGround(inset)`), `obstacles` (`view.obstacles`, or a field over a made level's own records), and `gate`, a rule of its own on where the body may go. What it reads after a step: `state` (`grounded`, `sliding`, `airborne`, `swimming`), `velocity` (along the heading, to the right, up), `climb`, `waterDepth`, `blocked` and `contact` (what held it), `landed` for the step of a landing and `lastFall` for the last one (with `into`, the speed square into the ground, which is what counts: D-1485), `atEdge` (Jump would lift it out of the water). `fallHarm(fall)` gives the share of its health a landing costs; the host takes it (`Combat.fall`).
 
 `src/app/walkGround.ts` ties a walk to a world: the world queries with the view's obstacles, the events, the body followed by the records, and the wait until the ground and the obstacles round it are in.
 

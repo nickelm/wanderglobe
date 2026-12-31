@@ -11,12 +11,12 @@
  * - **Saves** (D-712): a challenge has one slot, written every 60 s, at every end and at every
  *   start, so a failure cannot be loaded away and the count stays.
  */
-import type { BodyFall } from '@nickelm/wanderglobe/body';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { WorldSeed, WorldTime } from '@nickelm/wanderglobe/core';
 import { Attempt, bearingTo, CHALLENGE } from '../../game/challenge';
 import type { Challenge, ChallengeRecord, Climber, SunClock } from '../../game/challenge';
 import { fallHarm } from '../../game/character/movement';
+import type { Landing } from '../../game/character/movement';
 import { Combat } from '../../game/combat';
 import type { CombatEvent, Fighter } from '../../game/combat';
 import { fullVitals } from '../../game/save';
@@ -137,7 +137,7 @@ export class ChallengePlay {
   }
 
   /** The character landed: what the fall cost. */
-  landed(fall: Readonly<BodyFall>): void {
+  landed(fall: Readonly<Landing>): void {
     this.combat.fall(PLAYER, fallHarm(fall));
   }
 
