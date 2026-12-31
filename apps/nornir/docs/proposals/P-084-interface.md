@@ -96,8 +96,8 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 
 - **The skins' panel** (`interface/look.ts`; Alt with I, or _Skin_ beside _Quickbinds_): four cards, _Vellum_, _Night_, _Fjord_ and _Contrast_, each with its colors, and a picture of a window over grass, snow and night. A press puts the skin on at once, in a fight too (D-1563). _Fjord_ was one file and no other change.
 - **The size** of the whole interface, from 80 to 150% in six steps, is kept apart from skins and layouts (D-1564). It goes over the windows, the panels, the names above heads and the numbers of the fight. No window is drawn larger than the screen; where windows come to lie over each other, the panel says so and offers to unlock them.
-- **Read off the screen.** The tool takes each view with its letters and without them, and compares the ink with what is drawn beneath and beside its strokes: 101 texts, four skins, three grounds, five opacities. The least of all is 4.6 to 1. The first run found the keys and words on _Contrast_'s slots at 1.2 to 1; that is mended.
-- **Cheaper to draw.** Bars are filled by a background's width and diamonds are cut corners, so neither is a transform; see _What it costs_.
+- **Read off the screen.** The tool takes each view with its letters and without them, and compares the ink with what is drawn beneath and beside its strokes: 101 texts, four skins, three grounds, five opacities. The least of all is 4.9 to 1. The first run found the keys and words on _Contrast_'s slots at 1.2 to 1; that is mended.
+- **Cheaper to draw.** Bars are filled by a background's width and need no clip, and diamonds are cut corners in place of turned squares; see _What it costs_.
 
 ## Stages
 
@@ -117,7 +117,7 @@ Only what moves (names, compass, cast, the next blow) is drawn on every frame; t
 
 With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server, after two runs; with stage 4, 0.82 and 0.68 ms, the main window shut. The window's own cost is not measured: it is for use out of combat.
 
-With stage 5, on a slower server, the signed-off stage 4 measured 1.05 to 1.15 ms in six runs and stage 5 0.81 to 1.01 ms, 0.89 on average; so it is within the budget, narrowly, without a graphics card. Half of what is left is the browser's sorting of pieces that move on their own, which are now the thirty names and little else. A layout happens in one frame of five.
+With stage 5, on a slower server, the signed-off stage 4 measured 1.04 to 1.15 ms in six runs, and stage 5 0.83 to 0.95 ms in seven, 0.87 on average: within the budget without a graphics card. Half of what is left is the browser's sorting of pieces that move on their own, which are now the thirty names and little else. A layout happens in one frame of five.
 
 ## Questions for Niklas (answered)
 

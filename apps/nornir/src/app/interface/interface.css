@@ -249,12 +249,12 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(var(--fill), var(--fill)) 0 0 / 100% 100% no-repeat;
+  border-radius: inherit;
 }
 
 .ni-bar {
   position: relative;
   height: 11px;
-  overflow: hidden;
   background: var(--trough);
   /* How long the whole of it is, whatever lies behind. */
   outline: 1px solid color-mix(in srgb, var(--edge) 80%, var(--ink));
@@ -477,7 +477,6 @@
   position: relative;
   height: 20px;
   margin-bottom: 5px;
-  overflow: hidden;
   --fill: color-mix(in srgb, var(--dye) 62%, var(--shade));
   color: var(--words);
   background: color-mix(in srgb, var(--shade) 80%, transparent);
@@ -504,7 +503,6 @@
   right: 8px;
   bottom: -7px;
   height: 4px;
-  overflow: hidden;
   background: color-mix(in srgb, var(--shade) 70%, transparent);
   border-radius: 2px;
   --fill: var(--words);
@@ -565,7 +563,6 @@
   position: relative;
   box-sizing: border-box;
   height: 36px;
-  overflow: hidden;
   color: var(--cellInk);
   text-shadow: var(--lit);
   background: color-mix(in srgb, var(--cell) var(--dense), transparent);
@@ -578,6 +575,7 @@
 
 .ni-cell-health {
   bottom: 4px;
+  border-radius: calc(var(--corner) - 2px) calc(var(--corner) - 2px) 0 0;
   --fill: var(--health);
 }
 
@@ -663,6 +661,7 @@
   bottom: 0;
   height: 4px;
   background: var(--shade);
+  border-radius: 0 0 calc(var(--corner) - 2px) calc(var(--corner) - 2px);
   --fill: var(--thinMana);
 }
 
@@ -806,8 +805,8 @@
  *
  * No layer of its own for each (`will-change`): with thirty the browser took 2.5 ms a frame to sort
  * the layers, and half a millisecond to draw them all into one. Each element with a transform or
- * containment of its own is one more piece to sort in every frame, too; so a bar's fill is a background
- * of some width, a diamond is a square with its corners cut where the browser can do that, and only the
+ * containment of its own, or a clip, is one more piece to sort in every frame, too; so a bar's fill is a
+ * background of some width with the bar's own corners, a diamond is a square with its corners cut where the browser can do that, and only the
  * whole layer is contained.
  */
 
@@ -874,8 +873,6 @@
   border: 1px solid var(--shade);
   border-radius: 4px;
   outline: none;
-  /* Not clipped: thirty clips are a fifth of the interface's cost. */
-  overflow: visible;
 }
 
 .ni-plate .ni-fill {
@@ -1604,6 +1601,11 @@
 
 /* It lies over a page's own panels, but not over its lists that open from it. */
 .ni.ni-main-open {
+  z-index: 21;
+}
+
+/* So do the skins, over a page's own panels. */
+.ni:has(> .ni-look:not([hidden])) {
   z-index: 21;
 }
 
