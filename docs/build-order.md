@@ -4114,6 +4114,8 @@ The numbers are not those of WP-2.158 (81, then 46), whose view was another; tod
 2. _Should the grown saplings replace the old ones without the grown trees too?_ Recommendation: no; switch both together when the grown trees become the default, and remove the four specs then.
 3. _Ferns next?_ Recommendation: yes, from the same grower and painter, as a small package of its own.
 
+**Signed off** 2027-01-01 (Niklas: "I sign off on WP-2.159 and agree with your recos. Merge to main, please."); the three questions hold as recommended (D-971).
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
