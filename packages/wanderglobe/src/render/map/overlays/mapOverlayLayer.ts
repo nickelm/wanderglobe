@@ -224,6 +224,22 @@ function symbolDistance(code: F, x: F, y: F): F {
       const back = ax.mul(-0.42).sub(y.add(0.38).mul(0.72)).div(Math.hypot(0.42, 0.72));
       return max(flank, back) as F;
     },
+    dot: () => sdCircle(x, y, 0, 0, 1),
+    // The shields are cut where the pale casing shows through: round a boss, beside a spine, under a chief.
+    'shield-round': () => min(sdRing(x, y, 0.72, 0.56), sdCircle(x, y, 0, 0, 0.27)),
+    'shield-oval': () => {
+      const long = length(vec2(x.div(0.66), y))
+        .sub(1)
+        .mul(0.72);
+      const beside = float(0.09).sub(abs(abs(x).sub(0.2)));
+      return max(long, beside) as F;
+    },
+    'shield-pointed': () => {
+      // Two arcs that meet at the foot, under a straight top.
+      const foot = length(vec2(abs(x).add(0.29), max(float(0.1).sub(y), 0))).sub(1.14);
+      const body = max(foot, max(abs(x).sub(0.85), y.sub(0.95)));
+      return max(body, float(0.09).sub(abs(y.sub(0.36)))) as F;
+    },
   };
   let d: F = float(FAR);
   // The code arrives as an interpolated varying: round it, since an exact float

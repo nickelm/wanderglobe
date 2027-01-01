@@ -44,7 +44,8 @@ import type { WeatherField } from '../common/weatherField';
 import { ZOOM_BANDS, ZoomBands } from './zoomBands';
 import { GlyphLayer } from './glyphLayer';
 import { drawOverlay, LabelLayer, SETTLE_TIME } from './labels/labelLayer';
-import { buildLabels } from './labels/labelModel';
+import { buildLabels, withPlaces } from './labels/labelModel';
+import type { MapLabel } from './labels/labelModel';
 import { perspectiveView } from './labels/labelPlacement';
 import type { LabelView } from './labels/labelPlacement';
 import type { FontAtlas } from './labels/fontAtlas';
@@ -65,6 +66,8 @@ import { SETTLEMENT_GLYPHS } from './glyphLayout';
 import type { MapWash } from './mapWash';
 import { buildGameLines } from './overlays/gameLines';
 import type { GameLine } from './overlays/gameLines';
+import { buildPlaceMarks } from './overlays/placeMarks';
+import type { GamePlace, PlaceLayer } from './overlays/placeMarks';
 
 export interface WorldMapSceneOptions {
   radius: number;
@@ -103,6 +106,8 @@ export class WorldMapScene {
   readonly dashes: MapOverlayLayer<PathLayer>;
   /** Lines a game lays over the map (P-089), over the roads and under the marks. */
   readonly gameLines: MapOverlayLayer<'game'>;
+  /** A dot at each city, town and village, and the shields of a game's places. */
+  readonly places: MapOverlayLayer<PlaceLayer>;
   /** The view's mark (WP-2.88): where the free camera, the walker or the chase camera is. */
   readonly here: MapOverlayLayer<'here'>;
   /** The view's place and heading as last set (`setHere`), for redrawing on a new world. */
@@ -226,6 +231,10 @@ export class WorldMapScene {
       occluded: true,
     });
     // Over everything the map draws but its names.
+    this.places = new MapOverlayLayer<PlaceLayer>(options.radius, infraUniforms, {
+      layers: ['towns', 'places'],
+      renderOrder: 24,
+    });
     this.here = new MapOverlayLayer<'here'>(options.radius, infraUniforms, {
       layers: ['here'],
       renderOrder: 40,
@@ -259,6 +268,7 @@ export class WorldMapScene {
       this.infraLines.group,
       this.infraSites.group,
       this.gameLines.group,
+      this.places.group,
       this.here.group,
     );
     this.overlayScene.add(this.labels.group);
@@ -390,6 +400,30 @@ export class WorldMapScene {
 
   private pendingLines: readonly GameLine[] = [];
   private linesDirty = false;
+
+  /**
+   * Places a game marks, in place of those before: each has a shield and its name in every band, and
+   * stands in for its settlement's own dot and name.
+   */
+  setGamePlaces(places: readonly GamePlace[]): void {
+    this.gamePlaces = places;
+    this.placesDirty = true;
+  }
+
+  private gamePlaces: readonly GamePlace[] = [];
+  private placesDirty = false;
+  /** The world's own labels; the game's places come to them (`withPlaces`). */
+  private worldLabels: MapLabel[] | null = null;
+
+  private drawPlaces(): void {
+    const { world, graphData } = this;
+    const labels = this.worldLabels;
+    if (!world || !graphData || !labels) return this.places.setOverlays(null, () => 0);
+    const places = this.gamePlaces;
+    const ground = this.dryGround(world);
+    this.places.setOverlays(buildPlaceMarks(graphData.graph.settlements, places), ground);
+    this.labels.setLabels(places.length > 0 ? withPlaces(labels, places, ground) : labels);
+  }
 
   /** The world graph: habitability for the farmland, urban extents, lights, glyphs and labels. */
   setGraph(graph: WorldGraph | null): void {
@@ -601,14 +635,21 @@ export class WorldMapScene {
         const infra = buildInfraOverlays(d.graph);
         this.infraLines.setOverlays(infra, dry);
         this.infraSites.setOverlays(infra, dry);
-        this.labels.setLabels(buildLabels(d.graph, heightAt, this.zones));
+        this.worldLabels = buildLabels(d.graph, heightAt, this.zones);
+        this.labels.setLabels(this.worldLabels);
       } else {
         this.lights.setLights(null);
         this.glyphs.setGlyphs(null);
         this.infraLines.setOverlays(null, () => 0);
         this.infraSites.setOverlays(null, () => 0);
+        this.worldLabels = null;
         this.labels.setLabels(null);
       }
+      this.placesDirty = true;
+    }
+    if (this.placesDirty) {
+      this.placesDirty = false;
+      this.drawPlaces();
     }
     if (this.pathsDirty) {
       // The paths drape on the world's heights, so they wait for the world; the
@@ -745,6 +786,10 @@ export class WorldMapScene {
     cpu.lap('infra sites');
     this.gameLines.visible.game = this.showGame;
     this.gameLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
+    // The inset names nothing, and dots without names would only crowd it.
+    this.places.visible.towns = this.showTowns && !inset;
+    this.places.visible.places = this.showGame && !inset;
+    this.places.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.drawHere();
     this.here.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.relief.urbanOn.value = this.showTowns ? 1 : 0;
@@ -860,6 +905,7 @@ export class WorldMapScene {
     this.infraLines.dispose();
     this.infraSites.dispose();
     this.gameLines.dispose();
+    this.places.dispose();
     this.here.dispose();
     this.lights.dispose();
     this.glyphs.dispose();
