@@ -104,7 +104,7 @@ function revived(v: unknown): unknown {
  */
 export async function siteWorld(
   gpu: GpuContext,
-  o: { seed?: number; alignments?: string; terraces?: boolean } = {},
+  o: { seed?: WorldSeed; alignments?: string; terraces?: boolean } = {},
 ): Promise<SiteWorld> {
   const built = buildWorld(
     { ...DEFAULT_PLANET_PARAMS, seed: o.seed ?? 1983 },
