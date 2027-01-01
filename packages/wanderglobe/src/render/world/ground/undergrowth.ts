@@ -1,6 +1,6 @@
 /**
  * The forest floor's saplings and bushes as grown plants (WP-2.159), with the grown trees alone
- * (`?trees=grown`): the small ones of `tools/treeKit/` (grow/under.py) in place of the specs
+ * (off with `?trees=simple`): the small ones of `tools/treeKit/` (grow/under.py) in place of the specs
  * `floor-sapling-fir`, `floor-sapling-leaf` and `floor-bush`. The floor still decides where each
  * stands, its size, its turn and how far off it is drawn (`coverKit.ts`, `placement/floor.ts`).
  *

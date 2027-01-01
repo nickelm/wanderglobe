@@ -85,7 +85,7 @@
       "package": "WP-2.158",
       "date": "2026-12-31",
       "name": "saplings and bushes on a bank",
-      "look": "With ?trees=grown, in wind and sun: stand still, then walk and turn. The leaves should no longer flash.",
+      "look": "In wind and sun: stand still, then walk and turn. The leaves should no longer flash.",
       "eye": {
         "lat": 29.090313,
         "lon": -96.97777,
@@ -104,7 +104,7 @@
       "package": "WP-2.159",
       "date": "2027-01-01",
       "name": "young trees and bushes across a pool",
-      "look": "With ?trees=grown: young broadleaves with few branches and bushes of several stems. Walk round the pool and among them; no leaf should flash, and nothing should jump as you come within 22 m.",
+      "look": "Young broadleaves with few branches and bushes of several stems. Walk round the pool and among them; no leaf should flash, and nothing should jump as you come within 22 m.",
       "eye": {
         "lat": 29.080805,
         "lon": -96.963819,
@@ -123,7 +123,7 @@
       "package": "WP-2.159",
       "date": "2027-01-01",
       "name": "two bushes at a great tree's foot",
-      "look": "With ?trees=grown: look at the leaves from a meter away, then turn the clock to winter; the bushes are bare rods that stand in the snow.",
+      "look": "Look at the leaves from a meter away, then turn the clock to winter; the bushes are bare rods that stand in the snow.",
       "eye": {
         "lat": 29.095422,
         "lon": -96.978975,
@@ -142,7 +142,7 @@
       "package": "WP-2.159",
       "date": "2027-01-01",
       "name": "young firs at the edge of a fir wood",
-      "look": "With ?trees=grown: young firs with a whorl of boughs for each year, in the greens of the firs behind them. Without the switch they are smooth cones.",
+      "look": "Young firs with a whorl of boughs for each year, in the greens of the firs behind them. With ?trees=simple they are smooth cones.",
       "eye": {
         "lat": 53.719404,
         "lon": -132.118001,

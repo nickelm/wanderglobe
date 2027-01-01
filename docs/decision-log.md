@@ -9366,6 +9366,12 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decided** 2027-01-01 (Niklas: "I sign off on WP-2.159 and agree with your recos. Merge to main, please."). Holds as recommended.
 
+### D-1456 · 2027-01-01 · holds · The grown trees are the default on a computer
+
+**Question** (WP-2.248, D-1429). The grown trees waited behind `?trees=grown` for a benchmark on the G14: at most 1 ms more GPU time than the older kit.
+
+**Decided** 2027-01-01 (Niklas, after his walks on the G14: "I see no new trees. I think they were working out. Make them default please? Could switch to simpler trees in the settings screen we will build for the game UI"). They are on without the benchmark: he walked both woods at 20 to 28 frames a second and found no stutter. `?trees=simple` brings the older kit back, and the older models stay for that choice and for phones, whose profile never draws the grown ones. So the four older specs of saplings and bushes stay as well, against D-971's second answer.
+
 ### D-1549 · 2026-12-31 · holds · Peoples with Celtic roots build with the greens
 
 **Decision** (P-087, D-1527). The history names the pack `celtic-greens` for every culture on a Celtic base, wherever it lives, as it names `norse-longhouses` for the Norse (D-1469). `HISTORY_VERSION` rises to 15, so that a world kept from before is settled anew; its towns, names and past stay the same, and only the Celtic ones are built differently.
