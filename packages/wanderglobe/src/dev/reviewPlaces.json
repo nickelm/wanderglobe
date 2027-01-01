@@ -3,6 +3,66 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Freksolm: where Taureem begins",
+      "look": "The Norse realm's start, turned toward its way. Choosing Taureem on the start screen (M) begins here; the area's name and levels show after three seconds. Look for the inn, the smithy and the shrine.",
+      "eye": {
+        "lat": 51.323069,
+        "lon": 113.841423,
+        "height": 1.8,
+        "heading": 109.0,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Carthe Narrol: where Meigaruan begins",
+      "look": "The Celtic realm's start, turned toward its way. Look for the inn, the smithy and the shrine.",
+      "eye": {
+        "lat": -22.409163,
+        "lon": -53.789063,
+        "height": 1.8,
+        "heading": 220.3,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Solbolcrof: where Traleth begins",
+      "look": "The English realm's start. Walk the way ahead for a few kilometers: a title at each new area, never two within 20 seconds.",
+      "eye": {
+        "lat": -13.910484,
+        "lon": 146.601563,
+        "height": 1.8,
+        "heading": 118.7,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 20,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.158",
       "date": "2026-12-31",
       "name": "a wood that rolls: a mossy knoll",
@@ -57,7 +117,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-1393-floor"
     },
     {
@@ -78,7 +138,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-1393-wall"
     },
     {
@@ -99,7 +159,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-169-whole"
     },
     {
@@ -120,7 +180,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-2436-middle"
     },
     {
@@ -141,7 +201,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-2505-cover"
     },
     {
@@ -162,7 +222,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-3733-pool"
     },
     {
@@ -183,7 +243,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-3770-floor"
     },
     {
@@ -661,7 +721,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-480-graves"
     },
     {
@@ -682,7 +742,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "mark-169-graves"
     },
     {
@@ -703,7 +763,7 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-15",
+      "history": "nornir-16",
       "view": "remain-1834348-3-whole"
     },
     {
@@ -724,7 +784,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -744,7 +804,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -764,7 +824,7 @@
         "hour": 21.6
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -784,7 +844,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -804,7 +864,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -824,7 +884,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -844,7 +904,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -864,7 +924,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -884,7 +944,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     },
     {
       "seed": "1983",
@@ -904,7 +964,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-15"
+      "history": "nornir-16"
     }
   ]
 }

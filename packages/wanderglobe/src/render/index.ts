@@ -23,6 +23,8 @@ export { WorldSceneSettings, worldSceneDefaults } from './world/sceneSettings';
 export type { LayerHandle, SceneLayers } from './world/sceneLayers';
 export { WorldMapScene } from './map/mapScene';
 export type { WorldMapSceneOptions } from './map/mapScene';
+export type { MapWash } from './map/mapWash';
+export type { GameLine } from './map/overlays/gameLines';
 export { showWorld } from './showWorld';
 export type { ShownWorld } from './showWorld';
 export { settleBanks } from './common/terrain/settleBanks';

@@ -196,6 +196,7 @@ import { roadHost } from '../history/writer/oldRoads';
 import { remainsOn } from '../history/writer/remains';
 import { aqueductSites } from '../history/writer/aqueducts';
 import { sitesOf } from '../history/writer/sites';
+import { WorldLevels } from './levels';
 import { MARK_STORE, WorldMarks } from './worldMarks';
 import { historyKey } from '../history/version';
 import { StartScreen } from './startScreen';
@@ -940,21 +941,21 @@ async function main(): Promise<void> {
     history.replaceState(null, '', url);
   };
 
+  /** The hour chosen on the start screen, at a place. */
+  const chosenTime = (dir: Readonly<Vec3d>): WorldTime =>
+    withLocalTime(
+      2 * orbitParams.solarDay,
+      Math.atan2(dir.x, dir.z),
+      start.options.timeOfDay * HOUR,
+      orbitParams,
+      calendar,
+    );
   /**
    * Starts the walk at `dir`: the clock set to the chosen local hour there, or to a save's
    * world time and heading (`at`), the weather ready.
    */
   const startWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
-    const lon = Math.atan2(dir.x, dir.z);
-    gameTime =
-      at?.time ??
-      withLocalTime(
-        2 * orbitParams.solarDay,
-        lon,
-        start.options.timeOfDay * HOUR,
-        orbitParams,
-        calendar,
-      );
+    gameTime = at?.time ?? chosenTime(dir);
     weatherFeed.preset = start.options.weather;
     atmosphere.weather = start.options.weather;
     weatherFeed.finish(gameTime);
@@ -1304,6 +1305,24 @@ async function main(): Promise<void> {
     worldParams.seed,
     touch !== null,
   );
+  /** The realms to begin in, the areas' titles and the levels on the map (P-089). */
+  const levels = new WorldLevels({
+    map,
+    offer: start.realms,
+    radius,
+    begin: (spot, ahead) =>
+      void withCharacter(() => {
+        if (!globe.terrainReady) return;
+        trip.cancel();
+        const time = chosenTime(spot);
+        enterWalk(spot, {
+          heading: headingOf(spot, ahead.clone().sub(spot)),
+          time,
+          feet: Infinity,
+          clear: true,
+        });
+      }),
+  });
   const nameCharacter = () => {
     const { name, people } = currentCharacter().appearance;
     start.setCharacter(`${name} · ${peopleById(people)?.name ?? people}`);
@@ -1820,13 +1839,16 @@ async function main(): Promise<void> {
         ? ` · rivers ${rivers.print.slice(0, 8)}, generator ${rivers.generator}` +
           (rivers.kernels === 'guarded' ? '' : `, ${rivers.kernels} kernels`)
         : '';
-      start.setStatus(`World ${worldParams.seed} is ready${mark}. Click the map, then Walk here.`);
+      start.setStatus(
+        `World ${worldParams.seed} is ready${mark}. Choose a realm, or click the map and Walk here.`,
+      );
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       challenge.open(w, params.seed);
       // The history's ruins, mounds and old roads, laid as the player comes near (P-079).
-      if (history)
-        void marks
-          .of(w, () => shown?.key !== w.key)
+      const left = history ? marks.of(w, () => shown?.key !== w.key) : null;
+      void levels.open(w, left);
+      if (left)
+        void left
           .then(({ marks: found, roads, land, aqueducts }) => {
             if (shown?.key !== w.key) return;
             const told = String(params.seed);
@@ -1880,6 +1902,7 @@ async function main(): Promise<void> {
       }
     };
     map.setGraph(null);
+    levels.close();
     try {
       await engine.openWorld({
         params,
@@ -2559,6 +2582,8 @@ async function main(): Promise<void> {
       freeLine.textContent = touch ? free.briefStatus() : free.status();
     }
     walkedTime = Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
+    /** Whether the hero waits for the ground, under the cover or before the first tiles. */
+    let standing = false;
     if (viewParams.mode === 'walk') {
       const w = walker.input;
       // The camera's follow is the debug panel's and F8's (D-097), kept in the browser.
@@ -2592,7 +2617,8 @@ async function main(): Promise<void> {
       }
       // Under the cover, while the paths of the place are laid, the character stands (WP-2.174b).
       const covered = engine.trailFollower?.covered ?? false;
-      if (walk.waiting(walker, now / 1000, covered) || covered) {
+      standing = walk.waiting(walker, now / 1000, covered) || covered;
+      if (standing) {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();
@@ -2613,6 +2639,11 @@ async function main(): Promise<void> {
         headingOf(globe.chase.eye, globe.chase.forward),
         viewParams.mode === 'walk',
       );
+    // The challenge has its own words over the world.
+    levels.frame(
+      dt,
+      viewParams.mode === 'walk' && !standing && !challenge.play.attempt ? walker.spot : null,
+    );
     if (viewParams.mode !== 'map') {
       globe.beforeDraw = (eye) => {
         heroPose.heading = walker.renderHeading;

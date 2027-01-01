@@ -3,30 +3,24 @@
  *
  *   GIVEN=<file> SEED=1983 STARTS=<json> OUT=<file> npx vitest run --config vitest.tools.config.ts tools/zones.preview.ts
  *
- * Writes (`node:v8`) the graph's lists the director reads, the zones, and for each direction in STARTS
- * (`[x, y, z][]`) the ground's mean slope within 500 m on the 48 m tiles.
+ * Writes (`node:v8`) the graph's lists the director reads, the zones, and for each settlement in STARTS
+ * (`number[]`, its index in what the history gave) the ground's mean slope within 500 m on the 48 m tiles.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { serialize } from 'node:v8';
 import { it } from 'vitest';
-import {
-  directionToCubeFace,
-  TILE_BORDER,
-  TILE_STRIDE,
-  TILE_TEXELS,
-  tileForDirection,
-} from '../src/core';
 import { Vec3d } from '../src/core/vec3d';
-import { RiverIndex } from '../src/world/riverIndex';
+import { groundSlopes } from '../src/world/gpu/groundSlopes';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
+import { tileWonders } from '../src/world/gpu/tileWonders';
+import { groundOptions, wondersOn } from '../src/world/open/foundAshore';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { buildWorld } from '../src/world/worldBuild';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { finalReliefOf } from '../src/world/geography/finalRelief';
+import { dryIndex } from '../src/world/water/worldRivers';
 import { testGpu } from '../tests/gpu/device';
 import { previewGiven, previewWorld } from './previewWorld';
-
-const LEVEL = 6;
 
 it('writes the zones of a world', async () => {
   const { SEED = '1983', STARTS, OUT } = process.env;
@@ -38,61 +32,27 @@ it('writes the zones of a world', async () => {
     params,
     COARSE_RESOLUTION,
     DEFAULT_GLOBAL_RESOLUTION,
+    graph,
   );
   finalReliefOf(graph, global, params, previewGiven);
-  const { finish } = global;
-  const index = new RiverIndex(finish.rivers, {
-    height: global.height,
-    radius: params.radius,
-    lakeDepth: finish.drainage.lakeDepth,
-    channels: finish.channels,
-  });
   const synth = new TileSynthesizer(global.grid, {
-    seed: params.seed,
-    reliefScale: params.reliefScale,
-    radius: params.radius,
-    biome: finish.biome,
-    lakeDepth: finish.drainage.lakeDepth,
-    height: global.height,
-    forest: finish.forest,
-    treeline: finish.treeline,
-    windEast: world.maps.windEast,
-    windNorth: world.maps.windNorth,
-    lithology: finish.lithology,
-    geology: global.geology,
-    province: finish.province,
-    basinCell: finish.drainage.basinCell,
-    basinLevel: finish.drainage.basinLevel,
-    index,
+    ...groundOptions(global, world, params),
+    index: dryIndex(global, params),
+    water: 'planned',
+    wonders: tileWonders(wondersOn(graph, global, params.radius)),
     settlements: tileSettlements(graph.settlements),
   });
-  const starts = JSON.parse(readFileSync(STARTS!, 'utf8')) as [number, number, number][];
-  const slopes: number[] = [];
-  for (const [x, y, z] of starts) {
-    const d = new Vec3d(x, y, z);
-    const key = tileForDirection(d, LEVEL);
-    const [t] = await synth.generate([key]);
-    const uv = directionToCubeFace(d);
-    const size = TILE_TEXELS << LEVEL;
-    const cx = Math.floor(uv.u * size - key.x * TILE_TEXELS);
-    const cy = Math.floor(uv.v * size - key.y * TILE_TEXELS);
-    const m = ((Math.PI / 2) * params.radius) / size;
-    const r = Math.round(500 / m);
-    const at = (i: number, j: number) =>
-      t!.height[(j + TILE_BORDER) * TILE_STRIDE + i + TILE_BORDER]!;
-    let sum = 0;
-    let count = 0;
-    for (let j = Math.max(0, cy - r); j <= Math.min(TILE_TEXELS - 1, cy + r); j++)
-      for (let i = Math.max(0, cx - r); i <= Math.min(TILE_TEXELS - 1, cx + r); i++) {
-        if ((i - cx) * (i - cx) + (j - cy) * (j - cy) > r * r) continue;
-        const gx = (at(i + 1, j) - at(i, j)) / m;
-        const gy = (at(i, j + 1) - at(i, j)) / m;
-        sum += Math.sqrt(gx * gx + gy * gy);
-        count++;
-      }
-    slopes.push(sum / count);
-  }
+  const starts = JSON.parse(readFileSync(STARTS!, 'utf8')) as number[];
   const { settlements, roads, tracks, features } = graph;
+  const { given, points } = settlements;
+  // Where the settlement stands in the end: some are moved to dry land.
+  const at = starts.map((s) => 3 * given!.indexOf(s));
+  const slopes = await groundSlopes(
+    synth,
+    params.radius,
+    at.map((i) => new Vec3d(points[i], points[i + 1], points[i + 2]).normalize()),
+    500,
+  );
   const { zone, records } = global.finish.zones!;
   writeFileSync(
     OUT!,

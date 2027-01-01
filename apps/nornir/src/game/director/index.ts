@@ -13,10 +13,11 @@ import type { DirectorWorld, LevelMap, Way } from './types';
 import { cellAt, pointAt, WayFinder } from './way';
 import { Web } from './web';
 
-export { AreaIndex, bandOf } from './areas';
-export { checkLevels } from './check';
-export type { LevelReport } from './check';
-export { LEVELS, RUN, START, WAY } from './numbers';
+export { areaCells, AreaIndex, bandOf } from './areas';
+export { ARRIVAL, Arrivals } from './arrivals';
+export { checkLevels, titlesOn } from './check';
+export type { LevelReport, Told } from './check';
+export { DIRECTOR_VERSION, LEVELS, NO_AREA, RUN, START, WAY } from './numbers';
 export type * from './types';
 export { cellAt, pointAt, wayLevel } from './way';
 
