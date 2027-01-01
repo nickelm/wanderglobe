@@ -148,7 +148,7 @@ export class BarsView {
 
   constructor(
     private readonly deeds: Deeds,
-    private readonly store: BarsStore,
+    readonly store: BarsStore,
     private readonly touch: boolean,
     private readonly actions: { act(d: Placed): void; tab(): void; say(text: string): void },
     /** The game's interface where that has the bars, null for the interim look. */
