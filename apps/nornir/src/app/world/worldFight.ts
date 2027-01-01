@@ -1,0 +1,314 @@
+/**
+ * The fight in the walk (WP-3.22b): the player's fight (`proving/fight.ts`) with its foes, where the walk
+ * goes. Its bodies stand on the walk's ground, among the world's obstacles and by its line of sight; the
+ * figures hang in the world view's scene, in its light.
+ *
+ * - **Who is there** is not decided here: `groups` brings who is asked for and takes them away again.
+ * - **A frame.** The page tells what was pressed (`take`) and, before the walk's own steps, where the player
+ *   is to go (`steer`). The walk's play then steps the rules (`step`, `ChallengePlay`): a card that holds
+ *   the clock holds the fight, and so does the map. `place` puts everybody before the eye as the world is
+ *   drawn, `after` the numbers over it.
+ * - **The player** is one body in the rules for the whole visit: `fresh` makes it whole for a new walk, a
+ *   new attempt or a rise.
+ */
+import type { PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
+import { Quaternion } from 'three/webgpu';
+import { Vec3d } from '@nickelm/wanderglobe/core';
+import type { WorldSeed } from '@nickelm/wanderglobe/core';
+import type { ObstacleField } from '@nickelm/wanderglobe/query';
+import type { ChaseCamera, WorldScene } from '@nickelm/wanderglobe/render';
+import type { Walker } from '@nickelm/wanderglobe/reference';
+import type { CharacterController } from '../../game/character/controller';
+import { querySight } from '../../game/combat';
+import { Wake } from '../../game/director';
+import type { Haunts, SheetHaunts } from '../../game/director';
+import type { CombatEvent } from '../../game/combat';
+import { partCatalog } from '../../game/items';
+import type { Part } from '../../game/items';
+import type { PlayBody } from '../challenge/play';
+import { loadCharacterAssets } from '../character/assets';
+import { currentCharacter, onCharacterChange, setCurrentCharacter } from '../character/current';
+import type { CharacterFigure } from '../character/figure';
+import type { PlayerFigure } from '../character/player';
+import type { SurfaceSource } from '../character/sharedSurface';
+import type { Action } from '../input/actions';
+import type { ChaseControls, Steer } from '../input/chaseControls';
+import type { InputManager } from '../input/inputManager';
+import type { BarsHost } from '../proving/barsView';
+import { Bag } from '../proving/bag';
+import { AnimalFigures } from '../proving/animals';
+import type { ClassStore } from '../proving/classStore';
+import { Fight, PLAYER } from '../proving/fight';
+import type { Trained } from '../proving/fight';
+import { FightingHero } from '../proving/fightingHero';
+import { FightTraces } from '../proving/fightTraces';
+import { FoeHost } from '../proving/foeHost';
+import type { FoesGround } from '../proving/foeHost';
+import type { Company } from '../proving/gameInterface';
+import { Pursuing } from '../proving/pursuing';
+import type { Led } from '../proving/pursuing';
+import { TargetRing } from '../proving/targetRing';
+import { WolfHost } from '../proving/wolfHost';
+import type { WalkGround } from '../walkGround';
+import { CampFires } from './campFires';
+import { WorldGroups } from './worldGroups';
+import type { WorldGroup } from './worldGroups';
+import { worldLit } from './worldLit';
+
+/** How much ground the target's ring lies on, from its middle (m). */
+const RING = 0.6;
+/** The sun this far under the horizon (sine of its height) makes it night for the foes. */
+const DARK = -0.05;
+
+/** What the fight asks of the page. */
+export interface FightPage {
+  globe: Pick<WorldScene, 'actors' | 'lighting' | 'chase' | 'sun' | 'effects'> & {
+    readonly camera: PerspectiveCamera;
+    readonly obstacles: ObstacleField;
+  };
+  renderer: WebGPURenderer;
+  radius: number;
+  seed: WorldSeed;
+  walk: WalkGround;
+  walker: Walker<CharacterController>;
+  hero: PlayerFigure;
+  /** The characters' one surface. */
+  surface: SurfaceSource;
+  input: InputManager;
+  controls: ChaseControls;
+  bars: BarsHost;
+  /** What the player is, kept in the browser. */
+  classes: ClassStore;
+  trained: Trained;
+  say(text: string): void;
+}
+
+export class WorldFight extends Fight implements PlayBody {
+  readonly wolves: WolfHost;
+  readonly foes: FoeHost;
+  /** Who comes and goes. */
+  readonly groups: WorldGroups;
+  readonly bag = new Bag({ character: currentCharacter, change: setCurrentCharacter });
+  /** What the interface asks of everybody. */
+  readonly company: Company;
+  readonly pursuing: Pursuing;
+  private readonly hero: FightingHero;
+  private readonly traces: FightTraces;
+  private readonly ring = new TargetRing();
+  private readonly turned = new Quaternion();
+  private readonly body: Led;
+  private pressed: ReadonlySet<Action> = new Set();
+  private picks: readonly { x: number; y: number }[] = [];
+  /** The world is not walked in: the map lies over it, or the main window. */
+  paused = false;
+  killer: string | null = null;
+  private wake: Wake<WorldGroup> | null = null;
+  private fires: CampFires | null | undefined = null;
+
+  constructor(private readonly page: FightPage) {
+    super(
+      page.radius,
+      page.globe.camera,
+      { seed: page.seed, attempt: 1, touch: false, styles: 'lines', bars: page.bars },
+      // The walk's own card raises the player.
+      () => undefined,
+    );
+    const { globe, walk, walker, radius, seed } = page;
+    const { combat } = this;
+    combat.sight = (a, b) => (walk.query ? querySight(walk.query)(a, b) : true);
+    this.body = {
+      controller: walker.body,
+      // The walker hands its own input on at each of its steps.
+      run: (forward) => void Object.assign(walker.input, { forward, right: 0, turn: 0, run: true }),
+    };
+
+    const relight = worldLit(globe.lighting);
+    this.traces = new FightTraces(combat);
+    const { traces } = this;
+    this.hero = new FightingHero(
+      combat,
+      PLAYER,
+      () => page.hero.actor,
+      (dust) => {
+        relight(dust);
+        globe.actors.add(dust);
+      },
+    );
+    this.hero.trace = traces.actor(PLAYER);
+
+    const ground: FoesGround = { ...walk.ground, radius };
+    const obstacles = globe.obstacles;
+    this.wolves = new WolfHost(ground, combat, { seed, attempt: 1, obstacles, relight }, (w) =>
+      figures.figure(w),
+    );
+    const figures = new AnimalFigures(this.wolves, import.meta.env.BASE_URL);
+    this.foes = new FoeHost(ground, combat, {
+      seed,
+      attempt: 1,
+      obstacles,
+      floorAt: (d, feet, reach) => walk.query?.floorAt(d, feet, reach)?.floor ?? null,
+      assets: () => loadCharacterAssets(),
+      surface: page.surface,
+      relight,
+      trace: traces.actor,
+    });
+    const { wolves, foes } = this;
+    this.groups = new WorldGroups(wolves, foes, {
+      query: () => walk.query,
+      ready: (d) => walk.laid(d),
+      first: (animal) => void figures.load(animal),
+    });
+    const figure = () => page.hero.figure !== null;
+    const mine = (id: string) => id === PLAYER && figure();
+    const drawnFeet = (id: string) =>
+      mine(id) ? this.hero.feet : (foes.feetOf(id) ?? wolves.feetOf(id));
+    const drawnTall = (id: string) => (mine(id) ? page.hero.capsule.height : undefined);
+    traces.drawn.push(drawnFeet);
+    traces.sized.push((id) => (mine(id) ? page.hero.capsule : undefined));
+    this.hud.tallOf = drawnTall;
+    this.hunters.push(traces, wolves, foes);
+    this.hud.moodOf = (id) => foes.moodOf(id);
+    globe.actors.add(wolves.group, foes.group, traces.traces.group);
+    this.company = {
+      feetOf: drawnFeet,
+      tallOf: drawnTall,
+      hides: (id) => foes.hides(id),
+      leads: (id) => wolves.rules.all.some((w) => w.leader && w.id === id),
+    };
+
+    this.pursuing = new Pursuing(
+      this,
+      this.body,
+      page.input,
+      page.controls,
+      globe.chase as ChaseCamera,
+      page.say,
+    );
+    this.onGo = (how, id) => this.pursuing.go(how, id);
+    this.goes = () => this.pursuing.now;
+    this.onSay = page.say;
+
+    this.ready = 'gear';
+    super.train(page.trained);
+    this.arm(currentCharacter());
+    onCharacterChange((c) => this.arm(c));
+    void fetch(`${import.meta.env.BASE_URL}characters/manifest.json`)
+      .then((r) => r.json())
+      .then((m: { parts: readonly Part[] }) => this.bag.fill(partCatalog(m.parts)))
+      .catch((e: unknown) => console.warn('An empty bag:', e));
+  }
+
+  /** Who lives round here, or nobody (`Wake`): they come as the hero nears them. */
+  populate(haunts: (Pick<Haunts, 'near'> & Partial<Pick<SheetHaunts, 'fires'>>) | null): void {
+    this.wake?.clear();
+    this.fires?.clear();
+    this.fires =
+      haunts?.fires && new CampFires(haunts.fires, this.page.globe.effects, this.page.radius);
+    this.wake = haunts && new Wake(haunts, this.groups, this.page.radius);
+  }
+
+  /** Whether who is there attacks unasked now; null for who is not. */
+  temperOf(id: string): 'hostile' | 'neutral' | null {
+    if (!this.combat.fighters.has(id) || id === PLAYER) return null;
+    // A bjära runs from everybody and bites only when it is cornered.
+    return (
+      this.wolves.temperOf(id) ??
+      (this.foes.entries.get(id)?.foe.kind.id === 'bjara' ? 'neutral' : 'hostile')
+    );
+  }
+
+  override train(of: Trained): void {
+    super.train(of);
+    this.page.classes.write(of);
+  }
+
+  /** Nobody is there any more: another world is opened, or none. */
+  empty(): void {
+    this.combat.clear(PLAYER);
+    this.pursuing.end();
+    this.wolves.clear();
+    this.foes.clear();
+    this.traces.clear();
+    this.groups.forget();
+    this.wake = null;
+    this.fires?.clear();
+    this.fires = null;
+  }
+
+  // ---- The page's frame.
+
+  /** What was pressed and clicked in this frame. */
+  take(pressed: ReadonlySet<Action>, picks: readonly { x: number; y: number }[]): void {
+    this.pressed = pressed;
+    this.picks = picks;
+  }
+
+  /** Where the player goes, after its own keys and before the walk's steps. */
+  steer(dt: number, by: Steer, pressed: ReadonlySet<Action>): void {
+    this.pursuing.heed(by, pressed);
+    this.pursuing.frame(dt);
+  }
+
+  // ---- The walk's play (`PlayBody`).
+
+  step(dt: number): void {
+    const { pressed, picks } = this;
+    this.take(new Set(), []);
+    if (this.paused) return;
+    const { spot } = this.page.walker;
+    this.groups.step();
+    this.foes.night = this.wolves.rules.night = spot.dot(this.page.globe.sun) < DARK;
+    this.wake?.step(this.combat.time, spot.x, spot.y, spot.z);
+    const { query } = this.page.walk;
+    if (query) this.fires?.step(this.combat.time, spot, query, this.groups);
+    this.frame(dt, this.body, pressed, picks);
+  }
+
+  fresh(): void {
+    this.pursuing.end();
+    if (this.playerDead) this.revive();
+    this.combat.mend(PLAYER);
+    this.combat.clear(PLAYER);
+    this.stand(this.body);
+  }
+
+  protected override showed(events: readonly CombatEvent[], dt: number): void {
+    for (const e of events)
+      if (e.type === 'death' && e.id === PLAYER)
+        this.killer = e.by && e.by !== PLAYER ? this.combat.get(e.by).name : null;
+    this.hero.frame(this.page.walker.body, dt);
+    const { target } = this.combat.get(PLAYER);
+    this.ring.show(
+      target === null ? null : (this.foes.rootOf(target) ?? this.wolves.rootOf(target)),
+    );
+  }
+
+  /** The player's figure acts what happened. */
+  readonly act = (e: Readonly<CombatEvent>): void => this.hero.take(e);
+
+  /** What the player's figure looks at. */
+  get looksAt(): Vec3d | null {
+    return this.hero.looksAt;
+  }
+
+  /** The player's figure stands here now. */
+  stood(f: CharacterFigure, feet: Readonly<Vec3d>, up: Readonly<Vec3d>, on: Readonly<Vec3d>): void {
+    this.hero.stood(f, feet, up, on, this.turned);
+  }
+
+  /** Puts everybody before the eye, once the player's figure is posed. */
+  place(eye: Readonly<Vec3d>): void {
+    this.hero.place(eye);
+    for (const o of [this.wolves, this.foes, this.traces]) o.place(eye);
+    const { target } = this.combat.get(PLAYER);
+    const on = target === null ? undefined : this.company.feetOf(target);
+    const lies = on && this.page.walk.query?.slope(on.clone().normalize(), { footprint: RING });
+    if (lies) this.ring.lie(lies.normal);
+  }
+
+  /** The numbers over the frame just drawn; none while the walk is not shown. */
+  after(eye: Readonly<Vec3d>, shown: boolean): void {
+    this.hud.el.hidden = !shown;
+    if (shown) this.drawHud(eye);
+  }
+}

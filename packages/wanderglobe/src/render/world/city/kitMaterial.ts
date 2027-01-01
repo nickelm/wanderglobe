@@ -93,10 +93,13 @@ export const KIT_LOOK = {
   pale: 0.8,
   /** A flame's light in a room, day and night, and the day in a window seen from there. */
   flame: 0.8,
-  /** What is lit so, and the leading of a pane one looks out through (linear). */
+  /** What is lit so, and the leading of a pane seen from the room (linear). */
   fire: [0.95, 0.24, 0.015] as const,
   lead: [0.02, 0.018, 0.016] as const,
-  day: 1.1,
+  day: 4,
+  /** The day's and the night's color in such a pane: old glass is yellow, whatever the sky. */
+  noon: [1, 0.76, 0.4] as const,
+  midnight: [0.1, 0.13, 0.2] as const,
   room: 0.16,
   /** The unlit panes' own light at night: dark, but not a hole. */
   ember: 0.012,
@@ -191,6 +194,8 @@ interface Surface {
   /** Material, the pane's lighting share, soot, moss. */
   id: V4;
   pane: F;
+  /** The leading of a pane seen from the room (`RoomLight.leading`). */
+  lead?: { bar: F; tone: F };
   snow: F;
   /** The settlement's lighting level. */
   level: F;
@@ -306,18 +311,18 @@ function lightBuilt(
   )
     .mul(share)
     .mul(isPane);
-  const looking = roofed
+  // Seen from the room a pane is the day outside, in dark leading.
+  const lead = (s.lead?.bar ?? float(0)).mul(withinOf(s.pane)).toVar();
+  albedo = mix(albedo, vec3(...KIT_LOOK.lead), lead) as V3;
+  const day = roofed.mul(flame.oneMinus());
+  const within = mix(vec3(...KIT_LOOK.noon), vec3(...KIT_LOOK.midnight), night)
+    .mul(dot(at.sky, vec3(0.3, 0.5, 0.2)))
+    .mul(KIT_LOOK.day)
+    .mul(s.lead?.tone ?? float(1));
+  const behind = mix(s.color.mul(at.sky).mul(KIT_LOOK.room), within, day)
     .mul(isPane)
     .mul(flame.oneMinus())
-    .mul(room?.eyeIn ?? float(0));
-  albedo = mix(albedo, vec3(...KIT_LOOK.lead), looking) as V3;
-  const day = roofed.mul(flame.oneMinus()).mul(looking.oneMinus());
-  const behind = mix(s.color, vec3(1), day.mul(0.5))
-    .mul(at.sky)
-    .mul(mix(float(KIT_LOOK.room), float(KIT_LOOK.day), day))
-    .mul(isPane)
-    .mul(flame.oneMinus())
-    .mul(looking.oneMinus())
+    .mul(lead.oneMinus())
     .mul(share);
   const bounce = bounceOn(L, albedo, facing, up, relative, at);
   albedo = albedo.mul(mix(float(1), float(KIT_LOOK.dark), night.mul(isPane))) as V3;
@@ -335,7 +340,7 @@ function lightBuilt(
     });
     outside = mixed as unknown as V3;
   }
-  const inside = room?.shade(relative, s.normal);
+  const inside = room?.shade(relative, s.normal, roofed as unknown as F);
   let taken = outside;
   if (inside) {
     taken = outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3;
@@ -469,13 +474,13 @@ export function shellMaterial(
   m.colorNode = Fn(() => {
     applyBand(band, length(positionWorld) as F);
     if (vWhole) frayed(vWhole, vUv, length(positionWorld) as F);
-    room?.lookOut(positionWorld as unknown as V3, withinOf(vNormal.w as F), vUv);
     const s: Surface = {
       color: vColor,
       normal: normalize(vNormal.xyz) as V3,
       uv: vUv,
       id: vId,
       pane: vNormal.w as F,
+      ...(room ? { lead: room.leading(vUv) } : {}),
       snow: air.snow,
       level: level as unknown as F,
       inscatter: air.inscatter,
@@ -712,7 +717,6 @@ export function instanceMaterial(
       );
       return L.applyAerial(lit, air.inscatter, air.transmittance);
     }
-    room?.lookOut(positionWorld as unknown as V3, float(0) as F, vUv);
     const s: Surface = {
       color: vColor,
       normal,

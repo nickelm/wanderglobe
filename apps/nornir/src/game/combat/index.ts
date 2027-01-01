@@ -27,6 +27,7 @@ export {
 } from './shapeClock';
 export type { ShapeBearer, ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
+export { conTo, isGray } from './conTo';
 export { isAvoided, refusalText } from './events';
 export type { Cast } from './casting';
 export { CHARM_SLOTS, charmOffered, charmSlotOf, charmUntil } from './charms';
@@ -45,6 +46,7 @@ export type {
   MissReason,
   Refusal,
   RefusalReason,
+  SprintEnd,
   TargetHow,
   Undone,
 } from './events';

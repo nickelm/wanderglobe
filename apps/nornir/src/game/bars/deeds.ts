@@ -48,6 +48,7 @@ export function homesOf({ spec, lines, swap }: Having): Homes {
     ['face', third(1)],
     ['stick', third(2)],
     ['follow', third(3)],
+    ['sprint', third(4)],
   );
   if (swap) all.push(['swap', 5]);
   for (const c of charmsOf(spec)) all.push([`charm:${c}`, 5 + CHARM_SLOTS.indexOf(c)]);
@@ -83,6 +84,7 @@ export function bookOf({ spec, lines, swap }: Having): Chapter[] {
       name: 'Always',
       deeds: [
         'ability:secondWind',
+        'sprint',
         ...(spec.quickCast ? (['quick'] as const) : []),
         ...(spec.surge ? (['surge'] as const) : []),
         ...(spec.breaksFree ? (['free'] as const) : []),

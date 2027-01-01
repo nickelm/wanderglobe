@@ -330,6 +330,7 @@ import { heightFogTestSource } from '../src/render/world/post/heightFog';
 import { AIR_LOOK, CLOUD_LIGHT } from '../src/render/world/clouds/volumetrics';
 import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { readTrees } from './treeKitFile';
+import { placesFromEnv } from './mapPlaces';
 import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
@@ -7066,6 +7067,7 @@ async function renderMap(
     scene.setWorld(displayWorld);
     scene.setValleyFloor(global.finish.display.valleyFloor ?? null);
     scene.setGraph(built.graph);
+    scene.setGamePlaces(placesFromEnv(built.graph.settlements));
     if (process.env.GAME) {
       const { wash, lines } = deserialize(readFileSync(process.env.GAME)) as {
         wash: MapWash;

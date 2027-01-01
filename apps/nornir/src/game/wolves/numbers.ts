@@ -42,7 +42,7 @@ export const WOLVES = {
   aggro: { day: 18, night: 26, every: 0.2 },
   /** The first wolf to see the player stands and howls this long (s) before it runs. */
   howl: 1,
-  /** Speeds (m/s). The chase (D-708) outruns the player's 9 m/s run (D-090) by 2 m/s. */
+  /** Speeds (m/s). The chase (D-708) is faster than the player's run of 9 m/s and slower than its sprint (D-1584). */
   speed: {
     chase: 11,
     /** Sniffing about the den, and a roamer's walk. */

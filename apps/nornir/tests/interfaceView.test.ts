@@ -30,6 +30,7 @@ describe('what is shown', () => {
     name: id,
     side: 'enemy',
     chief: false,
+    con: 'yellow',
     health: 1,
     away: 10,
     target: false,
@@ -37,7 +38,7 @@ describe('what is shown', () => {
     at: { x: 0, y: 0 },
     ...more,
   });
-  const both = { enemies: true, friends: true };
+  const both = { enemies: true, friends: true, own: true };
 
   it('names over heads: near ones, so many, and one’s target always', () => {
     const many = Array.from({ length: 50 }, (_, i) => plate(`e${i}`, { away: i + 1 }));
@@ -55,10 +56,18 @@ describe('what is shown', () => {
       plate('asleep', { holds: [{ id: 'sign.sleep', text: '9', harms: true }] }),
     ];
     const ids = (enemies: boolean, friends: boolean) =>
-      platesOf(all, { enemies, friends }).map((p) => p.id);
+      platesOf(all, { enemies, friends, own: false }).map((p) => p.id);
     expect(ids(true, false)).toEqual(['foe', 'asleep']);
     expect(ids(false, true)).toEqual(['friend', 'asleep']);
     expect(ids(false, false)).toEqual(['asleep']);
+  });
+
+  it('one’s own name, on or off by itself', () => {
+    const all = [plate('foe'), plate('me', { side: 'self', away: 0, con: null })];
+    const ids = (own: boolean) =>
+      platesOf(all, { enemies: false, friends: false, own }).map((p) => p.id);
+    expect(ids(true)).toEqual(['me']);
+    expect(ids(false)).toEqual([]);
   });
 
   it('a mark on the compass to the side it is on, also across north', () => {

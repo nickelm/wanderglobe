@@ -113,6 +113,7 @@ import type {
   HeldHow,
   HeldStyle,
   Refusal,
+  SprintEnd,
   TargetHow,
 } from './events';
 import { COMBAT, isStyle } from './numbers';
@@ -227,12 +228,16 @@ export class Fighter {
   held: HeldStyle | null = null;
   /** How angry it is, and at whom (points). */
   readonly anger = new Map<string, number>();
+  /** Who took its health since it was whole, and how much (points). */
+  readonly hurtBy = new Map<string, number>();
   /** Whom it guards, protects and will step in for, and when it may step in again (s). */
   readonly cares: Record<Care, string | null> = { guard: null, protect: null, intercept: null };
   interceptAt = -Infinity;
   /** Until when its _Charge_ lasts, null out of one; and when it may begin the next (s). */
   surging: number | null = null;
   surgeAt = -Infinity;
+  /** Since when it sprints (s); null while it does not (D-1580). */
+  sprintingSince: number | null = null;
   mana: number;
   /** The spell it is casting, and the one that waits for its end (WP-2.206). */
   casting: Cast | null = null;
@@ -332,6 +337,10 @@ export class Fighter {
     return this.charging !== null || this.surging !== null;
   }
 
+  get sprinting(): boolean {
+    return this.sprintingSince !== null;
+  }
+
   /** Whether a slow holds it now. */
   slowed(now: number): boolean {
     return now < this.slowUntil && !this.unstoppable;
@@ -346,13 +355,14 @@ export class Fighter {
     return this.holds.on('root', now);
   }
 
-  /** The share of its speed it moves at: under 1 while slowed, none while held, over 1 in _Charge_ or by a chant. */
+  /** The share of its speed it moves at: under 1 while slowed, none while held, over 1 in _Charge_, at a sprint or by a chant. */
   speedFactor(now: number): number {
     if (this.out(now) || this.rooted(now)) return 0;
     if (this.surging !== null) return COMBAT.surge.speed;
     const ill = this.ails.speed(now);
-    if (this.slowed(now)) return Math.min(this.slowFactor, ill);
-    return ill * (now < this.charmed.travel.until ? this.charmed.travel.speed : 1);
+    const own = this.sprinting ? COMBAT.sprint.speed : 1;
+    if (this.slowed(now)) return own * Math.min(this.slowFactor, ill);
+    return own * ill * (now < this.charmed.travel.until ? this.charmed.travel.speed : 1);
   }
 
   /** The most of its mana (points), with what lends it insight. */
@@ -597,6 +607,7 @@ export class Combat {
     f.wound = null;
     f.ails.clear();
     f.anger.clear();
+    f.hurtBy.clear();
   }
 
   /** Gives a fighter the styles, the cares and the _Charge_ it may use; one that is held and no longer there is let go. */
@@ -1284,6 +1295,56 @@ export class Combat {
     return true;
   }
 
+  /** Why a fighter may not begin to sprint now, or null. */
+  checkSprint(id: string): Refusal | null {
+    const f = this.get(id);
+    if (f.dead) return { reason: 'dead' };
+    const out = f.out(this.time);
+    if (out) return { reason: out };
+    if (!f.spec.vigor) return { reason: 'notLearned' };
+    const { least } = this.n.sprint;
+    return f.vigor < least ? { reason: 'vigor', value: least } : null;
+  }
+
+  /**
+   * Begins a fighter's sprint, or ends it where it sprints (D-1580): faster for as long as its
+   * endurance lasts, which goes only while it moves. Nothing else of it changes: a slow slows it still, and
+   * it may fight.
+   */
+  sprint(id: string): boolean {
+    const f = this.get(id);
+    if (f.sprinting) {
+      this.stopSprint(f, 'asked');
+      return true;
+    }
+    const r = this.checkSprint(id);
+    if (r) return this.refuse(f, 'sprint', r);
+    f.sprintingSince = this.time;
+    this.emit({ type: 'sprint', time: this.time, id, on: true });
+    return true;
+  }
+
+  private stopSprint(f: Fighter, how: SprintEnd): void {
+    if (!f.sprinting) return;
+    f.sprintingSince = null;
+    this.emit({ type: 'sprint', time: this.time, id: f.id, on: false, how });
+  }
+
+  /** How fast its vigor comes back (points a second), or goes: a sprint costs, but in _Charge_. */
+  private vigorRate(f: Fighter): number {
+    const runs = this.time - f.movedAt < this.n.casting.still;
+    return f.sprinting && f.surging === null && runs ? -this.n.sprint.costs : this.n.vigor.regen;
+  }
+
+  private breathe(f: Fighter, dt: number): void {
+    const { ends, rests } = this.n.sprint;
+    f.vigor = Math.max(0, Math.min(this.n.vigor.max, f.vigor + this.vigorRate(f) * dt));
+    if (f.sprintingSince === null) return;
+    if (f.vigor <= ends) this.stopSprint(f, 'spent');
+    else if (this.time - Math.max(f.sprintingSince, f.movedAt) >= rests)
+      this.stopSprint(f, 'rested');
+  }
+
   private stopSurge(f: Fighter): void {
     if (f.surging === null) return;
     f.surging = null;
@@ -1381,6 +1442,8 @@ export class Combat {
     this.interrupt((b) => b.from === f || b.to === f);
     this.stopCharge(f, 'broken');
     this.stopSurge(f);
+    this.stopSprint(f, 'death');
+    f.hurtBy.clear();
     f.surgeAt = f.interceptAt = -Infinity;
     this.hold(f, null, 'revive');
     f.dead = false;
@@ -1466,7 +1529,7 @@ export class Combat {
         f.inCombat = fighting;
         this.emit({ type: 'combat', time: now, id: f.id, on: fighting });
       }
-      if (f.spec.vigor) f.vigor = Math.min(this.n.vigor.max, f.vigor + this.n.vigor.regen * dt);
+      if (f.spec.vigor) this.breathe(f, dt);
       if (f.spec.mana) {
         const { fighting: slowly, resting } = this.n.casting.mana;
         const back = (fighting ? slowly : resting) * f.spec.mana * dt;
@@ -1474,6 +1537,8 @@ export class Combat {
       }
       if (!fighting && f.health < f.full && !f.ails.ill(now))
         f.health = Math.min(f.full, f.health + f.spec.regen * f.full * dt);
+      // Whole again, it owes nobody its fall.
+      if (f.hurtBy.size > 0 && f.health >= f.full) f.hurtBy.clear();
       this.charms.step(f);
       this.track(f, now);
     }
@@ -1633,12 +1698,13 @@ export class Combat {
    */
   private vigorAt(f: Fighter, at: number): number {
     if (!f.spec.vigor) return f.vigor;
-    const { max, regen } = this.n.vigor;
+    const { max } = this.n.vigor;
+    const rate = this.vigorRate(f);
     let { vigor } = f;
     let from = this.time;
     let owed = 0;
     const until = (t: number) => {
-      vigor = Math.min(max, vigor + regen * Math.max(0, t - from));
+      vigor = Math.max(0, Math.min(max, vigor + rate * Math.max(0, t - from)));
       from = Math.max(from, t);
     };
     const paid = this.blows.filter((b) => b.from === f && b.style).sort((p, q) => p.at - q.at);
@@ -1989,7 +2055,9 @@ export class Combat {
     line?: LineStyleId,
     spell?: SpellId,
   ): void {
+    const lost = Math.min(amount, to.health);
     to.health = Math.max(0, to.health - amount);
+    if (by !== null && lost > 0) to.hurtBy.set(by, (to.hurtBy.get(by) ?? 0) + lost);
     const angers = by === null ? undefined : this.fighters.get(by);
     if (angers) this.anger(to, angers, amount);
     if (by !== null) {
@@ -2022,11 +2090,15 @@ export class Combat {
     f.slowFactor = 1;
     this.clean(f);
     this.stopSurge(f);
+    this.stopSprint(f, 'death');
     this.forget(f);
     this.interrupt((b) => b.from === f);
     this.casting.stop(f, 'death');
     f.quick = false;
-    this.emit({ type: 'death', time: this.time, id: f.id, by });
+    const lost = [...f.hurtBy.values()].reduce((sum, points) => sum + points, 0);
+    const shares = Object.fromEntries([...f.hurtBy].map(([id, points]) => [id, points / lost]));
+    f.hurtBy.clear();
+    this.emit({ type: 'death', time: this.time, id: f.id, by, shares });
     this.stopCharge(f, 'broken');
     for (const g of this.fighters.values())
       if (g.charging?.target === f.id) this.stopCharge(g, 'target');

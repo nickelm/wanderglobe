@@ -292,11 +292,7 @@ export class MainWindow {
     for (const [id, card] of this.cards) card.chosen.set(id === now?.id);
     const { held } = host;
     this.clear.hidden = !held?.placed;
-    this.says.set(
-      held
-        ? `${held.name}: click a slot for it, or press the slot’s key.`
-        : host.news || 'Click a filled slot to pick it up again.',
-    );
+    this.says.set(held ? `${held.name}: click a slot, or press its key.` : host.news);
     this.tell(now ?? null, now ? host.more(tab, now.id) : null);
   }
 
@@ -343,6 +339,7 @@ export class MainWindow {
     const big = tileOf(card, 'ni-more-tile');
     if (goes) {
       big.classList.add('ni-more-button');
+      big.title = 'Drag it to a quickbar, or click it and then a slot';
       big.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         host.take(e, goes);
@@ -362,11 +359,6 @@ export class MainWindow {
           if (a.on !== undefined) b.setAttribute('aria-pressed', String(a.on));
           return b;
         }),
-      ),
-      el(
-        'ni-more-foot',
-        'div',
-        goes ? 'Drag the button to a quickbar, or click it and then click a slot.' : '',
       ),
     );
   }

@@ -372,12 +372,13 @@ describe('draug: day, night and the ruin', () => {
     const [f] = a.spawn('draug', 0, 15, { count: 1, ruin: 12 }).foes;
     a.runUntil(5, () => f.state === 'chase');
     const start = a.at(f);
-    // The player walks south, 6 m ahead of it.
+    // The player walks south, 6 m ahead of it, and something keeps it in the fight meanwhile (D-1580).
     let far = 0;
     a.runUntil(
       80,
       () => f.state === 'return',
       () => {
+        f.fighter.lastFight = a.combat.time;
         a.pc.heading = Math.PI;
         a.pc.input.forward = a.apart(f) < 6 ? 1 : 0;
         a.pc.input.run = true;

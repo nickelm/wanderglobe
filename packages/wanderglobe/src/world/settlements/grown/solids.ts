@@ -23,6 +23,16 @@ export interface PlanSolid {
   top: number;
 }
 
+/** Whether (x, z) lies over a box grown by `by` m, which may stand turned. */
+export function overSolid(s: HouseSolid, x: number, z: number, by = 0): boolean {
+  let [u, v] = [x - s.x, z - s.z];
+  if (s.turn) {
+    const [c, q] = [cos(s.turn), sin(s.turn)];
+    [u, v] = [u * c - v * q, u * q + v * c];
+  }
+  return Math.abs(u) < s.halfX + by && Math.abs(v) < s.halfZ + by;
+}
+
 /** Every collision box of a house, in the build frame, its foot `skirt` m under the ground. */
 export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
   const out: HouseSolid[] = [...b.outside];
@@ -115,7 +125,7 @@ export function houseSolids(house: House, b: HouseBuild): PlanSolid[] {
     cls: q.cls,
     x: house.x + c * q.x + s * q.z,
     y: house.y + s * q.x - c * q.z,
-    angle: house.angle,
+    angle: house.angle + (q.turn ?? 0),
     halfLength: q.halfX,
     halfWidth: q.halfZ,
     base: house.floorZ + q.base,

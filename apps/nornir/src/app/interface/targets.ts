@@ -5,6 +5,7 @@
  * color to be told.
  */
 import type { Action } from '../input/actions';
+import { ConSign } from './conSign';
 import { button, el, fillOf, flagOf, shownOf, Slot, textOf, titleOf } from './dom';
 import { Effects } from './effects';
 import { iconPicture } from './icons';
@@ -25,6 +26,7 @@ class TargetPanel {
   private readonly line: Slot<string>;
   private readonly health = bar('ni-health');
   private readonly effects = new Effects(6);
+  private readonly con = new ConSign(13);
   private readonly there: Slot<boolean>;
   private readonly fallen: Slot<boolean>;
   private readonly leads: Slot<boolean>;
@@ -53,7 +55,7 @@ class TargetPanel {
     const panel = el(
       `ni-back ni-unit ni-${side}`,
       'div',
-      el('ni-head', 'div', el(`ni-side ni-side-${side}`, 'span'), name, share),
+      el('ni-head', 'div', el(`ni-side ni-side-${side}`, 'span'), name, this.con.el, share),
       this.health.el,
     );
     panel.append(
@@ -76,6 +78,7 @@ class TargetPanel {
     this.share.set(t.fallen ? 'fallen' : `${Math.ceil(100 * t.health)}%`);
     this.health.fill(t.health);
     this.line.set(t.line);
+    this.con.set(t.con);
     this.fallen.set(t.fallen);
     this.leads.set(leads);
     this.effects.show(t.effects);

@@ -4122,6 +4122,60 @@ World track, on `claude/vigilant-bohr-26kl2c` (Niklas, 2027-01-01: "Flowers with
 
 **Done when:** ferns read as ferns from standing height, smooth and arching, with two or three shapes and a green of their own in each season; no bush in open land is faceted; a far form takes over without a flash; the floor costs no more than today within a tenth; `?trees=simple` keeps the older ones; the frames by day, in the fall and in snow are shown.
 
+**Built** 2027-01-01 from 94de015f. No new decision ids. `GENERATOR_VERSION` and the contract's digests did not move, and nothing that the world places changed.
+
+- **Ferns** (`tools/treeKit/grow/ferns.py`). Three shapes: a shuttlecock, a low loose fern and a tall one. A frond is one strip along its arching midrib, with painted leaflets, 17 fronds near. On the forest floor the turn picks the shuttlecock or the loose one, and a fern of 1.4 times the size or more is the tall shape. `cover-fern` is the loose one, `cover-fern-tall` the tall one.
+- **Bushes of open land** (`mound` in `grow/under.py`). Three shapes for `cover-bush` and two for `cover-bush-dry`, with leaves from the ground up. The dry ones are gray green, with narrow little leaves that stay through the winter.
+- **A third form from 60 m.** Open land shows its bushes to 450 m, and today's had 36 triangles each at any distance. The device profiles' `simple` distance moves both changes together.
+- **The leaves** (`src/workers/openKit.ts`): a second atlas of nine tiles, 768 × 768 texels, painted in the forest kit's worker in 0.15 to 0.23 s, with 3.1 MB on the GPU.
+- **The year.** Ferns are a fresh yellow green while it warms, deeper in summer, gold and then brown as it cools. Between 3 and −1 °C of the plants' temperature they lie down and seven in ten go; the first snow takes the rest. Open land's bushes now turn in the fall as the trees do. Before, they stayed green all year.
+- **The kit's file** grew from 2.53 to 2.74 MB. The 70 meshes that were in it kept every byte.
+- `?trees=simple` and the phones' profile keep the older specs, since nothing asks for the grown kit there.
+- **Tools.** `tools/undergrowth.preview.ts` has the ferns' shots, and with `LAND=open` the open land's. Its blink measure now walks over the changes of form.
+
+**Cost.** Triangles of a plant:
+
+| Plant               | Today, near | Today, far | Grown, to 22 m | Grown, to 60 m | Grown, beyond |
+| ------------------- | ----------- | ---------- | -------------- | -------------- | ------------- |
+| Fern of the floor   | 360         | 72         | 184            | 60             | 24            |
+| Fern of wood's edge | 38, 39      | 38, 39     | 184            | 60             | 24            |
+| Bush of open land   | 36          | 36         | 244            | 51             | 28            |
+| Bush of dry land    | 36          | 36         | 245            | 51             | 28            |
+
+A frame of seed 1983 at 1280 × 704, the grown trees on in both. _Layers_ are the ground cover and the forest floor together, _frame_ all that the view draws, without shadows:
+
+| View                       | Layers today | Layers grown | Frame today | Frame grown | Draws, today and grown | Shadow draws |
+| -------------------------- | ------------ | ------------ | ----------- | ----------- | ---------------------- | ------------ |
+| Fern hollow, fir wood      | 242 k        | 218 k        | 862 k       | 838 k       | 114, 115               | 45, 45       |
+| Fern hollow, leafy wood    | 235 k        | 219 k        | 865 k       | 849 k       | 108, 109               | 34, 34       |
+| Mixed floor, a fallen tree | 159 k        | 142 k        | 839 k       | 822 k       | 124, 124               | 45, 45       |
+| Open hillside, 1.7 m       | 87 k         | 91 k         | 567 k       | 571 k       | 98, 104                | 24, 26       |
+| Open hillside, 7 m         | 86 k         | 90 k         | 556 k       | 560 k       | 97, 103                | 24, 26       |
+| Dry land                   | 126 k        | 120 k        | 266 k       | 260 k       | 48, 50                 | 4, 6         |
+
+All are within a tenth. The ground cover alone rises on the hillside, from 11 k to 16 k triangles and from 12 to 18 draws. The shadows' triangles are not counted; a near bush has seven times today's there.
+
+**Flashing.** WP-2.159's measure on the stage (960 × 544, a wind of 9 m/s, 24 frames in each of two views), with the change of forms in the walk; in brackets the pixels that jump back in the next frame:
+
+| Walk                    | Today        | Grown          |
+| ----------------------- | ------------ | -------------- |
+| Ferns, 3 mm a frame     | 59 (0)       | 10 (0)         |
+| Ferns, 3 cm a frame     | 9,875 (442)  | 7,918 (243)    |
+| Open land, 3 mm a frame | 522 (0)      | 20 (0.4)       |
+| Open land, 3 cm a frame | 13,967 (135) | 21,269 (2,256) |
+
+The ferns are calmer than today's. The bushes are not at a walk's pace: painted leaves pass where there was a plain face, and the dry bushes' narrow leaves make up most of what jumps back. It is the same in still air and with the far forms everywhere, so neither the wind nor the change of forms makes it, and at small steps there is next to none.
+
+**What to look at.** Three review places of this package: _tall ferns in a hollow of a leafy wood_, _bushes on an open hillside by a river_, _gray-green bushes in dry land_. In the last one, walk and watch the bushes at 10 to 40 m for a shimmer.
+
+**Not verified.** Nothing was measured on the G14 or seen in a browser. `?trees=simple` and the phones were not rendered: their code path does not ask for the grown kit. The spring, the late fall and the lying ferns were seen on the stage only; the world's frames are of summer, the fall and deep snow. No fern was looked at in a tropical wood.
+
+**Open questions.**
+
+1. Open land's bushes now turn orange and red in the fall with the trees, where they stayed green. Recommended: keep it, since they stand at the wood's edge beside trees that turn. `evergreen` in `GROWN_PLANTS.shrub` takes it back.
+2. Ferns still cast no shadow in the objects' shadow map, as before. Recommended: leave it, since a hollow would add its ferns to every shadow pass.
+3. If the dry bushes shimmer on the G14, paint their leaves (`openKit.ts`, the `dry` tiles) a third larger.
+
 ### WP-2.160b Flower meadows
 
 World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01-01: "I could see some meadows being virtually filled with flowers (maybe depending on time of year and climate for different sorts and colors)", "Other areas maybe not (no flowers)", "overgrown ruins with [...] daisies everywhere"). Flower heads on the grass carpet, drawn by the GPU from the same field as the blades, and their color on the ground farther out, so a flowering hillside reads from afar. Files: `src/render/world/ground/` (`grassLayer.ts`, a module of its own for the flowers), `src/render/world/terrain/paintedGround.ts`, `src/profiles/ground.ts`.
@@ -4132,7 +4186,7 @@ World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01
 
 - **Near** (`flowerLayer.ts`): a compute pass a frame goes over a lattice of 0.4 m to 58 m from the eye, reads the grass carpet's own field and writes the bunches that flower, lie in view and are not thinned by the distance; one indirect draw draws them, five heads of five triangles to a bunch. They take the grass's height, wind and light, and stand only where the carpet may: not on water, roads, streets, buildings or fields under crop.
 - **Far** (`LandShading.flowering`): from 14 to 44 m on the ground takes the meadow's color, as soft flecks of one sort each over a faint tint, to 3 km. The cover grows the flatter the eye looks along the ground, as heads that stand one before another do; without that the hillsides were far paler than the meadow at one's feet.
-- **Old ruins**: `scene.grass.flowers.setSpot(key, { at, radius, strength, sort })` makes a place flower from spring to fall whatever its meadow does; the six nearest within 3 km are drawn. Nothing fills it yet: the sites belong to another package.
+- **Old ruins**: `scene.grass.flowers.setSpot(key, { at, radius, strength, sort })` makes a place flower from spring to fall whatever its meadow does; the six nearest within 3 km are drawn. A host's site asks for it by `LaidSite.flowers`; Nornir's sites do not yet.
 - **The layer** `flowers` of the profile switches both at run time; it is off in the device profile. The old `cover-flowers-*` tufts keep their places and are drawn only where it is off. `tools/flowerMeadows.preview.ts` finds meadows by climate; `BLOOM_SPOTS=` gives the render preview stand-in ruins.
 
 **Counted** (1280 × 704): a full meadow from standing height 6,400 bunches, 160,000 triangles, 1 draw; a meadow without, and winter, 0 triangles in one empty draw, and the pass over 84,681 cells, each of which ends at its first test. Memory: 4.1 MB for the bunches, 0.25 MB more for the field, 1 MB for the atlas. **The ground's fragment shader** gains, on open ground or a leafy wood in season within 3 km, one smooth noise (eight integer hashes) and a loop over the spots near by; in a flowering meadow, one noise more, the nine sorts' rule and four flecks (a hash each); elsewhere the distance, season and cover terms alone, and no texture anywhere.
@@ -4140,6 +4194,42 @@ World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01
 **Look at** the three review places (a cool and a warm meadow in summer, bluebells in a leafy wood in spring). **Weak:** from afar the meadows are soft tints with flecks and no longer single flowers, paler on a hillside seen from above; the heath's spikes are close in color to its ground. **Not verified:** the time on the G14 (the limit is 0.5 ms; the software renderer says nothing of it), whether the far flecks stay calm in motion (they are never under a few pixels by construction), and a look in the browser.
 
 **Open questions.** (1) Which sites carry daisies: recommended, those with standing walls and headstones in green country, by the site's own radius at strength 0.9; not every mound. (2) On a phone the flowers are off altogether; recommended to keep that until the G14's figure is known, then to try the far color alone. (3) Flowers by the field's edges and on fallow land: none on any farmed plot but pasture today; recommended as a later step with the farmland's own package.
+
+### WP-2.293 The map's names and marks
+
+World track, on `claude/vigilant-bohr-26kl2c` (Niklas, 2027-01-01: "I think overall there are too many labels shown; it gets too cluttered", "We should do a better job of marking the important towns and villages"). Fewer names and larger, a yellow dot for each city, town and village, and shields that a game sets on places of its own (`setGamePlaces`). Files: `src/render/map/labels/`, `src/render/map/overlays/`, `mapScene.ts`.
+
+**Built** 2027-01-01. Round Freksolm on seed 1983 a view that named 518 places names some 40, in type a quarter to a half larger; hamlets have no name. Dots shrink toward the horizon, and the night leaves marks their color. `visual-style.md` (Labels, and Places in Part II) has the figures; `tools/labelSheet.preview.ts` draws the names without a GPU. Niklas on its frames: "The new map looks good, the shields and place names too."
+
+### WP-2.296 Roads that keep out of rivers
+
+World track (Niklas, 2027-01-01: a road under the river at 51.377386, 113.883107 on seed 1983). The router keeps clear of the channel, and `simplify` then cuts the bend straight through it. Files: `networks/pieces.ts`, `networks/link.ts`, the profile of `networks/`, `tools/roadsInRivers.preview.ts`.
+
+- A chord may run no farther through water than the path it stands for.
+- A road beside a river keeps half its bed and some meters off the bank, and a bridge's deck reaches until the bed is clear.
+- Beside a river the road's design keeps a margin over the water.
+
+**Done when:** on seeds 1983 and 4 no road runs in a channel but on a bridge or a ford, or each one left is named with its reason; the road at the reported place is dry and looks laid along the bank; generation takes no more than a tenth longer; `ALIGNMENT_VERSION` is raised.
+
+### WP-2.294 The grown trees in the villages
+
+World track, with the settlements session (Niklas, 2027-01-01: "The norse village kit still does not appear to have the new trees inside the village"). The trees that a settlement's plan places are drawn by the grown trees of the forest in place of the older kit's, and crowns that are no whole tree (the living temple, WP-2.280; the guardian tree; the green's great tree) can have the same leaves.
+
+- The list is the plan's props with a part `tree:<species>`; species without a grown form keep the older model. Spacing does not change: a tree is scaled to the crown that `life.ts` planned for.
+- Leaf masses: a settlement may hand over a list of `{ x, y, z, radius, half, kind, seed }`, each drawn as leaf cards on that form, with a middle and a far form.
+- Points on a crown for lanterns and festoons, a function of species and seed, for trees and for masses.
+- Seasons, snow and wind as in the forest.
+
+**Done when:** no older tree of a species that has a grown form stands in a village, near or far; nothing pops or stands twice where the forest meets the houses; a village's frame costs no more than a tenth above today's; `?trees=simple` and the phones keep the older ones; lanterns hang on the crowns.
+
+### WP-2.295 A parchment map round the hero
+
+World track draws it, the class and interface session shows it while the ground settles (WP-2.292). Niklas, 2027-01-01: "make it look like parchment? If not too costly. And maybe 5 km square or so, so fairly detailed."
+
+- One function: a center, a side in meters (5 km by default), a size in pixels (at most 2048) and the paper's color give a canvas, its meters per pixel and north up. Roads, tracks, paths, rivers, water, woods, relief, houses and names, in ink. The hero's place is the caller's to draw.
+- Drawn once, from what an opened world has at hand; in two steps with a callback each if the second takes long.
+
+**Done when:** it reads as a drawn map at a village, in the hills and at a coast; it holds the page for no more than 50 ms at a time and adds nothing to a frame once drawn.
 
 ### WP-2.192 The path cell
 
@@ -5141,6 +5231,27 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 **Done when** the walk of a real world shows its places by name, a town ahead is named on the ribbon, the main window opens and closes over it, and the frame's cost is measured.
 
+### WP-2.290 The interface after the walk
+
+**Status 2027-01-01: signed off** (Niklas: "Sign off on WP-2.290, merge to main and proceed."; P-084; D-1602 to D-1604). The small points of his walk on the G14. Scope:
+
+- **Fewer words**: the lines that explain what a player can see go from the main window; what is left is a figure, a name or a condition.
+- **The round map** in the upper right corner, its arrowhead turned with the character in every frame.
+- **One's own name** over one's head, a choice, on at first.
+- **The game waits** while the main window is open.
+- **Damage one takes** in the messages (`proving/takenText.ts`), and a critical hit marked over one's head.
+- Without, for WP-2.291: more in the details, lines that open, the panel of time and weather, messages in tabs.
+
+**Done when** the map, the name and the messages are seen over a fight, the clock stands still behind the window, and a kept layout moves its map to the corner.
+
+### WP-2.291 The main window tells more, and the messages sort themselves
+
+**Status 2027-01-01: planned**, in three parts, each with its own sign-off (P-084; D-1605, D-1606). The larger points of Niklas's walk on the G14.
+
+- **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
+- **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
+- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -5274,7 +5385,7 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 **Built and signed off 2026-12-29** (Niklas: "Yes. Signing off; merge to main.").
 
 - **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
-- **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
+- **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows showed the world outside behind thin leading (D-1392; lit panes since D-1534). Figures take the room's light. The bloom is weaker while the eye is indoors.
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
 - **Dark at night** (2026-12-29, after Niklas's test on the G14: "it should be the light sources making the light inside"). By night a room is lit by its flames alone, in pools with dark between them; by day it is as it was. Signed off 2026-12-29 (Niklas: "Guild hall now looks great").
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
@@ -5362,6 +5473,36 @@ World track (P-081, D-1467; Niklas, 2026-12-30: "Maybe ambient occlusion is need
 
 World track, at the next generator bump (D-1436), since it moves the laid roads. A road bends gently between its gates in a settlement, and the street with it. _Done when_ main streets wind on seeds 3 and 1983 and no house stands on the paving.
 
+**Built** 2027-01-01, with WP-2.279, at generator version 47. `TOWN_BEND` (`networks/link.ts`) lays two seeded sines across a road where a settlement holds it: 9 m either side in a village to 17 m in a city, none at the middle, at a river crossing, by open water or on a curve the road has already. Over 30 settlements of 100 to 12,300 people on seed 1983 (18 with a road of some length in them) the road is a street over its whole length in 17 and over 48 of 58 points at Olgael; a stretch of 200 m bows by 22 m at the median; of 13,525 houses none stands on the paving, no door is lost and no road meets a wall without a gate. On seed 3, over 32 settlements (23 with a road), it is the same: a street over at least nine tenths of the road's length in all 23, a bow of 22 m, no house of 11,761 on the paving. An older fault is mended with it (D-1532): a road that ends at the settlement's own point, as most do, was not followed by the street. Lamps and other things keep off the outer corner of a street's bend and its rounded end. Signed off 2027-01-01 (Niklas: "Yes, sign off on all of it and merge to main").
+
+### WP-2.279 Fields follow their country and stop at the settlement's edge
+
+World track (D-1399, D-1409), with WP-2.255 since both change the land. The fields round a settlement are those of its style region's kit or of its people's own; no hedge or wall of the fields stands within a settlement's outline. _Done when_ no settlement farms in a way its kit does not know, and the hedge at Thol Tho (seed 3) is gone.
+
+**Built** 2027-01-01. 510 of 16,171 settlements change their field system on seed 1983 and 3,562 of 12,864 on seed 3. Of the 92 towns with hedged or walled fields on the two seeds 24 had such boundaries inside their outline, 33 km together (Rosmaet 4.1 km, Makaabad 4.6 km); now none has. The regions are found once for the towns and the fields (0.2 s). Signed off 2027-01-01 (Niklas: "Yes, sign off on all of it and merge to main").
+
+### WP-2.238 Temples: the English and the Norse
+
+World track (P-077, D-1533), after WP-2.255 and WP-2.279 are signed off. A great house that the player enters, on or near the market of every place from 1,000 people, in `medieval-north` and `norse-longhouses`; its roof is open to the sky over the middle of the floor, with the signs of each aspect and stance under it, beds along the walls and posts for the healers. _Done when_ Niklas approves the looks from pictures, and every town of 1,000 on seeds 3 and 1983 has one that a body can enter.
+
+**Built** 2027-01-01. A temple is a house type that the kit holds whole: one part for the outside, one for the room (`temples.py`, `HouseRule.whole`, `grown/composeWhole.ts`). `services.ts` asks for one from 1,000 people on, as near the market as a lot with the room allows. Measured on all 12 recorded settlements of seed 1983 and 8 of seed 3 with 1,000 people and more, up to 12,300 (`tools/temples.preview.ts`): each has a temple, 18 to 62 m from its market, with a door that a body can walk to; no other door is lost; houses are 0.2% fewer over all. A man of 1.8 m and a troll of 3.2 m walk in and to both healers under all 21 faiths and the hearth (`tests/temple.test.ts`). `CityLayer.setFaith` takes what a town's people hold to and how they stand to it; until somebody says, a hearth burns. Plans change, the stored world does not, so the world version stays.
+
+Measured again on all 19 English places of 1,000 people and more of seed 1983 after the English peoples took their own style everywhere (`HISTORY_VERSION` 17, D-1530): each has a temple, 19 to 78 m from its market, and no door is lost. The same change moves or renames no place of this world. The windows of inns, guild halls and temples are lit panes since D-1534, and the hound of WP-2.274 has a short snout and pricked ears since D-1535. Signed off 2027-01-01 (Niklas: "Yes, sign off on all of it and merge to main").
+
+### WP-2.281 The realms' settlements in the desert
+
+World track (D-1536), after WP-2.238. The three realms build in their own style wherever they live (D-1469, D-1527, D-1530), and their villages in deserts stood on a lawn. Where a settlement lies in a desert it keeps its houses, and its ground is the desert's: dust over its yards and lanes, dry brush and stones, no gardens, hedges, orchards or flowers, acacias and palms where the desert is warm, and dried turf on its roofs. _Done when_ Niklas approves the looks from pictures of one settlement of each realm.
+
+**Built** 2027-01-01. On seed 1983 it changes 458 settlements of a hundred people and more, and the hamlets among them. No house, street or plot moves (`tests/desertTowns.test.ts`), so the generator's version stays at 47. A village on piles in a desert keeps what it had. Not measured: frame times on the G14. Signed off 2027-01-01 (Niklas: "Yes, signed off and please proceed to merge"), with the flags and the guardians by the people (D-1530).
+
+### WP-2.280 Temples: the Celtic
+
+World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done when_ as for WP-2.238.
+
+### WP-2.239 Temples: earthen courts and raised timber
+
+World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.
+
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
 World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.
@@ -5426,7 +5567,7 @@ World track (P-090, D-1528, D-1529). The bergrese who built the wall and stayed:
 
 ### WP-2.274 The English guardian at rest
 
-World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound with hanging ears, moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
+World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound (its ears pricked and its snout short since D-1535), moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
 
 **Built** 2027-01-01, signed off 2027-01-01. `guardian-hound` (5.0 × 5.1 × 7.8 m; 3526, 1448 and 779 triangles) joins the kit. Over 36 recorded settlements of the English peoples in `medieval-north` on seed 1983 each of the 12 villages has one and the city Laral Woda one at each of its three gates; the 23 hamlets have none, and no front door is shut. A village whose main way in has no room takes the next one (Snemblonem). No house stands between a guardian and its road: where houses line the road outside a gate, it stands by the road further out, as at two gates of Laral Woda; no Celtic or Norse guardian of the recorded settlements moved by that rule. **Next** (D-1530): English settlements in dry country and the wet tropics, which build in other packs and have no hound, take `medieval-north` too.
 
@@ -5505,7 +5646,12 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. In three parts, agreed with the fight's session on 2027-01-01:
   - **WP-3.22a Who lives where**, and waking them round the hero, headless. Signed off 2027-01-01 (D-1558); report in `docs/history/foes.md`.
   - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save; a sprint that costs endurance, chases that end, and the con colors (D-1580, D-1581). It comes before riding (D-1559).
-  - **WP-3.22c The two joined**: the groups of the land come to life in the walk, on the roads as they are drawn; the measurements of the package's _done when_ in the browser.
+    Signed off 2027-01-01 (Niklas: "Sign off on WP-3.22b, merge to main and proceed"; D-1582 to D-1589, and after his review D-1600 and D-1601: the left axe, and a round map that zooms). Stage 1, the rules: `COMBAT.sprint`, `COMBAT.chase`, `game/rules/con.ts`, foes with a key and a leash of their own that can be taken away, who shared in a kill. Stage 2, the walk: the proving ground's fight split into what any ground can have (`proving/fight.ts`, `foeHost.ts`, `wolfHost.ts`, `fightingHero.ts`, `gameInterface.ts`) and its own (`provingFight.ts`, `provingFoes.ts`, `provingWolves.ts`, `provingInterface.ts`); `world/worldFight.ts` is the walk's, and `world/worldGroups.ts` the `WakeHost` that WP-3.22c asks for groups. Until then `?foes=rovare:2,varg:3` with `?foeLevel=`, `?class=` and `?level=` puts some ahead. Without: graveyards, experience, companions in the walk.
+  - **WP-3.22c Animals and camps round Freksolm** (P-093, D-1576 to D-1579, which narrowed it from the whole world to one starting area). Signed off 2027-01-01. The sheet (`game/director/sheet.ts`): foxes, bjäror, hinds and a stag, aurochs, vargar, a bäckahäst, a robbers' camp with its leader and its fire, and three that roam. Five animals with numbers and a temper of their own on the wolves' rules (`game/wolves/beasts.ts`), their figures (`app/proving/animals.ts`), the wake in the walk (`WorldFight.populate`) and the level of a new walk. _Done when_ one who hunts is busy for 15 minutes without a wait of 30 s (39 kills and no wait, `tests/beasts.test.ts`), below level 5 nothing attacks first by day, and a frame costs less than 1 ms more on his machine. The pictures changed two things: the robbers' camp moved 140 m east, from under the spruces into a glade by the road, and the light the ground throws back (P-051, until now the characters' alone) falls on every foe and animal too, whose shaded sides were black or blue (`app/character/bounce.ts`). After Niklas's remark of 2027-01-01 ("not 100% I like the flat-shaded, faceted look of the animals") the pack's animals and the varg are rounded when they load (four triangles for one, normals of their own, creases over 75° kept: `app/proving/softened.ts`) and wear a coat painted in code, a darker back over a paler belly with brush tufts and, near by, strands (`coat.ts`); no image file and no change to the packed ones.
+- **WP-3.37 The hero's record** (P-097, D-1611 to D-1614). Signed off 2027-01-01 (Niklas: "Good about the lasting save."). The record and its readers (`game/hero/`), the store with its copies and files, the keeper and the list on the start screen (`app/hero/`), and the key for a note, F2, with a picture and the place, which go out as one page (`app/notes/`). _Done when_ a hero made today loads after a made-up change of generator, history and class, at a place where one can stand, with all they own; every old save file reads; ten notes read back with place and picture.
+- **WP-3.38 The climb** and **WP-3.39 What one finds** (P-097, D-1615), before the villagers.
+- **WP-3.28 to WP-3.30** villages that live: who lives there and their day; the people in the village; night, gates and danger (P-092, D-1595 to D-1598). After WP-3.22c, before the guards (D-1575).
+- **WP-3.24 to WP-3.26** guards on the roads (WP-3.25, first), camps and patrols (WP-3.24), and a few beasts for the rain forest (WP-3.26): P-091, D-1573 to D-1575, agreed by Niklas on 2027-01-01. Experience (WP-3.23) follows them.
 - **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.
 
 The order from here (D-1466, D-1477; the two packages of P-083 put first by Niklas on 2026-12-30, foes before facts and finds on 2026-12-31): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, WP-3.18, WP-3.19, WP-3.20 to WP-3.23, WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.

@@ -41,7 +41,7 @@ describe('a review place in a settlement', () => {
       }
       expect(houseAt(x, y)).toBeUndefined();
       expect(v.altitude).toBeUndefined();
-      const ahead = Array.from({ length: 24 }, (_, i) =>
+      const ahead = Array.from({ length: 40 }, (_, i) =>
         houseAt(x + (i * dx) / 2, y + (i * dy) / 2),
       );
       const first = ahead.find((h) => h);

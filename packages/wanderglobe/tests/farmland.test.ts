@@ -11,6 +11,9 @@ import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { FIELD_CELL, SEED_FIELD, voronoi } from '../src/world/canopy';
 import { Biome } from '../src/world/biomes';
+import { KIT_STYLES } from '../src/world/settlements/regionKits';
+import { regionsOf } from '../src/world/settlements/regions';
+import { Style } from '../src/world/settlements/types';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import {
   FIELD_BIOMES,
@@ -108,6 +111,25 @@ describe('field systems', () => {
     // More than one system on a world.
     expect(counts.filter((c) => c > 0).length).toBeGreaterThan(1);
     expect(a.system.length).toBe(w.graph.settlements.population.length);
+    // A region's fields are of its kit's ways, whatever the single place's climate (D-1399).
+    const { cells } = w.graph.settlements;
+    const regions = regionsOf(
+      w.graph,
+      (i) => maps.biome[cells[i]!]!,
+      (i) => maps.moisture[cells[i]!]!,
+    );
+    a.style.forEach((s, i) => {
+      if (!KIT_STYLES[regions.kit[regions.of[i]!]!]!.includes(s as Style))
+        throw new Error(`settlement ${i} has the ways of style ${s}`);
+    });
+    // A people that names its pack farms as that pack's country does, wherever it lives.
+    const own = {
+      ...w.graph.settlements,
+      culture: new Int16Array(cells.length),
+      packs: ['earthen-courts'],
+    };
+    const c = settlementFields({ ...w.graph, settlements: own }, maps, w.graph.radius, 1983);
+    expect(c.style.every((s) => s === Style.Arid || s === Style.Mediterranean)).toBe(true);
   }, 300_000);
 });
 

@@ -35,6 +35,8 @@ const LIFE = {
   path: 0.75,
   reach: 26,
   step: 1.7,
+  /** The open ground before a temple's door: its length and half its width. */
+  fore: [15, 2.6],
   /** Steepest a bay of fence follows, rise over run. */
   steep: 0.7,
   /** Most a thing's ground may tilt under it (m between its lowest and highest corner). */
@@ -141,7 +143,11 @@ export class Life {
   private claim(): void {
     const { plan, room } = this;
     const g = plan.grown;
-    plan.streets.forEach((s, k) => room.strip(Taken.Street, s.points, g.streets[k]!.halfWidth));
+    // A street's paving is round at its ends.
+    plan.streets.forEach((s, k) => {
+      const half = g.streets[k]!.halfWidth;
+      room.strip(Taken.Street, s.points, half, false, half);
+    });
     for (const w of g.walls) room.strip(Taken.Terrace, w.points, 0.45);
     for (const s of g.stairs)
       room.take(Taken.Street, between(s.x0, s.y0, s.x1, s.y1, s.halfWidth + 0.2));
@@ -176,8 +182,8 @@ export class Life {
         room.take(q.cls === 'block' ? Taken.House : Taken.Step, {
           x: h.x + c * q.x + s * q.z,
           y: h.y + s * q.x - c * q.z,
-          ux: c,
-          uy: s,
+          ux: exact.cos(h.angle + (q.turn ?? 0)),
+          uy: exact.sin(h.angle + (q.turn ?? 0)),
           hu: q.halfX,
           hv: q.halfZ,
         });
@@ -191,8 +197,22 @@ export class Life {
           Taken.Path,
           between(x, y, x + ox * l, y + oy * l, Math.max(LIFE.path, d.width / 2 + 0.15)),
         );
+        if (h.type !== 'temple' || !d.main) continue;
+        // One sees a temple's door from the market, and walks straight up to it.
+        const [most, half] = LIFE.fore as [number, number];
+        let f = 1;
+        while (f < most && !this.othersPlot(x + ox * (f + 1), y + oy * (f + 1), h.plot)) f++;
+        room.take(Taken.Path, between(x, y, x + ox * f, y + oy * f, half));
       }
     });
+  }
+
+  /** Whether a point lies on the plot of another than `own`; streets, greens and markets are everybody's. */
+  private othersPlot(x: number, y: number, own: number): boolean {
+    return this.plan.grown.plots.some(
+      (p, k) =>
+        k !== own && p.use !== 'green' && p.use !== 'market' && pointInPoly(x, y, p.polygon),
+    );
   }
 
   /** How far a door's path runs straight out until it is on a street. */
@@ -564,7 +584,7 @@ function crowns(l: Life, r: Rng): void {
       const s = 0.85 / d;
       const [ox, oy] = [-dy * s, dx * s];
       const kind: Kind =
-        w.crown === 'hedge' ? 'hedge-bay' : l.town > 0.5 ? 'fence-board' : 'fence-wattle';
+        w.crown === 'hedge' && !l.dry ? 'hedge-bay' : l.town > 0.5 ? 'fence-board' : 'fence-wattle';
       l.run(kind, p[i]! + ox, p[i + 1]! + oy, p[i + 2]! + ox, p[i + 3]! + oy, r, false);
     }
   }
@@ -658,6 +678,8 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
     const own = r.fork(`${k}`);
     const plot = g.plots[h.plot];
     const main = homes[h.plot] === k;
+    // Nobody lives in a temple.
+    if (h.type === 'temple') return;
     if (h.state === 'abandoned' || h.state === 'burnt' || h.state === 'ruined') {
       // Weeds have the run of it.
       if (plot && main)
@@ -701,7 +723,8 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
     if (h.type === 'cottage' || h.type === 'farmhouse' || h.type === 'townhouse') {
       if (chance('garden')) garden(l, p, h.angle, own);
       if (chance('laundry')) drop(l, 'laundry-line', p, h.angle, own, 8, { gap: 0.3 });
-      if (own.nextFloat() < 0.12 * (1.2 - l.town)) drop(l, 'beehives', p, h.angle, own, 6);
+      if (own.nextFloat() < 0.12 * (1.2 - l.town) && !l.dry)
+        drop(l, 'beehives', p, h.angle, own, 6);
     }
     // A fruit tree or two where the yard has room for its crown.
     for (let i = 0; i < 2 && !l.dry && !l.lush; i++)
@@ -891,9 +914,10 @@ function square(l: Life, plot: Plot, r: Rng): void {
     drop(l, 'handcart', ring, null, r, 8, { gap: 0.8 });
     for (let i = 0; i < 3; i++) drop(l, 'barrels', ring, null, r, 4, { gap: 0.6 });
   }
-  // Trees: one great one on a green, a few smaller round it; a market keeps them to its edge.
+  // Trees: one great one on a green, a few smaller round it; a market keeps them to its edge. A dry
+  // land's green has the great one alone, where its pack has such trees.
   const wish = l.dry
-    ? 0
+    ? Math.min(market ? 0 : 1, big.length)
     : market
       ? Math.min(5, Math.round(size / 14))
       : 1 + Math.min(6, Math.round(size / 9));
@@ -1134,7 +1158,8 @@ export function bringLife(o: LifeInput): LifeOutput {
   if (l.lush) poundingSheds(l, homes, o.rng.fork('sheds'));
   const { greens } = o.pack;
   const taught = greens ? aboutGreen(l, greens, o.rng.fork('greens')) : [];
-  const { guardian } = o.pack;
+  // A guardian is a realm's: it stands where the people are those of the pack (D-1530).
+  const guardian = o.plan.grown.people === o.pack.id ? o.pack.guardian : undefined;
   const guardians = guardian ? postGuardians(l, guardian, o.rng.fork('guardians')) : [];
   const yards = practiceYards(
     { plan: o.plan, room: l.room, ground: o.ground, put: l.put.bind(l) },

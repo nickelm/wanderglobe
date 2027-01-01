@@ -37,6 +37,7 @@ import { uniform } from 'three/tsl';
 import { Vec3d } from '../../../core/vec3d';
 import { RockKind } from '../../../world/geology/rocks';
 import type { SettlementFrame } from '../../../world/settlements/frame';
+import { burning } from '../../../world/settlements/grown/composeWhole';
 import { composeHouse, placeDetail } from '../../../world/settlements/grown/compose';
 import { BUILDING_STONE } from '../../../world/settlements/grown/composeColors';
 import { meshHouse, planOf } from '../../../world/settlements/grown/composeMesh';
@@ -44,6 +45,7 @@ import type { GeometryOf, HouseMesh } from '../../../world/settlements/grown/com
 import type { HouseBuild } from '../../../world/settlements/grown/composeTypes';
 import type { KitManifest } from '../../../world/settlements/grown/kitManifest';
 import { kitOf, PACKS, packOf } from '../../../world/settlements/grown/packs';
+import { hasRoom } from '../../../world/settlements/grown/stylePack';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, House, HouseState } from '../../../world/settlements/grown/types';
 import type { V3 } from '../../../world/settlements/grown/warp';
@@ -100,7 +102,7 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
-import { BANNERS, dyedPack, flaggedPack, isFlag, stepsOn } from './dyes';
+import { BANNERS, driedPack, dyedPack, flaggedPack, isFlag, stepsOn } from './dyes';
 import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail, type SkinName } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
@@ -117,6 +119,7 @@ import {
   pushShelter,
   ROOM_REACH,
   RoomLight,
+  shelterFoot,
   sheltersOf,
 } from './roomLight';
 import type { LitRoom, Shelter } from './roomLight';
@@ -244,7 +247,9 @@ function* shellPieces(
     const some = { ...build, parts: parts.slice(k, k + PIECE[level]) };
     yield meshHouse(k ? { ...some, faces: [], boxes: [] } : some, geometryOf, level, {
       details: level === Level.Far,
-      interior: k === 0 && level === Level.Near,
+      // A house the kit holds whole stands open: from the market one looks into its room.
+      interior:
+        k === 0 && (level === Level.Near || (level === Level.Mid && !!build.interior?.open)),
       kit,
       ...(weathering ? { weathering } : {}),
     });
@@ -501,7 +506,7 @@ export class GrownLayer {
     const reach = Math.sqrt((box[2]! - cx) ** 2 + (box[3]! - cy) ** 2) + 30;
     const [ox, oy, oz] = planPoint(frame, cx, cy, z);
     const kit = this.kitSet(pack?.kit ?? '');
-    const dyed = flaggedPack(dyedPack(plan, pack), flag);
+    const dyed = driedPack(plan, flaggedPack(dyedPack(plan, pack), flag));
     const context: HouseContext = {
       pack: dyed,
       stone: g.past.stone,
@@ -534,7 +539,7 @@ export class GrownLayer {
       lanterns: null,
       lights: lampLights(pack, plan.grown.props, plan.grown.lanterns),
       covered: false,
-      rooms: g.houses.flatMap((h, k) => (!h.pack && pack?.houses[h.type]?.interior ? [k] : [])),
+      rooms: g.houses.flatMap((h, k) => (!h.pack && hasRoom(pack?.houses[h.type]) ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
       piles: [
         ...(decks || timber.length > 0
@@ -586,7 +591,10 @@ export class GrownLayer {
   private guestsOf(s: PlanState, own: HouseContext): PlanState | null {
     const first = s.plan.grown.houses.find((h) => h.pack);
     if (!first) return null;
-    const pack = flaggedPack(dyedPack(s.plan, packOf(own.pack, first)), own.flag);
+    const pack = driedPack(
+      s.plan,
+      flaggedPack(dyedPack(s.plan, packOf(own.pack, first)), own.flag),
+    );
     const kit = this.kitSet(pack?.kit ?? '');
     const context: HouseContext = { ...own, pack, kit: kit.library };
     const { drifts: _, ...source } = s.source;
@@ -648,12 +656,18 @@ export class GrownLayer {
   }
 
   /**
-   * The color of a settlement's banners from now on (sRGB): the plan is drawn again with it, its
-   * light and its ruins as they were.
+   * The color of a settlement's banners from now on (sRGB): the plan is drawn again with it.
    */
   setBanner(index: number, flag: string): void {
     const s = this.plans.get(index);
     if (!s || s.flag === flag) return;
+    this.redraw(index, flag);
+  }
+
+  /** Draws a plan again after a change in its record, its light and its ruins as they were. */
+  redraw(index: number, flag = this.plans.get(index)?.flag): void {
+    const s = this.plans.get(index);
+    if (!s) return;
     const { level, ruins, dust } = s;
     this.setPlan(index, s.frame, s.plan, s.source.ground, s.pack, flag);
     this.setLighting(index, level);
@@ -982,7 +996,7 @@ export class GrownLayer {
 
   /** Lights the nearest room a body can enter, its house once near enough to show its inside. */
   private lightRoom(eye: Readonly<Vec3d>): void {
-    let best = ROOM_REACH;
+    let best = Infinity;
     let at: { s: PlanState; index: number } | null = null;
     for (const s of this.states()) {
       if (!s.contents.size) continue;
@@ -991,7 +1005,8 @@ export class GrownLayer {
       for (const index of s.rooms) {
         const h = s.plan.grown.houses[index]!;
         const d = Math.hypot(h.x - ex, h.y - ey, h.floorZ - ez);
-        if (d < best) {
+        // A temple stands open, and its room is drawn as far as the middle level goes.
+        if (d < best && d < (h.type === 'temple' ? this.ranges_.mid : ROOM_REACH)) {
           best = d;
           at = { s, index };
         }
@@ -1033,8 +1048,8 @@ export class GrownLayer {
         if (d > SHELTERED + h.halfLength + h.halfWidth) continue;
         const place = placeIn(h, s.frame, eye);
         for (const q of shelters) {
-          const mid = [0, 1, 2].map((k) => (q.min[k]! + q.max[k]!) / 2) as V3;
-          const away = Math.hypot(...place(...mid));
+          const [x, y, z] = shelterFoot(q);
+          const away = Math.hypot(...place(x, (y + q.max[1]) / 2, z));
           near.push({ d: away, push: (at) => pushShelter(q, place, out, at) });
         }
       }
@@ -1308,6 +1323,8 @@ function hearthsOf(index: number, plan: GrownPlan, frame: SettlementFrame): Plan
       if (past < least) [least, house] = [past, k];
     }
     const [px, py, pz] = planPoint(frame, x, y, hearths[i + 2]!);
+    // No smoke rises from a temple where no fire burns.
+    if (houses[house]?.type === 'temple' && !burning(houses[house].sign)) continue;
     // A smith's fire never rests, and shows from down the street.
     const forge = houses[house]?.type === 'smithy' ? 1 : 0;
     const seed = hash01(index, i, 29) + forge;

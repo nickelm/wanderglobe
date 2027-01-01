@@ -117,11 +117,6 @@ export class Look {
       ),
       el('ni-look-skins', 'div', ...cards),
       this.sample,
-      el(
-        'ni-quick-note',
-        'div',
-        'A skin is colors, corners, borders and fonts. The windows and the slots stay as they are.',
-      ),
       el('ni-quick-title', 'div', 'Size'),
       el('ni-look-sizes', 'div', ...sizes),
       this.over,

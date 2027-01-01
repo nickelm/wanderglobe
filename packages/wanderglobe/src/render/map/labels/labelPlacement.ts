@@ -26,7 +26,7 @@ import { EM_PX, SPREAD } from './fontAtlas';
 import type { FontAtlas, GlyphMetrics } from './fontAtlas';
 import type { LabelGroup, MapLabel } from './labelModel';
 import { LABEL_STYLES } from './labelStyles';
-import type { LabelStyle } from './labelStyles';
+import type { LabelStyle, LabelStyleId } from './labelStyles';
 import type { Point } from '../../../world/graph/graph';
 
 /** Projects a unit direction at a raw terrain height to screen pixels, or null if hidden. */
@@ -122,9 +122,24 @@ const MARGIN = 3;
  * LABEL_BUDGET names at once, the most important first and, among near equals,
  * those nearer the screen's center (up to CENTER_BONUS of importance).
  */
-export const AREA_MIN_PX = 120;
-export const LABEL_BUDGET: Record<LabelGroup, number> = { area: 8, peak: 5 };
+export const AREA_MIN_PX = 160;
+export const LABEL_BUDGET: Record<LabelGroup, number> = { area: 5, peak: 4 };
 export const CENTER_BONUS = 0.1;
+/**
+ * Room, so that the map names few things and large (Niklas, 2027-01-01: "it gets too cluttered"): one
+ * label per LABEL_ROOM square pixels of the view, at least LABEL_LEAST; LABEL_AIR clear pixels (across,
+ * down) between two labels; and a settlement is named only where no greater one is named within
+ * SETTLEMENT_ROOM of it, so that the names spread over the view instead of filling its valleys.
+ */
+export const LABEL_ROOM = 48_000;
+export const LABEL_LEAST = 10;
+export const LABEL_AIR = [10, 6] as const;
+export const SETTLEMENT_ROOM: Partial<Record<LabelStyleId, number>> = {
+  place: 0,
+  city: 70,
+  town: 120,
+  village: 150,
+};
 
 export interface TextRun {
   chars: { ch: string; x: number; m: GlyphMetrics }[];
@@ -432,11 +447,6 @@ export function placeLabels(
       const ppm = view.pixelsPerMeter?.(l.anchor, l.height) ?? Infinity;
       if (l.extent * ppm < AREA_MIN_PX) return false;
     }
-    if (l.maxScale !== undefined) {
-      // Hidden, or the map too coarse: no label (hamlets away from the zoom floor).
-      const ppm = view.pixelsPerMeter?.(l.anchor, l.height) ?? Infinity;
-      if (ppm * l.maxScale < 1) return false;
-    }
     if (l.group !== undefined) {
       const at = view.project(l.anchor, l.height);
       if (at) k += CENTER_BONUS * (1 - Math.hypot(at[0] - cx, at[1] - cy) / halfDiagonal);
@@ -446,9 +456,22 @@ export function placeLabels(
   });
   const order = kept.sort((a, b) => key.get(b.id)! - key.get(a.id)! || a.id - b.id);
   const index = new BoxIndex();
+  // The places' marks stand whether or not they are named: no name runs over one.
+  const marks: { id: number; x: number; y: number; r: number }[] = [];
+  for (const { id, mark, anchor, height } of order) {
+    const at = mark === undefined ? null : view.project(anchor, height);
+    if (at && at[0] > 0 && at[1] > 0 && at[0] < view.width && at[1] < view.height)
+      marks.push({ id, x: at[0], y: at[1], r: mark! / 2 });
+  }
+  const most = Math.max(LABEL_LEAST, Math.round((view.width * view.height) / LABEL_ROOM));
+  const named: [number, number][] = [];
   const out = new Map<number, Placement>();
   const used: Record<LabelGroup, number> = { area: 0, peak: 0 };
   for (const label of order) {
+    if (out.size >= most) break;
+    const room = SETTLEMENT_ROOM[label.style];
+    const spot = room === undefined ? null : view.project(label.anchor, label.height);
+    if (spot && named.some((n) => Math.hypot(n[0] - spot[0], n[1] - spot[1]) < room!)) continue;
     if (label.group !== undefined && used[label.group] >= LABEL_BUDGET[label.group]) continue;
     const style = LABEL_STYLES[label.style];
     const prev = previous.get(label.id)?.candidate;
@@ -465,9 +488,16 @@ export function placeLabels(
           b[2] <= view.width - MARGIN &&
           b[3] <= view.height - MARGIN,
       );
-      if (!inside || boxes.some((b) => index.hits(b))) continue;
+      if (!inside) continue;
+      const [ax, ay] = LABEL_AIR;
+      if (boxes.some((b) => index.hits([b[0] - ax, b[1] - ay, b[2] + ax, b[3] + ay]))) continue;
+      const over = (m: (typeof marks)[number], b: readonly number[]) =>
+        m.x + m.r > b[0]! && m.x - m.r < b[2]! && m.y + m.r > b[1]! && m.y - m.r < b[3]!;
+      // Its own mark it may touch, with a descender over it.
+      if (marks.some((m) => m.id !== label.id && boxes.some((b) => over(m, b)))) continue;
       for (const b of boxes) index.add(b);
       out.set(label.id, { candidate: cand, quads });
+      if (spot) named.push(spot);
       if (label.group !== undefined) used[label.group]++;
       break;
     }

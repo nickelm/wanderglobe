@@ -32,6 +32,20 @@ export class BarsStore {
     }
   }
 
+  /** All that is kept, for a hero's record. */
+  get all(): { sets: Record<string, Bars>; hidden: number[] } {
+    return { sets: Object.fromEntries(this.of), hidden: [...this.hidden] };
+  }
+
+  /** Puts a hero's in place of what is here. */
+  set all({ sets, hidden }: { sets: Readonly<Record<string, Bars>>; hidden: readonly number[] }) {
+    this.of.clear();
+    for (const [id, bars] of Object.entries(sets)) this.of.set(id, bars);
+    this.hidden.clear();
+    for (const n of hidden) if (n > 0 && n < BARS) this.hidden.add(n);
+    this.write();
+  }
+
   get(id: string): Bars | null {
     return this.of.get(id) ?? null;
   }

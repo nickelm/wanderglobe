@@ -11,8 +11,10 @@
  *   `tools/models/wolf.ts` packs it from the pack's model: the ten clips below, without the
  *   channels that only repeat the rest pose, gzipped; the loader puts a key at rest in their
  *   place (`holdRest`).
- * - **The light.** Its materials become the page's flat-shaded Lambert of the same colors, lit by
- *   the page's sun and sky (D-826), one set per wolf so a hit's flash and the fade are its own.
+ * - **The shape and the coat** (WP-3.22c). The file is faceted; on loading, `softened.ts` rounds it
+ *   (four triangles for one, 7,848, with normals of its own) and `coat.ts` paints its fur.
+ * - **The light.** Its materials become Lambert ones of the same colors, lit by the page's sun and
+ *   sky (D-826), one set per wolf so a hit's flash and the fade are its own.
  * - **The clips.** Each frame a base clip from the state and the speed, cross-faded: _Walk_ under
  *   `GALLOP_FROM` m/s and _Gallop_ above, each played faster or slower with the speed; standing,
  *   _Idle_2_HeadLow_ for a sitter, _Eating_ for a sniffer (its nose at the ground), _Idle_2_ for a
@@ -37,10 +39,13 @@ import {
   Vector3,
   VectorKeyframeTrack,
 } from 'three/webgpu';
+import { materialColor } from 'three/tsl';
 import type { AnimationAction, AnimationClip, Material, Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { unpacked } from '../character/packed';
+import { giveCoat, strands } from './coat';
+import { soften } from './softened';
 import { FADE, LIE, TOPPLE } from './wolfView';
 import type { WolfCue, WolfLook, WolfPose, WolfView } from './wolfView';
 
@@ -79,18 +84,38 @@ export interface WolfModel {
   clips: AnimationClip[];
   scale: number;
   triangles: number;
+  /** Seconds into its attack at which it strikes. */
+  snap: number;
   /** The file's size as fetched (bytes) and the time it took to fetch, unpack and parse (ms). */
   bytes: number;
   loadMs: number;
 }
 
-/** Fetches and parses the wolf; throws if a clip is missing. */
-export async function loadWolfModel(url: string): Promise<WolfModel> {
+/** What another animal of the pack has of its own. */
+export interface AnimalFile {
+  /** Nose to tail (m), at the size its look gives it. */
+  length: number;
+  /** Seconds into its attack at which it strikes. */
+  snap: number;
+}
+
+/** What the pack calls a hoofed animal's clips, where the wolf's are called otherwise. */
+const HOOFED: Readonly<Record<string, ClipName>> = {
+  Attack_Headbutt: 'Attack',
+  Idle_Headlow: 'Idle_2_HeadLow',
+};
+
+/** Fetches and parses the wolf, or another animal of its pack; throws if a clip is missing. */
+export async function loadWolfModel(
+  url: string,
+  { length, snap }: AnimalFile = { length: LENGTH, snap: ATTACK_SNAP },
+): Promise<WolfModel> {
   const t0 = performance.now();
   const res = await fetch(url);
   if (!res.ok) throw new Error(`The wolf model did not load: ${res.status} ${url}`);
   const packed = await res.arrayBuffer();
   const gltf = await new GLTFLoader().parseAsync(await unpacked(packed), '');
+  for (const c of gltf.animations) c.name = HOOFED[c.name] ?? c.name;
   const names = new Set(gltf.animations.map((c) => c.name));
   const missing = WOLF_CLIPS.filter((c) => !names.has(c));
   if (missing.length) throw new Error(`The wolf model lacks the clips ${missing.join(', ')}`);
@@ -98,6 +123,9 @@ export async function loadWolfModel(url: string): Promise<WolfModel> {
   holdRest(scene, gltf.animations);
   scene.updateMatrixWorld(true);
   const size = new Box3().setFromObject(scene).getSize(new Vector3());
+  const scale = length / Math.max(size.z, 1e-3);
+  soften(scene);
+  giveCoat(scene, scale);
   let triangles = 0;
   scene.traverse((o) => {
     if (o instanceof Mesh) {
@@ -108,7 +136,8 @@ export async function loadWolfModel(url: string): Promise<WolfModel> {
   return {
     scene,
     clips: gltf.animations,
-    scale: LENGTH / Math.max(size.z, 1e-3),
+    scale,
+    snap,
     triangles,
     bytes: packed.byteLength,
     loadMs: performance.now() - t0,
@@ -152,6 +181,7 @@ export class GltfWolf implements WolfView {
   private readonly figure: Object3D;
   /** The scale that gives the figure a varg's length, and its size against a varg's. */
   private readonly unit: number;
+  private readonly snap: number;
   private size = 1;
   private base: AnimationAction | null = null;
   private baseName: ClipName | null = null;
@@ -168,6 +198,7 @@ export class GltfWolf implements WolfView {
     const figure = cloneSkinned(model.scene);
     this.figure = figure;
     this.unit = model.scale;
+    this.snap = model.snap;
     figure.scale.setScalar(model.scale);
     // Its +z is the page's forward, +x.
     figure.rotation.y = Math.PI / 2;
@@ -177,9 +208,11 @@ export class GltfWolf implements WolfView {
         const color = (m as unknown as { color?: Color }).color ?? new Color(0x777777);
         const n = new MeshLambertNodeMaterial({
           color: color.clone(),
-          flatShading: true,
+          vertexColors: true,
           side: DoubleSide,
         });
+        n.colorNode = materialColor.mul(strands());
+        n.userData.strands = true;
         // The file's name for it: a look's coat goes by it.
         n.name = m.name;
         this.materials.push(n);
@@ -218,7 +251,7 @@ export class GltfWolf implements WolfView {
     switch (c.type) {
       case 'windup': {
         // The bite: _Attack_ timed so its snap lands at the wind-up's end.
-        this.playOnce('Attack', ATTACK_SNAP / Math.max(0.1, c.duration));
+        this.playOnce('Attack', this.snap / Math.max(0.1, c.duration));
         break;
       }
       case 'hit':

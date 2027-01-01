@@ -180,8 +180,18 @@ export type HouseType =
   | 'shrine'
   | 'hall'
   | 'guildhall'
+  | 'temple'
   | 'storehouse'
   | 'gatehouse';
+
+/** What a faith looks to, and how its people stand to it: they worship it, ward it off, or shun it
+ * (P-077). Plain words: who believes what is the history's to say. */
+export const ASPECTS = ['fire', 'ice', 'deep', 'storm', 'stone', 'bloom', 'sand'] as const;
+export const STANCES = ['worship', 'ward', 'shun'] as const;
+export interface TempleSign {
+  aspect: (typeof ASPECTS)[number];
+  stance: (typeof STANCES)[number];
+}
 
 /** What the past left on a building. */
 export type HouseState =
@@ -223,6 +233,9 @@ export interface House {
   frontZ?: number;
   /** A bell tower stands on it: the guild hall of a large town (WP-2.251). */
   tower?: true;
+  /** What its people hold to, in a temple (P-077): a game says it (`CityLayer.setFaith`); absent, a
+   * hearth stands in its middle. */
+  sign?: TempleSign;
   /** How far the ground beside a house on posts lies over its doorstep, where it matters (m). */
   rise?: number;
   /**
@@ -358,7 +371,9 @@ export type PlaceKind =
   | 'sparring floor'
   | 'racks'
   | 'practice post'
-  | 'kitchen';
+  | 'kitchen'
+  /** Who tends the sick in a temple. */
+  | 'healer';
 
 /** Something one comes to (WP-2.207): stood before at (x, y), looking at it. */
 export interface Place extends Stand {
@@ -399,6 +414,8 @@ export interface WallMark {
 export interface GrownDetail {
   /** The style pack's id. */
   pack: string;
+  /** The pack its people names for its own (`SettlementInput.people`); absent for a people of no realm. */
+  people?: string;
   past: SettlementPast;
   /** What a city is known for among its neighbors (`specialties.ts`), a good; null elsewhere. */
   specialty: string | null;

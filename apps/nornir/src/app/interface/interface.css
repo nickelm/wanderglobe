@@ -304,6 +304,22 @@
   border-radius: 50%;
 }
 
+.ni-side-self {
+  height: 8px;
+  background: var(--ink);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* How an enemy compares with oneself: on a dark chip, so that its colors read on every skin. */
+.ni-con {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 1px 3px;
+  background: var(--shade);
+  border-radius: 3px;
+}
+
 /* ---- Oneself and the two targets ---- */
 
 .ni-targets {
@@ -604,7 +620,7 @@
 }
 
 .ni-cell[data-state='fallen'] {
-  opacity: 0.7;
+  opacity: 0.85;
 }
 
 .ni-cell.ni-picked {
@@ -772,6 +788,16 @@
   text-shadow: var(--lit);
 }
 
+.ni-place {
+  color: var(--words);
+  font-size: 13.5px;
+  text-shadow: var(--lit);
+}
+
+.ni-place:empty {
+  display: none;
+}
+
 .ni-zone {
   margin-top: 3px;
   color: var(--words);
@@ -814,6 +840,14 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.ni-message:is([data-taken='hit'], [data-taken='critical']) {
+  color: var(--name-taken);
+}
+
+.ni-message[data-taken='critical'] {
+  font-weight: 700;
 }
 
 /*
@@ -868,6 +902,15 @@
 
 .ni-plate-name {
   white-space: nowrap;
+}
+
+/* One's own is a name alone: the health stands in one's frame. */
+.ni-plate[data-kind='self'] {
+  color: var(--words);
+}
+
+.ni-plate[data-kind='self'] :is(.ni-side, .ni-bar) {
+  display: none;
 }
 
 .ni-plate .ni-side {
@@ -950,6 +993,61 @@
   transform: translateX(-50%);
 }
 
+.ni-map-ground {
+  pointer-events: auto;
+}
+
+.ni-map-self {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 15px;
+  height: 20px;
+  margin: auto;
+  pointer-events: none;
+}
+
+.ni-map-self::before,
+.ni-map-self::after {
+  position: absolute;
+  inset: 0;
+  background: var(--shade);
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+  content: '';
+}
+
+.ni-map-self::after {
+  inset: 3px 3px 3px;
+  background: var(--words);
+}
+
+.ni-map-steps {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ni .ni-map-step {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  line-height: 1;
+  color: var(--ink);
+  text-shadow: none;
+  background: var(--back);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-small);
+}
+
+.ni-map-step:disabled {
+  opacity: 0.5;
+}
+
 /* ---- The bank ---- */
 
 .ni-switches {
@@ -986,6 +1084,13 @@
 .ni-side-button[aria-pressed='false'] .ni-side {
   background: none;
   border: 1.5px solid var(--ink);
+}
+
+/* A frame does not follow a triangle: this one is cut hollow. */
+.ni-side-button[aria-pressed='false'] .ni-side-self {
+  background: var(--ink);
+  border: none;
+  clip-path: polygon(evenodd, 50% 0, 100% 100%, 0 100%, 50% 0, 50% 38%, 26% 83%, 74% 83%, 50% 38%);
 }
 
 .ni-side-button:hover {
@@ -1180,7 +1285,7 @@
 /* An empty slot's number stands on the world. */
 .ni-slot[data-tile='none'] .ni-slot-key {
   color: var(--words);
-  text-shadow: var(--lit);
+  text-shadow: var(--lit), var(--lit);
 }
 
 .ni-slot-aim {
@@ -1625,13 +1730,6 @@
   z-index: 21;
 }
 
-/* Where there are no fights the bars are the main window's alone. */
-.ni-calm .ni-names,
-.ni-calm .ni-swing,
-.ni-calm > .ni-windows .ni-window:has(> .ni-bars) {
-  display: none;
-}
-
 /* Nothing else is drawn while it is open. */
 .ni-main-open > :is(.ni-plates, .ni-windows, .ni-toolbar) {
   display: none;
@@ -1909,13 +2007,6 @@
   flex-wrap: wrap;
   gap: 7px;
   margin-top: 16px;
-}
-
-.ni-more-foot {
-  margin-top: auto;
-  padding-top: 16px;
-  color: var(--soft);
-  font-weight: 500;
 }
 
 .ni-main-foot {
