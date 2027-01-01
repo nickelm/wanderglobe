@@ -8621,7 +8621,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.226). Do these choices, made while building, hold? **As built.** 13% of the sky's light is left in a room, down from 45%, so that the fire reads at noon. A hearth in a room one can enter burns at every hour. Chimneys rest: about a tenth of the hearths are out at a time, on cycles of 8 to 15 minutes. From inside, a window shows the world as it is, behind lozenge leading. The inn's stair is boarded up like the guild hall's, since Gauthur, where the open space was seen, has only an inn. **Recommendation.** Yes to all; the room's darkness is one number (`ROOM_LOOK.sky`).
 
-**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
+**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended. The windows are lit panes since D-1534.
 
 ### D-1390 · 2026-12-29 · holds · The classes have the original's names
 
@@ -8646,6 +8646,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.211). The fields' style still comes from the place's own climate, so an earthen village can lie among northern fields. Following the region changes the field system of 12 to 30% of the settlements and the terraces of 90 to 550 a world. Terraces are stored edits of the ground, so it needs a new `GENERATOR_VERSION`. **Recommendation.** Do it together with the next change that bumps the version.
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: with the next change that bumps `GENERATOR_VERSION`.
+
+**Built** 2027-01-01 (WP-2.279, generator version 47). A settlement keeps its interim style's fields where its country's kit knows that style, and takes the kit's first style otherwise. 510 of 16,171 settlements change their field system on seed 1983 (3%), 3,562 of 12,864 on seed 3 (28%), where much of the land lies in regions of raised timber.
 
 ### D-1400 · 2026-12-29 · holds · How names learn the kit
 
@@ -8676,6 +8678,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.229). The field boundaries do not know the planned settlements: at Thol Tho a tall hedge runs along the town's edge and hides the houses from the road. **Recommendation.** Draw no boundary within a planned settlement's outline, for every kit, in the package that makes fields follow their region (D-1399).
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.229: "Hedges [s]top at settlements edge, yes"). As recommended.
+
+**Built** 2027-01-01 (WP-2.279, generator version 47). No boundary within a settlement's outline plus 25 m, for every kit.
 
 ### D-1410 · 2026-12-29 · holds · Villages on piles in the wet tropics
 
@@ -8741,6 +8745,8 @@ A fifth is mended: seen from above, worn stone steps showed ragged dark lines, s
 **Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Keep small-scale relief on flat ground inside towns as a package of its own, after (a): the world track's session reports that Niklas likes the rolling ground in the ruins of Lienar Thraeth and wants it for the living cities too (2026-12-30), and likewise small hills under some villages, where the land has them, as under the Ruins of Inifoze. First measure how much a lane, a yard and a house's edge can bear before doors, steps and paving suffer.
 
 **Decided** 2026-12-30 (Niklas: "Yes to all four […] These stairs too. We do want villages that can be built in the mountains; lots of visual interest."). As recommended, in this order: the slabs and the ground's edges (WP-2.257), paths from the lanes to the doors, the roofs' shapes for a runner (D-1428), then natural ground inside settlements; the roads bend at the next generator bump (WP-2.255).
+
+**Built in part** 2027-01-01 (WP-2.255, generator version 47). The roads bend within a village, a town or a city, 9 m either side in a village to 17 m in a city, and the main streets with them.
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 
@@ -9396,6 +9402,8 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Recommendation.** The English peoples name `medieval-north` in `apps/nornir/src/history/given.ts`, so that each realm is known by its houses, its flag and its guardian. The hound and the red flags then go to settlements whose people name the pack, and those of no realm keep neither. It touches the history's side and takes a new `HISTORY_VERSION`.
 
+**As built.** The peoples on 2027-01-01 (`HISTORY_VERSION` 17), the hound and the flags after them. The engine goes by the pack a people names, wherever it lives: a Norse village on piles, built in the northern kit, flies blue and has no hound. A world without a history (`?history=0`) has no peoples of a realm, so all its flags are undyed and it has no guardians.
+
 ### D-1531 · 2027-01-01 · holds · Guards for the towns, and guardians that walk their rounds, after the monsters' camps
 
 **Decision** (P-090). Niklas, at the sign-off of WP-2.273 and WP-2.274: "Mob spawning and patrolling and camp behavior will come later. Then we can address the guardians also patrolling and actually defending a town. We will also need regular guards, not just these high level (70? 80?) giants." So the order is: first how monsters appear, patrol and keep their camps; then the guardians, who also walk rounds and defend their town; and with them ordinary guards in towns and villages. A guardian's level is 70 to 80 as a first figure, over the highest a player reaches.
@@ -9403,6 +9411,40 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Bearing on D-1529.** There a guardian rests until something comes. Rounds are added to that: when it walks and when it rests is settled with that package. That its kills give nothing stays.
 
 **Rationale.** A defender is only as good as what it defends against, so its rules follow those of the monsters. A guardian is one or at most four to a place; guards make a gate look kept every day.
+
+### D-1532 · 2027-01-01 · holds · The main street follows a road that ends at the settlement's point
+
+**Found** (WP-2.255). Since WP-2.230 a main street takes the line of the laid road, but the search along the road stopped at once where a road began or ended exactly at the settlement's own point, as most do. In such places the street was laid on a guessed line beside the road, and at Karveg the road met the town wall without a gate. WP-2.230's count of houses on the paving did not show it, since the road's paving was kept free all the same.
+
+**Decision.** The road is followed from its very end. Plans of most towns on a road change with it, which the new world version allows for.
+
+### D-1533 · 2027-01-01 · holds · Temples from 1,000 people, with one sign and free healers
+
+**Decision** (P-077). Niklas: "Agree with your recommendations. Thanks. Please proceed!" Places from 1,000 people get a temple, and villages keep the shrine. Every temple has a roof open to the sky over the middle of its floor, and what stands under it follows the town's faith. Healing, the cure of D-1349 and the bind point come first and cost nothing. A death takes no constitution yet. On 2027-01-01 Niklas approved, from pictures, the looks of the English and the Norse temple, the middles for each aspect, and the three settings for how a people stands to it ("Yes to both, build the temples into the towns").
+
+**Rationale.** One sign that holds in every style lets the player know a temple on a continent never seen before. Sickness, graves and lost experience may be enough to lose; constitution is decided after they have been played together.
+
+### D-1534 · 2027-01-01 · holds · Windows are lit panes from both sides
+
+**Decision.** Niklas, 2027-01-01, after walking the towns: "Yes to close windows (even if the temple has an open roof, which is fine)." In inns, guild halls and temples one no longer looks out through a window. It is a pane from inside as from outside: bright by day, dark at night, in lozenge leading, or of hide over two bars in a longhouse. The opening in a temple's roof stays. This replaces the windows of D-1392; the rest of it holds.
+
+**Rationale.** A window that was a pane from the street and a hole from the room did not match itself. The world behind it was cut out of the walls pixel by pixel, in every fragment of a town; that work is gone.
+
+### D-1535 · 2027-01-01 · holds · The English guardian looks more like a wolf
+
+**Decision.** Niklas, 2027-01-01: "And yes about the hound", on the recommendation: a shorter snout and pricked ears, with a broad head and a thick neck. This replaces the hanging ears of P-090.
+
+**Rationale.** The ears hung so that nobody would see Egypt's jackal in it. Breadth of head and neck, blunt ears and a rough slab keep that distance as well, and a guardian should look awake.
+
+### D-1536 · 2027-01-01 · holds · What a realm's settlement is like in a desert
+
+**Decision.** Niklas, 2027-01-01, from the pictures of Satholow, Dedond and Crauveig: signed off as recommended below.
+
+**Question.** On seed 1983, 458 settlements of a hundred people and more that belong to the three realms stand in deserts, warm and cold. Their people build as they do at home, and until WP-2.281 they also had lawns, flower beds, hedges and birches there. What should change with the land, and what stays with the people?
+
+**Recommendation.** The houses, the layout, the flag and the guardian stay the people's. The ground goes by the land, as it does for the earthen settlements: the dust's tone comes from the ground the place stands on, and nothing is sown or hedged. Warm deserts have acacias and palms; cold ones keep the one tree of a green and have no others. Turf on a roof dries to the color of straw. Deserts are the five desert biomes; savanna and shrubland stay green, since grass grows there.
+
+**As built** (WP-2.281): `grown/desert.ts`, `SettlementInput.desert`, `driedPack`.
 
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
@@ -9648,3 +9690,11 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1616 · 2027-01-01 · open · Companions from about level 10, and whether to become one
 
 **Decision** (Niklas, 2027-01-01, quoted in D-1611). Heroes walk alone at first. From about level 10 they find adventurers, follow them and ask them along, by the rules of D-1350 to D-1354. **Open**: whether the player may switch to one of them (D-198, D-1351), of which Niklas is no longer sure. Recommendation: play the group without it in chapter 3, then decide.
+
+### D-1607 · 2027-01-01 · holds · A title says what a place is
+
+**Decision** (P-096; Niklas, 2027-01-01: "Nice, agreed"). On stepping into an old place its title says what it is. Whose it was and how old stays for a scholar to find out.
+
+### D-1608 · 2027-01-01 · holds · When the old places get their names
+
+**Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.

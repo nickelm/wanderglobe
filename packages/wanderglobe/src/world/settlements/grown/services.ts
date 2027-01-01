@@ -12,7 +12,7 @@ import { leastWay, worn } from './paths';
 import { pointInPoly } from '../geom';
 import { SPECIALTIES } from '../specialties';
 import { apart, layWay, pathRule } from './streets';
-import { PORCH_ROOM } from './stylePack';
+import { roomBefore } from './stylePack';
 import type { StylePack } from './stylePack';
 import { beyondWall, farmsteads, isSolid, plotRule } from './town';
 import type { Lot, Town } from './town';
@@ -29,7 +29,7 @@ export function roomFor(
   const gable = rule.ridge === 'across';
   const u = gable ? rule.width[0] : rule.length[0];
   const v = gable ? rule.length[0] : rule.width[0];
-  return { front: u + 1.2, depth: v + (rule.wing > 0.7 ? 9 : spare) + PORCH_ROOM[rule.porch] };
+  return { front: u + 1.2, depth: v + (rule.wing > 0.7 ? 9 : spare) + roomBefore(rule) };
 }
 
 /** How high a lot lies between the lowest of the place and the highest, 0..1. */
@@ -69,6 +69,9 @@ function suits(t: Town, l: Lot, type: HouseType, far: number): number {
       // The hall of a village of farmsteads looks down on it.
       if (type === 'hall' && farmsteads(t)) return 1 + 0.4 * near + 5 * highest(t, l);
       return 1 + 2.4 * ring + near + 0.03 * front;
+    case 'temple':
+      // As near the market as it has the room.
+      return 1 + 2 * ring + 4 * near;
     case 'inn': {
       // Where the road comes in: the first lots of an arm, or on the square beside its mouth.
       const mouth = ring
@@ -95,6 +98,9 @@ function suits(t: Town, l: Lot, type: HouseType, far: number): number {
       return 1 + near;
   }
 }
+
+/** What a town has whatever its lots are like: it may join more of them, and lie farther out. */
+const must = (type: HouseType): boolean => type === 'guildhall' || type === 'temple';
 
 interface Wish {
   type: HouseType;
@@ -164,7 +170,7 @@ export function claimServices(t: Town, past: SettlementPast): void {
       placeMill(t, s.trade);
       continue;
     }
-    const need = roomFor(t.pack, s.type, isSolid(t) ? 0.6 : 3);
+    const need = roomFor(t.pack, s.type, t.pack.houses[s.type]!.whole ? 0.4 : isSolid(t) ? 0.6 : 3);
     const key = `${s.type}/${s.trade ?? ''}${s.known ? '/known' : ''}${s.quay ? '/quay' : ''}`;
     const others = placed.get(key) ?? [];
     const ranked = t.lots
@@ -192,8 +198,8 @@ export function claimServices(t: Town, past: SettlementPast): void {
         return { l, v, x, y };
       })
       .sort((a, b) => b.v - a.v || a.l.index - b.l.index);
-    for (const c of ranked.slice(0, s.type === 'guildhall' ? undefined : 24)) {
-      const lot = mergeLots(t, c.l, need.front, need.depth, s.type === 'guildhall' ? 6 : 4);
+    for (const c of ranked.slice(0, must(s.type) ? undefined : 24)) {
+      const lot = mergeLots(t, c.l, need.front, need.depth, must(s.type) ? 6 : 4);
       if (!lot) continue;
       lot.claim = { type: s.type, trade: s.trade };
       placed.set(key, [...others, { x: c.x, y: c.y }]);

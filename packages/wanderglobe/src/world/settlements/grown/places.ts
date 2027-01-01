@@ -7,6 +7,7 @@
 import * as exact from '../../../core/exact';
 import type { HouseBuild, HouseSolid, InteriorSpot, V3 } from './composeTypes';
 import type { HeightAt } from './levels';
+import { overSolid } from './solids';
 import type { Yard } from './practiceYards';
 import type { GrownPlan, House, Place, PlaceKind, Prop, Stand } from './types';
 
@@ -231,6 +232,7 @@ const INSIDE: readonly [PlaceKind, string, string | null][] = [
   ['practice post', 'practice post', null],
   ['notice board', 'notice board', null],
   ['kitchen', 'cook', 'cook'],
+  ['healer', 'healer', 'healer'],
 ];
 
 interface RoomPlace {
@@ -266,19 +268,9 @@ export function roomWays(
     const [x, z] = at(k);
     let y = 0;
     for (const s of solids)
-      if (
-        s.top <= ROOM.step * 2 &&
-        s.top > y &&
-        Math.abs(x - s.x) <= s.halfX &&
-        Math.abs(z - s.z) <= s.halfZ
-      )
-        y = s.top;
+      if (s.top <= ROOM.step * 2 && s.top > y && overSolid(s, x, z, 1e-9)) y = s.top;
     const met = solids.some(
-      (s) =>
-        s.top > y + ROOM.step &&
-        s.base < y + ROOM.head &&
-        Math.abs(x - s.x) < s.halfX + body &&
-        Math.abs(z - s.z) < s.halfZ + body,
+      (s) => s.top > y + ROOM.step && s.base < y + ROOM.head && overSolid(s, x, z, body),
     );
     return (floors[k] = met ? Infinity : y);
   };
@@ -321,7 +313,7 @@ export function roomWays(
   for (const [kind, what, keeps] of INSIDE)
     for (const spot of spots) {
       if (spot.what !== what) continue;
-      const keeper = spots.find((s) => s.what === keeps) ?? null;
+      const keeper = keeps === what ? spot : (spots.find((s) => s.what === keeps) ?? null);
       const here = (
         keeps === what
           ? [1.4, 1.1, 1.8, 0.8]

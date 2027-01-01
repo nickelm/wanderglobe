@@ -12,7 +12,7 @@ import { NEAR, type V3 } from './composeTypes';
 import { clearOf, free, standing, type Walls } from './composeWalls';
 import type { Rect } from './grammarMasses';
 import type { Room } from './interior';
-import { LINING, PARTING, roomOf } from './interiorHall';
+import { lantern, LINING, PARTING, roomOf } from './interiorHall';
 import { turn } from './warp';
 
 /**
@@ -341,10 +341,15 @@ export function kitchen(
   room.solid('sack', 'block', [at(full - 0.75), 0, z1 - 1.39], [at(full - 0.12), 0.72, z1 - 0.16]);
 
   // A lantern by the way in, and the cook between the table and the fire.
-  room.box('lantern', 'pane', [at(k0 + 0.9), 2.3, z1 - 0.34], [at(k0 + 1.1), 2.56, z1 - 0.14], {
-    shade: 1.5,
-    chamfer: 0.03,
-  });
+  lantern(room, at(k0 + 1), 2.28, z1 - 0.26);
+  // On an arm of iron from the wall.
+  room.box(
+    'bracket',
+    'iron',
+    [at(k0 + 1) - 0.02, 2.62, z1 - 0.28],
+    [at(k0 + 1) + 0.02, 2.67, z1 + 0.02],
+    { shade: 0.7, chamfer: 0 },
+  );
   if (room.lights.length < MOST_LIGHTS)
     room.lights.push({ at: [at(k0 + 1), 2.3, z1 - 0.4], kind: 'lamp', strength: 0.45 });
   room.spots.push({

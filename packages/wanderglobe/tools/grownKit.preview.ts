@@ -4,7 +4,8 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/grownKit.preview.ts
  *   env: SHOTS (all: sheet,row,close,ground,low,shade,night,vista,smoke), W × H (960 × 544), POST=0,
- *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
+ *        KIT=0 (boxes only), PARTS=a,b@60 (the sheet's parts, turned by degrees),
+ *        SHEET=x,y,up,x,y,up (its eye and what it looks at),
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
  *        street in its own kit and its neighbors' (`GUESTS`, grownSites.ts), `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
  *        PACK=earthen-courts (another pack: one street of all its house types on bare earth, with
@@ -18,6 +19,8 @@
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
  *        the rooms of a site: `guildroom`, `guilddais`, and `guild` or `inn` + `hearth`, `stairs`
  *        or `window`,
+ *        `temple`, `templedoor`, `templeroom`, `templebeds`, `templeup`, `templewindow` and
+ *        `templetop`, each also with `night`; FAITH=ice/ward (what its people hold to, P-077),
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit),
  *        SUN=elevation,azimuth and RUN=seconds for every shot in place of its own,
  *        FLAG=blue, green, red or linen (the settlement's banners; what its people fly),
@@ -33,13 +36,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { it } from 'vitest';
 import { bannerOf, BANNERS } from '../src/render/world/city/dyes';
-import type { Style } from '../src/world/settlements/types';
 import { GROWN_RANGES } from '../src/render/world/city/kitCells';
 import { defaultPast, growSettlement } from '../src/world/settlements/grown';
+import { believe } from '../src/world/settlements/grown/composeWhole';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
 import { buildHouse, PACKS } from '../src/world/settlements/grown/packs';
-import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
+import type { GrownPlan, Prop, TempleSign } from '../src/world/settlements/grown/types';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import {
@@ -196,6 +199,8 @@ function grownSite(path: string) {
   const plan = growSettlement(s.input, s.patch, s.seed, sitePack(s.input), {
     past: process.env.SCARS ? scarred(past) : past,
   });
+  const [aspect, stance] = (process.env.FAITH ?? '').split('/');
+  if (stance) believe(plan, { aspect, stance } as TempleSign);
   return { plan, ground: (x: number, y: number) => patchHeight(s.patch, x, y) - 0.3 };
 }
 
@@ -238,6 +243,8 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   const more: typeof TOWN = {};
   const gate = plan.wall?.gates.find((g) => g.road) ?? plan.wall?.gates[0];
   if (gate) more.gate = before(gate, 26, 1.7);
+  const guardian = plan.grown.guardians?.[0];
+  if (guardian) more.guardian = before(guardian, 15, 1.7);
   const breach = plan.grown.wallMarks?.[0];
   if (breach) more.breach = before(breach, 26, 2.5);
   if (hurt) more.burnt = along(hurt, 16);
@@ -308,6 +315,30 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
     const to = [q.x + 1.6 * Math.cos(q.facing), q.y + 1.6 * Math.sin(q.facing)] as const;
     more[name] = { sun: [42, 215], from: [...from, 2.6], to: [...to, 1.1], fov: 58 };
   }
+  const temple = plan.grown.houses.find((h) => h.type === 'temple');
+  if (temple) {
+    const build = buildHouse(temple, PACKS[plan.grown.pack]!, plan.grown.past.stone);
+    const room = build.interior!.rooms[0]!.max;
+    const up = temple.floorZ - ground(...spot(temple, 0, 0));
+    const see = (x: number, y: number, z: number): [number, number, number] => [
+      ...spot(temple, x, z),
+      up + y,
+    ];
+    const front = temple.halfWidth;
+    const views: [string, Shot['from'], Shot['to'], number][] = [
+      ['temple', [...clearOf(temple), 2], see(0, 3.6, 0), 74],
+      ['templedoor', see(0.3, 1.1, front + 6), see(0, 1.9, 0), 62],
+      ['templeroom', see(0.5, 1.75, room[2] - 1.1), see(0, 1.3, -1), 74],
+      ['templebeds', see(-1.2, 1.75, -2.9), see(room[0], 0.9, -room[2] * 0.75), 74],
+      ['templeup', see(0, 1.7, room[2] * 0.6), see(0, 8, -1.5), 80],
+      ['templewindow', see(-1.6, 1.75, 1.5), see(room[0], 2.1, -1), 60],
+      ['templetop', see(-34, 30, front + 20), see(0, 2, 0), 55],
+    ];
+    for (const [name, from, to, fov] of views) {
+      more[name] = { sun: [42, 215], from, to, fov };
+      more[`${name}night`] = { sun: [-14, 280], from, to, fov };
+    }
+  }
   if (guild) {
     // The room's own spots, on whichever side the hearth lies.
     const spots = buildHouse(guild, PACKS[plan.grown.pack]!, plan.grown.past.stone).interior?.spots;
@@ -363,6 +394,12 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
       60,
     );
     more[`${name}stairs`] = see([last.x + out * 3, 1.7, last.z + 2.2], [last.x, 1.3, last.z], 65);
+    // Each lantern and what it hangs from: `innlantern0`, …
+    b.interior.boxes
+      .filter((q) => q.what === 'lantern')
+      .forEach(({ at: [x, y, z] }, k) => {
+        more[`${name}lantern${k}`] = see([x - out * 2.2, 1.7, z + (k ? -2 : 1.6)], [x, y, z], 62);
+      });
     const pane = b.interior.faces.find((f) => f.slot === 'pane' && f.points[2]! > 4)?.points;
     if (pane) {
       const x = (pane[0]! + pane[3]!) / 2;
@@ -397,9 +434,9 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   };
 }
 
-/** The banners' color, or what a settlement of the pack flies by itself. */
-const flagOf = (pack: string, style: Style): string =>
-  process.env.FLAG ? BANNERS[process.env.FLAG as keyof typeof BANNERS] : bannerOf(style, pack);
+/** The banners' color, or what a settlement of the people that names that pack flies. */
+const flagOf = (people?: string): string =>
+  process.env.FLAG ? BANNERS[process.env.FLAG as keyof typeof BANNERS] : bannerOf(people);
 
 /** The stage town's inn from just inside its door, toward the hearth, at night. */
 function innRoom(h: GrownPlan['grown']['houses'][number]): Shot | null {
@@ -518,7 +555,8 @@ it('renders the kit', async () => {
     let x = 0;
     let y = 0;
     let tall = 0;
-    for (const id of wanted) {
+    for (const want of wanted) {
+      const [id = '', turned = 0] = want.split('@');
       const part = found.kit.get(id);
       if (!part) continue;
       const b = part.bounds;
@@ -534,7 +572,7 @@ it('renders the kit', async () => {
         x: x - b[0]!,
         y: y + b[5]!,
         z: roll(x, y) + 0.05 - Math.min(0, b[1]!),
-        angle: 0,
+        angle: (Number(turned) * Math.PI) / 180,
         stretch: 1,
         scale: 1,
         grade: 0,
@@ -545,10 +583,11 @@ it('renders the kit', async () => {
     }
     stage.layer.setRanges({ near: 200 });
     stage.layer.setPlan(0, stage.frame, planOfParts({ houses: [], props }, PACK), roll);
+    const see = (process.env.SHEET ?? '').split(',').map(Number);
     await shoot('sheet', {
       sun: [42, 215],
-      from: [8.5, -10 - y * 0.4, 6 + y * 0.6],
-      to: [8.5, y * 0.45, 0.8],
+      from: see.length === 6 ? [see[0]!, see[1]!, see[2]!] : [8.5, -10 - y * 0.4, 6 + y * 0.6],
+      to: see.length === 6 ? [see[3]!, see[4]!, see[5]!] : [8.5, y * 0.45, 0.8],
       fov: 55,
     });
     stage.layer.setRanges({ near: GROWN_RANGES.near });
@@ -568,7 +607,7 @@ it('renders the kit', async () => {
       town,
       site ? undefined : roll,
       undefined,
-      flagOf(site?.plan.grown.pack ?? PACK, town.style),
+      flagOf(site ? site.plan.grown.people : PACK),
     );
   if (process.env.BESIDE) {
     const other = readKit(process.env.BESIDE);

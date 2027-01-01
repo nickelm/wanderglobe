@@ -1,6 +1,6 @@
 # P-096: Old places in the wild, and their names
 
-Status: open
+Status: in build order (WP-3.35, WP-3.36)
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01 (below); continues P-080 (small remains) and P-082 (the explorer's path)
 Phase: 3
@@ -65,4 +65,4 @@ WP-3.35 is small and touches no history, so it could come right after the animal
 
 ## Decision
 
-Open.
+Accepted (Niklas, 2027-01-01: "Nice, agreed"; "Yes"). D-1607 and D-1608: WP-3.35 after WP-3.39, WP-3.36 after the errands.

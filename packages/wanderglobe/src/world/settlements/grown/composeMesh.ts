@@ -8,6 +8,7 @@ import { cos as exactCos, sin as exactSin } from '../../../core/exact';
 import { partOf } from './grammarParts';
 import { rgbOf } from './composeColors';
 import {
+  FAR,
   SLOTS,
   type BoxPiece,
   type Face,
@@ -328,7 +329,7 @@ export function meshHouse(
       ? SLOTS.map((s, i) => (p.tint![s] ? rgbOf(p.tint![s]) : colors[i]!))
       : colors;
     const hash = p.seed & 255;
-    if (lod >= 2) {
+    if (lod >= 2 && !(p.lods & FAR)) {
       const far = farDetail(p, o.kit ?? null);
       if (far) emit(w, b, far, tints, hash, true, p);
       return;
@@ -367,12 +368,17 @@ export function meshHouse(
     for (const f of b.interior.faces) if (f.lods & bit) emitFace(w, b, f, colors);
     const boxes = w.n;
     for (const x of b.interior.boxes) if (x.lods & bit) emitBox(w, b, x, colors, lod);
-    const parts = w.n;
+    const flames: [number, number][] = [[boxes, w.n]];
     // What stands in a room is merged with it.
-    for (const p of b.interior.parts) part(p, true);
+    for (const p of b.interior.parts) {
+      const at = w.n;
+      part(p, true);
+      if (p.glow) flames.push([at, w.n]);
+    }
     w.mark(from, INSIDE.room);
     // The panes among the boxes are embers, candles and lanterns.
-    w.mark(boxes, INSIDE.flame, (i) => i < parts && w.slot[i] === SLOT_NUMBER.pane);
+    for (const [a, z] of flames)
+      w.mark(a, INSIDE.flame, (i) => i < z && w.slot[i] === SLOT_NUMBER.pane);
   }
   return w.finish();
 }

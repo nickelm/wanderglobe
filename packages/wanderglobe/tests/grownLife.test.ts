@@ -208,6 +208,39 @@ describe('the middle of a place', () => {
   });
 });
 
+describe('a road that ends at the middle of the place', () => {
+  // As the roads of the world do: each begins or ends at the settlement's own point.
+  const bend = (x: number): number => 9 * Math.sin(x / 35) * Math.min(1, Math.abs(x) / 60);
+  const line: number[] = [];
+  for (let x = -900; x <= 0; x += 10) line.push(x, bend(x));
+  it.each([
+    ['ends', line],
+    ['begins', line.map((_, i) => line[line.length - 2 - i + 2 * (i % 2)]!)],
+  ])('is its main street, bends and all, where it %s there', (_, points) => {
+    const { input, patch } = place('road', 1500, plain(), {
+      arterials: [{ points, roadClass: 1 }],
+      laid: [{ points, half: 2.5 }],
+    });
+    const plan = growSettlement(input, patch, SEED, NORTH);
+    const off = points
+      .filter((_, i) => i % 2 === 0)
+      .map((x, i) => [x, points[2 * i + 1]!] as const)
+      .filter(([x]) => x > -250 && x < -60)
+      .map(([x, y]) =>
+        Math.min(
+          ...plan.streets.map(({ points: p }) => {
+            let d = Infinity;
+            for (let i = 0; i + 3 < p.length; i += 2)
+              d = Math.min(d, segDist(x, y, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!).d);
+            return d;
+          }),
+        ),
+      );
+    expect(off.length).toBeGreaterThan(15);
+    expect(Math.max(...off)).toBeLessThan(0.5);
+  });
+});
+
 describe('a laid road that leaves its simplified line by a few meters', () => {
   // Wider than the street and beside it, as the simplified line and the wear of carts leave it.
   const line: number[] = [];

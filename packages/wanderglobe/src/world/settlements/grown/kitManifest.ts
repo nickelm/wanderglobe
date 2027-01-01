@@ -25,6 +25,17 @@ export interface PartSolid {
   at: [number, number, number];
   half: [number, number, number];
   kind: 'block' | 'step' | 'floor';
+  /** Turned about +y at its middle (rad). */
+  turn?: number;
+}
+
+/** A slab of a part's roof in its own frame, as `RoofSlab` of `roofs.ts`. */
+export interface PartRoof {
+  at: [number, number, number];
+  down: [number, number];
+  half: [number, number];
+  fall: number;
+  thick: number;
 }
 
 export interface KitPartInfo {
@@ -42,6 +53,8 @@ export interface KitPartInfo {
   /** Clear opening of a door or window: width, height (m). */
   opening?: [number, number];
   solids?: PartSolid[];
+  /** Of a house held whole: its roofs as what meets them. */
+  roofs?: PartRoof[];
 }
 
 export interface KitManifest {

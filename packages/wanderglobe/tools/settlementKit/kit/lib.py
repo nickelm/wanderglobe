@@ -685,7 +685,7 @@ class Part:
         return bake(b, self.tile, self.ground)
 
 
-def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=False, ground=None, pose="wall"):
+def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=False, ground=None, pose="wall", roofs=None):
     """Register a part. `budget` is triangles per LOD (up to 1.5 times is let through).
 
     `tile`: its copies stand side by side along x. `ground`: the height of the ground it stands
@@ -697,7 +697,7 @@ def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=F
         assert pid not in PARTS, f"two parts named {pid}"
         PARTS[pid] = Part(
             fn, id=pid, cls=cls, size=tuple(map(float, size)), budget=budget, anchors=anchors or {},
-            solids=solids or [], opening=opening, tile=tile, ground=ground, pose=pose,
+            solids=solids or [], opening=opening, tile=tile, ground=ground, pose=pose, roofs=roofs or [],
             family=fn.__module__.rsplit(".", 1)[-1],
         )
         return fn
@@ -705,5 +705,21 @@ def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=F
     return wrap
 
 
-def solid(at, half, kind="block"):
-    return {"at": list(at), "half": list(half), "kind": kind}
+def roof(point, s, t, thick=0.35):
+    """A slab of roof for what meets it (`roofs.ts`): of the surface `point(s, t)`, t up the slope,
+    the patch between the two values of each, its top the plane that lies nearest."""
+    sm, tm = sum(s) / 2, sum(t) / 2
+    along = [b - a for a, b in zip(point(s[0], tm), point(s[1], tm))]
+    up = [b - a for a, b in zip(point(sm, t[0]), point(sm, t[1]))]
+    det = along[0] * up[2] - along[2] * up[0]
+    gx, gz = (along[1] * up[2] - along[2] * up[1]) / det, (along[0] * up[1] - along[1] * up[0]) / det
+    fall = math.hypot(gx, gz)
+    dx, dz = -gx / fall, -gz / fall
+    c, lo, hi = point(sm, tm), point(sm, t[0]), point(sm, t[1])
+    return {"at": [(lo[0] + hi[0]) / 2, (2 * c[1] + lo[1] + hi[1]) / 4, (lo[2] + hi[2]) / 2], "down": [dx, dz],
+            "half": [abs(up[0] * dx + up[2] * dz) / 2, abs(along[2] * dx - along[0] * dz) / 2], "fall": fall, "thick": thick}
+
+
+def solid(at, half, kind="block", turn=0.0):
+    """`turn` (rad) about +y, as `ry` turns a shape."""
+    return {"at": list(at), "half": list(half), "kind": kind, **({"turn": turn} if turn else {})}

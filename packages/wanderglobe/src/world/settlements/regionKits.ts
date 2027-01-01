@@ -6,6 +6,7 @@
  */
 import { Biome } from '../biomes';
 import { dryLand } from './grown/dryLands';
+import { Style } from './types';
 
 export interface RegionKit {
   id: string;
@@ -20,6 +21,21 @@ export const REGION_KITS = [
 ] as const satisfies readonly RegionKit[];
 
 const [NORTH, EARTH, RAISED] = [0, 1, 2];
+
+/** The kit a pack is of, by its index: the peoples' own packs are built of the northern kit. */
+export function kitOfPack(pack: string): number {
+  return Math.max(
+    NORTH,
+    REGION_KITS.findIndex((k) => k.pack === pack),
+  );
+}
+
+/** The styles whose ways a kit's country has, the one of its own first. */
+export const KIT_STYLES: readonly (readonly Style[])[] = [
+  [Style.Western, Style.Nordic],
+  [Style.Arid, Style.Mediterranean],
+  [Style.Tropical],
+];
 
 const WET_TROPICS: ReadonlySet<number> = new Set([
   Biome.TropicalRainforest,

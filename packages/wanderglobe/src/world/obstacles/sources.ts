@@ -275,6 +275,15 @@ export interface TownPlace {
   plan: PackedPlan | null;
 }
 
+const ids = new WeakMap<object, number>();
+let given = 0;
+/** A number for a plan as it is: one changed since (`CityLayer.setFaith`) is another object. */
+function idOf(plan: object): number {
+  let id = ids.get(plan);
+  if (id === undefined) ids.set(plan, (id = given++));
+  return id;
+}
+
 /**
  * The settlements' buildings, walls and landmarks. `near` gives those within `reach` m of a
  * direction; `ground` the drawn ground (m), null where it is not known, asked at every build: a
@@ -300,7 +309,7 @@ export function townSource(
       const { towns } = of(b);
       if (towns.length === 0) return none;
       if (towns.some((t) => t.plan === null)) return null;
-      return towns.length === 1 ? towns[0]!.plan : towns.map((t) => t.plan!.key).join();
+      return towns.length === 1 ? towns[0]!.plan : towns.map((t) => idOf(t.plan!)).join();
     },
     build(b, put) {
       const { center, reach, towns } = of(b);

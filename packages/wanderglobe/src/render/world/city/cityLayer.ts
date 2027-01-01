@@ -85,13 +85,18 @@ import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/set
 import type { TownPlace } from '../../../world/obstacles';
 import type { PackedPlan } from '../../../world/settlements/pack';
 import { Ground, STREET_HALF_WIDTH, StreetKind } from '../../../world/settlements/types';
+import { believe } from '../../../world/settlements/grown/composeWhole';
 import { groundContext, groundOperators } from '../../../world/settlements/grown/groundOps';
 import { DRESS_KINDS, PLANT_FIELDS } from '../../../world/settlements/grown/dressing';
 import type { PlantedCover } from '../../../world/placement/cover';
 import { kitOf, packFor, PACKS } from '../../../world/settlements/grown/packs';
 import { regionPacks } from '../../../world/settlements/regionPacks';
 import { EARTHEN_BY_DEFAULT } from '../../../world/settlements/grown/dryLands';
-import type { GroundPatch, SettlementPast } from '../../../world/settlements/grown/types';
+import type {
+  GroundPatch,
+  SettlementPast,
+  TempleSign,
+} from '../../../world/settlements/grown/types';
 import { pointInPoly, segDist } from '../../../world/settlements/geom';
 import type { SettlementInput, SiteAnchor } from '../../../world/settlements/types';
 import { hamletStart } from '../../../world/graph/graph';
@@ -451,6 +456,8 @@ export class CityLayer {
   private readonly levels = new Map<number, number>();
   /** Colors of the settlements' flags where the game gave one (`setBanner`). */
   private readonly banners = new Map<number, string>();
+  /** What the settlements' people hold to, where the game said so (`setFaith`). */
+  private readonly faiths = new Map<number, TempleSign>();
   private readonly fieldOwners: ({ plan: number; chunk: number } | null)[] = new Array(
     FIELD_SLOTS,
   ).fill(null);
@@ -738,7 +745,24 @@ export class CityLayer {
     if (color === null) this.banners.delete(i);
     else this.banners.set(i, color);
     const plan = this.plans.get(i)?.plan;
-    if (plan) this.grown?.setBanner(i, color ?? bannerOf(plan.style, plan.grown?.grown.pack));
+    if (plan) this.grown?.setBanner(i, color ?? bannerOf(plan.grown?.grown.people));
+  }
+
+  /**
+   * What the people of settlement `i` hold to and how they stand to it (P-077), for the middle of
+   * their temple; null where nobody has said, and a hearth burns there. Best given before the eye
+   * comes near: a settlement in view is built again. A body meets what stands there (`obstacles`).
+   */
+  setFaith(i: number, sign: TempleSign | null): void {
+    const old = this.faiths.get(i);
+    if (old?.aspect === sign?.aspect && old?.stance === sign?.stance) return;
+    if (sign) this.faiths.set(i, { ...sign });
+    else this.faiths.delete(i);
+    const p = this.plans.get(i);
+    if (!p?.plan?.grown || !believe(p.plan.grown, sign)) return;
+    // Another object: who keeps what a body meets of it looks again.
+    p.plan = { ...p.plan };
+    this.grown?.redraw(i);
   }
 
   /** Ruin state of building `b` of settlement `i` (Ruin.Intact, Damaged, Ruined). */
@@ -1253,12 +1277,13 @@ export class CityLayer {
     p.patch = null;
     const paved = { at: this.groundAt(p), missed: false, since: this.frame };
     p.paved = paved;
-    const flag = this.banners.get(p.index) ?? bannerOf(plan.style, plan.grown?.grown.pack);
+    const flag = this.banners.get(p.index) ?? bannerOf(plan.grown.grown.people);
     const ground: GroundHeight = (x, y) => {
       const h = paved.at(x, y);
       if (h === null) paved.missed = true;
       return h;
     };
+    believe(plan.grown, this.faiths.get(p.index) ?? null);
     grown.setPlan(p.index, p.frame, plan.grown, ground, undefined, flag);
     grown.setLighting(p.index, this.levels.get(p.index) ?? 1);
     if (p.dust) grown.setDust(p.index, p.dust.seen);
