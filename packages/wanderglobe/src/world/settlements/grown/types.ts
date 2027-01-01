@@ -129,6 +129,8 @@ export interface Bench {
   z: number;
   /** Slope kept, m per m east and north. */
   tilt: [number, number];
+  /** It lies over every other bench, whatever its height: under a house a higher one ran into. */
+  over?: true;
 }
 
 /** A dry-stone retaining wall: its face line, with the uphill ground on the left. */

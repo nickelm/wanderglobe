@@ -5406,6 +5406,8 @@ World track (D-1538; Niklas, 2027-01-01, on the mill of Denog Erthin: "really co
 
 **Built** 2027-01-01, for Niklas to judge from pictures. Measured on 83 places of seed 1983: before, 17 mills in 15 of them stood 2 to 13 m from water, at least two with the wheel on the wrong side; now 26 mills in 22 places stand in it. Three ports on broad, still water lose theirs (Pehkal Nokku, Erencov, Riesolen): they have no stream that would turn a wheel. A mill's floor stands 0.7 m and more over the water, its stone foot goes down to the bed, and no window of the lower story looks into the stream (`tests/mill.test.ts`). Plans of these places change, the stored world does not, so the world version stays.
 
+Two repairs go with it. **The stone town gate** (Niklas, 2027-01-01, in Rosmaet: "the gate still has an arch, but the doors cannot then open inside the vaulted ceiling. Now they clip inside the wall"): behind its outer arch the passage is now a broader room, 4.4 m wide and 4.5 m high under a boarded ceiling, in which the leaves, cut to the arch that they close against, stand back against the walls. The way through keeps its width and height. **The floors of rooms:** a neighbor's higher terrace ran in over a corner of the guild hall at Thaechor (by 2.6 m), the inn at Tortant (by 1.2 m) and the temple at Avantihe (by 0.8 m); under a house that a body can enter its own ground now wins (`Bench.over`, `grownPlan.test.ts`).
+
 ### WP-2.239 Temples: earthen courts and raised timber
 
 World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.

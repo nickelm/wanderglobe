@@ -2,7 +2,7 @@
 
 Status: open
 Date: 2027-01-01
-Origin: Niklas, 2027-01-01, in Satholow: "It looks good. But maybe we need to mix in some earthen houses too. My question is: how do these people get all this wood?"
+Origin: Niklas, 2027-01-01, in Satholow: "It looks good. But maybe we need to mix in some earthen houses too. My question is: how do these people get all this wood?" The same day in Dedond, "maybe again need some earthen houses to be realistic", and in Crauveig, "lots of wood and in a desert; may need to mix in earthen houses too".
 Phase: 2
 
 Code paths are under `packages/wanderglobe/src/`.
@@ -13,19 +13,19 @@ Should what a house is built of follow the wood that grows round the place, and 
 
 ## What the code has today
 
-- **Satholow** (English, red rock desert) has no forest within 16 km, by the biomes' own forest cover. It builds in boards, logs and timber frames, as an English village in a wood does. The honest answer to the question is that its people cannot get that wood.
+- **Satholow** (English, red rock desert) has no forest within 16 km, by the biomes' own forest cover. Dedond (Norse, hot desert) has none either, and Crauveig (Celtic, red rock desert) has none within 8 km and little beyond. Satholow builds in boards, logs and timber frames, as an English village in a wood does. The honest answer to the question is that its people cannot get that wood.
 - **A people builds in its own pack wherever it lives** (D-1439). In a desert only what it plants and stores changes (`inDesert`, WP-2.281).
 - **Houses of a neighbor's pack** can already stand among a settlement's own (`guests.ts`, WP-2.211), today near a border of style regions only. Inns, halls, temples and every trade's own house stay the settlement's.
 
-Seed 1983 has 15,993 places that do not build in earth already. Forest cover is the mean of the biomes' shares within 16 km:
+Seed 1983 has 15,993 places that do not build in earth already. Forest cover is the mean of the biomes' shares within 8 km, about as far as a cart hauls a beam and is home by night:
 
 | Forest round the place | Places | Where                                                            |
 | ---------------------- | ------ | ---------------------------------------------------------------- |
-| Under 5%               | 856    | about 540 in cold desert and tundra, about 310 in warm, dry land |
-| 5 to 15%               | 1,021  | mostly tundra, cold desert and savanna                           |
-| Over 15%               | 14,116 | everywhere else                                                  |
+| Under 5%               | 1,167  | about 750 in cold desert and tundra, about 420 in warm, dry land |
+| 5 to 15%               | 850    | mostly tundra, cold desert and savanna                           |
+| Over 15%               | 13,976 | everywhere else                                                  |
 
-So the question touches about one place in nine.
+So the question touches about one place in eight.
 
 ## Options
 

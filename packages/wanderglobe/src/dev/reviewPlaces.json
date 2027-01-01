@@ -986,6 +986,26 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.298",
+      "date": "2027-01-01",
+      "name": "the south gate of Rosmaet",
+      "look": "Walk in under the arch: the leaves stand back in a broader room behind it and touch neither arch nor wall.",
+      "eye": {
+        "lat": 41.44221,
+        "lon": 116.36737,
+        "height": 1.7,
+        "heading": 0,
+        "pitch": 2
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }
