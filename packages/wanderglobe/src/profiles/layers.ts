@@ -10,6 +10,8 @@
  * are not layers: no profile switches them off.
  *
  * - `grass`: the grass carpet's clumps and shells near a low camera (`GrassLayer`).
+ * - `flowers`: the flowering meadows: heads in the grass near the camera (`FlowerLayer`, which
+ *   stands in the carpet of `grass`) and their color on the ground from afar (WP-2.160b).
  * - `cover`: the ground cover, bushes, rocks and the understory (`GroundCoverLayer`).
  * - `forestFloor`: what lies under the trees: ferns, moss, branches, stones and the set pieces
  *   (`GroundCoverLayer` with the floor's kit, WP-2.231a).
@@ -37,6 +39,7 @@
  */
 export const LAYER_NAMES = [
   'grass',
+  'flowers',
   'cover',
   'forestFloor',
   'buildings',

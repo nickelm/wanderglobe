@@ -1106,6 +1106,7 @@ export class WorldScene {
         aboveGround,
         { view: this.weatherView, gameTime: this.gameTime, dt: effectDt },
         this.renderer,
+        cull,
       );
       // Settlements from their plans replace the town scatter where they draw.
       this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;
