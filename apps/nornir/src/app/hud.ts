@@ -140,6 +140,8 @@ export class OrientationHud {
     map: WorldMapScene;
     seed: string;
     modes: { data: boolean; map: boolean };
+    /** The key that copies the view, P unless it says so. */
+    copyKey?: string;
   }) {
     this.visible = opts.modes.data;
     this.mapOn = opts.modes.map;
@@ -170,7 +172,7 @@ export class OrientationHud {
     this.text.className = 'wg-hud-text';
     this.hint = document.createElement('div');
     this.hint.className = 'wg-hud-hint';
-    this.hint.textContent = 'H hides · P copies the view';
+    this.hint.textContent = `H hides · ${opts.copyKey ?? 'P'} copies the view`;
     this.box.append(this.compass, this.text, this.hint);
     opts.root.append(this.box);
   }

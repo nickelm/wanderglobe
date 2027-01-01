@@ -130,6 +130,7 @@ import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { actionRows } from './actions';
 import { panelButton, rowLabel } from './rows';
+import { ClassStore } from './classStore';
 import { classOf, classRow, levelOf, nextLevel } from './classRow';
 import { styleRow } from './styleRow';
 import { abilityHelpTouch, BARS_HELP, stylesOf, withStyles } from './styleText';
@@ -307,12 +308,17 @@ async function start(): Promise<void> {
   // keeps that one.
   const worn = wardrobeOf(query);
   // A class that is asked for comes with its own arms, unless the address says otherwise.
-  const asked = query.get('weapon') ?? (query.get('class') && ARMS_OF[classOf(query).class]);
+  /** What the player was last, here or in the world. */
+  const classes = new ClassStore(storage);
+  const lastClass = classes.read();
+  const asked =
+    query.get('weapon') ??
+    ((query.has('class') || lastClass) && ARMS_OF[classOf(query, lastClass).class]);
   if (asked) worn.weapon = asked;
   const dressed = changed(currentCharacter(), worn);
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
   // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
-  fight.train(classOf(query));
+  fight.train(classOf(query, lastClass));
   const ready = READY.find((r) => r === query.get('ready')) ?? 'full';
   fight.ready = ready;
   fight.arm(currentCharacter());
@@ -378,10 +384,11 @@ async function start(): Promise<void> {
       (e: unknown) => console.warn('An empty bag:', e),
     );
   // The panel's row of the class shows what the main window trains.
-  let classes: ReturnType<typeof classRow> | null = null;
+  let classLine: ReturnType<typeof classRow> | null = null;
   const train = (of: Trained) => {
     fight?.train(of);
-    classes?.show();
+    classes.write(of);
+    classLine?.show();
   };
   ui?.open(
     fight,
@@ -619,17 +626,18 @@ async function start(): Promise<void> {
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
   // When a style strikes (WP-2.173): both rules, until one is settled.
   const trainer = fight;
-  classes = classRow({
+  classLine = classRow({
     get playerClass() {
       return trainer.playerClass;
     },
     train(of) {
       const other = of.class !== trainer.playerClass.class;
       trainer.train(of);
+      classes.write(of);
       if (other) take(ARMS_OF[of.class]);
     },
   });
-  panel.addRow(classes.el);
+  panel.addRow(classLine.el);
   panel.addRow(styleRow(fight.combat));
   // The best gear and all that strengthens, the gear, or neither (D-1441), for the whole group.
   foes.ready = ready;

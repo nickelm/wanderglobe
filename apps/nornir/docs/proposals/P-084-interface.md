@@ -1,6 +1,6 @@
 # P-084: The game's interface, after Niklas's design
 
-Status: done (WP-2.261 to WP-2.265; the world gets it with WP-2.275)
+Status: done (WP-2.261 to WP-2.265); in the world with WP-2.275, signed off 2027-01-01
 Date: 2026-12-31
 Origin: Niklas, 2026-12-31: a brief and a design of four pages (the main view, the same unlocked, the main window, quickbinds and skins)
 Phase: 2 on the proving ground; the same parts serve the world
@@ -99,6 +99,13 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 - **Read off the screen.** The tool takes each view with its letters and without them, and compares the ink with what is drawn beneath and beside its strokes: 101 texts, four skins, three grounds, five opacities. The least of all is 4.9 to 1. The first run found the keys and words on _Contrast_'s slots at 1.2 to 1; that is mended.
 - **Cheaper to draw.** Bars are filled by a background's width and need no clip, and diamonds are cut corners in place of turned squares; see _What it costs_.
 
+### 10. In the world (WP-2.275)
+
+- **The same interface over the walk.** The compass, messages, quests, oneself and the main window are those of the proving ground. The world has no fights yet, so it has no targets, group or bars over the ground (D-1566).
+- **The zone's name** is the smallest named thing that holds the spot, out of the world graph (D-1568). Settlements within 8 km stand on the ribbon as small houses; the one ahead is named with its distance.
+- **The round map** is the world's own map from its lowest height, 24 km across, drawn anew after 2.5 km. It is off by default, and costs nothing then.
+- **The class** is the one last played (D-1567). The challenge is a quest with its goal on the ribbon.
+
 ## Stages
 
 | Stage | Package  | Scope                                                                                                                                                               |
@@ -118,6 +125,8 @@ Only what moves (names, compass, cast, the next blow) is drawn on every frame; t
 With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server, after two runs; with stage 4, 0.82 and 0.68 ms, the main window shut. The window's own cost is not measured: it is for use out of combat.
 
 With stage 5, on a slower server, the signed-off stage 4 measured 1.04 to 1.15 ms in six runs, and stage 5 0.83 to 0.95 ms in seven, 0.87 on average: within the budget without a graphics card. Half of what is left is the browser's sorting of pieces that move on their own, which are now the thirty names and little else. A layout happens in one frame of five.
+
+WP-2.275 on the proving ground, against stage 5 in turns on one server: 1.07 to 1.10 ms and 1.12 to 1.27 ms, so nothing dearer; the server was slower than at stage 5, and both miss 1 ms on it. In the world there are no names or group to draw. There the place is looked up every 0.4 s, 0.4 ms each time among 16,171 settlements; the round map draws the world map two or three times after each 2.5 km, only while it is shown. The round map's drawing is not measured on a real graphics card.
 
 ## Questions for Niklas (answered)
 

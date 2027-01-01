@@ -5028,6 +5028,18 @@ Not verified: the G14's frame rate; a browser other than Chromium, where a diamo
 
 _Done when_: healing and striking by turns changes no target; keys are given and swap; a layout is moved, locked, reloaded and restored; the skin changes in the middle of the game with nothing else moved; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost with eight in the group and thirty bars is under 1 ms on average.
 
+### WP-2.275 The interface in the world
+
+**Status 2027-01-01: signed off** (P-084, section 10; D-1513, D-1566 to D-1569). In the walk on a computer. Scope:
+
+- **One interface, two hosts** (`proving/playerInterface.ts`): what both pages need, stores, keys, bars and the main window, apart from the proving ground's fight (`proving/gameInterface.ts`) and the walk (`world/worldInterface.ts`).
+- **Where one is** (`world/placeNames.ts`): the name of the place from the world graph, a message on entering another, the settlements round it on the ribbon and the name of the one ahead.
+- **The round map** (`world/roundMapView.ts`): the world map's own picture, drawn over the player and read back.
+- **The challenge** as a quest with a mark; notices as messages; the main window with the player's own gear, and the class last played (`proving/classStore.ts`).
+- Without: fights, targets and working bars in the world, which come with its foes.
+
+**Done when** the walk of a real world shows its places by name, a town ahead is named on the ribbon, the main window opens and closes over it, and the frame's cost is measured.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -5391,7 +5403,7 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.21 The level map in the game** (P-089). "Begin here", the title on entering an area, bands on the world map, the map made in a worker and kept with the world. _Done when:_ from a new hero to the first step outside takes no more than choosing a realm; walking the first 10 km of each realm shows a title at every border and never two within 20 s. Built 2026-12-31 and signed off 2027-01-01 (D-1554 to D-1557); report in `docs/history/levels.md`.
 - **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. In three parts, agreed with the fight's session on 2027-01-01:
   - **WP-3.22a Who lives where**, and waking them round the hero, headless. Signed off 2027-01-01 (D-1558); report in `docs/history/foes.md`.
-  - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save. It comes before riding (D-1559).
+  - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save; a sprint that costs endurance, chases that end, and the con colors (D-1580, D-1581). It comes before riding (D-1559).
   - **WP-3.22c The two joined**: the groups of the land come to life in the walk, on the roads as they are drawn; the measurements of the package's _done when_ in the browser.
 - **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.
 

@@ -756,6 +756,22 @@
   transform: none;
 }
 
+/* A settlement: a small house front, neither full nor hollow. */
+.ni-mark[data-kind='place']::before {
+  inset: 1px 1.5px 0;
+  background: var(--ink);
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 45%, 100% 100%, 0 100%, 0 45%);
+  transform: none;
+}
+
+.ni-ahead {
+  min-height: 18px;
+  color: var(--words);
+  font-size: 13.5px;
+  text-shadow: var(--lit);
+}
+
 .ni-zone {
   margin-top: 3px;
   color: var(--words);
@@ -1609,6 +1625,13 @@
   z-index: 21;
 }
 
+/* Where there are no fights the bars are the main window's alone. */
+.ni-calm .ni-names,
+.ni-calm .ni-swing,
+.ni-calm > .ni-windows .ni-window:has(> .ni-bars) {
+  display: none;
+}
+
 /* Nothing else is drawn while it is open. */
 .ni-main-open > :is(.ni-plates, .ni-windows, .ni-toolbar) {
   display: none;
@@ -2029,7 +2052,7 @@
     transform: none;
   }
 
-  .ni .ni-mark:not([data-kind='friend'])::before {
+  .ni .ni-mark:not([data-kind='friend'], [data-kind='place'])::before {
     inset: -1px;
     border-radius: 50%;
     corner-shape: bevel;
