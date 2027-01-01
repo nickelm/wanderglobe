@@ -9,6 +9,7 @@ import { defaultPlayer, recordOf } from '../src/game/character/player';
 import { trainingOf } from '../src/game/hero';
 import type { HeroRecord, PlacePart } from '../src/game/hero';
 import { HeroKeeper, KEEP_EVERY, worldIsNew } from '../src/app/hero/keeper';
+import { LastWords } from '../src/app/hero/lastWord';
 import { COPIES, COPY_STORE, HERO_STORE, HeroStore } from '../src/app/hero/store';
 import { SAVE_STORE, SaveStore } from '../src/app/saves';
 
@@ -45,6 +46,54 @@ function page(factory = new IDBFactory()) {
   };
   return { factory, store, at, said, clock, keeper, stored };
 }
+
+describe('a page that closes', () => {
+  const small = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
+  };
+
+  it('leaves its hero as it is, and the next page takes it up', async () => {
+    const { keeper, at, store, stored } = page();
+    const words = new LastWords(small());
+    await keeper.make(looks('Ylva'));
+    expect(keeper.asItIs()).toBeNull();
+    keeper.set('norse');
+    at.level = 3;
+    const last = keeper.asItIs()!;
+    words.set(last.hero, last.known);
+    expect((await stored()).training).toBeUndefined();
+    const [word] = words.take();
+    expect((await store.hear(word!))?.place?.time).toBe(last.hero.place!.time);
+    expect(await stored()).toMatchObject({ realm: 'norse', training: { level: 3 } });
+    expect(words.take()).toEqual([]);
+  });
+
+  it('gives way to what stands newer, and brings nobody back who was let go', async () => {
+    const { keeper, at, store, stored } = page();
+    await keeper.make(looks('Ylva'));
+    keeper.set('norse');
+    const { hero, known } = keeper.asItIs()!;
+    at.level = 2;
+    await keeper.keep();
+    expect(await store.hear({ hero, known })).toBeNull();
+    expect((await stored()).training?.level).toBe(2);
+    await store.remove(hero.id);
+    expect(await store.hear({ hero, known: 1e9 })).toBeNull();
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('lives with a small store that holds nonsense, or with none', () => {
+    const s = small();
+    s.setItem('nornir.lastWord', '[oops');
+    expect(new LastWords(s).take()).toEqual([]);
+    expect(new LastWords(null).take()).toEqual([]);
+  });
+});
 
 describe('the keeper of a hero', () => {
   it('makes one and keeps it, and what is played of it every minute', async () => {

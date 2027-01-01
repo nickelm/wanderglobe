@@ -9679,6 +9679,8 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (WP-3.37). The record is written once a minute, on opening the map, on leaving the page and on Ctrl S, never in a fight or after a fall. The last ten states stay beside it: one for each level, one for each time the hero sets out, one before a changed world. Any of them can be taken up again. A hero let go leaves its copies, so it can be brought back. A hero goes out to a file and comes in from one. When two windows play the same hero, the one that wrote last goes on and the other stops writing.
 
+**Addition** 2027-01-01 (WP-3.38). Closing or reloading the page kept nothing: the database answers later than a closing page waits, so up to a minute was lost. The page now writes the hero at once into the browser's local storage, and the next page takes it into the database unless a newer state stands there.
+
 ### D-1614 · 2027-01-01 · holds · A hero wakes in a changed world
 
 **Decision** (P-097; WP-3.37). A record names the generator and the history it stood in. When either has changed, its three numbers count for nothing. The hero wakes in the settlement it was nearest to, by name; if that is gone, in the starting village of its realm; in a world without realms, in the settlement nearest to where it stood. One line says what happened.

@@ -117,6 +117,17 @@ export class HeroKeeper {
     return kept;
   }
 
+  /** The hero as it is, for a page that goes and can wait for nothing; null where `keep` would not. */
+  asItIs(): { hero: HeroRecord; known: number } | null {
+    const seen = this.going && this.now ? this.look() : null;
+    if (!seen || !this.now) return null;
+    const known = this.known.get(this.now.id)!;
+    return {
+      hero: { ...this.now, ...seen, savedAt: Math.max(this.clock(), known + 0.001) },
+      known,
+    };
+  }
+
   /** The hero looks or is dressed otherwise, on a journey or not. */
   async dress(character: CharacterRecord): Promise<void> {
     if (!this.now) return;

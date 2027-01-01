@@ -2452,13 +2452,14 @@ async function main(): Promise<void> {
   };
   document.addEventListener('visibilitychange', () => {
     // A browser may end a hidden page without another word.
-    if (document.hidden) void heroes.keeper.keep();
+    if (document.hidden) heroes.leaving();
     holdAudio();
     governor.hold(performance.now());
   });
   // The page closing (D-642): let go of everything at once and wait for nothing — the frame
   // loop, the build in progress and its workers, the audio, the world cache.
   onPageClose(window, [
+    ['hero', () => heroes.leaving()],
     ['frame loop', () => renderer.setAnimationLoop(null)],
     [
       'build',

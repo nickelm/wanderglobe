@@ -18,6 +18,7 @@ import {
 import { HeroBox } from './heroBox';
 import { HeroKeeper, worldIsNew } from './keeper';
 import type { Look } from './keeper';
+import { LastWords } from './lastWord';
 import type { HeroStore } from './store';
 import type { WorldClocks } from './worldClock';
 
@@ -45,6 +46,7 @@ const clone = (x: unknown) => JSON.stringify(x);
 export class Heroes {
   readonly keeper: HeroKeeper;
   private readonly screen: HeroBox;
+  private readonly words = new LastWords();
   /** Somebody else has the body now: a saved walk's character, or one being made. */
   private guest = false;
   /** A hero whose world is made anew, until it is known where it wakes. */
@@ -99,6 +101,10 @@ export class Heroes {
 
   /** Takes up the hero played last; where there never was one, whoever the player had before. */
   private async begin(recalled: Promise<unknown>): Promise<void> {
+    for (const word of this.words.take()) {
+      const place = (await this.store.hear(word))?.place;
+      if (place) await this.clocks.set(place.world.params.seed, place.time);
+    }
     const all = await this.store.all();
     await recalled;
     const last = all.find((h) => h.ok);
@@ -225,6 +231,14 @@ export class Heroes {
   arm(): void {
     const { hero } = this;
     if (hero) this.host.train(hero.training ?? null, hero.bars ?? null);
+  }
+
+  /** The page is hidden or closes: the hero as it is, at once, and into the database if there is time. */
+  leaving(): void {
+    const last = this.keeper.asItIs();
+    if (!last) return;
+    this.words.set(last.hero, last.known);
+    void this.keeper.keep();
   }
 
   /** Keeps the hero now, and says so. */
