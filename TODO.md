@@ -465,7 +465,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 ## Known Gaps
 
 - **Niklas's walk on `main`, G14, 2027-01-01** (seed 1983: Freksholm, Platholt, Laral Woda, Kaepparv). 25 frames a second or more, sometimes 20 to 21, no stutter. Passed on the same day: the interface, the first screens, the worlds' and heroes' libraries, a panel for time and weather, and crowds to the class session; wells, garden beds under grass, guardians, gates, guild windows and a floating candle to the settlements session; the slow start view with the levels (9 to 12 frames a second) and the daily life of villages to the history session. **For the world track:**
-  - [x] _The grown trees by default_ (D-1456), on the branch, waiting for his go to `main`.
+  - [x] _The grown trees by default_ (D-1456): "Please merge grown trees by default to main."
   - [ ] _The grown trees in villages_, where the older kit still stands: the forest's layer draws a settlement's trees from a list (with the settlements session).
   - [ ] _Hedges that show, vanish and show again_ as one comes nearer, in the hills by Platholt; and pieces that do not meet.
   - [ ] _A road under a river_ at 51.377386, 113.883107.
