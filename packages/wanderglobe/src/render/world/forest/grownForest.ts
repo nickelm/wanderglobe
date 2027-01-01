@@ -170,6 +170,8 @@ export class GrownForest {
     madeMs: 0,
   };
   readonly baker: GrownBaker;
+  /** More trees round the eye, beside the forest's: those of the settlements (`settlementTrees.ts`). */
+  planted: ((eye: Readonly<Vec3d>, range: number) => Iterable<CloseTrees>) | null = null;
 
   private readonly species: Species[] = [];
   private readonly of = new Map<TreeKind, Species[]>();
@@ -360,6 +362,11 @@ export class GrownForest {
     };
   }
 
+  /** The terrain's vertical exaggeration, which the trees' feet follow. */
+  get exaggeration(): F {
+    return this.deps.exaggeration;
+  }
+
   /** Whether trees of a kind are grown ones. */
   has(kind: TreeKind): boolean {
     return this.of.has(kind);
@@ -432,7 +439,8 @@ export class GrownForest {
     const head = new Int32Array(steps).fill(-1);
     const next: number[] = [];
     const found: { list: CloseTrees; at: number; s: number; d: number; scale: number }[] = [];
-    for (const list of lists) {
+    const planted = this.planted?.(eye, out);
+    for (const list of planted ? [...lists, ...planted] : lists) {
       const { data, own, which, count } = list;
       const species = this.of.get(list.kind)!;
       const ox = list.origin.x - eye.x;

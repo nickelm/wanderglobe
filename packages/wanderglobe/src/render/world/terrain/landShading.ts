@@ -602,7 +602,7 @@ export const FOREST_FLOOR = {
 } as const;
 
 /** The least warmth of a planted tree's summer (°C; `LandShading.plantedTemperature`). */
-const PLANTED_SUMMER = 14;
+export const PLANTED_SUMMER = 14;
 
 export class LandShading {
   /** 1 applies rock, snow, seasons and detail; 0 in debug color modes. */

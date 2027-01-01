@@ -49,6 +49,7 @@ import { ClimateTexture } from '../common/climateTexture';
 import { CloudLayer } from './clouds/cloudLayer';
 import { Volumetrics } from './clouds/volumetrics';
 import { WeatherTexture } from './clouds/weatherTexture';
+import { SettlementTrees } from './forest/settlementTrees';
 import { ForestLayer } from './forest/forestLayer';
 import { GrassLayer } from './ground/grassLayer';
 import { FLOOR_KIT } from './ground/coverKit';
@@ -411,6 +412,15 @@ export class WorldScene {
     );
     this.cities.grown = this.grown;
     this.cities.group.add(this.grown.group);
+    // Their trees are the forest's (WP-2.294).
+    this.grown.trees = new SettlementTrees(
+      this.forest,
+      this.lighting,
+      this.climate,
+      this.terrain.land,
+      () => this.renderer.samples > 1,
+    );
+    this.grown.group.add(this.grown.trees.group);
     this.grown.lanternLights = this.lanternLights;
     this.fieldBoundaries = new FieldBoundaryLayer(this.terrain, this.lighting);
     for (const layer of [
