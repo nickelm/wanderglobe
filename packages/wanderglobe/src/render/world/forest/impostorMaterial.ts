@@ -48,7 +48,6 @@ import {
   step,
   texture,
   uniform,
-  uniformArray,
   varyingProperty,
   vec2,
   vec3,
@@ -71,6 +70,7 @@ import {
 import { IMPOSTOR_CELL, IMPOSTOR_FRAMES, IMPOSTOR_MAX_LOD } from './impostors';
 import type { ImpostorAtlas } from './impostors';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+import { sceneArray } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -183,15 +183,15 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   m.name = d.planted ? 'planted tree impostors' : 'tree impostors';
   const N = IMPOSTOR_FRAMES;
-  const bounds = uniformArray(
+  const bounds = sceneArray(
     d.layers.map((l) => new Vector4(l.center[0], l.center[1], l.center[2], l.radius)),
     'vec4',
   );
-  const seasons = uniformArray(
+  const seasons = sceneArray(
     d.layers.map((l) => new Vector4(l.deciduous, l.fallBase, l.fallSpread, l.crownLuma)),
     'vec4',
   );
-  const fills = uniformArray(
+  const fills = sceneArray(
     d.layers.map(
       (l) => new Vector4(l.crownFill, l.grown ? 1 + (l.twigs ?? 0) : 0, l.snow ?? 1, l.rim ?? 0),
     ),

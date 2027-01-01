@@ -32,6 +32,7 @@ import type { WorldScene } from '../../render/world/worldScene';
 import {
   BENCH_LAYERS,
   BENCH_TRIALS,
+  addWriteSizes,
   countQueueWrites,
   PARTS,
   round,
@@ -45,6 +46,7 @@ import {
   switchOn,
   timeParts,
   timeSections,
+  writeSizes,
 } from './benchStats';
 import type { QueueWrites, TerrainCounters } from './benchStats';
 import type { WorldGraph } from '../../world/graph/graph';
@@ -176,6 +178,8 @@ export class BrowserBench {
     settled: false,
   };
   private lastBusy: string[] = [];
+  /** The path's buffer writes by size, over its frames. */
+  private readonly writeSizes = new Map<number, number>();
   /** GPU time per three frame number, filled as timestamp queries resolve. */
   private readonly gpuByFrame = new Map<
     number,
@@ -312,6 +316,7 @@ export class BrowserBench {
           ...(quiet ? {} : { busy: this.lastBusy }),
         };
         this.frames = [];
+        this.writeSizes.clear();
         this.phase = { kind: 'fly', path: p.path, start: now, t0: p.t0 };
       }
       this.show();
@@ -345,6 +350,7 @@ export class BrowserBench {
       frameId: info.frame,
       eye: [round(s.observer.eye.x, 1), round(s.observer.eye.y, 1), round(s.observer.eye.z, 1)],
     });
+    addWriteSizes(this.writeSizes, this.writes);
     if (this.timestamps) this.resolveTimestamps();
     const path = this.paths[p.path]!;
     const done = this.pending.t >= pathDuration(path);
@@ -533,6 +539,7 @@ export class BrowserBench {
             buffers: stat(frames.map((f) => f.writes?.buffers ?? 0)),
             bufferBytes: stat(frames.map((f) => f.writes?.bufferBytes ?? 0)),
             textures: stat(frames.map((f) => f.writes?.textures ?? 0)),
+            sizes: writeSizes(this.writeSizes, frames.length),
           }
         : null,
       builds: stat(frames.map((f) => f.builds ?? 0)),

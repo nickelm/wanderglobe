@@ -6,21 +6,10 @@
  */
 import { Vector3, Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import {
-  dot,
-  Fn,
-  If,
-  int,
-  Loop,
-  max,
-  mix,
-  smoothstep,
-  uniform,
-  uniformArray,
-  vec3,
-} from 'three/tsl';
+import { dot, Fn, If, int, Loop, max, mix, smoothstep, uniform, vec3 } from 'three/tsl';
 
 import type { Vec3d } from '../../../core/vec3d';
+import { sceneArray } from '../../common/sceneUniforms';
 
 type V3 = Node<'vec3'>;
 
@@ -51,7 +40,7 @@ interface Candidate {
 export class LanternLights {
   /** Of each light its place about the eye (m) and its strength, and after all of them the colors. */
   readonly values = Array.from({ length: 2 * LANTERN_LIGHTS }, () => new Vector4());
-  private readonly data = uniformArray(this.values, 'vec4');
+  private readonly data = sceneArray(this.values, 'vec4');
   private readonly up = uniform(new Vector3(0, 1, 0));
   private readonly lit = uniform(0, 'int');
   private readonly found: Candidate[] = [];

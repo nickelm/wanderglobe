@@ -70,7 +70,6 @@ import {
   sqrt,
   uint,
   uniform,
-  uniformArray,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -97,6 +96,7 @@ import { snowLineShiftNode } from '../../common/snowLineNode';
 import { SNOW_LINE } from '../../../world/snowLine';
 import { RockPaint, smoothNoise } from './rockPaint';
 import { LOOK_SAND } from '../../../world/forms/formShape';
+import { sceneArray } from '../../common/sceneUniforms';
 
 /** The most the snow line's shape can warm a place (°C): the vertex's early skip allows for it. */
 export const SNOW_LINE_REACH = SNOW_LINE.noiseC + SNOW_LINE.exposureC + 0.01;
@@ -623,7 +623,7 @@ export class LandShading {
    * Per `RockKind` (WP-2.95b, D-591): the bare rock threshold (tan, 0.52 · √talus) and the slope
    * by which its face is whole (0.9 · tan faceDeg, at most 1.2); world/edits/exposure.ts.
    */
-  private readonly rockKinds = uniformArray(
+  private readonly rockKinds = sceneArray(
     ROCK_BARE_TABLE.map((b, k) => new Vector4(b, ROCK_FACE_TABLE[k]!, 0, 0)),
     'vec4',
   );

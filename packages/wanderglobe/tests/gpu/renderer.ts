@@ -8,6 +8,7 @@
  * Node lacks; a context that never schedules a frame stands in.
  */
 import { LinearSRGBColorSpace, RenderTarget, UnsignedByteType, WebGPURenderer } from 'three/webgpu';
+import { writeUniformsOnce } from '../../src/render/common/uniformWrites';
 
 export interface HeadlessRenderer {
   readonly renderer: WebGPURenderer;
@@ -47,6 +48,8 @@ export async function headlessRenderer(
     reversedDepthBuffer: true,
   });
   await renderer.init();
+  // As in the app: an object's uniforms in one write (UNIFORM_WRITES=split: as three sends them).
+  if (process.env.UNIFORM_WRITES !== 'split') writeUniformsOnce(renderer);
   const animation = (renderer as unknown as { _animation: { setContext(c: unknown): void } })
     ._animation;
   animation.setContext({ requestAnimationFrame: () => 0, cancelAnimationFrame() {} });

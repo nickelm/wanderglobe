@@ -89,6 +89,7 @@ import {
   mean,
   quantile,
   round,
+  addWriteSizes,
   countQueueWrites,
   PARTS,
   sceneBusy,
@@ -102,6 +103,7 @@ import {
   switchOn,
   timeParts,
   timeSections,
+  writeSizes,
 } from '../src/dev/bench/benchStats';
 import { previewGiven } from './previewWorld';
 import type { BenchPath } from '../src/dev/bench/path';
@@ -533,6 +535,7 @@ it(
       );
 
       const frames: BenchFrame[] = [];
+      const runSizes = new Map<number, number>();
       const r0 = performance.now();
       const count = Math.floor((to - from) / step + 1e-9) + 1;
       const shots = Math.min(count, Number(env.SHOTS ?? 0));
@@ -552,6 +555,7 @@ it(
           true,
         );
         frames.push(f);
+        addWriteSizes(runSizes, writes);
         if (f.checks && checks) {
           for (const k of ['coplanar', 'cracks', 'popped'] as const) {
             if (f.checks[k] <= worst[k]) continue;
@@ -577,6 +581,8 @@ it(
       const appeared = frames.flatMap((f) => (f.appear ? [f.appear] : []));
       const summary = {
         ...summarize(frames),
+        // The buffer writes by size, per frame: a table of uniforms shows as its own size.
+        writeSizes: writes ? writeSizes(runSizes, frames.length) : null,
         ground: summarizeGround(frames, passing),
         appearance: appeared.length ? appearance(appeared, R) : null,
       };

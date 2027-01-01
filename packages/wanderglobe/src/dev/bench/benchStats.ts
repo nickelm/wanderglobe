@@ -116,7 +116,26 @@ export interface QueueWrites {
   bufferBytes: number;
   /** `writeTexture` calls. */
   textures: number;
+  /** The buffer writes by their size in bytes: a table of uniforms shows as its own size. */
+  sizes: Map<number, number>;
   reset(): void;
+}
+
+/** Adds a frame's buffer writes by size to a run's. */
+export function addWriteSizes(run: Map<number, number>, frame: QueueWrites | null): void {
+  if (frame) for (const [bytes, n] of frame.sizes) run.set(bytes, (run.get(bytes) ?? 0) + n);
+}
+
+/** A run's buffer writes by size, per frame: the `most` sizes that carried the most bytes. */
+export function writeSizes(
+  run: ReadonlyMap<number, number>,
+  frames: number,
+  most = 16,
+): { bytes: number; perFrame: number }[] {
+  return [...run.entries()]
+    .sort((a, b) => b[0] * b[1] - a[0] * a[1])
+    .slice(0, most)
+    .map(([bytes, n]) => ({ bytes, perFrame: round(n / Math.max(1, frames), 1) }));
 }
 
 /**
@@ -133,8 +152,10 @@ export function countQueueWrites(renderer: object): QueueWrites | null {
     buffers: 0,
     bufferBytes: 0,
     textures: 0,
+    sizes: new Map(),
     reset() {
       this.buffers = this.bufferBytes = this.textures = 0;
+      this.sizes.clear();
     },
   };
   const writeBuffer = queue.writeBuffer.bind(queue) as (...a: unknown[]) => undefined;
@@ -148,8 +169,10 @@ export function countQueueWrites(renderer: object): QueueWrites | null {
       : 1;
     const size = a[4] as number | undefined;
     const from = (a[3] as number | undefined) ?? 0;
+    const bytes = size !== undefined ? size * each : data.byteLength - from * each;
     out.buffers++;
-    out.bufferBytes += size !== undefined ? size * each : data.byteLength - from * each;
+    out.bufferBytes += bytes;
+    out.sizes.set(bytes, (out.sizes.get(bytes) ?? 0) + 1);
     return writeBuffer(...a);
   };
   q.writeTexture = (...a: unknown[]) => {

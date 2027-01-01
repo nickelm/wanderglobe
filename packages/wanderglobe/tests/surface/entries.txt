@@ -801,6 +801,7 @@
   adapterFacts
   adapterInfoFields
   adapterLine
+  addWriteSizes
   appendReviewPlace
   applyAtmosphere
   bearing
@@ -867,6 +868,7 @@
   typedArrayParts
   viewPose
   worldPlaces
+  writeSizes
 @nickelm/wanderglobe/dev/viewer
   type ViewerOptions
   startViewer

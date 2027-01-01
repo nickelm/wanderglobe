@@ -381,6 +381,9 @@ async function main(): Promise<void> {
       showDeviceLost(`${info.reason}: ${info.message || 'no message'}`);
     },
     trackTimestamp: benchModule !== null && query.get('timestamps') !== '0',
+    // `?uniforms=split` sends each changed uniform in a write of its own, as three does, to
+    // measure what one write an object saves (2027-01-01).
+    splitUniformWrites: query.get('uniforms') === 'split',
   });
   if ('problem' in engine) {
     showWebGpuRequired(engine.problem);

@@ -27,7 +27,6 @@ import {
   max,
   normalize,
   uniform,
-  uniformArray,
   vec3,
 } from 'three/tsl';
 import type { Vec3d } from '../../../core/vec3d';
@@ -38,6 +37,7 @@ import { warpPoint } from '../../../world/settlements/grown/warp';
 import type { V3 as Point } from '../../../world/settlements/grown/warp';
 import { along, planBasis } from '../../common/kit/cellMesh';
 import type { IndoorLight } from '../infra/tunnelLayer';
+import { sceneArray } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -214,7 +214,7 @@ export class RoomLight {
   private readonly axes = [new Vector3(), new Vector3(), new Vector3()].map((v) => uniform(v));
   /** About the eye (m), and strength. */
   private readonly at = Array.from({ length: ROOM_LIGHTS }, () => new Vector4());
-  private readonly lights = uniformArray(this.at, 'vec4');
+  private readonly lights = sceneArray(this.at, 'vec4');
   /** 1 while the eye is in the room. */
   readonly eyeIn = uniform(0);
   private readonly strength = uniform(ROOM_LOOK.strength as number);
@@ -223,7 +223,7 @@ export class RoomLight {
    * 1 at its edges.
    */
   private readonly panes = Array.from({ length: ROOM_WINDOWS * 3 }, () => new Vector4());
-  private readonly windows = uniformArray(this.panes, 'vec4');
+  private readonly windows = sceneArray(this.panes, 'vec4');
   private readonly windowCount = uniform(0, 'int');
   /** 1 where the windows are leaded, 0 where they are open holes. */
   private readonly leaded = uniform(1);

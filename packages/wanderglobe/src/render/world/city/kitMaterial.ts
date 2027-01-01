@@ -52,7 +52,6 @@ import {
   smoothstep,
   step,
   uniform,
-  uniformArray,
   varying,
   varyingProperty,
   vec2,
@@ -77,6 +76,7 @@ import { dampSurface } from './dampMaterial';
 import { earthSurface } from './earthMaterial';
 import type { EarthSurface, SkinName } from './earthMaterial';
 import type { RoomLight } from './roomLight';
+import { sceneArray } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -546,10 +546,10 @@ const turned = (q: V4, v: V3): V3 =>
 /** The offsets of the instanced materials' cells from the eye, and their lighting (w; under 0 hidden). */
 export class KitSlots {
   readonly values = Array.from({ length: KIT_SLOT_COUNT }, () => new Vector4(0, 0, 0, -1));
-  readonly node = uniformArray(this.values, 'vec4');
+  readonly node = sceneArray(this.values, 'vec4');
   /** The dust of each cell's settlement, read by the earthen parts alone. */
   readonly dust = Array.from({ length: KIT_SLOT_COUNT }, () => new Vector4(...PLAIN_DUST, 0));
-  readonly dustNode = uniformArray(this.dust, 'vec4');
+  readonly dustNode = sceneArray(this.dust, 'vec4');
   private readonly free = Array.from({ length: KIT_SLOT_COUNT }, (_, i) => KIT_SLOT_COUNT - 1 - i);
 
   /** A slot, hidden until its offset is set, or −1 when none is left. */
