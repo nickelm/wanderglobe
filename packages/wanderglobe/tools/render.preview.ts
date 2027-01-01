@@ -19,6 +19,7 @@
  *          stands still, a PNG per frame (WATER_TIDE=1,-1 lets the tide run out over the film),
  *        LIMIT the longest a run may take (s, 600),
  *        STEP_ON=m walks each observer view on once it stands and draws it with nothing more built,
+ *        COUNTS=1 counts the draws and triangles of one more frame, by pass, shadows apart,
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
@@ -226,6 +227,7 @@ import {
   TILE_STRIDE,
   TILE_TEXELS,
 } from '../src/core/tiles';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { TileKey } from '../src/core/tiles';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import type { CubeFace } from '../src/core/coords';
@@ -2929,6 +2931,36 @@ function gateStation(
       gate: [gx, gy] as [number, number],
     };
   }
+}
+
+/** What one more frame draws, by the size of the picture it draws into: COUNTS=1. */
+function frameCounts(renderer: WebGPURenderer, frame: () => void): string {
+  const { info } = renderer;
+  const passes = new Map<string, [number, number]>();
+  const was = renderer.render.bind(renderer);
+  const { autoReset } = info;
+  info.autoReset = false;
+  info.reset();
+  let inner = [0, 0] as [number, number];
+  renderer.render = ((...a: Parameters<typeof was>) => {
+    const t = renderer.getRenderTarget();
+    const key = t ? `${t.texture?.name || 'target'} ${t.width}x${t.height}` : 'canvas';
+    const outer = inner;
+    inner = [0, 0];
+    const [d, n] = [info.render.drawCalls, info.render.triangles];
+    was(...a);
+    const all = [info.render.drawCalls - d, info.render.triangles - n] as const;
+    const sum = passes.get(key) ?? [0, 0];
+    passes.set(key, [sum[0] + all[0] - inner[0], sum[1] + all[1] - inner[1]]);
+    inner = [outer[0] + all[0], outer[1] + all[1]];
+  }) as typeof renderer.render;
+  frame();
+  renderer.render = was;
+  info.autoReset = autoReset;
+  return (
+    `  counts: ${info.render.drawCalls} draws, ${info.render.triangles} triangles; ` +
+    [...passes].map(([k, [d, n]]) => `${k}: ${d} / ${n}`).join('; ')
+  );
 }
 
 /** Draw statistics for PERF lines: visible meshes and triangles per scene group, and layer counts. */
@@ -6001,6 +6033,7 @@ it('renders preview views', { timeout }, async () => {
         `  frame ${f}: lower mean ${(sum / (px.length / 2)).toFixed(1)}, drawn ${s.drawn}, visited ${s.visited}, deepest ${s.deepest}, meshes ${s.meshes}, data ${s.dataTiles}, pending ${s.pending}, generated ${s.generated}, waiting ${s.waiting}, bubble ${s.bubbleReady}/${s.bubble}, ahead ${s.ahead}`,
       );
     }
+    if (process.env.COUNTS === '1') console.log(frameCounts(head.renderer, () => scene.render(0)));
     const perfFrames = Number(process.env.PERF ?? 0);
     if (perfFrames > 0) {
       await gpu.finish();

@@ -1236,6 +1236,63 @@
         "hour": 11
       },
       "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.294",
+      "date": "2027-01-01",
+      "name": "Freksolm’s green, with the forest’s trees",
+      "look": "Oaks, birches and broadleaves with soft crowns of leaves, as in the woods round the village, each where the older one stood. Walk down the street and up to the wood’s edge: nothing pops and no tree stands twice. ?trees=simple has the older trees.",
+      "eye": {
+        "lat": 51.323183,
+        "lon": 113.838489,
+        "height": 1.7,
+        "heading": 105.9,
+        "pitch": 4.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.294",
+      "date": "2027-01-01",
+      "name": "Freksolm’s street in the fall",
+      "look": "The street’s trees turn on the same days as the wood behind them.",
+      "eye": {
+        "lat": 51.326391,
+        "lon": 113.826019,
+        "height": 1.7,
+        "heading": 288.4,
+        "pitch": 3.0
+      },
+      "clock": {
+        "day": 285,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.294",
+      "date": "2027-01-01",
+      "name": "Carthe Narrol’s great oak at dusk",
+      "look": "Six lamps hang from the underside of the oak’s leaves with air about them, none inside the crown; small lights lie on its leaves.",
+      "eye": {
+        "lat": -22.420335,
+        "lon": -53.793153,
+        "height": 1.7,
+        "heading": 280.1,
+        "pitch": 14.0
+      },
+      "clock": {
+        "day": 17,
+        "hour": 19.2
+      },
+      "settled": "any"
     }
   ]
 }
