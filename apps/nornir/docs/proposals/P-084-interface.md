@@ -108,6 +108,13 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 - **Damage one takes** is told in the messages, three lines at the most, besides the number over one's head (D-1603).
 - **The class** is the one last played (D-1567). The challenge is a quest with its goal on the ribbon.
 
+### 11. Lines that open, and numbers that add up (WP-2.291a)
+
+- **By line.** Styles and Magic have a section for each line of the class, with how many of its styles or spells one has; its heading opens and closes it. The weapon line in hand stands open at the top; the others are closed, and their styles say that they do not go with what one holds. Parry has no styles and tells one's chance. What comes with the level alone, without a line, stands under _By level_ (D-1605).
+- **Where a number comes from.** The details at the right take a number apart: an attribute into people, level, gear, each spell by its name, curse and disease; health and mana; the time of a swing and the blow; evade, parry and block with their limit; armor. An attribute also says what its points do now and what ten more would (D-1606).
+- **On you now**, on the Character page: each strengthening with what it adds as things are, how long it lasts or who holds it, and whether a greater one counts in its place; then the ills.
+- **The rules give the figures** (`game/combat/account.ts`, `explainDefense`, `Combat.explain`); the page (`proving/mainAccounts.ts`) has the words only. `tests/accounts.test.ts` holds the parts to the whole.
+
 ## Stages
 
 | Stage | Package  | Scope                                                                                                                                                               |

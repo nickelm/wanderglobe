@@ -300,21 +300,23 @@ export function grownStyle(style: LineStyle, rank: number): LineStyle {
   };
 }
 
+/** The styles of one of its class's lines that one has by its level, whatever is in its hands. */
+export function lineStyles(of: Build, line: StyleLineId): LineStyle[] {
+  if (!CLASSES[of.class].lines.includes(line)) return [];
+  const weapon = Object.values(WEAPON_LINE).includes(line);
+  const rank = weapon ? weaponRank(of) : (ranksAt(of)[line] ?? 0);
+  return LINE_STYLES[line].filter((s) => s.rank <= rank).map((s) => grownStyle(s, rank));
+}
+
 /** The styles one of a class has by its level with that in its hands, as they are with it. */
 export function stylesOf(
   of: Build,
   { weapons, shield }: { weapons: readonly WeaponTypeId[]; shield: boolean },
 ): LineStyle[] {
-  const { lines } = CLASSES[of.class];
-  const ranks = ranksAt(of);
-  const upTo = (line: StyleLineId, rank = 0) =>
-    LINE_STYLES[line].filter((s) => s.rank <= rank).map((s) => grownStyle(s, rank));
   const held = weapons.length > 0 ? WEAPON_LINE[weapons[0]] : null;
   return [
-    ...(held && held in STYLE_LINES && lines.includes(held)
-      ? upTo(held as StyleLineId, weaponRank(of))
-      : []),
-    ...(weapons.length > 1 ? upTo('twoWeapons', ranks.twoWeapons) : []),
-    ...(shield ? upTo('shield', ranks.shield) : []),
+    ...(held && held in STYLE_LINES ? lineStyles(of, held as StyleLineId) : []),
+    ...(weapons.length > 1 ? lineStyles(of, 'twoWeapons') : []),
+    ...(shield ? lineStyles(of, 'shield') : []),
   ];
 }
