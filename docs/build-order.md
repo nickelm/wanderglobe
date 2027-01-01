@@ -5245,7 +5245,7 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 - **The round map** in the upper right corner, its arrowhead turned with the character in every frame.
 - **One's own name** over one's head, a choice, on at first.
 - **The game waits** while the main window is open.
-- **Damage one takes** in the messages (`proving/takenText.ts`), and a critical hit marked over one's head.
+- **Damage one takes** in the messages (`proving/combatText.ts`), and a critical hit marked over one's head.
 - Without, for WP-2.291: more in the details, lines that open, the panel of time and weather, messages in tabs.
 
 **Done when** the map, the name and the messages are seen over a fight, the clock stands still behind the window, and a kept layout moves its map to the corner.
@@ -5255,7 +5255,12 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 **Status 2027-01-01: a signed off 2027-01-01; b next, then c**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
 
 - **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
-- **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
+- **WP-2.291b Messages in tabs, the keys, and landmarks.** **Status 2027-01-01: signed off** (D-1637 to D-1640).
+  - _Messages_ (`interface/talk.ts`, `talkPanel.ts`, `proving/combatText.ts`). Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout.
+  - _The Game tab_ (F1): settings as buttons, and the list of keys as they are now (`interface/keyList.ts`). A button under the coordinates copies the view.
+  - _Landmarks_ on the compass with small labels: a town's middle, its inn, guild hall and temple, and a ruin (`world/landmarks.ts`).
+  - _A hollow diamond_ on the plate of an animal that is not hostile (the history track's WP-3.22c gives the fact).
+  - _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
 - **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
 
 ### WP-2.299 Falls, the cursor and one's own name
@@ -5537,17 +5542,25 @@ Two repairs go with it. **The stone town gate** (Niklas, 2027-01-01, in Rosmaet:
 
 World track (P-098, D-1539). Lamps close together along the English streets and a pair at each way in; a great fire in the middle of each Norse village, every night, and a basket of fire at each way in. _Done when_ a picture from a hill at night tells an English, a Norse and a Celtic village apart, and no fire stands within 6.5 m of a house.
 
+**Built** (2027-01-01) and signed off by Niklas the same day. A pack's `night` rule (`grown/night.ts`) names the lamps or the fires. The English pack sets a lantern post every 30 m on a main street and 45 m on the others, and a pair at each way in. The Norse pack sets the great fire on the green, the market or the nearest open ground, 8 m from any house or 6.5 m at the least, with four or five logs to sit on, and a fire basket at each way in, 4 m clear of houses. Three kit parts: `fire-ring`, `log-seat`, `fire-basket` (the kit grows by 0.12 MB). The fires draw in one call, up to 8 within 170 m, and a glow stands for them beyond; they take their light from the 16 that fall on the ground already. Hamlets, and places where fewer than half of the houses are lived in, stay dark. Of 25 Norse places measured, one on a steep slope has no room for a great fire. A fault found on the way: the shadow side's blue tint was laid on lamplight too, so that lamps lit snow violet everywhere; it is laid on the sky's light alone now. Needs no new world. Not measured: frame time on a real GPU.
+
 ### WP-2.306 Houses of the stuff at hand
 
 World track (P-099, D-1540). Earthen houses among the people's own in warm, dry, treeless land, stone and turf in cold treeless land, and low walls in place of fences in both. _Done when_ Satholow, Dedond and Crauveig show no fence of wood and three ordinary houses of earth in four, and a place with forest round it is built as before.
+
+Built (2027-01-01) and signed off by Niklas the same day. `forestNear` takes the mean of the forest map within 8 km of a settlement: under 5% the change applies in full, from 5 to 15% by half. In warm, dry land three ordinary houses of four come from `earthen-courts`, by the path that gives a border town its neighbors' houses (D-1207), and the others are daubed in the color of the ground. In cold land the people's own shapes stand in stone, under turf where the pack has it. Fences become low walls. Guild halls, inns, temples and every trade's own house keep the people's timber. Of seed 1983's 16,171 settlements 14,303 are as before, 547 take earthen houses and 1,321 stone and turf. Mended on the way, in border towns too: the dust drifted against an earthen house in a timbered town had the wrong material and showed as blue-gray slabs.
 
 ### WP-2.304 Mill wheels that turn
 
 World track (D-1471). The wheel of a working mill turns with the water under it. _Done when_ the paddles in the water move as fast as the stream, and the wheel of an abandoned mill stands still.
 
+**Built** (2027-01-01) and signed off by Niklas the same day. The plan knows how fast each mill's stream runs, from its width and its fall, and which way; 15 mills measured have water at 0.05 to 4 m/s. The vertex shader turns the wheel, so a turning mill costs nothing on the processor and one more draw call for the lot. Out to 105 m it turns; beyond, the wheel is not drawn, as before. It stops with the world's clock. The wheel's rim keeps to 0.35 to 1.8 m/s, so that it neither creeps nor whirls in the slowest and the wildest of them (`tests/mill.test.ts`). Needs no new world. Not measured: frame time on a real GPU.
+
 ### WP-2.305 Building files that load and unload
 
 World track (D-1470), before WP-2.239. _Done when_ a walk in an English village fetches no Norse or Celtic file, a kit that no settlement near needs gives its memory back, and the files together are smaller than the one is today, with no difference in the pictures.
+
+Built (2027-01-01) and signed off by Niklas the same day. The northern kit was one GLB of 10.1 MB. It is now a shared file of 0.63 MB and one for each people: English 0.25 MB, Norse 0.36 MB, Celtic 0.77 MB. An English village fetches 0.88 MB, a Norse one 0.99 MB and a Celtic one 1.40 MB. The earthen kit goes from 1.50 to 0.22 MB and the raised-timber kit from 1.57 to 0.20 MB. The packed numbers are those of the GLBs to the last bit, so the pictures cannot differ. A file that no planned settlement has needed for a minute is given back, with its packed parts and its pools on the GPU, and is fetched again when a settlement needs it.
 
 ### WP-2.239 Temples: earthen courts and raised timber
 

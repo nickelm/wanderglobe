@@ -239,7 +239,9 @@ import { TouchMenu } from './touchMenu';
 import { WalkGround } from './walkGround';
 import { RoundMapView } from './world/roundMapView';
 import { WorldFight } from './world/worldFight';
+import { Landmarks } from './world/landmarks';
 import { WorldInterface } from './world/worldInterface';
+import type { KeyLine } from './interface/keyList';
 import { browserStorage } from './interface/stores';
 import { weatherLine } from './weatherLine';
 import { deviceBudget, drawsWaterSurface, showMemory, thisDevice } from './deviceBudget';
@@ -299,11 +301,21 @@ function storeFollow(v: ViewGuiParams['cameraFollow']): void {
   }
 }
 
-/** The keys of the walk where the game's interface is on; its own are on its buttons. */
-const UI_KEYS =
-  '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · left drag orbits · right drag looks · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback<br>' +
-  '<kbd>P I K L B N G</kbd> the main window · <kbd>M</kbd> world map · <kbd>Alt M</kbd> round map · <kbd>Alt I</kbd> skin and size · <kbd>Alt K</kbd> move the windows · <kbd>Alt B</kbd> quickbinds<br>' +
-  '<kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>F9</kbd> fly · <kbd>Alt O</kbd> places · <kbd>H</kbd> coordinates · <kbd>Alt P</kbd> copy the view · <kbd>Ctrl S</kbd> save · <kbd>F2</kbd> a note · <kbd>F1</kbd> hides this';
+/** What of the history's marks the compass shows; its graves, mines and battlefields are to be found. */
+const RUINS: ReadonlySet<string> = new Set(['ruin', 'villa']);
+/** The world's own keys, for the interface's list of them. */
+const WORLD_KEYS: readonly KeyLine[] = [
+  [['map'], 'The world map'],
+  [['playerLight'], 'Your light'],
+  ['C', 'Another character'],
+  [['actionMenu'], 'Emotes'],
+  [['hud'], 'Coordinates, with a button that copies the view'],
+  [['places'], 'Places'],
+  ['Ctrl S', 'Save'],
+  ['F2', 'A note'],
+  ['[ and ]', 'The clock an hour; Shift a day, Ctrl a month'],
+  [', and .', 'How fast the clock goes'],
+];
 /** The map camera's altitude over a spot when the map opens. */
 const MAP_ALTITUDE = 350 * KM * PLANET_SCALE;
 
@@ -815,6 +827,8 @@ async function main(): Promise<void> {
   /** The free camera's stick and height slider on a touch screen. */
   const flyStick = { forward: 0, right: 0, climb: 0, boost: 0 };
   const flyTouch = touch ? new TouchControls(flyStick) : null;
+  /** The world's ruins, each with where it may have been laid: the site's seat and reach (m). */
+  let ruins: readonly { key: string; name: string; seat: Vec3d; reach: number }[] = [];
   /**
    * The game's interface over the walk (P-084, WP-2.275): not by touch, nor in a benchmark, and
    * `?ui=interim` has the explorer's own lines in its place.
@@ -833,12 +847,22 @@ async function main(): Promise<void> {
             BracketRight: 'the clock',
             Comma: 'the clock',
             Period: 'the clock',
-            F1: 'the list of keys',
           },
+          WORLD_KEYS,
+          new Landmarks(
+            radius,
+            (at, reach) => globe.cities.townsNear(at, reach),
+            (at, reach) =>
+              ruins.flatMap(({ key, name, seat, reach: about }) => {
+                if (at.distanceTo(seat) * radius > reach + about) return [];
+                const laid = globe.sites.answer(key);
+                return laid && typeof laid !== 'string'
+                  ? [{ name, at: new Vec3d(...laid.dir) }]
+                  : [];
+              }),
+          ),
         );
   document.body.classList.toggle('wg-ui', ui !== null);
-  /** Whether F1 has the list of keys shown over the interface. */
-  let keysListed = false;
   /** The character's controls in the chase view, the proving page's too (WP-2.121). */
   const controls = new ChaseControls();
   if (ui) {
@@ -868,7 +892,7 @@ async function main(): Promise<void> {
       bars: ui,
       classes,
       trained: classOf(query, classes.read()),
-      say: (text) => ui.say(text),
+      say: (text, kind) => ui.say(text, kind),
     });
     fight.onEvent = (e) => {
       fight!.act(e);
@@ -929,7 +953,7 @@ async function main(): Promise<void> {
       }
       map.inputEnabled = false;
       start.visible = false;
-      help.hidden = touch !== null || (ui !== null && mode === 'walk' && !keysListed);
+      help.hidden = touch !== null || (ui !== null && mode === 'walk');
       if (mode === 'walk') {
         // Back from the free camera the character has not moved, and its camera is where it
         // was left (returnToCharacter starts it afresh after a T).
@@ -947,7 +971,6 @@ async function main(): Promise<void> {
         loadHero();
         helpKeys.innerHTML =
           '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save · <kbd>F2</kbd> a note';
-        if (ui) helpKeys.innerHTML = UI_KEYS;
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
         // the character when the walk has not drawn yet.
@@ -1654,13 +1677,6 @@ async function main(): Promise<void> {
       notes.begin();
       return;
     }
-    if (ui && e.code === 'F1' && viewParams.mode === 'walk') {
-      e.preventDefault();
-      keysListed = !keysListed;
-      help.hidden = !keysListed;
-      if (keysListed) showClock();
-      return;
-    }
     if (!typing(e) && e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.repeat) {
       void changeCharacter('Keep');
       return;
@@ -2085,6 +2101,7 @@ async function main(): Promise<void> {
       start.setStatus(
         `World ${worldParams.seed} is ready${mark}. Choose a realm, or click the map and Walk here.`,
       );
+      ruins = [];
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       building = null;
       laying = w.paths ?? null;
@@ -2102,6 +2119,18 @@ async function main(): Promise<void> {
             if (shown?.key !== w.key) return;
             const told = String(params.seed);
             const sites = sitesOf(found, told, params.radius);
+            ruins = found.flatMap(({ kind, name }, i) =>
+              RUINS.has(kind)
+                ? [
+                    {
+                      key: sites[i].key,
+                      name,
+                      seat: new Vec3d(...sites[i].at),
+                      reach: sites[i].reach,
+                    },
+                  ]
+                : [],
+            );
             globe.sites.setSites(sites);
             // The water of its towns, from the hills round them (WP-3.14).
             globe.sites.addSites(
@@ -2698,6 +2727,7 @@ async function main(): Promise<void> {
       ? { data: query.has('hud') && query.get('hud') !== 'off', map: false }
       : hudModes(query.get('hud'), bench !== null),
     copyKey: ui ? 'Alt P' : 'P',
+    copy: () => copyTheView(),
   });
   /**
    * The HUD's frame of the active camera. `withUrl` adds the copy block's view link —

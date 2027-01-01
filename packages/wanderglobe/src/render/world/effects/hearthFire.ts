@@ -1,6 +1,7 @@
 /**
- * The fire in the hearth of the room near the eye (WP-2.226): tongues of flame, sparks and a glow
- * round them, blended cards in one draw (`overlayCards.ts`). The puffs' campfire is not for a room:
+ * Fires of cards: the one in the hearth of the room near the eye (WP-2.226), and those that burn in
+ * the open in a village at night (WP-2.297). Tongues of flame, sparks and a glow round them, blended
+ * cards in one draw for all the fires of a kind (`overlayCards.ts`). The puffs' campfire is not for a room:
  * its puffs dissolve within some meters of the lens, and their dither shows on a dark fireback.
  *
  * The tongues stay where they are and burn by the clock: each is a shape that narrows upward, bent
@@ -15,8 +16,9 @@ import {
   InstancedBufferGeometry,
   MeshBasicNodeMaterial,
   Vector3,
+  Vector4,
 } from 'three/webgpu';
-import type { Group, Node } from 'three/webgpu';
+import type { Group, Node, UniformArrayNode, UniformNode } from 'three/webgpu';
 import {
   abs,
   attribute,
@@ -37,6 +39,7 @@ import {
   sin,
   smoothstep,
   uniform,
+  uniformArray,
   varyingProperty,
   vec3,
   vec4,
@@ -50,27 +53,69 @@ type F = Node<'float'>;
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
 
+/** What a kind of fire looks like; the lengths (m) are those of one of size 1. */
+export interface FlameLook {
+  tongues: number;
+  sparks: number;
+  /** The bed of logs the flames stand on: half its width along the wall and its depth. */
+  bed: readonly [number, number];
+  /** The tallest tongue, in the middle, and the lowest, at the sides; half a tongue's width. */
+  tall: readonly [number, number];
+  wide: readonly [number, number];
+  heart: readonly [number, number, number];
+  body: readonly [number, number, number];
+  tip: readonly [number, number, number];
+  spark: readonly [number, number, number];
+  /** How high the sparks rise. */
+  rise: number;
+  /** The glow round it: its radius and cover. */
+  glow: readonly [number, number];
+  /** Not drawn beyond this; it fades out over the last third. */
+  reach: number;
+  /** In the open: the bed is round, and the flames sink as the fire burns down. */
+  open: boolean;
+}
+
 export const FIRE_LOOK = {
   tongues: 9,
   sparks: 14,
   /** The bed of logs the flames stand on: half its width along the wall and its depth (m). */
-  bed: [0.44, 0.17] as const,
+  bed: [0.44, 0.17],
   /** The tallest tongue, in the middle, and the lowest, at the sides (m); half a tongue's width. */
-  tall: [0.95, 0.42] as const,
-  wide: [0.15, 0.24] as const,
+  tall: [0.95, 0.42],
+  wide: [0.15, 0.24],
   /**
    * Linear light: the heart of a flame, its body and its tips. Held low, as the puffs' fire is
    * (`FIRE_PEAK`): brighter, the tone mapping bleaches it.
    */
-  heart: [0.9, 0.42, 0.04] as const,
-  body: [0.62, 0.135, 0.006] as const,
-  tip: [0.34, 0.03, 0.001] as const,
-  spark: [1.1, 0.42, 0.06] as const,
+  heart: [0.9, 0.42, 0.04],
+  body: [0.62, 0.135, 0.006],
+  tip: [0.34, 0.03, 0.001],
+  spark: [1.1, 0.42, 0.06],
+  rise: 1.15,
   /** The glow round it: its radius (m) and cover. */
-  glow: [0.85, 0.16] as const,
+  glow: [0.85, 0.16],
   /** Not drawn beyond this (m); it fades out over the last third. */
   reach: 45,
-} as const;
+  open: false,
+} as const satisfies FlameLook;
+
+/** A great fire; a basket's is the same at half the size. */
+export const OPEN_FIRE = {
+  ...FIRE_LOOK,
+  tongues: 15,
+  sparks: 18,
+  bed: [0.5, 0.5],
+  tall: [1.75, 0.75],
+  wide: [0.24, 0.38],
+  rise: 3.4,
+  glow: [1.9, 0.14],
+  reach: 170,
+  open: true,
+} as const satisfies FlameLook;
+
+/** The most fires in the open at once. */
+export const OPEN_FIRES = 8;
 
 const KIND = { glow: 0, tongue: 1, spark: 2 } as const;
 
@@ -84,31 +129,52 @@ export interface FirePlace {
   apart?: number;
 }
 
+/** One fire of the draw: along × out is up, `size` scales all of it, `burning` is about 1, or less
+ * where an open one has burned down. */
+export interface Flame {
+  at: Vec3d;
+  along: Readonly<Vector3>;
+  out: Readonly<Vector3>;
+  size: number;
+  burning: number;
+}
+
 /** The most fires in a row. */
 export const FIRES = 3;
 
-function fireMaterial(u: HearthFire['u'], sceneDistance: F | null): MeshBasicNodeMaterial {
-  const look = FIRE_LOOK;
+function fireMaterial(
+  u: Flames['u'],
+  look: FlameLook,
+  name: string,
+  sceneDistance: F | null,
+): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({
     transparent: true,
     depthTest: sceneDistance === null,
     depthWrite: false,
     side: DoubleSide,
   });
-  m.name = sceneDistance ? 'hearth fire' : 'hearth fire, direct';
+  m.name = sceneDistance ? name : `${name}, direct`;
   /** Kind, place along the bed (−1..1), place out of the wall (−1..1), seed. */
   const card = attribute('fireCard', 'vec4') as V4;
-  /** Which fire of a row it belongs to, counted from the first. */
+  /** Which fire it belongs to. */
   const nth = attribute('fireNth', 'float') as F;
   const vCard = varyingProperty('vec4', 'vFireCard');
   const vRel = varyingProperty('vec4', 'vFireRel');
+  const vBurn = varyingProperty('float', 'vFireBurn');
 
   m.positionNode = Fn(() => {
     const time = u.time as unknown as F;
-    const at = u.at as unknown as V3;
-    const along = u.along as unknown as V3;
-    const out = u.out as unknown as V3;
-    const up = cross(along, out).toVar() as unknown as V3;
+    const of = (k: number): V4 => u.fires.element(nth.toInt().mul(3).add(k)) as unknown as V4;
+    const place = of(0).toVar();
+    const size = place.w as F;
+    const at = place.xyz as unknown as V3;
+    const along = of(1).toVar();
+    const burning = along.w as F;
+    const out = of(2).xyz as unknown as V3;
+    // What is left of a fire that has burned down: low tongues and few sparks over its embers.
+    const high = look.open ? mix(float(0.22), float(1), burning.min(1)) : float(1);
+    const up = cross(along.xyz, out).toVar() as unknown as V3;
     const seed = card.w as F;
     const isTongue = card.x.greaterThan(0.5).and(card.x.lessThan(1.5));
     const isSpark = card.x.greaterThan(1.5);
@@ -123,36 +189,41 @@ function fireMaterial(u: HearthFire['u'], sceneDistance: F | null): MeshBasicNod
     const side = select(isSpark, own.mul(2).sub(1).mul(0.6).add(wander.div(look.bed[0])), card.y);
     const height = select(
       isSpark,
-      life.mul(1.15).add(0.12),
+      life.mul(high).mul(look.rise).add(0.12),
       select(isTongue, float(0), float(0.35)),
     );
     const foot = at
-      .add(along.mul(side.mul(look.bed[0]).add(nth.mul(u.apart).add(u.first))))
-      .add(out.mul(card.z.mul(look.bed[1])))
-      .add(up.mul(height))
+      .add(along.xyz.mul(side.mul(look.bed[0]).mul(size)))
+      .add(out.mul(card.z.mul(look.bed[1]).mul(size)))
+      .add(up.mul(height.mul(size)))
       .toVar() as unknown as V3;
     const dist = length(foot).toVar();
     const view = foot.div(dist.max(1e-3)).toVar() as unknown as V3;
     // Tongues stand upright and turn to the eye; sparks and the glow face it.
     const right = normalize(cross(view, select(isTongue, up, camUp))).toVar() as unknown as V3;
     const rise = select(isTongue, up, cross(right, view)) as unknown as V3;
-    const middle = abs(card.y).oneMinus();
+    const middle = (look.open ? length(card.yz) : abs(card.y)).oneMinus();
     const lick = sin(time.mul(5.1).add(seed.mul(31)))
       .mul(0.14)
       .add(sin(time.mul(8.7).add(seed.mul(57))).mul(0.09))
       .add(1);
-    const tall = mix(float(look.tall[1]), float(look.tall[0]), middle).mul(lick);
+    const tall = mix(float(look.tall[1]), float(look.tall[0]), middle).mul(lick).mul(high);
     const wide = mix(float(look.wide[0]), float(look.wide[1]), middle);
     const spark = float(0.011).add(seed.mul(0.008));
     const q = positionGeometry.xy;
-    const half = select(isSpark, spark, select(isTongue, wide, float(look.glow[0])));
-    const reach = select(isTongue, q.y.mul(0.5).add(0.5).mul(tall), q.y.mul(half));
+    const half = select(
+      isSpark,
+      look.open ? spark.mul(1.6) : spark,
+      select(isTongue, wide, float(look.glow[0])).mul(size),
+    );
+    const reach = select(isTongue, q.y.mul(0.5).add(0.5).mul(tall).mul(size), q.y.mul(half));
     const p = foot.add(right.mul(q.x.mul(half))).add(rise.mul(reach));
     const fade = smoothstep(look.reach * 0.66, look.reach, dist)
       .oneMinus()
       .mul(select(isSpark, smoothstep(0, 0.08, life).mul(smoothstep(0.55, 1, life).oneMinus()), 1));
     vCard.assign(vec4(q, card.x, seed));
     vRel.assign(vec4(p, fade));
+    vBurn.assign(burning);
     return p as unknown as V3;
   })();
 
@@ -198,7 +269,7 @@ function fireMaterial(u: HearthFire['u'], sceneDistance: F | null): MeshBasicNod
     let cover = select(
       isTongue,
       tongue.mul(0.9),
-      select(isSpark, smoothstep(0, 0.6, r2.oneMinus()), glow.mul(u.burning)),
+      select(isSpark, smoothstep(0, 0.6, r2.oneMinus()), glow.mul(vBurn)),
     ).mul(vRel.w) as unknown as F;
     if (sceneDistance) {
       const soft = select(isSpark, float(0.01), float(0.09));
@@ -209,83 +280,138 @@ function fireMaterial(u: HearthFire['u'], sceneDistance: F | null): MeshBasicNod
   return m;
 }
 
-export class HearthFire {
-  /** Whether the last update drew it. */
+export class Flames {
+  /** Whether the last update drew any. */
   lit = false;
-  readonly u = {
-    time: uniform(0),
-    at: uniform(new Vector3()),
-    along: uniform(new Vector3(1, 0, 0)),
-    out: uniform(new Vector3(0, 0, 1)),
-    /** Between the fires of a row, and where the first is along it (m). */
-    apart: uniform(0),
-    first: uniform(0),
-    /** The hearth's strength now, about 1. */
-    burning: uniform(1),
-  };
+  /** Of each fire its place about the eye (m) and size, `along` and how it burns, and `out`. */
+  private readonly values: Vector4[];
+  readonly u: { time: UniformNode<'float', number>; fires: UniformArrayNode<'vec4'> };
   private readonly geometry = new InstancedBufferGeometry();
   private readonly cards: OverlayCards;
   /** Cards of one fire. */
   private readonly each: number;
-  private place: FirePlace | null = null;
-  private warm = true;
+  private flames: readonly Flame[] = [];
+  private warm: boolean;
+  /** Whether there has been a fire, and whether one was ever drawn. */
+  private first = false;
+  private ready = false;
 
-  constructor(home: Group) {
+  /**
+   * @param most The most fires at once.
+   * @param warm Whether to draw once at the start, far off, so that the shaders are ready; if not,
+   * as soon as there is a first fire, burning or not.
+   */
+  constructor(
+    home: Group,
+    private readonly look: FlameLook,
+    private readonly most: number,
+    name: string,
+    warm = true,
+  ) {
+    this.warm = warm;
+    this.values = Array.from({ length: 3 * most }, () => new Vector4());
+    this.u = { time: uniform(0), fires: uniformArray(this.values, 'vec4') };
     const g = this.geometry;
     g.setAttribute(
       'position',
       new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3),
     );
     g.setIndex([0, 1, 2, 2, 1, 3]);
-    const { tongues, sparks } = FIRE_LOOK;
+    const { tongues, sparks, open } = look;
     const list: number[] = [];
-    for (let n = 0; n < FIRES; n++) {
+    for (let n = 0; n < most; n++) {
       list.push(KIND.glow, 0, 0, 0.5);
       for (let i = 0; i < tongues; i++) {
+        const own = hash01(i, 5 + 20 * n);
+        if (open) {
+          // Round the bed, the middle ones last.
+          const d = Math.sqrt(1 - (i + 0.5) / tongues);
+          const a = i * 2.4 + 0.7 * hash01(i, 3 + 20 * n);
+          list.push(KIND.tongue, d * Math.cos(a), d * Math.sin(a), own);
+          continue;
+        }
         // From the back row to the front, so that the front ones lie over the others.
         const row = Math.floor((i * 3) / tongues);
         const k = (i % 3) - 1;
         const side = k * 0.62 + (row - 1) * 0.24 + 0.16 * (hash01(i, 3 + 20 * n) - 0.5);
-        list.push(KIND.tongue, side, row - 1, hash01(i, 5 + 20 * n));
+        list.push(KIND.tongue, side, row - 1, own);
       }
       for (let i = 0; i < sparks; i++)
         list.push(KIND.spark, 0, hash01(i, 7 + 20 * n) * 2 - 1, hash01(i, 11 + 20 * n));
     }
-    this.each = list.length / 4 / FIRES;
+    this.each = list.length / 4 / most;
     const nth = Float32Array.from({ length: list.length / 4 }, (_, i) => Math.floor(i / this.each));
     g.setAttribute('fireNth', new InstancedBufferAttribute(nth, 1));
     g.setAttribute('fireCard', new InstancedBufferAttribute(Float32Array.from(list), 4));
     g.instanceCount = this.each;
-    this.cards = new OverlayCards(g, (d) => fireMaterial(this.u, d), home, -1, 'hearth fire');
+    this.cards = new OverlayCards(g, (d) => fireMaterial(this.u, look, name, d), home, -1, name);
   }
 
-  /** The hearth that burns, or none. */
-  set(place: FirePlace | null, burning = 1): void {
-    this.place = place;
-    this.u.burning.value = burning;
+  /** The fires that burn; those past the most, or out of reach, are left out, the farthest first. */
+  setFlames(flames: readonly Flame[]): void {
+    this.flames = flames;
+    if (flames.length) this.first = true;
   }
 
   update(eye: Readonly<Vec3d>, time: number, overlay: CardOverlay | null, enabled = true): void {
-    const { place, u } = this;
+    const { values, look, u } = this;
     // Its waves need no more than an hour; the clock stays small enough for them.
     u.time.value = time % 3600;
-    this.lit = enabled && place !== null && place.at.distanceTo(eye) < FIRE_LOOK.reach;
-    if (this.lit && place) {
-      u.at.value.set(place.at.x - eye.x, place.at.y - eye.y, place.at.z - eye.z);
-      u.along.value.copy(place.along);
-      u.out.value.copy(place.out);
-      const { count = 1, apart = 0 } = place;
-      u.apart.value = apart;
-      u.first.value = (-(count - 1) * apart) / 2;
-      this.geometry.instanceCount = this.each * Math.min(FIRES, count);
-    } else u.at.value.set(1e5, 0, 0);
-    // Once at the start, far off, so that the shaders are ready before a room is near.
-    if (this.lit || this.warm) this.cards.show(overlay);
-    else this.cards.hide();
+    const near = (enabled ? this.flames : [])
+      .map((f) => ({ f, d: f.at.distanceTo(eye) }))
+      .filter((q) => q.f.burning > 0 && q.d < look.reach)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, this.most)
+      // The nearest last: it lies over the others.
+      .reverse();
+    near.forEach(({ f }, i) => {
+      values[3 * i]!.set(f.at.x - eye.x, f.at.y - eye.y, f.at.z - eye.z, f.size);
+      values[3 * i + 1]!.set(f.along.x, f.along.y, f.along.z, f.burning);
+      values[3 * i + 2]!.set(f.out.x, f.out.y, f.out.z, 0);
+    });
+    this.lit = near.length > 0;
+    const warm = this.warm || (this.first && !this.ready);
+    if (this.lit) this.geometry.instanceCount = this.each * near.length;
+    else if (warm) {
+      this.geometry.instanceCount = this.each;
+      values[0]!.set(1e5, 0, 0, 1);
+      values[1]!.set(1, 0, 0, 1);
+      values[2]!.set(0, 0, 1, 0);
+    }
+    if (this.lit || warm) {
+      this.cards.show(overlay);
+      this.ready = true;
+    } else this.cards.hide();
     this.warm = false;
   }
 
   dispose(): void {
     this.cards.dispose();
+  }
+}
+
+/** The fire in the hearth of the room near the eye, or a row of them. */
+export class HearthFire extends Flames {
+  constructor(home: Group) {
+    super(home, FIRE_LOOK, FIRES, 'hearth fire');
+  }
+
+  /** The hearth that burns, or none. */
+  set(place: FirePlace | null, burning = 1): void {
+    if (!place) return this.setFlames([]);
+    const { at, along, out, count = 1, apart = 0 } = place;
+    const n = Math.min(FIRES, count);
+    this.setFlames(
+      Array.from({ length: n }, (_, i) => {
+        const d = (i - (count - 1) / 2) * apart;
+        return {
+          at: new Vec3d(at.x + d * along.x, at.y + d * along.y, at.z + d * along.z),
+          along,
+          out,
+          size: 1,
+          burning,
+        };
+      }),
+    );
   }
 }

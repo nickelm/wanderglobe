@@ -31,6 +31,7 @@ import {
   abs,
   attribute,
   clamp,
+  cos,
   cross,
   Discard,
   dot,
@@ -555,6 +556,8 @@ export class KitSlots {
   /** The dust of each cell's settlement, read by the earthen parts alone. */
   readonly dust = Array.from({ length: KIT_SLOT_COUNT }, () => new Vector4(...PLAIN_DUST, 0));
   readonly dustNode = uniformArray(this.dust, 'vec4');
+  /** The wheels' clock (s, `SPIN_ROUND`). */
+  readonly clock = uniform(0);
   private readonly free = Array.from({ length: KIT_SLOT_COUNT }, (_, i) => KIT_SLOT_COUNT - 1 - i);
 
   /** A slot, hidden until its offset is set, or −1 when none is left. */
@@ -575,6 +578,16 @@ export class KitSlots {
   }
 }
 
+/**
+ * A mill's wheel turns in the vertex shader (WP-2.304). Its speed stands where other instances have
+ * their grade, in whole steps of `SPIN.step` (rad/s) round `SPIN.mark`, which no grade comes near:
+ * so its clock, `KitSlots.clock`, can start again every `SPIN_ROUND` seconds without a jump.
+ */
+const SPIN = { mark: 1000, step: 1 / 32 };
+export const SPIN_ROUND = (2 * Math.PI) / SPIN.step;
+/** A part's speed about its own z (rad/s) as its instance's `grade`. */
+export const turning = (spin: number): number => SPIN.mark + Math.round(spin / SPIN.step);
+
 /** The instance transform, shared by the drawn and the shadow's vertex. */
 function instanceNodes(slots: KitSlots) {
   const iAt = attribute('iAt', 'vec4') as V4;
@@ -582,13 +595,28 @@ function instanceNodes(slots: KitSlots) {
   const size = attribute('iSize', 'vec4') as V4;
   const more = attribute('iMore', 'vec4') as V4;
   const slot = slots.node.element(int(max(iAt.w, 0))) as unknown as V4;
-  const local = attribute('position', 'vec3') as V3;
+  const still = attribute('position', 'vec3') as V3;
+  const wheel = size.w.greaterThan(SPIN.mark / 2);
+  const grade = select(wheel, float(0), size.w) as unknown as F;
+  const angle = size.w.sub(SPIN.mark).mul(SPIN.step).mul(slots.clock);
+  /** A vector of the part's own frame, turned about its z as far as a wheel has gone. */
+  const spun = (v: V3): V3 =>
+    select(
+      wheel,
+      vec3(
+        v.x.mul(cos(angle)).sub(v.y.mul(sin(angle))),
+        v.x.mul(sin(angle)).add(v.y.mul(cos(angle))),
+        v.z,
+      ),
+      v,
+    ) as unknown as V3;
+  const local = spun(still);
   const center = slot.xyz.add(iAt.xyz) as V3;
   const place = (): V3 => {
     const p = local.mul(size.xyz);
     // Along the part's x the ground rises: the part is sheared up it, its foot sunk under it.
     const sunk = select(local.y.lessThan(0.05), more.y, float(0));
-    const sheared = vec3(p.x, p.y.add(p.x.mul(size.w)).sub(sunk), p.z);
+    const sheared = vec3(p.x, p.y.add(p.x.mul(grade)).sub(sunk), p.z);
     return center.add(turned(q, sheared as V3)) as V3;
   };
   // Zeroed instances have no size; hidden cells a negative level; far ones lie past their reach.
@@ -597,7 +625,7 @@ function instanceNodes(slots: KitSlots) {
       .greaterThan(0)
       .and(slot.w.greaterThanEqual(0))
       .and(length(center).lessThan(reach)) as unknown as Node<'bool'>;
-  return { iAt, q, size, more, slot, local, center, place, shown };
+  return { iAt, q, size, more, slot, still, grade, spun, center, place, shown };
 }
 
 export type InstanceFamily = 'built' | 'tree';
@@ -632,8 +660,8 @@ export function instanceMaterial(
   )() as unknown as Node;
   const packed = attribute('kitNormal', 'vec4') as V4;
   // A normal goes by the inverse of the scale and of the shear.
-  const n0 = packed.xyz.div(select(I.size.x.equal(0), vec3(1), I.size.xyz));
-  const sheared = vec3(n0.x.sub(n0.y.mul(I.size.w)), n0.y, n0.z) as V3;
+  const n0 = I.spun(packed.xyz as V3).div(select(I.size.x.equal(0), vec3(1), I.size.xyz));
+  const sheared = vec3(n0.x.sub(n0.y.mul(I.grade)), n0.y, n0.z) as V3;
   const vNormal = varying(
     vec4(turned(I.q, normalize(sheared) as V3), packed.w),
     'vPartNormal',
@@ -662,7 +690,7 @@ export function instanceMaterial(
     'vPartId',
   ) as V4;
   const vUv = varying(attribute('kitUv', 'vec2').mul(UV_SPAN), 'vPartUv') as V2;
-  const vLocal = varying(vec4(I.local.mul(I.size.xyz), I.slot.w), 'vPartLocal') as V4;
+  const vLocal = varying(vec4(I.still.mul(I.size.xyz), I.slot.w), 'vPartLocal') as V4;
   const vSeed = varying(vec2(state.x, 0), 'vPartSeed') as V2;
   const vOwn = earthen && (varying(normalize(sheared), 'vPartOwn') as V3);
   const vDust =

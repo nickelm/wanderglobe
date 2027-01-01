@@ -131,6 +131,7 @@ export function houseColors(
           : byWealth(list, house.wealth + fresh, f);
       out[slot] = c;
     }
+    if (slot === 'plaster' && house.stuff?.plaster) out.plaster = house.stuff.plaster;
     if (slot === 'stone' && stone !== RockKind.None) out.stone = BUILDING_STONE[stone]!;
     out[slot] = jitter(out[slot], f);
   }

@@ -1,11 +1,13 @@
-"""Write the kit: one GLB with every part and LOD, and the manifest that kitManifest.ts describes.
+"""Write the kit: its packed files with every part and LOD, and the manifest that kitManifest.ts
+describes; on request also one GLB, to look at in any viewer.
 
-The GLB is written here and not by Blender's exporter, so that the same parts give the same bytes:
+Both are written here and not by Blender's exporter, so that the same parts give the same bytes:
 no timestamps, no exporter version, parts sorted by id, vertices welded in the order they come.
 UVs are written as the parts have them, in meters with v UP the face. Blender's exporter would
 turn v over; a loader of this file must not turn it back.
 """
 
+import gzip
 import hashlib
 import json
 import os
@@ -17,16 +19,20 @@ from .lib import BAY, NEUTRAL, PARTS, match_means, slot_means
 
 
 def weld(mesh):
-    """Per slot: indexed vertices (pos f32, normal f32, color u8, uv f32), equal corners merged."""
+    """Per slot: indexed vertices (pos f32, normal f32, color u8, uv f32), equal corners merged, and
+    the whole numbers they are of: positions in 0.1 mm, normals before they are made unit and uv in
+    thousandths."""
     out = {}
     for slot in sorted(set(mesh["slot"])):
         sel = [f for f, s in enumerate(mesh["slot"]) if s == slot]
         pos = np.round(mesh["pos"][sel].reshape(-1, 3), 4) + 0.0
         nrm = mesh["nrm"][sel].reshape(-1, 3)
         nrm = np.round(nrm, 3)
+        grid = [np.round(a.astype(np.float64) * k).astype(np.int64) for a, k in ((pos, 1e4), (nrm, 1e3))]
         nrm = nrm / np.linalg.norm(nrm, axis=1)[:, None] + 0.0
         col = np.clip(np.round(mesh["col"][sel].reshape(-1, 3) * 255), 0, 255).astype(np.uint8)
         uv = np.round(mesh["uv"][sel].reshape(-1, 2), 3) + 0.0
+        grid.append(np.round(uv.astype(np.float64) * 1e3).astype(np.int64))
         seen, order, index = {}, [], []
         for i in range(len(pos)):
             key = (*pos[i], *nrm[i], *col[i], *uv[i])
@@ -34,8 +40,50 @@ def weld(mesh):
                 seen[key] = len(order)
                 order.append(i)
             index.append(seen[key])
-        out[slot] = (pos[order].astype("<f4"), nrm[order].astype("<f4"), col[order], uv[order].astype("<f4"), np.array(index, "<u2"))
+        out[slot] = (pos[order].astype("<f4"), nrm[order].astype("<f4"), col[order], uv[order].astype("<f4"), np.array(index, "<u2"), [g[order] for g in grid])
     return out
+
+
+MAGIC = b"WGKIT1\0\0"
+# The bytes each number of a packed file takes: x, y, z, the normal's three, u, v, the color, the index.
+PLANES = (3, 3, 3, 2, 2, 2, 3, 3, 2, 2, 2, 2)
+
+
+def write_packed(path, kit, meshes):
+    """A packed kit file (`render/common/kit/kitPacked.ts` reads it): gzip over a magic, the header's
+    length and the header (JSON: per part and LOD the slots with their vertex and index counts), then
+    the numbers a component at a time over the whole file: x, y, z, the normal's three, u, v, the
+    color's three and the indices. Each is the difference from the vertex before in its run of one
+    slot, folded to a whole number (0, -1, 1, -2 ...); an index is how far it lies under the next
+    vertex not yet named. Their low bytes come first, then the next: bytes that are alike lie
+    together, which is what makes the file small."""
+    slots = sorted({s for lods in meshes.values() for m in lods for s in m["slot"]})
+    parts, runs = [], [[] for _ in range(12)]
+    for pid in sorted(meshes):
+        lods = []
+        for mesh in meshes[pid]:
+            row = []
+            for slot, (_, _, col, _, idx, (pos, nrm, uv)) in weld(mesh).items():
+                row += [slots.index(slot), len(pos), len(idx)]
+                for k, column in enumerate(np.concatenate([pos, nrm, uv, col.astype(np.int64)], axis=1).T):
+                    d = np.diff(column, prepend=0)
+                    runs[k].append(np.where(d < 0, -2 * d - 1, 2 * d))
+                i = idx.astype(np.int64)
+                new = np.maximum.accumulate(np.concatenate([[-1], i]))[:-1] + 1
+                assert (i <= new).all()
+                runs[11].append(new - i)
+            lods.append(row)
+        parts.append([pid, lods])
+    head = json.dumps({"kit": kit, "slots": slots, "parts": parts}, separators=(",", ":")).encode()
+    out = bytearray(MAGIC + struct.pack("<I", len(head)) + head)
+    for run, planes in zip(runs, PLANES):
+        v = np.concatenate(run)
+        assert v.max(initial=0) < 1 << (8 * planes)
+        for b in range(planes):
+            out += ((v >> (8 * b)) & 255).astype(np.uint8).tobytes()
+    blob = gzip.compress(bytes(out), 9, mtime=0)
+    replace(path, blob)
+    return hashlib.sha256(blob).hexdigest()
 
 
 def write_glb(path, kit, meshes):
@@ -61,7 +109,7 @@ def write_glb(path, kit, meshes):
     for pid in sorted(meshes):
         for lod, mesh in enumerate(meshes[pid]):
             prims = []
-            for slot, (pos, nrm, col, uv, idx) in weld(mesh).items():
+            for slot, (pos, nrm, col, uv, idx, _) in weld(mesh).items():
                 rgba = np.concatenate([col, np.full((len(col), 1), 255, np.uint8)], axis=1)
                 prims.append({
                     "attributes": {
@@ -142,8 +190,13 @@ def dump(v, depth=0):
     return json.dumps(v)
 
 
-def write_manifest(path, kit, blender, sha, infos):
-    doc = {"kit": kit, "blender": blender, "sha256": sha, "bay": BAY, "parts": {k: infos[k] for k in sorted(infos)}}
+def write_manifest(path, kit, blender, files, infos):
+    """`files` maps a file's name to its SHA-256 and the parts in it."""
+    doc = {"kit": kit, "blender": blender, "files": {k: sha for k, (sha, _) in files.items()}, "bay": BAY, "parts": {k: infos[k] for k in sorted(infos)}}
+    for name, (_, ids) in files.items():
+        if name != kit:
+            for i in ids:
+                doc["parts"][i]["file"] = name
     replace(path, (dump(doc) + "\n").encode())
 
 

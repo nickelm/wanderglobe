@@ -75,7 +75,7 @@ import { GENERATOR_VERSION, WorldStore, worldKey } from '../src/world/worldStore
 import { WorldgenClient } from '../src/workers/worldgenClient';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
-import { readKit } from './grownKit.scene';
+import { readKitFile } from './kitDisk';
 import { nodeWorkers } from './nodeWorkers';
 import { logBuilds, logPipelines, pipelineLines } from './pipelineLog';
 import { previewWorld } from './previewWorld';
@@ -302,7 +302,7 @@ it('walks here', async () => {
   const grid = new CubeGrid(COARSE_RESOLUTION);
   const view = new WorldScene(renderer, { radius: R, grid, input: false });
   const map = new WorldMapScene(renderer, { radius: R, grid, input: false, weather: view.clouds });
-  view.grown.readKit = async (id) => readKit(id)?.kit ?? null;
+  view.grown.readKit = async (file) => readKitFile(file);
   // The tiles a full screen asks for.
   (view as Any).viewportHeight = 1080;
   view.camera.aspect = 1.78;

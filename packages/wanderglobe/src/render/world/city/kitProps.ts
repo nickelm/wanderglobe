@@ -8,7 +8,7 @@
 import { BufferAttribute, Color, Group, InstancedBufferGeometry, Mesh } from 'three/webgpu';
 import type { BufferGeometry, MeshBasicNodeMaterial, Vector4 } from 'three/webgpu';
 import { KIT_SLOTS, SLOT_INDEX } from '../../common/kit/kitGlb';
-import type { Kit, KitMesh } from '../../common/kit/kitGlb';
+import type { Kit, KitMesh, KitPart } from '../../common/kit/kitGlb';
 import { hash01, PANE, paneHash, SLOT_MATERIAL, packUv } from '../../common/kit/cellMesh';
 import type { SlotColors } from '../../common/kit/cellMesh';
 import { dropMesh } from '../../common/dropMesh';
@@ -237,45 +237,97 @@ export function plantModel(part: string): string | null {
 /** The plants' models by id, the same with every kit. */
 const PLANTS = new Map<string, KitMesh>();
 
-/** Parts by id: the kit's once it is loaded, plain boxes of their size before and without it. */
+/** One file of a kit: its parts, and those of them packed so far. */
+interface KitFile {
+  parts: Kit;
+  packed: Map<string, PartGeometry>;
+  /** What its parts' pools are named by, so that none outlives the file it was made of. */
+  version: number;
+}
+
+/** A whole kit given at once, in place of its files. */
+const WHOLE = '';
+
+/**
+ * Parts by id: the kit's as far as its files are here (WP-2.305), plain boxes of their size before
+ * and without them.
+ */
 export class KitLibrary {
-  private kit: Kit | null = null;
-  /** Counts the kits set, so that what was built of the last one is known to be stale. */
+  private readonly files = new Map<string, KitFile>();
+  /** Counts the files that came, so that what was built before is known to be stale. */
   version = 0;
   private readonly boxes = new Map<string, KitMesh>();
-  private readonly parts = new Map<string, PartGeometry>();
+  /** Plants and boxes, packed. */
+  private readonly plain = new Map<string, PartGeometry>();
 
   /** `id` tells the kits of a layer apart. */
   constructor(readonly id = '') {}
 
   /**
    * The name of a part's pool of instances: a plant's is any kit's; another part's is this kit's
-   * as it now is, so that what stood in as a box does not stay one.
+   * from the file it is now in, so that what stood in as a box does not stay one.
    */
   poolKey(part: string, lod: number): string {
-    return plantModel(part) ? `${part}/${lod}` : `${part}/${lod} ${this.id}:${this.version}`;
+    return plantModel(part)
+      ? `${part}/${lod}`
+      : `${part}/${lod} ${this.poolName(this.fileOf(part)?.version ?? 0)}`;
   }
 
+  private poolName(version: number): string {
+    return `${this.id}:${version}`;
+  }
+
+  /** The kit whole, in place of all its files (null: boxes again). */
   setKit(kit: Kit | null): void {
-    this.kit = kit;
-    this.version++;
-    this.parts.clear();
+    this.files.clear();
+    if (kit) this.setFile(WHOLE, kit);
+    else this.version++;
+  }
+
+  /** The parts of one of the kit's files. */
+  setFile(name: string, parts: Kit): void {
+    this.files.set(name, { parts, packed: new Map(), version: ++this.version });
+  }
+
+  /**
+   * Forgets a file's parts; only where nothing is drawn of them. Returns the end of its pools' names
+   * (`poolKey`), or null where the file is not here.
+   */
+  dropFile(name: string): string | null {
+    const f = this.files.get(name);
+    if (!f) return null;
+    this.files.delete(name);
+    return ` ${this.poolName(f.version)}`;
   }
 
   get loaded(): boolean {
-    return this.kit !== null;
+    return this.files.size > 0;
+  }
+
+  /** Whether all of these files are here. */
+  holds(names: readonly string[]): boolean {
+    return this.files.has(WHOLE) || (names.length > 0 && names.every((n) => this.files.has(n)));
+  }
+
+  private fileOf(part: string): KitFile | null {
+    for (const f of this.files.values()) if (f.parts.has(part)) return f;
+    return null;
+  }
+
+  private partOf(part: string): KitPart | undefined {
+    return this.fileOf(part)?.parts.get(part);
   }
 
   /** Whether the kit holds a part, or it is a plant the engine models. */
   has(part: string): boolean {
-    return plantModel(part) !== null || (this.kit?.has(part) ?? false);
+    return plantModel(part) !== null || this.fileOf(part) !== null;
   }
 
   /** A part at a level; null where the kit drops it. */
   mesh(part: string, lod: number): KitMesh | null {
     const plant = plantModel(part);
     if (plant) return this.plant(plant);
-    const p = this.kit?.get(part);
+    const p = this.partOf(part);
     if (p) return p.lods[lod] ?? null;
     let box = this.boxes.get(part);
     if (!box) {
@@ -287,7 +339,7 @@ export class KitLibrary {
 
   /** The kit's geometry for `meshHouse`: undefined where the kit lacks the part (then a box). */
   geometryOf = (part: string, lod: number): KitMesh | null | undefined => {
-    const p = this.kit?.get(part);
+    const p = this.partOf(part);
     return p ? (p.lods[lod] ?? null) : undefined;
   };
 
@@ -319,14 +371,15 @@ export class KitLibrary {
   /** A part packed for instancing, kept; null where the kit drops it. */
   packed(part: string, lod: number): PartGeometry | null {
     const key = `${part}/${lod}`;
-    let g = this.parts.get(key);
+    const kept = (plantModel(part) ? null : this.fileOf(part))?.packed ?? this.plain;
+    let g = kept.get(key);
     if (g) return g;
     const m = this.mesh(part, lod);
     if (!m) return null;
     g = plantModel(part)
       ? packPlant(m)
       : packPart(m, this.lantern(part), isFlag(part), isPale(part), isColored(part));
-    this.parts.set(key, g);
+    kept.set(key, g);
     return g;
   }
 }
@@ -349,7 +402,7 @@ export interface InstanceDress {
   /** Share of panes that light, and how late they burn (`Dress.late`; absent, 1). */
   lit: number;
   late?: number;
-  /** Rise over run along the part's x. */
+  /** Rise over run along the part's x, or what `turning` makes of a wheel's speed. */
   grade: number;
   /** How deep its foot goes under its own height (m). */
   sink: number;
@@ -449,6 +502,15 @@ export class KitPools {
   clear(): void {
     for (const e of this.pools.values()) dropMesh(e.mesh);
     this.pools.clear();
+  }
+
+  /** Gives back the empty pools whose names end so (`KitLibrary.dropFile`). */
+  drop(ending: string): void {
+    for (const [key, e] of this.pools) {
+      if (e.pool.used || !key.endsWith(ending)) continue;
+      dropMesh(e.mesh);
+      this.pools.delete(key);
+    }
   }
 }
 

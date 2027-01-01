@@ -2,11 +2,8 @@
  * The roofs as slabs (D-1428): a body, an arrow and a camera meet what is drawn. Each pack's
  * houses are meshed and seen from straight above, and the slabs' tops are held against that.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { parseKit } from '../src/render/common/kit/kitGlb';
+import { readKit } from '../tools/kitDisk';
 import { SLOT_INDEX } from '../src/render/common/kit/kitGlb';
 import { RockKind } from '../src/world/geology/rocks';
 import { composeHouse } from '../src/world/settlements/grown/compose';
@@ -77,10 +74,7 @@ describe('the roofs of grown houses as slabs', () => {
   ] as const) {
     const pack = PACKS[id]!;
     const kit = kitOf(pack)!;
-    const bytes = readFileSync(fileURLToPath(kitUrl(pack.kit!)!));
-    const glb = parseKit(
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-    );
+    const glb = readKit(pack.kit!)!.kit;
     const build = (type: HouseType, n: number, state: HouseState = 'sound'): HouseBuild =>
       composeHouse(
         sampleHouse(pack, type, n, { slope: 0, state, party: [n % 3 === 1, false] }),

@@ -4,21 +4,18 @@
  * conventions a house depends on (`tools/settlementKit/README.md`).
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import manifestJson from '../src/data/settlements/medieval-north.kit.json';
-import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { parseKit } from '../src/render/common/kit/kitGlb';
+import { kitBytes, readKit, readKitFile } from '../tools/kitDisk';
 import { EXPECTED } from '../src/world/settlements/grown/grammarParts';
 import type { KitManifest } from '../src/world/settlements/grown/kitManifest';
-import { PACKS } from '../src/world/settlements/grown/packs';
+import { RockKind } from '../src/world/geology/rocks';
+import { growSettlement } from '../src/world/settlements/grown';
+import { buildHouse, packFiles, PACKS } from '../src/world/settlements/grown/packs';
+import { hillside, place, plain, valley } from './grownSites';
 
 const manifest = manifestJson as unknown as KitManifest;
-const bytes = readFileSync(fileURLToPath(kitUrl('medieval-north')!));
-const kit = parseKit(
-  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-);
+const kit = readKit('medieval-north')!.kit;
 
 /** Every string of a pack's data that has the form of a part's id. */
 function named(value: unknown, out: Set<string>): Set<string> {
@@ -29,9 +26,57 @@ function named(value: unknown, out: Set<string>): Set<string> {
 }
 
 describe('the medieval-north kit', () => {
-  it('is one build: the manifest names the GLB by its hash, and both list the same parts', () => {
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(manifest.sha256);
+  it('is one build: the manifest names the files by their hashes, and who holds which part', () => {
+    const files = Object.entries(manifest.files);
+    for (const [name, sha] of files) {
+      expect(createHash('sha256').update(kitBytes(name)!).digest('hex'), name).toBe(sha);
+      const held = Object.entries(manifest.parts).filter(
+        ([, p]) => (p.file ?? 'medieval-north') === name,
+      );
+      expect([...readKitFile(name)!.keys()].sort(), name).toEqual(held.map(([id]) => id).sort());
+    }
     expect([...kit.keys()].sort()).toEqual(Object.keys(manifest.parts).sort());
+  });
+
+  it('comes to a village in under a megabyte and a half, and each pack names files there are', () => {
+    for (const id of ['medieval-north', 'norse-longhouses', 'celtic-greens']) {
+      const files = packFiles(PACKS[id]!);
+      expect(files).toHaveLength(2);
+      for (const f of files) expect(manifest.files[f], f).toBeDefined();
+      expect(
+        files.reduce((n, f) => n + kitBytes(f)!.length, 0),
+        id,
+      ).toBeLessThan(1_500_000);
+    }
+  });
+
+  it('keeps what one people alone builds with out of the other peoples’ plans', () => {
+    // A village, a town with walls and a temple, and a place by the water, of each people.
+    const sites = [
+      place('valley', 320, valley()),
+      place('town', 3200, plain()),
+      place('slope', 1400, hillside()),
+    ];
+    for (const id of ['medieval-north', 'norse-longhouses', 'celtic-greens'] as const) {
+      const pack = PACKS[id]!;
+      const files = new Set(packFiles(pack));
+      const foreign = new Set<string>();
+      const meet = (part: string) => {
+        const file = manifest.parts[part]?.file ?? 'medieval-north';
+        if (!files.has(file)) foreign.add(part);
+      };
+      for (const treeless of [undefined, { share: 1, warm: false }])
+        for (const { input, patch } of sites) {
+          const plan = growSettlement({ ...input, people: id, treeless }, patch, 5, pack);
+          for (const q of plan.grown.props) meet(q.part);
+          for (const h of plan.grown.houses)
+            for (const p of buildHouse(h, pack, RockKind.Granite).parts) meet(p.part);
+        }
+      expect([...foreign], id).toEqual([]);
+      // Nor does the pack's own data name any.
+      for (const s of named(pack, new Set())) meet(s);
+      expect([...foreign], id).toEqual([]);
+    }
   });
 
   it('holds all the parts the grammar lays, in the class and at the size it lays them', () => {

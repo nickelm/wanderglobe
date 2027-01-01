@@ -39,6 +39,7 @@ import type { SurfaceSource } from '../character/sharedSurface';
 import type { Action } from '../input/actions';
 import type { ChaseControls, Steer } from '../input/chaseControls';
 import type { InputManager } from '../input/inputManager';
+import type { MessageKind } from '../interface/talk';
 import type { BarsHost } from '../proving/barsView';
 import { Bag } from '../proving/bag';
 import { AnimalFigures } from '../proving/animals';
@@ -90,7 +91,7 @@ export interface FightPage {
   /** What the player is, kept in the browser. */
   classes: ClassStore;
   trained: Trained;
-  say(text: string): void;
+  say(text: string, kind?: MessageKind): void;
   /** Whether the hero is on its journey, and what it learns is its own. */
   onJourney(): boolean;
   /** The hero has risen a level. */
@@ -245,6 +246,7 @@ export class WorldFight extends Fight implements PlayBody {
       tallOf: drawnTall,
       hides: (id) => foes.hides(id),
       leads: (id) => wolves.rules.all.some((w) => w.leader && w.id === id),
+      calm: (id) => this.temperOf(id) === 'neutral',
     };
 
     this.pursuing = new Pursuing(
@@ -410,12 +412,13 @@ export class WorldFight extends Fight implements PlayBody {
 
   private tell(lessons: readonly Lesson[]): void {
     for (const { text, points, rose } of lessons) {
-      this.page.say(`${text}. ${points} experience.`);
+      this.page.say(`${text}. ${points} experience.`, 'lesson');
       if (rose)
         this.page.say(
           rose === LEVELS.classAt
             ? `You are level ${rose} now and may choose your class: the map (M), then Class.`
             : `You are level ${rose} now.`,
+          'lesson',
         );
     }
   }

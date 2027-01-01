@@ -52,6 +52,7 @@ import { PACKS } from '../src/world/settlements/grown/packs';
 import type { StylePack } from '../src/world/settlements/grown/stylePack';
 import type { GroundPatch } from '../src/world/settlements/grown/types';
 import { regionPacks } from '../src/world/settlements/regionPacks';
+import { forestAt, withoutWood } from '../src/world/settlements/treeless';
 import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
 import type { SettlementWorld } from '../src/world/settlements/fromGraph';
 import type { SettlementInput } from '../src/world/settlements/types';
@@ -263,6 +264,8 @@ export async function readSite(w: SiteWorld, i: number, regions = false): Promis
     const { biome, moisture } = w.built.world.maps;
     const at = (map: ArrayLike<number>) => (k: number) => map[cells[k]!]!;
     Object.assign(input, regionPacks(w.built.graph, at(biome), at(moisture)).of(i));
+    const forest = forestAt(w.global, w.built.graph, i);
+    Object.assign(input, withoutWood(input, forest, at(biome)(i), at(moisture)(i)));
   }
   const area = patchAreaOf(input);
   await loadTiles(w, patchTiles(input.center, area, w.params.radius));

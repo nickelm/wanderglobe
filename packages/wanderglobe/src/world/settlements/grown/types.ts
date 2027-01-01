@@ -11,6 +11,7 @@ import type { Poly } from '../geom';
 import type { RockKind } from '../../geology/rocks';
 import type { TownBridge } from './bridges';
 import type { Dressing } from './dressing';
+import type { RoofMaterial, WallKind } from './stylePack';
 import type { PileWork } from '../../structures/piles';
 import type { SettlementPlan } from '../types';
 
@@ -209,6 +210,8 @@ export interface House {
   shutBack?: true;
   /** Its style pack's id where it is not the settlement's: a neighbor's house by a border (WP-2.211). */
   pack?: string;
+  /** What it is made of in place of what its rule would draw, where no wood grows (`stuff.ts`). */
+  stuff?: { wall?: WallKind; roof?: RoofMaterial; plaster?: string };
   /** Stable: `<settlement>/building/<n>` in the order of its building. */
   id: string;
   type: HouseType;
@@ -247,6 +250,11 @@ export interface House {
   footing?: number;
   /** The level of the water (m) behind a mill, in which its wheel stands. */
   water?: number;
+  /**
+   * How fast that water runs along the house toward its +x (m/s), which turns the wheel; absent
+   * where it stands still.
+   */
+  flow?: number;
   /** The side whose ground lies lowest, where an exposed lower story has its door; absent, the back. */
   lowSide?: 'front' | 'back' | 'left' | 'right';
   /** Stories above the ground floor's level, the attic not counted. */
@@ -377,7 +385,9 @@ export type PlaceKind =
   | 'practice post'
   | 'kitchen'
   /** Who tends the sick in a temple. */
-  | 'healer';
+  | 'healer'
+  /** The fire in the middle of a village, where people gather in the evening. */
+  | 'great fire';
 
 /** Something one comes to (WP-2.207): stood before at (x, y), looking at it. */
 export interface Place extends Stand {

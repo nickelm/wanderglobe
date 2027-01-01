@@ -90,8 +90,8 @@ export class RoundMap {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = colors['--shade'];
     for (const { kind, bearing, away } of marks) {
-      // The picture has the settlements already.
-      if (kind === 'place') continue;
+      // The picture has the settlements already, and what stands in them is too near for it.
+      if (kind !== 'goal' && kind !== 'enemy' && kind !== 'friend') continue;
       const r = Math.min(away * px, c - 7);
       const x = c + r * Math.sin(bearing);
       const y = c - r * Math.cos(bearing);

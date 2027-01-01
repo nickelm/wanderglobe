@@ -1,6 +1,6 @@
 # The settlement kit
 
-Scripts that build the parts of a style pack's houses, fences and walls: `kit/parts/*.py` in, `assets/kits/<kit>.glb` and `src/data/settlements/<kit>.kit.json` out (P-065). There are three kits, `medieval-north`, `earthen-courts` (P-069, [below](#the-earthen-kit)) and `raised-timber` (P-069, [below](#the-raised-timber-kit)); what follows describes the northern one, and its conventions hold for all. Every shape is our own, made here from beams, sheets and stones with seeded wobble. Nothing is downloaded, and nothing imitates another work. No runes, no readable signs, no crosses, no real emblems.
+Scripts that build the parts of a style pack's houses, fences and walls: `kit/parts/*.py` in, `assets/kits/<kit>.kit` and `src/data/settlements/<kit>.kit.json` out (P-065). There are three kits, `medieval-north`, `earthen-courts` (P-069, [below](#the-earthen-kit)) and `raised-timber` (P-069, [below](#the-raised-timber-kit)); what follows describes the northern one, and its conventions hold for all. Every shape is our own, made here from beams, sheets and stones with seeded wobble. Nothing is downloaded, and nothing imitates another work. No runes, no readable signs, no crosses, no real emblems.
 
 The look in one line: low timber houses that have settled into the ground, under roofs too big for them.
 
@@ -19,7 +19,9 @@ Blender 5.3.1 is used as a Python module (`pip install bpy`); a Blender binary w
 | The kit into another folder                              | add `--out /tmp/kit`                                                                 |
 | A cottage and a shop, assembled and bent                 | `python tools/settlementKit/assemble.py --out /tmp/a --views street,gable,eave,foot` |
 
-Two builds give the same bytes: random numbers come from `b.rng(key)` and `b.noise(key, …)`, seeded by the part's id, and the GLB is written by `kit/export.py` and not by Blender's exporter. Blender is used for ray casts (occlusion) and for the pictures. A build prints triangles against budget and a `!` line for each broken convention.
+Two builds give the same bytes: random numbers come from `b.rng(key)` and `b.noise(key, …)`, seeded by the part's id, and the files are written by `kit/export.py` and not by Blender's exporter.
+
+The files are packed (`write_packed`; `src/render/common/kit/kitPacked.ts` reads them): whole numbers as differences, sorted by byte and compressed, which is exact and a seventh to a ninth of a GLB's size. `--glb <file>` also writes the kit as one GLB, to look at in any viewer. Parts that only one people builds with go to a file of their own, `<kit>.<people>.kit` (`FILES` in `kit/parts/__init__.py`), and a pack names the files it needs (`kitFiles` in its `houses.json`). Put a new part there if one people alone uses it; a test grows settlements of each and fails if one needs another's file. Blender is used for ray casts (occlusion) and for the pictures. A build prints triangles against budget and a `!` line for each broken convention.
 
 `--only` skips a family whose file does not import and reports it, so several authors can work at once. The full build stops on the first error.
 

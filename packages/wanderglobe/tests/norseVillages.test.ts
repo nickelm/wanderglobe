@@ -3,11 +3,8 @@
  * the hall over them, boats' houses by the water, a town of narrow houses with their gables to the
  * street; a farm on a short lot is a cottage; and the grass of a turf ridge stands in its sod.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { parseKit } from '../src/render/common/kit/kitGlb';
+import { readKit } from '../tools/kitDisk';
 import { LineSet } from '../src/world/settlements/geom';
 import { growSettlement } from '../src/world/settlements/grown';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
@@ -199,10 +196,7 @@ describe('the check of a pack', () => {
 
 describe('the grass on a turf ridge', () => {
   it('stands in the sod', () => {
-    const bytes = readFileSync(fileURLToPath(kitUrl('medieval-north')!));
-    const kit = parseKit(
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-    );
+    const kit = readKit('medieval-north')!.kit;
     const { position: p, index } = kit.get('turf-ridge')!.lods[0]!;
     // Its loose pieces, by corners that share a place.
     const parent = new Map<string, string>();

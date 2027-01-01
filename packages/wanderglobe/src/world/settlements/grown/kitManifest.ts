@@ -1,7 +1,7 @@
 /**
  * The kit's manifest (P-065): what the generator, the grammar and the colliders know of a kit's
- * parts without opening its GLB. `tools/settlementKit/build.py` writes it to
- * `src/data/settlements/<kit>.kit.json` with the GLB, and a test holds the two together.
+ * parts without opening its files. `tools/settlementKit/build.py` writes it to
+ * `src/data/settlements/<kit>.kit.json` with them, and a test holds the two together.
  *
  * The part frame, in meters: +x along the wall (left to right seen from outside), +y up, +z
  * outward. A wall-like part has its origin at the bottom center of its outer face; a roof strip
@@ -40,6 +40,8 @@ export interface PartRoof {
 
 export interface KitPartInfo {
   class: PartClass;
+  /** The file it is in, where that is not the kit's first. */
+  file?: string;
   /** Nominal size (m): what the grammar lays it out by, joints flush. */
   size: [number, number, number];
   /** True bounds of LOD 0 (m), trim and overhang included. */
@@ -59,9 +61,9 @@ export interface KitPartInfo {
 
 export interface KitManifest {
   kit: string;
-  /** Blender's version and the GLB's SHA-256, so a stale pair is caught. */
+  /** Blender's version, and the files the kit is in with their SHA-256, so a stale pair is caught. */
   blender: string;
-  sha256: string;
+  files: Record<string, string>;
   /** The wall grid (m). */
   bay: number;
   parts: Record<string, KitPartInfo>;

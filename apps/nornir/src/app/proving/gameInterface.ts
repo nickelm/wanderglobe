@@ -14,7 +14,7 @@ import { localFrame } from '@nickelm/wanderglobe/edits';
 import { callingOf } from '../../game/classes';
 import type { Care } from '../../game/classes';
 import { conTo } from '../../game/combat';
-import type { CombatEvent, Fighter, SprintEnd } from '../../game/combat';
+import type { CombatEvent, Fighter } from '../../game/combat';
 import { FRIEND_ACTIONS } from '../input/actions';
 import type { Action } from '../input/actions';
 import { PLATES } from '../interface/plates';
@@ -37,7 +37,7 @@ import type { Sign, SignId } from './icons';
 import { classWords, PlayerInterface } from './playerInterface';
 import type { Raised } from './playerInterface';
 import { swingLook } from './styleText';
-import { takenWords } from './takenText';
+import { combatWords } from './combatText';
 
 /** The page's other hosts, as far as the interface asks them. */
 export interface Company {
@@ -49,6 +49,8 @@ export interface Company {
   hides(id: string): boolean;
   /** Whether one leads others. */
   leads(id: string): boolean;
+  /** Whether one, though an enemy, lets the player be for now. */
+  calm?(id: string): boolean;
 }
 
 const HARMS: ReadonlySet<SignId> = new Set<SignId>([
@@ -66,17 +68,11 @@ const HARMS: ReadonlySet<SignId> = new Set<SignId>([
 ]);
 /** What stands over a head while it lasts. */
 const HOLDS: readonly SignId[] = ['sleep', 'stun', 'root'];
-const HELD = { sleep: 'Sleep', stun: 'Stun', root: 'Root' } as const;
-const SPRINT: Readonly<Record<'on' | SprintEnd, string>> = {
-  on: 'You sprint.',
-  asked: 'You run on.',
-  spent: 'You are out of breath.',
-  rested: 'You run on.',
-  death: '',
-};
 const LETTERS: Readonly<Record<Care, string>> = { guard: 'G', protect: 'P', intercept: 'I' };
 /** How far over the feet of a body a name stands, beside its height (m). */
 const OVER = 0.3;
+/** What the target's line says of one that does not attack unasked. */
+const CALM = 'neutral';
 /** How many are looked at a frame for whether they are in sight. */
 const LOOKS = 4;
 
@@ -106,7 +102,7 @@ export abstract class GameInterface extends PlayerInterface {
     fight: Fight,
     company: Company,
     /** What the main window's pages ask of the page, and its own keys, which a slot may take. */
-    more: Pick<Raised, 'bag' | 'train' | 'script' | 'others'>,
+    more: Pick<Raised, 'bag' | 'train' | 'script' | 'others' | 'keyLines'>,
   ): void {
     this.fight = fight;
     this.company = company;
@@ -119,33 +115,16 @@ export abstract class GameInterface extends PlayerInterface {
     return this.fight.combat.get(PLAYER);
   }
 
-  /** Tells what happened, where neither a number nor a sign does. */
+  /** Tells what happened, in the tabs that show its kind. */
   take(e: Readonly<CombatEvent>): void {
-    const { combat } = this.fight;
-    const { group } = this.fight.hud.deeds;
-    const name = (id: string) => combat.fighters.get(id)?.name ?? '';
-    const taken = takenWords(e, PLAYER, name);
-    if (taken) return this.sayTaken(taken);
-    const ours = (id: string) => id === PLAYER || group?.has(id) === true;
-    switch (e.type) {
-      case 'death':
-        if (e.id !== PLAYER) this.say(`${name(e.id)} falls.`);
-        break;
-      case 'revive':
-        if (e.by) this.say(`${name(e.id)} is raised.`);
-        break;
-      case 'sleep':
-      case 'stun':
-      case 'root':
-        if (ours(e.id) || ours(e.target)) this.say(`${HELD[e.type]} holds ${name(e.target)}.`);
-        break;
-      case 'sprint':
-        if (e.id === PLAYER) this.say(SPRINT[e.on ? 'on' : e.how]);
-        break;
-      case 'intercept':
-        if (ours(e.id)) this.say(`${name(e.id)} takes the blow for ${name(e.friend)}.`);
-        break;
-    }
+    const { combat, hud } = this.fight;
+    const { group } = hud.deeds;
+    const words = combatWords(e, {
+      id: PLAYER,
+      ours: (id) => id === PLAYER || group?.has(id) === true,
+      nameOf: (id) => combat.fighters.get(id)?.name ?? '',
+    });
+    if (words) this.say(words.text, words.kind, words.strong);
   }
 
   /** Does what was asked for; before the fight's own frame. */
@@ -182,6 +161,11 @@ export abstract class GameInterface extends PlayerInterface {
     };
   }
 
+  /** Whether an enemy would not attack unasked, and is not in a fight now. */
+  private calm(f: Fighter): boolean {
+    return !f.dead && !f.inCombat && this.company.calm?.(f.id) === true;
+  }
+
   protected view(forward: Readonly<Vec3d>): GameView {
     const { fight, company } = this;
     const { combat: c, hud } = fight;
@@ -197,7 +181,11 @@ export abstract class GameInterface extends PlayerInterface {
     const enemy = me.target === null ? null : c.get(me.target);
     const friend = deeds.chosen === PLAYER ? me : deeds.picked;
     const targetOf = (f: Fighter | null, line: string): TargetView | null =>
-      f && { ...unit(f), line, con: c.hostile(me, f) ? conTo(me, f) : null };
+      f && {
+        ...unit(f),
+        line: this.calm(f) ? [CALM, line].filter(Boolean).join(' · ') : line,
+        con: c.hostile(me, f) ? conTo(me, f) : null,
+      };
     const one = callingOf(fight.playerClass.class, fight.playerClass.level);
     const swing = swingLook(c, PLAYER);
     const { assist } = group ?? {};
@@ -234,6 +222,7 @@ export abstract class GameInterface extends PlayerInterface {
         side,
         chief: company.leads(f.id),
         con: side === 'enemy' ? conTo(me, f) : null,
+        calm: this.calm(f),
         health: unit(f).health,
         away,
         target,
@@ -278,7 +267,8 @@ export abstract class GameInterface extends PlayerInterface {
       heading: this.heading(forward),
       facing: me.heading,
       marks: [...here.marks, ...marks],
-      messages: this.messages,
+      messages: this.sayings.all,
+      time: this.now,
     };
   }
 

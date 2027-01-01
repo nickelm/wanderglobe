@@ -11,7 +11,7 @@ import { growSettlement } from '../src/world/settlements/grown';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import { Tier } from '../src/world/settlements/types';
-import { readKit } from './grownKit.scene';
+import { readKit } from './kitDisk';
 import { walkRoom } from './grownRoomWalk';
 import { loadSite } from './grownSites';
 

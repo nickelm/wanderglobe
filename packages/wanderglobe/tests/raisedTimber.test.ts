@@ -5,14 +5,11 @@
  * its posts and what is kept there, and what is drawn is what stops it.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { rng } from '../src/core/rng';
 import { Vec3d } from '../src/core/vec3d';
 import raisedJson from '../src/data/settlements/raised-timber.kit.json';
-import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { parseKit } from '../src/render/common/kit/kitGlb';
+import { kitBytes, readKit } from '../tools/kitDisk';
 import { KinematicBody } from '../src/world/body';
 import { localFrame } from '../src/world/edits/frame';
 import { RockKind } from '../src/world/geology/rocks';
@@ -31,10 +28,8 @@ import { sampleHouse } from '../tools/grownHouseSamples';
 
 const pack = PACKS['raised-timber']!;
 const kit = raisedJson as unknown as KitManifest;
-const bytes = readFileSync(fileURLToPath(kitUrl('raised-timber')!));
-const glb = parseKit(
-  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-);
+const bytes = kitBytes('raised-timber')!;
+const glb = readKit('raised-timber')!.kit;
 const TYPES = Object.keys(pack.houses) as HouseType[];
 const compose = (h: House, m: KitManifest | null = kit) =>
   composeHouse(h, pack, m, RockKind.Granite);
@@ -52,7 +47,7 @@ function anyHouse(type: HouseType, n: number): House {
 
 describe('the raised-timber kit', () => {
   it('is one build with its manifest, and holds what the grammar lays', () => {
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(kit.sha256);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(kit.files['raised-timber']);
     expect([...glb.keys()].sort()).toEqual(Object.keys(kit.parts).sort());
     for (const [id, e] of Object.entries(EXPECTED_RAISED)) {
       const p = kit.parts[id];
@@ -60,7 +55,7 @@ describe('the raised-timber kit', () => {
       expect(p!.class, id).toBe(e.cls);
       if (/-bay$/.test(id)) expect(p!.size[0], id).toBeCloseTo(e.size[0], 3);
     }
-    expect(bytes.length).toBeLessThan(1_600_000);
+    expect(bytes.length).toBeLessThan(300_000);
   });
 
   it('gets lighter from level to level, and nothing of it is gone from afar', () => {
