@@ -904,9 +904,24 @@
   white-space: nowrap;
 }
 
-/* One's own is a name alone: the health stands in one's frame. */
+.ni-plate-under {
+  display: flex;
+  justify-content: center;
+  font-size: 0.8em;
+  line-height: 1.2;
+  white-space: pre;
+  text-shadow: var(--lit);
+}
+
+.ni-plate-under:empty {
+  display: none;
+}
+
+/* One's own is a name alone, and larger: the health stands in one's frame. */
 .ni-plate[data-kind='self'] {
   color: var(--words);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .ni-plate[data-kind='self'] :is(.ni-side, .ni-bar) {
@@ -969,6 +984,17 @@
 /* Of one whose name is off, only what holds it. */
 .ni-plate.ni-bare > :not(.ni-effects) {
   display: none;
+}
+
+/* ---- A drag turns the view: no cursor, and nothing under it lights up (`inputManager.ts`) ---- */
+
+.turning,
+.turning * {
+  cursor: none !important;
+}
+
+.turning .ni * {
+  pointer-events: none !important;
 }
 
 /* ---- The round map ---- */

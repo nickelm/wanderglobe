@@ -100,7 +100,7 @@ export class ProvingPanel {
         : doing[c.state];
     const water = r.water !== null ? `${c.waterDepth.toFixed(2)} m deep` : 'dry';
     const f = c.lastFall;
-    const fall = f ? `${f.speed.toFixed(1)} m/s, ${f.into.toFixed(1)} into it` : '–';
+    const fall = f ? `${f.speed.toFixed(1)} m/s, counts as ${f.into.toFixed(1)}` : '–';
     const lines = [
       `speed   ${c.speed.toFixed(2)} m/s ${c.input.run ? 'run' : 'walk'}`,
       `slope   ${slope}`,

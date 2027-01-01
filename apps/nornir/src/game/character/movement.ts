@@ -63,14 +63,21 @@ export const CHARACTER_TUNING = {
   /** No harm from a landing under this speed into the ground, all of the health from `fallLethal` on (m/s). */
   fallSafe: 9.9,
   fallLethal: 20.8,
+  /** A slide adds to the fall on ground steeper than this (rise over run), the more the steeper (D-1633). */
+  fallBrake: grade(43),
 };
 
 export type CharacterTuning = typeof CHARACTER_TUNING;
 
 /** A landing as the controller tells it: the body's own, and the speed that counts. */
 export interface Landing extends BodyFall {
-  /** The speed square into the ground (m/s): under `speed` on a slope that falls away (D-1485). */
+  /**
+   * The speed that counts (m/s): under `speed` on a slope that falls away (D-1485), over it at the end
+   * of a fall in several touches (D-1633).
+   */
   into: number;
+  /** The speed that an earlier touch of the same fall was counted for already (m/s). */
+  before?: number;
 }
 
 /**
@@ -89,12 +96,13 @@ export function slideGain(slope: number, t: CharacterTuning = CHARACTER_TUNING):
 }
 
 /**
- * The share of its full health a body loses in a landing (D-701, D-1485): none under `fallSafe` or
+ * The share of its full health a body loses in a landing (D-701, D-1485, D-1633): none under `fallSafe` or
  * into water of the swim depth, all of it from `fallLethal`, linear in v² (the height fallen) between.
  */
 export function fallHarm(fall: Landing, t: CharacterTuning = CHARACTER_TUNING): number {
   if (fall.depth >= t.swimDepth - 1e-6) return 0;
   const lo = t.fallSafe * t.fallSafe;
   const hi = t.fallLethal * t.fallLethal;
-  return Math.min(1, Math.max(0, (fall.into * fall.into - lo) / (hi - lo)));
+  const share = (v: number) => Math.min(1, Math.max(0, (v * v - lo) / (hi - lo)));
+  return Math.max(0, share(fall.into) - share(fall.before ?? 0));
 }

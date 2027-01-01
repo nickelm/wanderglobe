@@ -629,7 +629,7 @@ function forge(d: Draft, w: Walls, r: Rng, f: Features): void {
   f.smokes.push({ part: k, at: info.anchors.smoke ?? [0, info.size[1], info.size[2] / 2] });
 }
 
-/** The mill's wheel on the low side, its axle through the wall. */
+/** The mill's wheel on the side of its water, its foot in the stream, its axle through the wall. */
 function wheel(d: Draft, r: Rng): void {
   const side = d.house.lowSide ?? 'back';
   const { main, drop } = d.shape;
@@ -637,8 +637,12 @@ function wheel(d: Draft, r: Rng): void {
   const run = runOf(main.levels[0]!, side);
   const { info } = d.part('mill-wheel');
   const radius = info.size[1] / 2;
-  // The wheel's foot hangs a little under the ground beside the wall, where the race runs.
-  const axle = Math.max(-drop + radius - 0.45, -drop * 0.5);
+  // Without a water level, its foot hangs a little under the ground beside the wall.
+  const { water, floorZ } = d.house;
+  const axle =
+    water === undefined
+      ? Math.max(-drop + radius - 0.45, -drop * 0.5)
+      : water - floorZ + radius - 0.5;
   d.put('mill-wheel', onRun(run, run.length * 0.5, axle, 0.1), facing(run.out), [1, 1, 1], r);
   d.solid(
     'wheel',
