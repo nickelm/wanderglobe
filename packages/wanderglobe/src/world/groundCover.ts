@@ -71,7 +71,7 @@ export const COVER_HEIGHT: Readonly<Record<CoverKind, number>> = {
   'cover-boulder': 1.02,
   'cover-boulder-large': 1.57,
   'cover-boulder-lichen': 1.03,
-  'cover-slab': 0.94,
+  'cover-slab': 1.05,
   'cover-pebbles': 0.1,
   'cover-fern': 0.371,
   'cover-fern-tall': 0.86,
