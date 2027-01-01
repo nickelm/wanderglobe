@@ -126,6 +126,8 @@ export interface GameView {
   /** Where the camera looks, clockwise from north (rad). */
   readonly heading: number;
   readonly zone: string;
+  /** A few words under it: the smaller place in it, and its levels. */
+  readonly place: string;
   readonly marks: readonly MarkView[];
   readonly quests: readonly QuestView[];
   /** Whether the quests stand for some that the game has not yet. */

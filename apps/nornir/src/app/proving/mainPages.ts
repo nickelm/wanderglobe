@@ -42,7 +42,7 @@ import type { Bag } from './bag';
 import type { BarsView } from './barsView';
 import { lookOf } from './deedLook';
 import type { Deeds } from './deedView';
-import type { ProvingFight, Trained } from './fight';
+import type { Fight, Trained } from './fight';
 import { PLAYER } from './fight';
 import { itemFacts, itemLook, kindOf, SLOT_ICONS, SLOT_NAMES } from './itemLook';
 import { effectWords, spellLook } from './styleText';
@@ -59,8 +59,8 @@ interface Page extends SectionView {
 }
 
 /** What the pages read of the fight, and change of it. */
-export type FightOf = Pick<ProvingFight, 'combat' | 'playerClass' | 'ready' | 'follow'> & {
-  readonly hud: Pick<ProvingFight['hud'], 'deeds' | 'bare'>;
+export type FightOf = Pick<Fight, 'combat' | 'playerClass' | 'ready' | 'follow'> & {
+  readonly hud: Pick<Fight['hud'], 'deeds' | 'bare'>;
 };
 
 export interface PagesOf {

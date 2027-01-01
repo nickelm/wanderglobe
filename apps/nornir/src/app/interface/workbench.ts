@@ -217,6 +217,7 @@ function view(now: number): GameView {
     })),
     heading: headingAt(now),
     zone: 'The Ashen Ford',
+    place: 'Skarholm · Levels 24–27',
     marks: [
       { kind: 'goal', bearing: -0.45, away: 260 },
       { kind: 'enemy', bearing: -0.95, away: 21, target: true },

@@ -178,6 +178,13 @@ export class WalkGround {
     return false;
   }
 
+  /** Whether the finest ground is in at `d`; asks for it. Whoever stands there is moved out of what comes later. */
+  laid(d: Readonly<Vec3d>): boolean {
+    if (this.known(d)) return true;
+    this.query?.request(d);
+    return false;
+  }
+
   /** Whether the finest ground is in at `d`. */
   private known(d: Readonly<Vec3d>): boolean {
     const g = this.query?.ground(d);

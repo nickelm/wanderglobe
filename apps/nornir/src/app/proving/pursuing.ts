@@ -11,8 +11,7 @@ import type { ChaseControls, Steer } from '../input/chaseControls';
 import type { InputManager } from '../input/inputManager';
 import type { Moving } from './deedView';
 import { PLAYER } from './fight';
-import type { ProvingFight } from './fight';
-import type { ProvingPlayer } from './player';
+import type { Bodied, Fight } from './fight';
 
 const MOVES: readonly Action[] = [
   'moveForward',
@@ -29,12 +28,18 @@ const SAYS: Readonly<Record<Moving, string>> = {
   follow: 'You follow',
 };
 
+/** The body that is sent after somebody. */
+export interface Led extends Bodied {
+  /** Runs on, `forward` of the way from 0 to 1, and neither aside nor round. */
+  run(forward: number): void;
+}
+
 export class Pursuing {
   private readonly pursuit = new Pursuit();
 
   constructor(
-    private readonly fight: ProvingFight,
-    private readonly player: ProvingPlayer,
+    private readonly fight: Fight,
+    private readonly player: Led,
     private readonly input: InputManager,
     private readonly controls: ChaseControls,
     private readonly chase: ChaseCamera,
@@ -52,7 +57,7 @@ export class Pursuing {
     const { controller: c } = this.player;
     // What is held was for before: it counts again once it is pressed anew.
     this.input.halt();
-    Object.assign(c.input, { forward: 0, sidestep: 0, turn: 0 });
+    this.player.run(0);
     const to = combat.get(id);
     this.say(`${SAYS[how]} ${to.name}.`);
     if (how !== 'face') return this.pursuit.begin(how, id);
@@ -83,15 +88,15 @@ export class Pursuing {
     const { id } = this.pursuit;
     if (id === null) return;
     const { combat } = this.fight;
-    const { controller: c, ground } = this.player;
+    const { controller: c } = this.player;
     const me = combat.get(PLAYER);
     const to = combat.fighters.get(id);
     const gap = to ? combat.distance(me, to) : Infinity;
     if (!to || to.dead || me.dead || gap > PURSUIT.lost) return this.end();
-    if (me.out(combat.time)) return void (c.input.forward = 0);
+    if (me.out(combat.time)) return this.player.run(0);
     const top = c.swimming ? c.tuning.swim : c.tuning.run;
     const { turn, forward } = this.pursuit.steer(
-      c.spot.clone().scale(ground.radius + c.height),
+      c.spot.clone().scale(this.fight.radius + c.height),
       c.heading,
       to,
       gap,
@@ -100,7 +105,6 @@ export class Pursuing {
     );
     c.turn(turn);
     // A cast is not broken off by one's own feet.
-    c.input.forward = me.casting ? 0 : forward;
-    c.input.run = true;
+    this.player.run(me.casting ? 0 : forward);
   }
 }

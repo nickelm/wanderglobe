@@ -101,8 +101,8 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 
 ### 10. In the world (WP-2.275)
 
-- **The same interface over the walk.** The compass, messages, quests, oneself and the main window are those of the proving ground. The world has no fights yet, so it has no targets, group or bars over the ground (D-1566).
-- **The zone's name** is the smallest named thing that holds the spot, out of the world graph (D-1568). Settlements within 8 km stand on the ribbon as small houses; the one ahead is named with its distance.
+- **The same interface over the walk.** The compass, messages, quests, oneself and the main window are those of the proving ground. Since WP-3.22b it has targets, names, bars and numbers over the ground too; the group is still missing (D-1566).
+- **The zone's name** is that of the level map's zone; the smallest named thing that holds the spot, out of the world graph, stands under it with the zone's levels (D-1568, D-1587). Settlements within 8 km stand on the ribbon as small houses; the one ahead is named with its distance.
 - **The round map** is the world's own map from its lowest height, 24 km across, drawn anew after 2.5 km. It is off by default, and costs nothing then.
 - **The class** is the one last played (D-1567). The challenge is a quest with its goal on the ribbon.
 

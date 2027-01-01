@@ -9448,6 +9448,34 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **What it needs:** the original's table of how many levels each color spans at each level, the color and a sign beside the name (the interface never signals by color alone), and foes that ask for it before they wake. WP-3.22b builds the color and the gray foes' peace; the experience is WP-3.23's.
 
+### D-1582 · 2027-01-01 · open · The sprint
+
+**Question.** What does a sprint cost under our own numbers? **Recommended**, and so in the code (`COMBAT.sprint`): F begins and ends it; 1.3 times the speed, 11.7 m/s; while one moves no endurance comes back and 5 go each second, so a full bar lasts 19 s; it needs more than 10 to begin, ends at 5, and after 6 s of standing still. These are the original's figures (by OpenDAoC), but for one: there endurance comes back in ticks that the sprint outweighs by 5, and ours comes back at 10 a second, so the sprint stops it instead. _Charge_ costs nothing, as there.
+
+### D-1583 · 2027-01-01 · open · Two of the original's speeds left out
+
+**Question.** In the original a monster under a third of its health slows, down to a fifth of its speed, and every player runs 25% faster out of combat. **Recommended**: take neither for now. Foes of ours flee when they are hurt (wolves under 20%), which the slow would undo; and the walk's 9 m/s already is the faster run. Either is one line if it is missed in play.
+
+### D-1584 · 2027-01-01 · open · Vargar stay faster than a run and slower than a sprint
+
+**Question.** D-708 gave the wolves 11 m/s so that they catch whoever runs at 9. Does that hold beside D-1580? **Recommended**, and so in the code: yes. A sprint at 11.7 m/s leaves them behind, and every foe that neither strikes nor is struck for 25 s gives up (`COMBAT.chase`); the leash stays. Measured at equal level, twenty chases each, from the edge of their sight: everybody gets away. Without a sprint two vargar leave 68% of the health and three 46%; with it nobody is bitten. They turn back 120 to 167 m on.
+
+### D-1585 · 2027-01-01 · open · Where one rises in the world
+
+**Question.** Who falls in the walk rises where? The code puts one back where the walk began. **Recommended**: in the graveyard of the nearest settlement, or of a ruined town that has one (Niklas's wish; WP-3.19 lays them and the game can ask for their middle), in a package of its own, with what a death costs (P-077).
+
+### D-1586 · 2027-01-01 · open · The map holds the fight, and a fight holds the save
+
+**Question.** One player, one clock: what goes on under the world map, and may one save in a fight? **Recommended**, and so in the code: the fight stands still while the map is open, as it does under a card; a save by hand in a fight is refused with a word, and the walk's own saves wait until it is over, since foes are not saved (D-712).
+
+### D-1587 · 2027-01-01 · open · The zone over the place
+
+**Question** (Niklas on D-1568: "don't we have zone names?"). The level map's zones and the smaller places both have names; which stands on the compass? **Recommended**, and so in the code: the zone, as his brief has it, and under it in small letters the place and the zone's levels: _Denog Erthin Woods_, _Denog Erthin · Levels 17–22_. Out at sea, or in a world without realms, the place stands alone as before.
+
+### D-1588 · 2027-01-01 · open · The level of one who walks, until there is experience
+
+**Question.** A class in the walk is at level 50 unless the address says another (`?level=`), and the zones near a start hold levels 1 to 10: every foe there would be gray, and leave one alone. **Recommended**: until WP-3.23 a walk gives one the middle of its first zone's levels. Not built; it belongs with WP-3.22c, which brings the foes.
+
 ### D-1590 · 2027-01-01 · holds · The fine tiles' kernel walks the edits from one place, and the fine tiles wait for it
 
 **Decision** (Niklas, 2026-12-30: "Yes", and after his runs "Please go ahead and merge to main"; 2026-12-31: "It plays very well. 28 fps common but very good. No stutter."). The kernel of the fine terrain tiles (`detailKernel.ts`) is D-565's flat walk everywhere: one call into the edit stack, in a loop over the fifteen queries of a vertex's stencil, with the same arithmetic and the same heights to the bit (`tests/gpu/detailKernel.test.ts`); `?detailWgsl=current` gives the text as it was. In Nornir the fine tiles wait for that kernel and the CPU builds none meanwhile (`TerrainRenderer.detailWaits`, `?detailWait=0` as before): the compile begins with the build, the tiles from level 5 down stay coarse until it is there, and an arrival's cover stays with "Preparing the ground for this machine…" and the time it has taken. The tools, the tests and a kernel made again (a change of the fine relief) keep the CPU's tiles. The data tiles' kernel and the bare ground's two stay as they are (Niklas, 2026-12-31: "Perhaps keep them as they are?").

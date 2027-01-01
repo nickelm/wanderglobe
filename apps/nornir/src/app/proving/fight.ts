@@ -1,38 +1,33 @@
 /**
- * The fight on the proving ground (WP-2.126): the combat rules, the training dummies, their view
- * and the interim interface, wired to the page's input.
+ * The player's fight on a page (WP-2.126), on whatever ground it has (WP-3.22b): the combat rules, the
+ * interface over them and the hosts of everybody else, wired to the page's input. The proving ground's
+ * (`ProvingFight`) has training dummies; the world's (`world/fights.ts`) goes where the walk goes.
  *
- * Each frame the page hands it the character's state and what was pressed: Tab, Escape and the
- * ability keys from the input layer, the clicks on the view, the taps of the touch controls and
- * the interface's buttons. It poses the player in the rules from the controller (its feet and
- * heading as the last fixed step left them), asks the rules for the actions, runs their clock,
- * and hands their events to the view and the interface. A click or a tap selects the dummy it
- * lands on, measured on the screen with a thumb's margin.
+ * Each frame the page hands it the player's body and what was pressed: Tab, Escape and the ability keys
+ * from the input layer, the clicks on the view, the taps of the touch controls and the interface's
+ * buttons. It poses the player in the rules from the body (its feet and heading as the last fixed step
+ * left them), asks the rules for the actions, runs their clock, and hands their events to the view and
+ * the interface. A click or a tap selects whom it lands on, measured on the screen with a thumb's margin.
  *
  * What the thirty places of the bars do is the player's to say (`barsView.ts`, WP-2.244): a key of one
- * does what stands there. When a style strikes, at once or with the next swing (WP-2.173), is the rules' to know: a key or a
- * button asks for the ability under either (`Combat.styles`, set by the page).
+ * does what stands there. When a style strikes, at once or with the next swing (WP-2.173), is the rules'
+ * to know: a key or a button asks for the ability under either (`Combat.styles`, set by the page).
  *
- * The rules' rolls are seeded from `?seed=` (1983 by default) and `?attempt=` (1), D-710. Sight
- * is the proving ground's line of sight over its pieces and what stands on them (WP-2.127,
- * WP-2.122, D-838). The player swings what its character holds (`arm`, WP-2.172), and a hard
- * landing costs health (`land`, D-701); whoever hunts on the page, the wolves (`ProvingWolves`) and
- * the other foes (`ProvingFoes`, WP-2.161), steps after the rules each frame with the events
- * drained (`hunters`).
+ * The player swings what its character holds (`arm`, WP-2.172), and a hard landing costs health (`land`,
+ * D-701). Whoever hunts on the page, the wolves and the other foes, steps after the rules each frame with
+ * the events drained (`hunters`).
  */
 import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
-import type { ObstacleField } from '@nickelm/wanderglobe/query';
+import type { WorldSeed } from '@nickelm/wanderglobe/core';
 import { armorWorn, LEVELS, PLAIN } from '../../game/classes';
 import type { Build } from '../../game/classes';
 import { partsOf } from '../../game/bars';
 import { arm, Combat } from '../../game/combat';
 import type { CombatEvent, StyleMode } from '../../game/combat';
-import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
-import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import { fallHarm } from '../../game/character/controller';
-import type { Landing } from '../../game/character/controller';
+import type { CharacterController, Landing } from '../../game/character/controller';
 import type { PursuitKind } from '../../game/character/pursuit';
 import type { PlayerCharacter } from '../../game/character/player';
 import { gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
@@ -42,12 +37,9 @@ import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
 import type { BarsHost } from './barsView';
 import type { Moving } from './deedView';
-import { FightView } from './fightView';
-import type { ProvingPlayer } from './player';
 
 export const PLAYER = 'player';
 
-/** What the player is unless the page says otherwise: the equal of the foes that wear a hamn. */
 /** What the page chooses of the player's build; its people come with the character. */
 export type Trained = Pick<Build, 'class' | 'level' | 'trains'>;
 /** Who one is here without asking: of the last level, where the original is played (D-1441). */
@@ -69,12 +61,22 @@ export interface Hunters {
   shapes(project: Projector): PickShape[];
 }
 
-export class ProvingFight {
+/** Whom the page moves: its body on the ground. */
+export interface Bodied {
+  readonly controller: CharacterController;
+}
+
+export interface FightOptions {
+  seed: WorldSeed;
+  attempt: number;
+  touch: boolean;
+  styles?: StyleMode;
+  /** The bars' place in the game's interface (P-084), null for the interim one. */
+  bars?: BarsHost | null;
+}
+
+export class Fight {
   readonly combat: Combat;
-  /** The trunks, the boulders and the standing dummies, for every body (WP-2.122). */
-  readonly obstacles: ObstacleField;
-  readonly dummies: ProvingDummy[];
-  readonly view: FightView;
   readonly hud: FightHud;
   /**
    * The wolves (WP-2.127) and the other foes (WP-2.161), stepped with the fight in this order
@@ -100,26 +102,14 @@ export class ProvingFight {
   private readonly look = new Vector3();
 
   constructor(
-    readonly ground: ProvingGround,
+    /** The world's radius (m). */
+    readonly radius: number,
     private readonly camera: PerspectiveCamera,
-    opts: {
-      seed: number;
-      attempt: number;
-      touch: boolean;
-      styles?: StyleMode;
-      /** The bars' place in the game's interface (P-084), null for the interim one. */
-      bars?: BarsHost | null;
-    },
+    opts: FightOptions,
     rise: () => void,
   ) {
     this.combat = new Combat({ seed: opts.seed, attempt: opts.attempt, styles: opts.styles });
-    this.obstacles = provingObstacles(ground, (i) => !this.combat.fighters.get(`dummy-${i}`)?.dead);
-    // Line of sight over the pieces and past the trunks and boulders (D-838): the wolves' aggro,
-    // Tab and attacks.
-    this.combat.sight = provingSight(ground, this.obstacles);
     this.combat.add(this.combat.playerSpec());
-    this.dummies = addProvingDummies(ground, this.combat);
-    this.view = new FightView(this.combat, this.dummies);
     this.hud = new FightHud(
       document.body,
       this.combat,
@@ -229,8 +219,8 @@ export class ProvingFight {
   }
 
   /** Tells the rules where the player stands. */
-  stand({ controller: c }: ProvingPlayer): void {
-    this.feet.copy(c.spot).scale(this.ground.radius + c.height);
+  stand({ controller: c }: Bodied): void {
+    this.feet.copy(c.spot).scale(this.radius + c.height);
     this.combat.pose(PLAYER, this.feet, c.heading);
   }
 
@@ -240,12 +230,11 @@ export class ProvingFight {
    */
   frame(
     dt: number,
-    player: ProvingPlayer,
+    player: Bodied,
     pressed: ReadonlySet<Action>,
     picks: readonly { x: number; y: number }[],
   ): void {
     this.now += dt;
-    this.obstacles.update();
     const c = player.controller;
     this.stand(player);
     for (const p of picks) {
@@ -270,9 +259,16 @@ export class ProvingFight {
     const events = this.combat.drain();
     for (const h of this.hunters) h.frame(dt, events);
     if (this.onEvent) for (const e of events) this.onEvent(e);
-    this.view.apply(events, PLAYER);
     this.hud.events(events, this.now);
-    this.view.update(dt, PLAYER);
+    this.showed(events, dt);
+  }
+
+  /** After a frame of the rules: what a page shows of its own. */
+  protected showed(_events: readonly CombatEvent[], _dt: number): void {}
+
+  /** What a page has to click on beside its hunters. */
+  protected targets(): PickShape[] {
+    return [];
   }
 
   /** The player came down: what the fall costs, by its speed into the ground and the water (D-701, D-1485). */
@@ -299,35 +295,15 @@ export class ProvingFight {
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   };
 
-  /** The dummy, wolf or foe a click or a tap at (x, y) (CSS px) lands on, or null. */
+  /** Whom a click or a tap at (x, y) (CSS px) lands on, or null. */
   pick(x: number, y: number): string | null {
-    const shown: PickShape[] = [];
-    const a = new Vec3d();
-    const b = new Vec3d();
-    for (const d of this.dummies) {
-      const f = this.combat.get(d.spec.id);
-      const lie = this.view.dummies.get(d.spec.id)?.fall ?? 0;
-      // A fallen dummy lies low: its axis is read from its foot to just over the ground.
-      a.copy(f.feet).addScaled(f.up, 0.2);
-      b.copy(f.feet).addScaled(f.up, lie > 0.5 ? 0.5 : f.spec.height + 0.1);
-      const pa = this.project(a);
-      const pb = this.project(b);
-      if (!pa || !pb) continue;
-      const span = Math.hypot(pb.x - pa.x, pb.y - pa.y);
-      // About the body's width on the screen: its height's share of the drawn axis.
-      shown.push({
-        id: d.spec.id,
-        a: pa,
-        b: pb,
-        width: (span * 0.6) / (f.spec.height + 0.1 - 0.2),
-      });
-    }
+    const shown = this.targets();
     for (const h of this.hunters) shown.push(...h.shapes(this.project));
     return pickShape(x, y, shown);
   }
 }
 
-/** A dummy as drawn: its axis on the screen from `a` to `b` and its width there (CSS px). */
+/** A body as drawn: its axis on the screen from `a` to `b` and its width there (CSS px). */
 export interface PickShape {
   id: string;
   a: { x: number; y: number };

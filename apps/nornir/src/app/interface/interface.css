@@ -782,6 +782,16 @@
   text-shadow: var(--lit);
 }
 
+.ni-place {
+  color: var(--words);
+  font-size: 13.5px;
+  text-shadow: var(--lit);
+}
+
+.ni-place:empty {
+  display: none;
+}
+
 .ni-zone {
   margin-top: 3px;
   color: var(--words);
@@ -1633,13 +1643,6 @@
 /* So do the skins, over a page's own panels. */
 .ni:has(> .ni-look:not([hidden])) {
   z-index: 21;
-}
-
-/* Where there are no fights the bars are the main window's alone. */
-.ni-calm .ni-names,
-.ni-calm .ni-swing,
-.ni-calm > .ni-windows .ni-window:has(> .ni-bars) {
-  display: none;
 }
 
 /* Nothing else is drawn while it is open. */

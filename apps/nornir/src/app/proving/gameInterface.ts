@@ -1,25 +1,26 @@
 /**
- * The game's interface on the proving ground (P-084, WP-2.262): it fills the read-only state that the
- * interface draws (`interface/view.ts`) from the fight, the foes and the ground, and answers what of the
- * keys and clicks is the fight's; the rest is `PlayerInterface`'s. The rules are asked here and nowhere in `interface/`.
+ * The game's interface over a fight (P-084, WP-2.262), on whatever ground (WP-3.22b): it fills the
+ * read-only state that the interface draws (`interface/view.ts`) from the fight and whoever is in it, and
+ * answers what of the keys and clicks is the fight's; the rest is `PlayerInterface`'s. The rules are asked
+ * here and nowhere in `interface/`. Each page says where one is: the proving ground
+ * (`provingInterface.ts`) and the world (`world/worldInterface.ts`).
  *
  * The two targets stand apart: the enemy is the rules' (`Fighter.target`), the friend the player's own
  * choice (`Deeds.chosen`), and neither is let go for the other. Escape lets the enemy go, and with no
  * enemy the friend.
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
+import { localFrame } from '@nickelm/wanderglobe/edits';
 import { CLASSES } from '../../game/classes';
 import type { Care } from '../../game/classes';
 import { conTo } from '../../game/combat';
 import type { CombatEvent, Fighter, SprintEnd } from '../../game/combat';
-import type { ProvingGround } from '../../game/proving';
 import { FRIEND_ACTIONS } from '../input/actions';
 import type { Action } from '../input/actions';
 import { PLATES } from '../interface/plates';
 import type {
   EffectView,
   GameView,
-  MapView,
   MarkView,
   MemberView,
   Motion,
@@ -28,13 +29,12 @@ import type {
   UnitView,
 } from '../interface/view';
 import { PLAYER } from './fight';
-import type { ProvingFight, Trained } from './fight';
+import type { Fight } from './fight';
 import { castOf } from './fightHud';
-import type { Bag } from './bag';
 import { signsOn } from './icons';
 import type { Sign, SignId } from './icons';
 import { classWords, PlayerInterface } from './playerInterface';
-import { provingMap } from './provingMap';
+import type { Raised } from './playerInterface';
 import { swingLook } from './styleText';
 
 /** The page's other hosts, as far as the interface asks them. */
@@ -76,45 +76,38 @@ const OVER = 0.3;
 /** How many are looked at a frame for whether they are in sight. */
 const LOOKS = 4;
 
-/** Quests until there are some; the interface says that they are samples. */
-const SAMPLE_QUESTS: GameView['quests'] = [
-  { name: 'The Miller’s Debt', line: 'Drive the raiders off, 3 of 6' },
-  { name: 'A Blade for Hedda', line: 'Search the barrow above Kessmoor' },
-];
-
 const effectOf = ({ id, text }: Sign): EffectView => ({
   id: `sign.${id}`,
   text,
   harms: HARMS.has(id),
 });
 
-export class GameInterface extends PlayerInterface {
-  private fight!: ProvingFight;
-  private company!: Company;
-  private ground!: ProvingGround;
-  private zone = '';
+/** Where one is, and what of it the interface shows. */
+export type Here = Pick<GameView, 'zone' | 'place' | 'marks' | 'quests' | 'sample' | 'map'>;
+
+export abstract class GameInterface extends PlayerInterface {
+  protected fight!: Fight;
+  protected company!: Company;
   private readonly inSight = new Map<string, boolean>();
   private looked = 0;
-  private map: MapView | null = null;
   private readonly spot = new Vec3d();
 
+  /** Where one is this frame. */
+  protected abstract here(): Here;
+  /** Where the camera looks, clockwise from north (rad). */
+  protected abstract heading(forward: Readonly<Vec3d>): number;
+
   /** Opens it over the page, once the fight is there. */
-  open(
-    fight: ProvingFight,
+  protected over(
+    fight: Fight,
     company: Company,
-    ground: ProvingGround,
-    zone: string,
-    /** What the main window's pages ask of the page. */
-    more: { bag: Bag; train(of: Trained): void; script(): void },
-    /** The page's own keys, which a slot may take. */
-    others: Readonly<Record<string, string>> = {},
+    /** What the main window's pages ask of the page, and its own keys, which a slot may take. */
+    more: Pick<Raised, 'bag' | 'train' | 'script' | 'others'>,
   ): void {
     this.fight = fight;
     this.company = company;
-    this.ground = ground;
-    this.zone = zone;
     const { deeds, bars, refusal, fallen, floatLayer } = fight.hud;
-    this.raise({ fight, deeds, bars, ...more, others }).el.append(refusal, fallen);
+    this.raise({ fight, deeds, bars, ...more }).el.append(refusal, fallen);
     floatLayer.classList.add('ni-floats');
   }
 
@@ -184,7 +177,7 @@ export class GameInterface extends PlayerInterface {
   }
 
   protected view(forward: Readonly<Vec3d>): GameView {
-    const { fight, ground, company } = this;
+    const { fight, company } = this;
     const { combat: c, hud } = fight;
     const me = c.get(PLAYER);
     const { deeds } = hud;
@@ -216,7 +209,7 @@ export class GameInterface extends PlayerInterface {
 
     const plates: PlateView[] = [];
     const marks: MarkView[] = [];
-    const here = ground.local(me.feet);
+    const { east, north } = localFrame(me.up);
     const others = [...c.fighters.values()].filter((f) => f !== me && !f.dead);
     this.look(me, others);
     for (const f of others) {
@@ -225,8 +218,8 @@ export class GameInterface extends PlayerInterface {
       const target = f === enemy || f === friend;
       if (away > PLATES.away && !target) continue;
       const side = c.hostile(me, f) ? 'enemy' : 'friend';
-      const there = ground.local(f.feet);
-      const bearing = Math.atan2(there.x - here.x, there.y - here.y);
+      const to = this.spot.copy(f.feet).sub(me.feet);
+      const bearing = Math.atan2(to.dot(east), to.dot(north));
       marks.push({ kind: side, bearing, away, target });
       if (!this.inSight.get(f.id) && !target) continue;
       plates.push({
@@ -245,9 +238,9 @@ export class GameInterface extends PlayerInterface {
       });
     }
 
-    this.map ??= provingMap(ground);
-    const { half } = ground.layout;
+    const here = this.here();
     return {
+      ...here,
       self: {
         ...unit(me),
         name: classWords(one, fight.playerClass.level),
@@ -263,12 +256,8 @@ export class GameInterface extends PlayerInterface {
       group: members,
       plates,
       heading: this.heading(forward),
-      zone: this.zone,
-      marks,
-      quests: SAMPLE_QUESTS,
-      sample: true,
+      marks: [...here.marks, ...marks],
       messages: this.messages,
-      map: { ...this.map, x: (here.x + half) / (2 * half), y: (half - here.y) / (2 * half) },
     };
   }
 
@@ -279,11 +268,6 @@ export class GameInterface extends PlayerInterface {
     this.spot.copy(this.company.feetOf(id) ?? f.feet).addScaled(f.up, f.spec.height + OVER);
     return this.fight.project(this.spot);
   };
-
-  private heading(forward: Readonly<Vec3d>): number {
-    const { east, north } = this.ground;
-    return Math.atan2(forward.dot(east), forward.dot(north));
-  }
 
   /** Looks whether a few of them are in sight, and all of them within a few frames. */
   private look(me: Fighter, others: readonly Fighter[]): void {
@@ -308,7 +292,7 @@ export class GameInterface extends PlayerInterface {
 }
 
 /** A few words on a friend: how far, and what it does. */
-function friendWords(c: ProvingFight['combat'], me: Fighter, f: Fighter): string {
+function friendWords(c: Fight['combat'], me: Fighter, f: Fighter): string {
   const cast = castOf(c, f);
   const target = f.target === null ? null : c.fighters.get(f.target);
   const does = f.dead ? '' : cast ? f.casting!.spell.name : target ? `→ ${target.name}` : '';

@@ -250,7 +250,7 @@ export class Interface {
     this.targets.move(m.cast, m.swing);
     this.plates.move(m.head);
     if (this.last && this.layout.windows.compass.shown)
-      this.compass.show(m.heading, this.last.zone, this.marked);
+      this.compass.show(m.heading, this.last, this.marked);
   }
 
   /** The whole of it; `now` in ms. */
@@ -266,7 +266,7 @@ export class Interface {
       view.group.some((m) => m.leads && m.id === friend),
     );
     this.group.show(view.group, friend);
-    if (layout.windows.compass.shown) this.compass.show(view.heading, view.zone, this.marked);
+    if (layout.windows.compass.shown) this.compass.show(view.heading, view, this.marked);
     if (layout.windows.map.shown) this.map.show(view.map, view.heading, view.marks, now);
     this.quests.show(view);
     this.messages.show(view.messages);

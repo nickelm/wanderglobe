@@ -12,7 +12,7 @@ import type { WorldScene } from '@nickelm/wanderglobe/render';
 import { RULE_TEXT } from '../../game/challenge';
 import { Cairn } from './cairn';
 import { ChallengePlay } from './play';
-import type { Card, PlayHost } from './play';
+import type { Card, PlayBody, PlayHost } from './play';
 import { ChallengeScreen } from './screen';
 import { cardText, goalText, nightText, offerText } from './words';
 import type { CardText } from './words';
@@ -34,6 +34,8 @@ export interface ChallengeHost extends PlayHost {
   ground(at: ReturnType<typeof spotOf>): number | null;
   /** Whether the goal and the health show in another place: the game's interface has them. */
   lineElsewhere?: boolean;
+  /** The fight the player is in, where the walk has one. */
+  body?: PlayBody | null;
   /** Begins, or goes on with the saved one: the shell loads the slot or calls `begin`. */
   start(): void;
 }
@@ -56,7 +58,7 @@ export class ChallengeGame {
   goal: { name: string; line: string; bearing: number; away: number } | null = null;
 
   constructor(private readonly host: ChallengeHost) {
-    this.play = new ChallengePlay(host, host.radius);
+    this.play = new ChallengePlay(host, host.radius, 0, host.body);
     this.screen = new ChallengeScreen((other) => this.play.proceed(other));
     this.offerLine.className = 'wg-note';
     this.offerButton.className = 'wg-primary';

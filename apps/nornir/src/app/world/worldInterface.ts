@@ -1,23 +1,23 @@
 /**
- * The game's interface in the world (P-084, D-1513, WP-2.275): the compass with the name of the land one
- * walks in and the settlements round it, the round map from the world's own, the messages, the challenge
- * as a quest, oneself, and the main window. There are no fights in the world yet, so it has no targets and
- * no bars over the ground; the main window fills the same bars as on the proving ground.
+ * The game's interface in the world (P-084, D-1513, WP-2.275, WP-3.22b): `GameInterface` over the walk's
+ * fight, and where one is: the compass with the name of the land one walks in and the settlements round
+ * it, the round map from the world's own, and the challenge as a quest.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import type { WorldGraph } from '@nickelm/wanderglobe/contract';
-import { CLASSES } from '../../game/classes';
-import type { Fighter } from '../../game/combat';
 import { headingOf } from '../hud';
 import type { InputManager } from '../input/inputManager';
 import type { Keeper } from '../interface/stores';
-import type { GameView, MarkView, Motion, QuestView } from '../interface/view';
+import type { Area } from '../../game/director';
+import { levelsText } from '../levels/areaTitle';
+import type { MarkView, QuestView } from '../interface/view';
 import { distanceText } from '../challenge/words';
-import { classWords, PlayerInterface } from '../proving/playerInterface';
+import { GameInterface } from '../proving/gameInterface';
+import type { Here } from '../proving/gameInterface';
 import { PlaceNames } from './placeNames';
 import type { Near } from './placeNames';
-import { WorldPlayer } from './player';
 import type { RoundMapView } from './roundMapView';
+import type { WorldFight } from './worldFight';
 
 /** How often the place is asked for (ms), and how often a new one is to be told before it counts. */
 const ASK = 400;
@@ -29,14 +29,13 @@ export interface Walked {
   /** Where one stands, a unit direction, and whether one swims there. */
   readonly spot: Readonly<Vec3d>;
   readonly wet: boolean;
-  /** The share of one's health that is left. */
-  readonly health: number;
+  /** The zone of the level map one is in, null for none. */
+  readonly area: Pick<Area, 'name' | 'low' | 'high'> | null;
   /** The challenge under way, with the way to its goal (rad, clockwise from north; m). */
   readonly goal: (QuestView & { bearing: number; away: number }) | null;
 }
 
-export class WorldInterface extends PlayerInterface {
-  private player!: WorldPlayer;
+export class WorldInterface extends GameInterface {
   private names: PlaceNames | null = null;
   private place = '';
   private round: readonly Near[] = [];
@@ -49,27 +48,20 @@ export class WorldInterface extends PlayerInterface {
     keep: Keeper,
     skin: string | null,
     private readonly map: RoundMapView,
-    others: Readonly<Record<string, string>>,
+    private readonly others: Readonly<Record<string, string>>,
   ) {
     super(input, keep, skin);
-    const player = (this.player = new WorldPlayer(this, keep, (text) => this.say(text)));
-    const ui = this.raise({
-      get fight() {
-        return player.fight;
-      },
-      deeds: player.deeds,
-      bars: player.bars,
-      bag: player.bag,
-      train: (of) => player.train(of),
-      script: () => this.say('The group’s script is on the proving ground for now.'),
-      others,
-    });
-    ui.el.classList.add('ni-calm');
-    ui.el.hidden = true;
   }
 
-  protected get me(): Fighter {
-    return this.player.me;
+  /** The fight it is over, once that is there. */
+  join(fight: WorldFight): void {
+    this.over(fight, fight.company, {
+      bag: fight.bag,
+      train: (of) => fight.train(of),
+      script: () => this.say('The group’s script is on the proving ground for now.'),
+      others: this.others,
+    });
+    this.shown = false;
   }
 
   /** Another world is shown. */
@@ -82,7 +74,7 @@ export class WorldInterface extends PlayerInterface {
   }
 
   /** Looks where one is, now and then, and says so when that has another name. */
-  private look({ spot, wet }: Walked, ms: number): void {
+  private lookRound({ spot, wet }: Walked, ms: number): void {
     if (!this.names || ms - this.asked < ASK) return;
     this.asked = ms;
     const { name, round } = this.names.at(spot, wet);
@@ -100,17 +92,13 @@ export class WorldInterface extends PlayerInterface {
   frame(walked: Walked, forward: Readonly<Vec3d>, now: number): void {
     if (!this.ui || this.ui.el.hidden) return;
     this.walked = walked;
-    // A fall is the walk's to count; the character's page reads it here.
-    this.me.health = walked.health * this.me.full;
-    this.look(walked, now);
-    if (this.ui.tab) this.player.bars.update();
+    this.lookRound(walked, now);
     this.draw(forward, now);
   }
 
-  protected view(forward: Readonly<Vec3d>): GameView {
-    const { me, walked, player } = this;
-    const { goal } = walked;
-    const { class: id, level } = player.playerClass;
+  protected here(): Here {
+    const { walked } = this;
+    const { goal, area } = walked;
     const marks: MarkView[] = this.round.map((n) => ({
       kind: 'place',
       bearing: n.bearing,
@@ -124,45 +112,17 @@ export class WorldInterface extends PlayerInterface {
         away: goal.away,
         label: `${goal.name} · ${distanceText(goal.away)}`,
       });
-    const unit = {
-      id: me.id,
-      level: null,
-      health: walked.health,
-      mana: me.spec.mana ? 1 : null,
-      fallen: walked.health <= 0,
-      effects: [],
-    };
     return {
-      self: {
-        ...unit,
-        name: classWords(CLASSES[id].name.one, level),
-        points: Math.ceil(walked.health * me.full),
-        full: me.full,
-        endurance: 1,
-        fighting: false,
-        cast: null,
-        swing: { done: 0, goes: false, color: null },
-      },
-      friend: null,
-      enemy: null,
-      group: [],
-      plates: [],
-      heading: headingOf(walked.eye, forward),
-      zone: this.place,
+      zone: area?.name ?? this.place,
+      place: area ? [this.place, levelsText(area)].filter(Boolean).join(' · ') : '',
       marks,
       quests: goal ? [goal] : [],
       sample: false,
-      messages: this.messages,
       map: this.ui!.layout.windows.map.shown ? this.map.view(walked.spot, 1000 * this.now) : null,
     };
   }
 
-  protected motion(forward: Readonly<Vec3d>): Motion {
-    return {
-      heading: headingOf(this.walked.eye, forward),
-      cast: null,
-      swing: 0,
-      head: () => null,
-    };
+  protected heading(forward: Readonly<Vec3d>): number {
+    return headingOf(this.walked.eye, forward);
   }
 }

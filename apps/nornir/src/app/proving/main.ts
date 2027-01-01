@@ -121,10 +121,9 @@ import { readLayout } from '../input/keyNames';
 import { PlayerLight } from '../playerLight';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
-import { PLAYER, ProvingFight, READY } from './fight';
+import { PLAYER, READY } from './fight';
 import type { Trained } from './fight';
 import { FightTraces } from './fightTraces';
-import { GameInterface } from './gameInterface';
 import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
@@ -150,6 +149,8 @@ import { ProvingTouch } from './touch';
 import { Bag } from './bag';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
+import { ProvingFight } from './provingFight';
+import { ProvingInterface } from './provingInterface';
 import { dozenAsks, foesOf, friendsOf, ProvingFoes, spotOf, startFoes } from './provingFoes';
 import type { FoeAsk } from './provingFoes';
 import { packOf, ProvingWolves } from './provingWolves';
@@ -266,7 +267,7 @@ async function start(): Promise<void> {
   const ui =
     touchOn || query.get('ui') === 'interim'
       ? null
-      : new GameInterface(input, storage, query.get('skin'));
+      : new ProvingInterface(input, storage, query.get('skin'));
   let fight: ProvingFight | null = null;
   let resetWolves = () => {};
   /** What is in the air is gone after a reset or a load. */
@@ -397,12 +398,20 @@ async function start(): Promise<void> {
       hides: (id) => foes.hides(id),
       leads: (id) => wolves.rules.all.some((w) => w.leader && w.id === id),
     },
-    ground,
     course ? 'The Proving Course' : 'The Proving Ground',
-    { bag, train, script: () => script.toggle() },
-    { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
+    {
+      bag,
+      train,
+      script: () => script.toggle(),
+      others: { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
+    },
   );
-  const pursuing = new Pursuing(fight, player, input, controls, chase, (text) =>
+  const led = {
+    controller: player.controller,
+    run: (forward: number) =>
+      void Object.assign(player.controller.input, { forward, sidestep: 0, turn: 0, run: true }),
+  };
+  const pursuing = new Pursuing(fight, led, input, controls, chase, (text) =>
     notice(text, performance.now()),
   );
   fight.onGo = (how, id) => pursuing.go(how, id);
@@ -459,8 +468,8 @@ async function start(): Promise<void> {
   const wolfButton = (text: string, title: string, act: () => void) =>
     wolfRow.append(panelButton(text, title, act));
   for (const n of [2, 3, 4])
-    wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
-  wolfButton('J', 'A pack of 3 under a jättevarg', () => wolves.spawn(3, { leader: true }));
+    wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.put(n));
+  wolfButton('J', 'A pack of 3 under a jättevarg', () => wolves.put(3, { leader: true }));
   wolfButton('×', 'No vargar', () => wolves.clear());
   panel.addRow(wolfRow);
   // The foes' buttons (WP-2.161): a kind's group at its spot, in place of that kind only.
@@ -741,12 +750,12 @@ async function start(): Promise<void> {
         const me = fight!.combat.get(PLAYER);
         const v = save.game.vitals;
         if (v) {
-          me.health = Math.max(1, Math.min(me.spec.health, v.health));
+          me.health = Math.max(1, Math.min(me.full, v.health));
           me.vigor = v.vigor;
         }
         // The wolves are not saved (D-712): the pack rests at the den again, quiet a while.
         wolves.clear();
-        if (p.packs.length > 0) wolves.spawn(p.packs[0], { leader: p.led[0] });
+        if (p.packs.length > 0) wolves.put(p.packs[0], { leader: p.led[0] });
         wolves.rules.quiet(SAVE_RULES.quiet);
         // Nor are the other foes: a load takes them away.
         foes.clear();
@@ -803,7 +812,7 @@ async function start(): Promise<void> {
     if (ctrl) e.preventDefault();
   });
   const startPack = packOf(query.get('wolves'));
-  if (startPack) wolves.spawn(startPack.n, startPack);
+  if (startPack) wolves.put(startPack.n, startPack);
   // After the pack: a jättevarg among the foes takes the den.
   start(foesOf(query.get('foes')));
   const friends = friendsOf(query.get('friend'));
