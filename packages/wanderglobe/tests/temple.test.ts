@@ -128,6 +128,27 @@ describe.each(WITH)('the temple of %s', (id) => {
   });
 });
 
+describe('the ground before its door', () => {
+  it.each(WITH)('is open, and nothing stands in the way (%s)', (id) => {
+    for (const seed of [7, 8, 9]) {
+      const site = place('town', 1500, plain());
+      const { houses, doors, props } = growSettlement(
+        site.input,
+        site.patch,
+        seed,
+        PACKS[id]!,
+      ).grown;
+      const door = doors.find((d) => houses[d.house]!.type === 'temple' && d.main)!;
+      for (const q of props) {
+        const [dx, dy] = [q.x - door.x, q.y - door.y];
+        const out = dx * door.outX + dy * door.outY;
+        const side = Math.abs(dx * door.outY - dy * door.outX);
+        if (q.solid && out > 0 && out < 8) expect(side, `${q.part} at ${out} m`).toBeGreaterThan(2);
+      }
+    }
+  });
+});
+
 describe('a town’s faith', () => {
   it('changes its temple and nothing else, and what a body meets in it', () => {
     const site = place('town', 1500, plain());

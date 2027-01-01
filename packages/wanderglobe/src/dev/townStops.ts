@@ -112,7 +112,7 @@ export function townStop(
       const at: P2 = [door.x, door.y];
       const out = Math.atan2(door.outY, door.outX);
       if (sight === 'temple door')
-        return before(at, out, [0, 0.35, -0.35, 0.7, -0.7], [17, 14, 11, 8], 3);
+        return before(at, out, [0, 0.35, -0.35, 0.7, -0.7], [14, 12, 10, 8], 3);
       const from: P2 = [door.x - 1.1 * door.outX, door.y - 1.1 * door.outY];
       const h = houses[door.house]!;
       return view(from, [h.x, h.y], -2 * DEG, h.floorZ + EYE);

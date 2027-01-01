@@ -35,6 +35,8 @@ const LIFE = {
   path: 0.75,
   reach: 26,
   step: 1.7,
+  /** The open ground before a temple's door: its length and half its width. */
+  fore: [15, 2.6],
   /** Steepest a bay of fence follows, rise over run. */
   steep: 0.7,
   /** Most a thing's ground may tilt under it (m between its lowest and highest corner). */
@@ -195,8 +197,22 @@ export class Life {
           Taken.Path,
           between(x, y, x + ox * l, y + oy * l, Math.max(LIFE.path, d.width / 2 + 0.15)),
         );
+        if (h.type !== 'temple' || !d.main) continue;
+        // One sees a temple's door from the market, and walks straight up to it.
+        const [most, half] = LIFE.fore as [number, number];
+        let f = 1;
+        while (f < most && !this.othersPlot(x + ox * (f + 1), y + oy * (f + 1), h.plot)) f++;
+        room.take(Taken.Path, between(x, y, x + ox * f, y + oy * f, half));
       }
     });
+  }
+
+  /** Whether a point lies on the plot of another than `own`; streets, greens and markets are everybody's. */
+  private othersPlot(x: number, y: number, own: number): boolean {
+    return this.plan.grown.plots.some(
+      (p, k) =>
+        k !== own && p.use !== 'green' && p.use !== 'market' && pointInPoly(x, y, p.polygon),
+    );
   }
 
   /** How far a door's path runs straight out until it is on a street. */

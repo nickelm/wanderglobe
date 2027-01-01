@@ -193,7 +193,8 @@ function inside(
   if (!glows) room.lights.push({ at: [0, 2.2, 0], kind: 'lamp', strength: 0.5 });
   for (let k = 0; own.anchors[`lamp-${k}`]; k++) {
     const [x, y, z] = on(own.anchors[`lamp-${k}`])!;
-    lamp(room, x, y, z);
+    // The sick lie here, and healers see to them at night.
+    lamp(room, x, y, z, 1);
   }
   const { x, z, top, cut } = whole.room;
   const door = d.part(whole.part).info.anchors.door?.[2] ?? z;

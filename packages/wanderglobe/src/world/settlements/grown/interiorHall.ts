@@ -299,7 +299,7 @@ export function aisles(
 }
 
 /** A bowl of stone with a flame, on two cords from the beam. */
-export function lamp(room: Room, x: number, beam: number, z: number): void {
+export function lamp(room: Room, x: number, beam: number, z: number, strength = 0.42): void {
   const y = beam - 0.85;
   room.box('lamp', 'stone', [x - 0.13, y, z - 0.13], [x + 0.13, y + 0.1, z + 0.13], {
     shade: 0.6,
@@ -321,7 +321,7 @@ export function lamp(room: Room, x: number, beam: number, z: number): void {
     shade: 1.5,
     chamfer: 0,
   });
-  room.lights.push({ at: [x, y + 0.2, z], kind: 'lamp', strength: 0.42 });
+  room.lights.push({ at: [x, y + 0.2, z], kind: 'lamp', strength });
 }
 
 /** A bench along a wall from `a` to `b` (build-frame x), with a seat every meter or so. */
