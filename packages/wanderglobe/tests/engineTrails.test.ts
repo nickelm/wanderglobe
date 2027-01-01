@@ -29,6 +29,8 @@ it('ends the old world’s trails before the next world is built', async () => {
     params: {} as never,
     store: {} as WorldStore,
     worldgen: {} as WorldgenClient,
+    // The view here has no forest to grow trees in.
+    switches: { grownTrees: false },
   } as Parameters<typeof engine.openWorld>[0]);
   expect(dispose).toHaveBeenCalledTimes(1);
   expect(opened.during).toBeNull();
