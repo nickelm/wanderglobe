@@ -9404,6 +9404,12 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision.** The road is followed from its very end. Plans of most towns on a road change with it, which the new world version allows for.
 
+### D-1533 · 2027-01-01 · holds · Temples from 1,000 people, with one sign and free healers
+
+**Decision** (P-077). Niklas: "Agree with your recommendations. Thanks. Please proceed!" Places from 1,000 people get a temple, and villages keep the shrine. Every temple has a roof open to the sky over the middle of its floor, and what stands under it follows the town's faith. Healing, the cure of D-1349 and the bind point come first and cost nothing. A death takes no constitution yet.
+
+**Rationale.** One sign that holds in every style lets the player know a temple on a continent never seen before. Sickness, graves and lost experience may be enough to lose; constitution is decided after they have been played together.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.

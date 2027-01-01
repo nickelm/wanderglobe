@@ -1,6 +1,6 @@
 # P-077: Temples with healers
 
-Status: open
+Status: in build order
 Date: 2026-12-29
 Origin: Niklas, 2026-12-29, from playing: a church or temple with healers in the towns; "Please do write a proposal."
 Phase: the buildings 2, closing, or 3; the healers' service with the class sheets (P-066)
@@ -96,4 +96,11 @@ The order after the bridges, Kesveg's streets and the lake jetties seems right t
 
 ## Decision
 
-None yet.
+**Accepted** 2027-01-01 (Niklas: "Agree with your recommendations. Thanks. Please proceed!"), D-1533.
+
+1. A temple in places from 1,000 people; villages keep the shrine and its keeper.
+2. The common sign is a roof open to the sky over the middle of the floor; each faith adds its own signs under it (question 3 with it).
+3. The cure and the bind point come first, with healing, all free.
+4. A death takes no constitution yet.
+
+**Since the proposal was written** the Norse and the Celtic realm have their own packs (`norse-longhouses`, `celtic-greens`), which the tables above do not know. Each pack gets its temple, so the work is one package more: WP-2.238 the English and the Norse temple with the signs, WP-2.280 the Celtic one, WP-2.239 the earthen and the raised-timber one. The looks are approved from pictures first.

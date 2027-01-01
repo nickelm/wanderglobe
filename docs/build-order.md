@@ -5269,6 +5269,18 @@ World track (D-1399, D-1409), with WP-2.255 since both change the land. The fiel
 
 **Built** 2027-01-01. 510 of 16,171 settlements change their field system on seed 1983 and 3,562 of 12,864 on seed 3. Of the 92 towns with hedged or walled fields on the two seeds 24 had such boundaries inside their outline, 33 km together (Rosmaet 4.1 km, Makaabad 4.6 km); now none has. The regions are found once for the towns and the fields (0.2 s).
 
+### WP-2.238 Temples: the English and the Norse
+
+World track (P-077, D-1533), after WP-2.255 and WP-2.279 are signed off. A great house that the player enters, on or near the market of every place from 1,000 people, in `medieval-north` and `norse-longhouses`; its roof is open to the sky over the middle of the floor, with the signs of each aspect and stance under it, beds along the walls and posts for the healers. _Done when_ Niklas approves the looks from pictures, and every town of 1,000 on seeds 3 and 1983 has one that a body can enter.
+
+### WP-2.280 Temples: the Celtic
+
+World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done when_ as for WP-2.238.
+
+### WP-2.239 Temples: earthen courts and raised timber
+
+World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.
+
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
 World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.
