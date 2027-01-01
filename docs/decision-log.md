@@ -7808,6 +7808,8 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 
 **Accepted as recommended** (Niklas, 2026-12-28).
 
+**Changed** 2027-01-01 by D-1632: three from level 10, five from 15, eight from 25.
+
 ### D-1351 · 2026-12-28 · holds · Whom one may recruit, and whom one may control
 
 **Question** (P-070). Niklas: only people of the same or a lower level; and following someone "means you can control them". **Recommendation.** Whoever is at or below the level of the hero one plays may be asked. One who outgrows the player while in the group stays until it breaks up. Any member takes orders; only a followed one may be taken over. The second narrows D-163 and D-198, by which any hero within reach and any member may be taken over.
@@ -9717,9 +9719,11 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Since.** We spend no time on the best hour for a first evening: after the first hero nobody begins at it.
 
-### D-1626 · 2027-01-01 · open · Whether the clock runs on while nobody plays
+### D-1626 · 2027-01-01 · holds · Whether the clock runs on while nobody plays
 
 **Question.** D-164 says that the world stops when the game closes. Niklas's words of 2027-01-01 ("at the time the world is in") fit that, and also a clock that runs on by the wall. **Today:** it stops (D-164). **Recommended:** that it stays so until there are adventurers and villagers whose lives would fill the hours; a world that moved on by itself would change nothing yet but the light.
+
+**Decided** 2027-01-01 (Niklas: "Yes."). As recommended.
 
 ### D-1627 · 2027-01-01 · holds · What a hero learns from
 
@@ -9743,13 +9747,15 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (Niklas, 2027-01-01: "The warrior should be given a taunt shout (insta, 1500 range, whatever that is in our units, 15 sec reuse, does not interrupt in RvR)"; "Warriors can switch between s/s and 2h weapons with no cost, btw (one of the strengths of the class)"). The shout is instant, reaches 30 m, which is what the original's 1,500 units are here (`CASTING.range`), and can be used every 15 s. It draws a monster's anger and does not break another player's casting. One key changes between shield and large weapon, and the change costs the Warrior nothing: no time, no lost blow. **As I read it:** the shout comes with the class at level 5. **To build** by the class track.
 
-### D-1632 · 2027-01-01 · open · How large a group is, by level
+### D-1632 · 2027-01-01 · holds · How large a group is, by level
 
 **Question** (Niklas, 2027-01-01: "I think there might be a max size of groups for 10-15, maybe increase later, and then full 8 from 25? or 30?"). D-1350 has five at every level. **Recommendation:** three from level 10, five from 15, eight from 25. Each step adds roles rather than numbers: first somebody who heals and somebody who strikes, then room for a second of each and for control, then the original's full group. 25 rather than 30, because chapter 4 begins at 20 and needs something new to look forward to. What eight costs is seven companions to command; that belongs to chapter 3's proposal, which we discuss before it is built.
 
+**Decided** 2027-01-01 (Niklas: "Sounds good (for now)."). As recommended; it changes D-1350, whose five now begin at level 15.
+
 ### D-1609 · 2027-01-01 · holds · Every viking trains the shield until level 5
 
-**Question** (Niklas, 2027-01-01: "do all vikings get shield spec? I guess even a Thane gets that"). In OpenDAoC's data the Viking trains axe, hammer, sword and parry; the shield comes at level 5, to the Warrior and the Thane, and never to the Berserker, the Skald or the Savage. Ours departs from it on purpose (D-1615): a viking trains it from level 1, because the stun at level 3 and the blow from behind at level 4 are the first combination one learns. Whoever becomes a Berserker gets those points back at 5. Stands unless he objects.
+**Question** (Niklas, 2027-01-01: "do all vikings get shield spec? I guess even a Thane gets that"). In OpenDAoC's data the Viking trains axe, hammer, sword and parry; the shield comes at level 5, to the Warrior and the Thane, and never to the Berserker, the Skald or the Savage. Ours departs from it on purpose (D-1615): a viking trains it from level 1, because the stun at level 3 and the blow from behind at level 4 are the first combination one learns. Whoever becomes a Berserker gets those points back at 5. **Confirmed** 2027-01-01 (Niklas: "Yes.").
 
 ### D-1610 · 2027-01-01 · holds · Robbers drop what chance makes
 

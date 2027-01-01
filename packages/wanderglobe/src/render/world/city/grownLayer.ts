@@ -108,7 +108,7 @@ import { setEarthDetail, type SkinName } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
 import { PILE_RANGES, PileWorks } from './pileWorks';
-import { crownLights, FESTOON, lampLights } from './festoon';
+import { crownLights, FESTOON, houseLights, lampLights } from './festoon';
 import { LANTERN_LOOK } from './lanternLights';
 import type { LanternLights } from './lanternLights';
 import { nightShare, solarHour, windowsAwake } from './nightHours';
@@ -1080,7 +1080,10 @@ export class GrownLayer {
     }
     // The small lights in the crowns glow in the same draw.
     if (s.level > 0)
-      for (const l of crownLights(s.pack, s.plan.grown.props)) {
+      for (const l of [
+        ...crownLights(s.pack, s.plan.grown.props),
+        ...houseLights(s.pack, s.plan.grown.houses),
+      ]) {
         const p = planPoint(s.frame, l.x, l.y, 0);
         base.push(p[0] - s.origin.x, p[1] - s.origin.y, p[2] - s.origin.z);
         up.push(...(s.frame.toSphere(l.x, l.y) as V3));
