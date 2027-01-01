@@ -7,6 +7,7 @@ import type { Vec3d } from '@nickelm/wanderglobe/core';
 import type { WorldGraph } from '@nickelm/wanderglobe/contract';
 import { headingOf } from '../hud';
 import type { InputManager } from '../input/inputManager';
+import type { KeyLine } from '../interface/keyList';
 import type { Keeper } from '../interface/stores';
 import type { Area } from '../../game/director';
 import { levelsText } from '../levels/areaTitle';
@@ -14,7 +15,8 @@ import type { MarkView, QuestView } from '../interface/view';
 import { distanceText } from '../challenge/words';
 import { GameInterface } from '../proving/gameInterface';
 import type { Here } from '../proving/gameInterface';
-import { PlaceNames } from './placeNames';
+import type { Landmarks, Sight } from './landmarks';
+import { PlaceNames, titled } from './placeNames';
 import type { Near } from './placeNames';
 import type { RoundMapView } from './roundMapView';
 import type { WorldFight } from './worldFight';
@@ -39,6 +41,7 @@ export class WorldInterface extends GameInterface {
   private names: PlaceNames | null = null;
   private place = '';
   private round: readonly Near[] = [];
+  private sights: readonly Sight[] = [];
   private next = { name: '', times: 0 };
   private asked = -Infinity;
   private walked!: Walked;
@@ -49,6 +52,8 @@ export class WorldInterface extends GameInterface {
     skin: string | null,
     private readonly map: RoundMapView,
     private readonly others: Readonly<Record<string, string>>,
+    private readonly keyLines: readonly KeyLine[],
+    private readonly landmarks: Landmarks,
   ) {
     super(input, keep, skin);
   }
@@ -60,6 +65,7 @@ export class WorldInterface extends GameInterface {
       train: (of) => fight.train(of),
       script: () => this.say('The group’s script is on the proving ground for now.'),
       others: this.others,
+      keyLines: this.keyLines,
     });
     this.shown = false;
   }
@@ -79,13 +85,14 @@ export class WorldInterface extends GameInterface {
     this.asked = ms;
     const { name, round } = this.names.at(spot, wet);
     this.round = round;
+    this.sights = this.landmarks.near(spot);
     if (name === this.place) return void (this.next = { name: '', times: 0 });
     // Along a border the name would flicker.
     this.next = { name, times: name === this.next.name ? this.next.times + 1 : 1 };
     if (this.place && this.next.times < SURE) return;
     const first = !this.place;
     this.place = name;
-    if (name && !first) this.say(`You enter ${name}.`);
+    if (name && !first) this.say(`You enter ${name}.`, 'place');
   }
 
   /** Draws it over a frame of the walk; `now` in ms. */
@@ -105,6 +112,8 @@ export class WorldInterface extends GameInterface {
       away: n.away,
       label: `${n.name} · ${distanceText(n.away)}`,
     }));
+    for (const { kind, tag, name, bearing, away } of this.sights)
+      marks.push({ kind, tag, bearing, away, label: `${titled(name)} · ${distanceText(away)}` });
     if (goal)
       marks.push({
         kind: 'goal',
@@ -113,7 +122,7 @@ export class WorldInterface extends GameInterface {
         label: `${goal.name} · ${distanceText(goal.away)}`,
       });
     return {
-      zone: area?.name ?? this.place,
+      zone: area ? titled(area.name) : this.place,
       place: area ? [this.place, levelsText(area)].filter(Boolean).join(' · ') : '',
       marks,
       quests: goal ? [goal] : [],

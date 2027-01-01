@@ -252,6 +252,22 @@
   line-height: 1.5;
 }
 
+.wg-hud-copy {
+  margin: 4px 0;
+  padding: 3px 10px;
+  color: inherit;
+  font: inherit;
+  background: #2a2f35;
+  border: 1px solid #5a626b;
+  border-radius: 5px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.wg-hud-copy:hover {
+  border-color: #ffb347;
+}
+
 .wg-hud-hint {
   color: #8a929a;
   font-size: 10px;
@@ -361,6 +377,7 @@
 }
 
 .wg-ui .wg-hud {
+  align-items: flex-start;
   inset: 50% auto auto 14px;
   text-align: left;
 }

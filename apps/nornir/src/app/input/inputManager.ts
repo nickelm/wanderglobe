@@ -396,13 +396,14 @@ export class InputManager {
     if (this.on && (e.code === 'AltLeft' || e.code === 'AltRight')) e.preventDefault();
     const { actions, chord } = this.doneBy({ key: e.code }, isHeld(e.code) ? {} : e);
     if (actions.length === 0) return;
-    // Space and the arrows would scroll the page, Tab would move the focus off the view, and what
-    // goes with Ctrl or Alt is the browser's. A slot's key is no one else's on the page.
+    // Space and the arrows would scroll the page, Tab would move the focus off the view, F1 would open
+    // the browser's help, and what goes with Ctrl or Alt is the browser's. A slot's key is no one else's on the page.
     if (
       this.on &&
       (chord ||
         e.code === 'Space' ||
         e.code === 'Tab' ||
+        e.code === 'F1' ||
         e.code.startsWith('Arrow') ||
         actions.some(isPlace))
     )

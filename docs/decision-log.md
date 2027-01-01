@@ -9661,7 +9661,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1603 · 2027-01-01 · holds · Damage one takes is told in the messages
 
-**Decision** (from Niklas's walk on the G14, 2027-01-01: "You take 45 damage from falling."). A fall, a blow, a spell and a wound each give a line of their own, in a color of the skin for it (`names.taken`); a critical hit says so, and its number over one's head is larger and red. Of the five lines at most three tell of damage, so that a fight leaves room for the rest, until combat has a tab of its own (WP-2.291).
+**Decision** (from Niklas's walk on the G14, 2027-01-01: "You take 45 damage from falling."). A fall, a blow, a spell and a wound each give a line of their own, in a color of the skin for it (`names.taken`); a critical hit says so, and its number over one's head is larger and red. Of the five lines at most three tell of damage, so that a fight leaves room for the rest, until combat has a tab of its own (WP-2.291). Superseded in part by D-1637: combat has its tab, and the limit of three is gone.
 
 ### D-1604 · 2027-01-01 · holds · The map in the corner, and one's own name
 
@@ -9740,3 +9740,27 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 3. _One clock for all heroes of a world._ "Yes, one clock."
 4. _What is fixed._ "Class is fixed (people respec is possible)." Read so: a class stays once it is chosen at level 5 (P-097); a hero may change its people later, as well as spend its points anew. How, and at what price, is open.
 5. _How many heroes._ "No. Let's not put a cap on anything now." No limit on heroes or worlds; the lists scroll. Departs from the recommended eight.
+
+### D-1637 · 2027-01-01 · open · Messages in tabs, each kind with its color
+
+**Question.** Niklas wants the combat messages in a tab of their own, and to say which window shows which messages and in what color, as Dark Age of Camelot has it. **Recommended**, and so in the code (WP-2.291b, `interface/talk.ts`):
+
+- Eight kinds: the game, places, what one learns, who falls and rises, one's own blows, blows on oneself, what holds whom, the group's fight.
+- Three tabs at first, in one window: _Main_ (the first four), _Combat_ (who falls, one's own blows, those on oneself, what holds whom), _Group_ (who falls, what holds whom, the group's fight). A player may have one to four, name them, and move a tab to a second window.
+- Each kind has one of six colors. They are names for the skin's own, so they change with the skin and stay readable. A critical hit says so, and is larger.
+- A tab with something new that the open one does not show has a dot. A press on the open tab holds its lines and lets one read back a hundred of them.
+- All of it is kept with the layout, so _Healer_ and _Melee_ may have tabs of their own.
+
+One's own blows, misses, parries and the group's blows were not told in words before; they are now, in _Combat_ and _Group_ alone. Supersedes D-1603 in part: no more than three lines of damage.
+
+### D-1638 · 2027-01-01 · open · A Game tab, with the keys
+
+**Question.** Niklas could not find how to copy the view, and asked for reminders on a tab of the interface. **Recommended**, and so in the code (WP-2.291b): an eighth tab, _Game_, on F1. It has the settings as buttons (messages, quickbinds, skin and size, moving the windows, full screen, copying the view) and under them every key as it is now, a player's own among them. F1 no longer shows a line of keys at the foot of the screen. A button under the coordinates (H) copies the view as well.
+
+### D-1639 · 2027-01-01 · open · Landmarks on the compass
+
+**Question.** Niklas: "show nearby landmarks: a marker and a small label underneath." **Recommended**, and so in the code (WP-2.291b, `world/landmarks.ts`): in a settlement its middle, the nearest inn, guild hall and temple; outside, the nearest ruin or villa within 3 km. A ruin lies where the ground took it, which may be more than 1 km from the spot its land is named for: the Ruins of Taurmoor stand 1,151 m from theirs. So one may enter _The Ruins of Darecrof_ and see none. Where two labels would meet, the nearer has its own. Not shown: graves, mines, caves, battlefields and monuments, which are for the player to find (pillar 4). The fog of war, once it is discussed, may hide what the hero has not seen yet.
+
+### D-1640 · 2027-01-01 · open · The sign of an animal that lets one be
+
+**Question.** An animal that does not attack unasked looked like one that does. **Recommended**, and so in the code (WP-2.291b): the diamond before its name is hollow, and the line over its frame, once it is one's target, says _neutral_. In a fight it is full like any enemy's.
