@@ -414,6 +414,8 @@ export interface WallMark {
 export interface GrownDetail {
   /** The style pack's id. */
   pack: string;
+  /** The pack its people names for its own (`SettlementInput.people`); absent for a people of no realm. */
+  people?: string;
   past: SettlementPast;
   /** What a city is known for among its neighbors (`specialties.ts`), a good; null elsewhere. */
   specialty: string | null;

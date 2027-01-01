@@ -584,7 +584,7 @@ function crowns(l: Life, r: Rng): void {
       const s = 0.85 / d;
       const [ox, oy] = [-dy * s, dx * s];
       const kind: Kind =
-        w.crown === 'hedge' ? 'hedge-bay' : l.town > 0.5 ? 'fence-board' : 'fence-wattle';
+        w.crown === 'hedge' && !l.dry ? 'hedge-bay' : l.town > 0.5 ? 'fence-board' : 'fence-wattle';
       l.run(kind, p[i]! + ox, p[i + 1]! + oy, p[i + 2]! + ox, p[i + 3]! + oy, r, false);
     }
   }
@@ -723,7 +723,8 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
     if (h.type === 'cottage' || h.type === 'farmhouse' || h.type === 'townhouse') {
       if (chance('garden')) garden(l, p, h.angle, own);
       if (chance('laundry')) drop(l, 'laundry-line', p, h.angle, own, 8, { gap: 0.3 });
-      if (own.nextFloat() < 0.12 * (1.2 - l.town)) drop(l, 'beehives', p, h.angle, own, 6);
+      if (own.nextFloat() < 0.12 * (1.2 - l.town) && !l.dry)
+        drop(l, 'beehives', p, h.angle, own, 6);
     }
     // A fruit tree or two where the yard has room for its crown.
     for (let i = 0; i < 2 && !l.dry && !l.lush; i++)
@@ -913,9 +914,10 @@ function square(l: Life, plot: Plot, r: Rng): void {
     drop(l, 'handcart', ring, null, r, 8, { gap: 0.8 });
     for (let i = 0; i < 3; i++) drop(l, 'barrels', ring, null, r, 4, { gap: 0.6 });
   }
-  // Trees: one great one on a green, a few smaller round it; a market keeps them to its edge.
+  // Trees: one great one on a green, a few smaller round it; a market keeps them to its edge. A dry
+  // land's green has the great one alone, where its pack has such trees.
   const wish = l.dry
-    ? 0
+    ? Math.min(market ? 0 : 1, big.length)
     : market
       ? Math.min(5, Math.round(size / 14))
       : 1 + Math.min(6, Math.round(size / 9));
@@ -1156,7 +1158,8 @@ export function bringLife(o: LifeInput): LifeOutput {
   if (l.lush) poundingSheds(l, homes, o.rng.fork('sheds'));
   const { greens } = o.pack;
   const taught = greens ? aboutGreen(l, greens, o.rng.fork('greens')) : [];
-  const { guardian } = o.pack;
+  // A guardian is a realm's: it stands where the people are those of the pack (D-1530).
+  const guardian = o.plan.grown.people === o.pack.id ? o.pack.guardian : undefined;
   const guardians = guardian ? postGuardians(l, guardian, o.rng.fork('guardians')) : [];
   const yards = practiceYards(
     { plan: o.plan, room: l.room, ground: o.ground, put: l.put.bind(l) },

@@ -1099,6 +1099,66 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.281",
+      "date": "2027-01-01",
+      "name": "Satholow, an English village in the desert",
+      "look": "The green is bare, trodden ground with one acacia, and dust in the land’s own red lies over yards and lanes. No lawn, hedge or flower bed; sheds have roofs of dried turf.",
+      "eye": {
+        "lat": -24.652435,
+        "lon": 107.221256,
+        "height": 1.8,
+        "heading": 72.09,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.281",
+      "date": "2027-01-01",
+      "name": "Dedond, a Norse village in the desert",
+      "look": "Longhouses under dried turf on pale sand. Dry bushes and stones lie about; nothing is sown.",
+      "eye": {
+        "lat": 25.172952,
+        "lon": 122.697956,
+        "height": 1.8,
+        "heading": 210.5,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.281",
+      "date": "2027-01-01",
+      "name": "Crauveig, a Celtic village in the desert",
+      "look": "Round thatched houses on red sand, with the lanterns of the green hanging in an acacia.",
+      "eye": {
+        "lat": 26.901027,
+        "lon": -56.606778,
+        "height": 1.8,
+        "heading": 186.88,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }
