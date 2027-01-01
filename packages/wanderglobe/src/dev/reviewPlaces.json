@@ -966,6 +966,26 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.299",
+      "date": "2027-01-01",
+      "name": "the cliff that cost nothing",
+      "look": "Walk south over the edge, or jump: 68 m down a steep face, which cost nothing before and now kills; aslant it costs most of your health. A bank of some meters stays free. Turn the camera in the middle of the screen: no words from the browser. Your name is larger.",
+      "eye": {
+        "lat": -25.200667,
+        "lon": 101.299483,
+        "height": 1.8,
+        "heading": 181.7,
+        "pitch": -14.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

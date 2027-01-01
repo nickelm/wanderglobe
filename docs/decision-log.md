@@ -9114,7 +9114,7 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Question.** Niklas wants less harm from running downhill. D-701 counts the speed straight down, so a jump at a run down a 39° slope cost most of one's health. **Recommended**, and so in the code (WP-2.260): the speed square into the ground counts, by D-701's figures. That jump costs nothing on any slope one can climb. Uphill a landing never costs more than on flat ground. On a deck, a roof or a stone the whole speed counts, as before.
 
-**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended. (In part superseded 2027-01-01: a slope takes no more off a fall from a cliff than off a jump on the slope itself, and a cliff is one fall to its foot, D-1633.)
 
 ### D-1486 · 2026-12-31 · holds · Every people moves alike
 
@@ -9705,13 +9705,13 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.
 
-### D-1605 · 2027-01-01 · open · Styles and spells stand by line, and the line in hand is open
+### D-1605 · 2027-01-01 · holds · Styles and spells stand by line, and the line in hand is open
 
-**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Styles and Magic pages have a section for each line of the class, which opens and closes by its heading. The lines of what is in the hands stand first and open; the others are closed at first, and their learned styles can still be put in a slot, for a player who changes weapons. Spells that come with the level and no line stand under _By level_. What a player opened stays so until the page is loaded again. Recommended: as built.
+**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Styles and Magic pages have a section for each line of the class, which opens and closes by its heading. The lines of what is in the hands stand first and open; the others are closed at first, and their learned styles can still be put in a slot, for a player who changes weapons. Spells that come with the level and no line stand under _By level_. What a player opened stays so until the page is loaded again. Recommended: as built; signed off so with WP-2.291a, 2027-01-01.
 
-### D-1606 · 2027-01-01 · open · What the main window says of an attribute
+### D-1606 · 2027-01-01 · holds · What the main window says of an attribute
 
-**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Character page shows an attribute as it is now, with spells, curses and disease counted; before, it left them out. The details name each source with its share, what all the points do, and what ten more would give. A share of damage is told against one with no points at all, a time against the points from which quickness or dexterity begins to count. Every figure comes from the functions the fight uses. Recommended: as built.
+**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Character page shows an attribute as it is now, with spells, curses and disease counted; before, it left them out. The details name each source with its share, what all the points do, and what ten more would give. A share of damage is told against one with no points at all, a time against the points from which quickness or dexterity begins to count. Every figure comes from the functions the fight uses. Recommended: as built; signed off so with WP-2.291a, 2027-01-01.
 
 ### D-1611 · 2027-01-01 · holds · A hero is kept apart from the world
 
@@ -9744,3 +9744,37 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1608 · 2027-01-01 · holds · When the old places get their names
 
 **Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.
+
+### D-1633 · 2027-01-01 · holds · A cliff is one fall, to its foot
+
+**Question.** Niklas fell over 100 m and lost some 20%, and another time nothing. D-1485 was too kind twice. A slope took as much off a fall from a cliff as off a jump at a run down the slope itself: 25 m onto a 39° slope cost 0.7 of one's health. And each touch of the cliff began the count anew, so a face slid or hopped down cost nothing at any height. **Recommended**, and so in the code (WP-2.299, `game/character/fall.ts`):
+
+- The height over the ground counts beside the speed into it. Onto any slope a cliff costs nearly what it costs on flat ground: nothing to 5 m, half at 13.5 m, all at 22 m (D-701's figures). A jump at a run down any slope one can climb stays free.
+- A fall ends where one stands or swims. Ground too steep to stand on only hands it on, and each meter is counted once.
+- A slide adds to the fall, less than the air does: nothing at 43°, where a slide ends, and the more the steeper. This world's cliffs are faces of 55 to 65°, and one slides down most of them. Niklas's cliff on seed 1983 (68 m at up to 61°) kills straight down; aslant it costs 0.7 to 0.9 of one's health, and along its gentle end 0.2 or less. A bank stays free: 20 m at 50°, or 12 m at 55°; 40 m at 55° cost half.
+
+Running downhill costs nothing and is no slower, as before. Every figure is in `CHARACTER_TUNING` (`fallSafe`, `fallLethal`, `fallBrake`). Supersedes D-1485 in part. Niklas: "We may need to iterate on fall damage."
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1634 · 2027-01-01 · holds · A drag hides the cursor, and locks it at the screen's edge alone
+
+**Question.** Each time the camera turns, the browser says over the picture that Esc gives the cursor back. A page cannot turn these words off; they come with the pointer lock (P-019). **Recommended**, and so in the code (WP-2.299): a drag hides the cursor and does without the lock, and takes it only within 48 px of the screen's edge, where the drag would end. The cursor then reappears where the drag ended, not where it began. The lock no longer asks for raw movement, so that the speed of turning does not change in the middle of a drag; the system's pointer acceleration applies throughout. Turning far to one side still brings the words.
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1635 · 2027-01-01 · holds · What stands over one's own head
+
+**Decision** (Niklas, 2027-01-01; the sizes are ours). One's own name is 18 px where others' are 13, in bold. Under it, smaller, is room for a title and a guild in angle brackets, a line each, and a last name follows the first. They show once the hero's record has them (WP-3.39). Recommended: as built.
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1636 · 2027-01-01 · holds · Worlds and their heroes
+
+**Decision** (P-094; Niklas, 2027-01-01). His answers to its five questions:
+
+1. _One save for each hero._ "Heros have one save."
+2. _Heroes of different realms in one world._ "Yes. Maybe you have tabs per world." So the screen of heroes may have a tab for each world.
+3. _One clock for all heroes of a world._ "Yes, one clock."
+4. _What is fixed._ "Class is fixed (people respec is possible)." Read so: a class stays once it is chosen at level 5 (P-097); a hero may change its people later, as well as spend its points anew. How, and at what price, is open.
+5. _How many heroes._ "No. Let's not put a cap on anything now." No limit on heroes or worlds; the lists scroll. Departs from the recommended eight.
