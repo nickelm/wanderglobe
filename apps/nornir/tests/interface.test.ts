@@ -15,6 +15,8 @@ import {
   readLayout,
   WINDOW_IDS,
   withWindow,
+  zoomed,
+  ZOOMS,
 } from '../src/app/interface/layout';
 import {
   contrastOf,
@@ -91,6 +93,16 @@ describe('a layout', () => {
       expect(readLayout(junk)).toEqual(DEFAULT_LAYOUT);
     const { size, back } = readLayout({ windows: { group: { size: 99, back: -1 } } }).windows.group;
     expect([size, back]).toEqual([1.6, 0]);
+  });
+
+  it('has its round map closer and farther out, a step at a time and no more than it goes', () => {
+    let l = DEFAULT_LAYOUT;
+    const seen = [-1, -1, -1, 1].map((by) => (l = zoomed(l, by)).zoom);
+    expect(seen).toEqual([-1, -2, -2, -1]);
+    for (let i = 0; i < 9; i++) l = zoomed(l, 1);
+    expect(l.zoom).toBe(ZOOMS.most);
+    expect(readLayout(JSON.parse(JSON.stringify(l)))).toEqual(l);
+    expect([99, 1.4, 'x'].map((zoom) => readLayout({ zoom }).zoom)).toEqual([ZOOMS.most, 1, 0]);
   });
 });
 

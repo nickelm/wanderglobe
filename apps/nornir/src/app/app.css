@@ -372,3 +372,8 @@
 .wg-ui .wg-help {
   z-index: 21;
 }
+
+/* The walk has a card of its own for a fall. */
+.wg-ui .pg-fallen {
+  display: none;
+}

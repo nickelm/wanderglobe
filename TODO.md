@@ -301,6 +301,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [x] **D-1445** where our Shaman departs from the original's: no endurance spell and no resistances, one cure for disease and poison, a renewal in smaller steps in a fight. Decided 2026-12-30: as recommended.
 - [x] **D-1446** how the firbolg is modeled: a head of our own on the common body stretched to its shape, which every garment fits (recommended), or a whole body of its own as the troll's, with clothes made again. Decided 2026-12-30: as recommended.
 - [x] **D-1566 to D-1569** the interface in the world: what it shows without fights, the class last played, how a place is called, the keys for the places and the help (P-084, section 10). Decided 2027-01-01: as recommended; the zones of the level map came after D-1568, so how they share the compass with the places is shown with WP-3.22b.
+- [x] **D-1582 to D-1589** the fight in the walk: the sprint's cost, two speeds of the original left out, the vargar's speed, where one rises, the map and saves in a fight, the zone over the place, one's level until there is experience, and what a difference in level does to a blow. Decided 2027-01-01: as recommended; where one rises, one's level and the difference in level are not built.
 - [ ] **D-1374, D-1382** five or eight in a group, and frontier zones with keeps: decided once two groups fight on the proving ground and the cost is measured (P-072).
 - [ ] **D-1483** a main window with tabs whose signs go to the bars, before the frames that move (P-074, section 6).
 - [ ] **`design.md` for P-072**: the new text, to be offered to Niklas for approval.
@@ -463,8 +464,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1599: `claude/quirky-noether-jmjqxs`, villages that live, 2027-01-01.
 - P-093, WP-3.31 to WP-3.34: `claude/quirky-noether-jmjqxs`, one starting area as the trial for everything that lives in the land, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
-- D-1582 to D-1589: `claude/dazzling-bohr-upjos0`, the fight in the walk (WP-3.22b), 2027-01-01.
-- WP-2.290 to WP-2.292, D-1600 to D-1606: `claude/dazzling-bohr-upjos0`, the left axe, the round map, and the interface after Niklas's walk, 2027-01-01.
+- WP-2.290 to WP-2.292, D-1602 to D-1606: `claude/dazzling-bohr-upjos0`, the left axe, the round map, and the interface after Niklas's walk, 2027-01-01.
 
 ## Known Gaps
 
@@ -707,11 +707,18 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.20** the level map (P-089, D-1550 to D-1553): signed off 2026-12-31 ([report](docs/history/levels.md)).
 - [x] **WP-3.21** the level map in the game (P-089, D-1554 to D-1557): signed off 2027-01-01 ([report](docs/history/levels.md)).
 - [x] **WP-3.22a** who lives where, and waking them round the hero (P-089, D-1558): signed off and merged 2027-01-01 ([report](docs/history/foes.md)). The fights in the walk come next, before riding (D-1559); a few beasts for the rain forest follow WP-3.22.
+- [x] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1589, D-1600, D-1601): signed off 2027-01-01. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
 - [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): decided 2027-01-01 (D-1573 to D-1575) ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
 - [ ] **P-092** villages that live: people with homes and days, gates that close at night (Niklas, 2027-01-01): decided 2027-01-01 (D-1595 to D-1598); next after WP-3.22c ([proposal](apps/nornir/docs/proposals/P-092-villages-that-live.md)). WP-3.28 to WP-3.30.
 - [x] **The English houses** (D-1530): the English peoples name `medieval-north`, `HISTORY_VERSION` 17, signed off 2027-01-01. The hound and the red flags follow on the settlements' side.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
+- [ ] **Niklas's walk on the G14, 2027-01-01** (`main`, seed 1983), passed on by the world track, for him to confirm and order. The new interface "looks really good". Nothing of this is built:
+  - [ ] _Interface, small._ Explanatory lines that say too much go (his examples: "at none you fall", "one button for every kind of opening"). The round map in the upper right corner, its arrow where the character faces and not where the camera does. One's own name over one's head as a choice, on for now. The game pauses while the main window is open.
+  - [ ] _Interface, larger._ More in the details on the right: how strength and the others work on damage, and a breakdown of what strengthens one. Styles and magic as areas that open, by line (Sword, Axe, Hammer, Left Axe, Parry). A panel with time, date, weather, temperature and wind. A settings screen later (simple or grown trees, reflections).
+  - [ ] _Messages._ Damage one takes is told ("You take 45 damage from falling.") and stands as a number over one's head, a critical hit marked. Combat's messages in a tab of their own, with which window shows which kind, and in what color, for the player to set, as the original has it. The areas' titles across the screen are liked as they are.
+  - [ ] _First screens._ The challenge and the review places leave the main screen; the list on L stays. First the worlds: a seed or a saved world, with a small globe and its characters' pictures, made and deleted there. Then the world's heroes, some eight at most, made, changed and deleted. Needs a proposal.
+  - [ ] _Villagers._ How to animate many cheaply: D-934's baked figures, once D-933's bench (`gallery.html?bench=31`) has run on the G14. Their days are the history track's.
 - [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.
 - [ ] **Camp sites** for the historian (Niklas, 2026-12-31, passed on by the world track): a good place for a camp as a kind of small site, such as the one he found on seed 1983 (`cam=-30.605235,160.645303,117.51,-168.55,-11.98,50.0`). Goes with foes in the land (WP-3.22, P-089) and with his idea of a simple shelter and a campfire that speeds recovery.
 - [ ] **Giants asleep in the land** for the historian (Niklas, 2026-12-31, the same way): huge trolls who fell asleep and became boulders and hills. A legend tells of them and a place is named after them; a candidate for facts and finds (WP-3.15).

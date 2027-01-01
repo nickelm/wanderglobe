@@ -66,7 +66,7 @@ As the design has it: the group at the upper left, the compass ribbon with the z
 
 Added to the design, since the brief or the fights ask for it: a diamond before an enemy's name and a dot before a friend's; what lies on oneself and on the targets, with how far each target is; what is being cast, over one's own frame, and the time to the next blow under it; a star for the main assist.
 
-**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with M the round map, Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
+**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with M the round map (and with = and − closer and farther out), Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
 
 ### 5. Quickbars and actions (stage 3)
 
@@ -101,9 +101,9 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 
 ### 10. In the world (WP-2.275)
 
-- **The same interface over the walk.** The compass, messages, quests, oneself and the main window are those of the proving ground. The world has no fights yet, so it has no targets, group or bars over the ground (D-1566).
-- **The zone's name** is the smallest named thing that holds the spot, out of the world graph (D-1568). Settlements within 8 km stand on the ribbon as small houses; the one ahead is named with its distance.
-- **The round map** is the world's own map from its lowest height, 24 km across, drawn anew after 2.5 km. It is off by default, and costs nothing then.
+- **The same interface over the walk.** The compass, messages, quests, oneself and the main window are those of the proving ground. Since WP-3.22b it has targets, names, bars and numbers over the ground too; the group is still missing (D-1566).
+- **The zone's name** is that of the level map's zone; the smallest named thing that holds the spot, out of the world graph, stands under it with the zone's levels (D-1568, D-1587). Settlements within 8 km stand on the ribbon as small houses; the one ahead is named with its distance.
+- **The round map** is the world's own map seen straight down, 24 km across, and from 6 to 192 km by the wheel, its buttons or its keys (D-1601), drawn anew after a tenth of what it shows. It is off by default, and costs nothing then.
 - **The class** is the one last played (D-1567). The challenge is a quest with its goal on the ribbon.
 
 ## Stages
@@ -127,6 +127,8 @@ With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server,
 With stage 5, on a slower server, the signed-off stage 4 measured 1.04 to 1.15 ms in six runs, and stage 5 0.83 to 0.95 ms in seven, 0.87 on average: within the budget without a graphics card. Half of what is left is the browser's sorting of pieces that move on their own, which are now the thirty names and little else. A layout happens in one frame of five.
 
 WP-2.275 on the proving ground, against stage 5 in turns on one server: 1.07 to 1.10 ms and 1.12 to 1.27 ms, so nothing dearer; the server was slower than at stage 5, and both miss 1 ms on it. In the world there are no names or group to draw. There the place is looked up every 0.4 s, 0.4 ms each time among 16,171 settlements; the round map draws the world map two or three times after each 2.5 km, only while it is shown. The round map's drawing is not measured on a real graphics card.
+
+With WP-3.22b and the signs of strength beside the names: 0.99 and 1.06 ms in two runs, no dearer than WP-2.275 and at the edge of the budget on a server without a graphics card. Every word keeps a contrast of 4.5 in all four skins over grass, snow and night at every background; a fallen member's name and one key had missed it over snow without a background, and no longer do.
 
 ## Questions for Niklas (answered)
 

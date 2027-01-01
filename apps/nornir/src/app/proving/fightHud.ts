@@ -30,6 +30,7 @@
  * Where the game's interface is on (P-084, `gameInterface.ts`), this keeps the numbers, the refusals, the
  * fall and what the bars do; the frames, the bars' look and the signs over heads are that one's.
  */
+import './fightHud.css';
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { CLASSES } from '../../game/classes';
 import type { Build } from '../../game/classes';
