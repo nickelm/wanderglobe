@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { GameStore, WorldStore } from '@nickelm/wanderglobe/world';
 import { defaultPlayer, recordOf } from '../src/game/character/player';
+import { EMPTY_PACK } from '../src/game/finds';
 import { trainingOf } from '../src/game/hero';
 import type { HeroRecord, PlacePart } from '../src/game/hero';
 import { HeroKeeper, KEEP_EVERY, worldIsNew } from '../src/app/hero/keeper';
@@ -14,6 +15,11 @@ import { COPIES, COPY_STORE, HERO_STORE, HeroStore } from '../src/app/hero/store
 import { SAVE_STORE, SaveStore } from '../src/app/saves';
 
 const FILE = readFileSync(join(import.meta.dirname, 'data', 'heroes', '2027-01-v1.json'), 'utf8');
+const FOUND = (
+  JSON.parse(
+    readFileSync(join(import.meta.dirname, 'data', 'heroes', '2027-01c-v1.json'), 'utf8'),
+  ) as { hero: { character: { equipment: { items: Record<string, unknown> } } } }
+).hero;
 const place = (JSON.parse(FILE) as { hero: { place: PlacePart } }).hero.place;
 const looks = (name: string) => {
   const c = recordOf(defaultPlayer());
@@ -147,6 +153,26 @@ describe('the keeper of a hero', () => {
     const h = await stored();
     expect(h.training?.level).toBe(1);
     expect(h.character.appearance.name).toBe('Ylva the Red');
+  });
+
+  it('loses no find when it is dressed anew: what it took off is in its bag', async () => {
+    const { keeper, stored } = page();
+    const { cloak } = FOUND.character.equipment.items;
+    const dressed = { ...looks('Ylva'), equipment: FOUND.character.equipment };
+    await keeper.make(dressed);
+    // In the creator, which knows of no bag.
+    await keeper.dress(looks('Ylva'));
+    expect((await stored()).pack?.items).toEqual([cloak]);
+    // Nor are its starting clothes kept, which cost nothing there.
+    expect((await stored()).pack?.items).toHaveLength(1);
+    // In the world the bag says itself what is in it.
+    keeper.set('norse');
+    await keeper.dress(dressed, { ...EMPTY_PACK, coins: 7 });
+    expect((await stored()).pack).toEqual({ ...EMPTY_PACK, coins: 7 });
+    // And on a visit what lies in a bag there is not the hero's.
+    await keeper.leave();
+    await keeper.dress(looks('Ylva'), { ...EMPTY_PACK, coins: 999 });
+    expect((await stored()).pack).toMatchObject({ coins: 7, items: [cloak] });
   });
 
   it('stops where another window plays the same hero', async () => {

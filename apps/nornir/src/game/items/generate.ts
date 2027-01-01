@@ -132,7 +132,9 @@ function placeholderStats(type: ItemType, level: number, rarity: Rarity): StatBl
   if (type.weaponClass) stats.damage = points(WEAPON_DAMAGE[type.weaponClass]);
   if (type.offHandClass === 'shield') stats.block = points(6);
   if (type.offHandClass === 'focus') stats.vigor = points(4);
-  if (rarity !== 'common' && type.armorWeight) stats.health = points(2);
+  // What a find adds to its wearer's health counts in the rules (`gearHealth`).
+  const counts = type.armorWeight ?? type.weaponClass ?? type.offHandClass;
+  if (rarity !== 'common' && counts) stats.health = points(2);
   return stats;
 }
 

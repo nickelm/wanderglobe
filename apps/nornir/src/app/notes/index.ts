@@ -2,6 +2,7 @@
  * Leaving a note while one plays (WP-3.37): F2 takes the picture and opens one line to write in. Ctrl Enter
  * keeps it and copies it as one picture, to paste into a chat.
  */
+import type { LogPage } from '../../game/hero';
 import { newSaveId } from '../saves';
 import { noteCard } from './card';
 import { NOTE_VERSION, notesPage, NoteStore } from './notes';
@@ -16,6 +17,8 @@ export interface NotesHost {
   canvas: HTMLCanvasElement;
   /** What the place, the hour and the hero are now. */
   told(): Pick<Note, 'view' | 'where' | 'hour' | 'hero'>;
+  /** What the hero's log book says of the evening. */
+  log(): readonly LogPage[];
   /** The line is open: the keys are its own. */
   listen(on: boolean): void;
   save(name: string, text: string, type: string): void;
@@ -183,6 +186,6 @@ export class Notes {
     const notes = await this.store.all();
     const day = new Date().toISOString().slice(0, 10);
     const app = location.origin + location.pathname;
-    this.host.save(`nornir-notes-${day}.html`, notesPage(notes, app), 'text/html');
+    this.host.save(`nornir-notes-${day}.html`, notesPage(notes, app, this.host.log()), 'text/html');
   }
 }

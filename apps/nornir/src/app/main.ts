@@ -218,7 +218,15 @@ import { CLOCK_STORE, WorldClocks } from './hero/worldClock';
 import { COPY_STORE, HERO_STORE, HeroStore } from './hero/store';
 import { heroWords } from './hero/heroBox';
 import { NOTE_STORE, Notes } from './notes';
-import { LEARNED_VERSION, nearest, placeWords, townNear, trainingOf } from '../game/hero';
+import {
+  LEARNED_VERSION,
+  nearest,
+  pagesOf,
+  townsNear,
+  placeWords,
+  townNear,
+  trainingOf,
+} from '../game/hero';
 import type { HeroRecord, Realm } from '../game/hero';
 import { classOf, levelOf } from './proving/classRow';
 import { ClassStore } from './proving/classStore';
@@ -256,6 +264,9 @@ interface SavedPlace {
   /** The hero's own way (WP-3.37): its beginning in a realm, or on from where it was. */
   journey?: { realm?: Realm; anew?: boolean };
 }
+
+/** How many towns a find may be called after. */
+const TOWNS_ROUND = 12;
 
 /** Where the walk starts once the terrain is ready: a URL's spot, or a save's place. */
 interface PendingWalk {
@@ -836,6 +847,12 @@ async function main(): Promise<void> {
         notify(`Level ${level}`);
         heroes.keeper.soon();
       },
+      tries: (c) => heroes.tries(c),
+      found: (gear) => {
+        for (const { name } of gear) notify(`${name}: in your bag`);
+        heroes.keeper.soon();
+      },
+      towns: () => townsRound(),
       globe,
       renderer,
       radius,
@@ -857,6 +874,11 @@ async function main(): Promise<void> {
     };
     ui.join(fight);
   }
+  /** The towns nearest to the hero, by name: what is called after a town is called after one of these. */
+  const townsRound = (): string[] => {
+    const at = currentPlace()?.dir;
+    return at && benchWorld ? townsNear(benchWorld.graph.settlements, at, TOWNS_ROUND) : [];
+  };
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
   let picked: Vec3d | null = null;
 
@@ -1041,7 +1063,7 @@ async function main(): Promise<void> {
     const known = at?.game || heroes.hero?.training || query.has('level');
     const begins = known ? null : levels.beginsAt(dir);
     if (fight && begins !== null) fight.train({ ...fight.playerClass, level: begins });
-    if (journey && shown) fight?.learning.begin(String(shown.params.seed), heroes.hero?.learned);
+    if (shown) fight?.sets(journey ? heroes.hero : null, String(shown.params.seed));
     const { challenge: saved } = at?.game ?? {};
     const vitals = journey ? vitalsOf(heroes.hero?.place) : at?.game?.vitals;
     if (saved && walk.events) challenge.play.resume(saved, walk.events, vitals);
@@ -1435,7 +1457,7 @@ async function main(): Promise<void> {
   /** The time each world has come to (WP-3.38). */
   const clocks = new WorldClocks();
   /** The player's heroes (P-097): the one that walks is kept as it goes, apart from any world. */
-  const heroes = new Heroes(
+  const heroes: Heroes = new Heroes(
     new HeroStore(),
     clocks,
     {
@@ -1453,6 +1475,8 @@ async function main(): Promise<void> {
             ? {
                 training: trainingOf(fight.playerClass),
                 learned: { v: LEARNED_VERSION, ...fight.learning.learned },
+                ...(fight.finds.carried ? { pack: fight.finds.carried } : {}),
+                log: fight.log.part,
                 bars: { v: 1, ...fight.hud.bars.store.all },
               }
             : {}),
@@ -1475,6 +1499,8 @@ async function main(): Promise<void> {
           },
         };
       },
+      pack: () => fight?.finds.carried,
+      visits: () => fight?.sets(null, ''),
       train: (training, bars) => {
         if (!fight) return;
         fight.hud.bars.store.all = bars ?? { sets: {}, hidden: [] };
@@ -2712,6 +2738,7 @@ async function main(): Promise<void> {
         hero: hero ? `${heroWords(hero).who}${heroes.keeper.onJourney ? '' : ' (on a visit)'}` : '',
       };
     },
+    log: () => (heroes.hero?.log ? pagesOf(heroes.hero.log) : []),
     listen: (on) => {
       if (on) {
         heard = input.enabled;

@@ -9760,3 +9760,25 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1610 · 2027-01-01 · holds · Robbers drop what chance makes
 
 **Decision** (Niklas, 2027-01-01: "Robbers might drop RoG (random object generator) items and weapons"). Beasts give what they are made of: hides, antlers, meat. Robbers carry coins and, now and then, a thing from the generator (`game/items/`), of their own level. The three sure finds stay beside it, so that luck decides what is extra and never whether a hero is dressed. WP-3.39.
+
+### D-1505 · 2027-01-01 · open · A hero on its journey has what it wears
+
+**Question** (WP-3.39). D-1441 gives everybody the best gear of their level until there is something to find. Now there is. **Today** a hero on its journey has the health its own finds add (`stats.health`, every piece from uncommon on), up to the original's 4 a level, and nothing of the best gear's attributes and haste. At level 5 that is at most 20 points beside a viking's 112; three finds give about 13. A visit, a test address and the proving ground keep the best gear. The simulated climb of WP-3.38 always fought without it, so its 90 to 150 minutes hold, and a hero of today's build is a little weaker than yesterday's at the same level. What a class counts as wearing stays as in D-1244. **Recommendation:** keep it for chapter 1. Attributes on gear come with the itemization proposal, which the crafts need too.
+
+### D-1506 · 2027-01-01 · holds · What foes leave, and how one takes it up
+
+**Decision** (WP-3.39, after P-097 and D-1610). Every kind has its own: pelts and hides, venison and aurochs beef, antlers, horns, a lock of a bäckahäst's wet mane, and of a bjära the charred yarn it was made of. People have coins, 3 to 7 copper for each of their levels, and one in seven a piece of gear that its finder can use. It lies where the foe fell, in a small sack, for five minutes, and whoever comes within 4 m takes it up: one who fights hand to hand has it at once, an archer walks over. There is no window and no key for it. Goods are counted and take no room, until a full bag means something.
+
+**In the code.** `game/finds/` has the tables and the rules, `app/world/heroFinds.ts` the hero's own. Each find is rolled by the hero's id and its number, so that loading a hero again changes no luck.
+
+### D-1560 · 2027-01-01 · holds · The three sure finds
+
+**Decision** (WP-3.39, P-097). The first stag leaves a cloak (for a troll, who wears none, something for the head), the bäckahäst a weapon like the one in the hero's hand, and the robbers' leader, rarest of the three, something for the chest in the heaviest stuff the class may wear. Each comes once to a hero; after that the same foe leaves what its kind leaves. Either stag will do, the one of the clearing or the one that roams.
+
+### D-1561 · 2027-01-01 · holds · The log book goes by evenings
+
+**Decision** (WP-3.39; Niklas on P-097: Warhammer Online's log book, Darktide's counts). The hero's record keeps what it did evening by evening: time at each level, fighting, on the way and standing still, the longest stretch without a fight, kills by kind, the hardest foe, falls and before whom, places, deeds, gear, coins. Four hours away end an evening. The start screen shows the latest and all of them together (_Log book_ beside the hero), and the file of notes carries the same pages. The interface's session may draw it in the main window from `WorldFight.log` and `pagesOf`.
+
+### D-1562 · 2027-01-01 · holds · What one tries on is not the hero's, and no find is lost to the creator
+
+**Decision** (WP-3.39). On a visit the bag has its samples, and wearing one of them changed the hero for good. Since finds count, that would have given a level 50 sword to a hero of level 1 and taken its own away: now whatever is put on during a visit stays there. The other way about, a find that the creator takes off goes into the hero's bag. The record has three new parts, each with its version and a file in `tests/data/heroes/`: `pack`, `log`, and `names` for a last name and a title, which nothing sets yet.
