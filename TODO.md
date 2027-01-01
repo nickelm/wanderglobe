@@ -454,6 +454,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1453 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 - D-1504 to D-1506: `claude/quirky-noether-jmjqxs`, spare, from WP-3.19, 2026-12-30.
+- WP-2.279 to WP-2.281: `ccr-53dac411-bt2g4y`, fields that follow their region and keep off the towns (D-1399, D-1409), with WP-2.255 at generator 47, 2027-01-01.
 - D-1532 to D-1540: `ccr-53dac411-bt2g4y`, guardians of the villages, and what comes next in settlements, 2026-12-31.
 - WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - P-091, WP-3.25 to WP-3.27, D-1573 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
