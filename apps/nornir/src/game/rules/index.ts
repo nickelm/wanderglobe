@@ -35,8 +35,8 @@ export {
   parryChance,
 } from './defense';
 export type { ArmorId, ArmorOver, Avoided, DefenseAccount, Guard } from './defense';
-export { conOf, CONS } from './con';
-export type { Con } from './con';
+export { conOf, CONS } from './conOf';
+export type { Con } from './conOf';
 export { explainSwing } from './explain';
 export type { SwingAccount, SwingMood } from './explain';
 export { along, SPREAD, trainedRange } from './training';

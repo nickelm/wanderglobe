@@ -4,7 +4,7 @@
  * part of the interface imports the rules. What a player does goes back as a named action of the input
  * layer (`InputManager.ask`).
  */
-import type { ConId } from './con';
+import type { ConId } from './conSign';
 import type { IconId } from './icons';
 import type { SlotLook } from './slot';
 
