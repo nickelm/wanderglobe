@@ -4042,7 +4042,7 @@ Each run prints the GPU and frame time of an 80 s walk and turn in a leafy and a
 
 ### WP-2.159 Saplings and bushes that grow
 
-World track, `local/undergrowth` from bca1a1fe (2027-01-01). No new decision ids. `GENERATOR_VERSION` and the contract's digests did not move, and nothing of what the world places changed.
+World track, built 2027-01-01 from bca1a1fe. No new decision ids. `GENERATOR_VERSION` and the contract's digests did not move, and nothing of what the world places changed.
 
 **What was built.** With `?trees=grown` (headless: `TREES=grown`) the forest floor draws grown saplings and bushes in place of `floor-sapling-fir`, `floor-sapling-leaf`, `floor-bush` and `floor-bush-far`.
 
@@ -4050,6 +4050,8 @@ World track, `local/undergrowth` from bca1a1fe (2027-01-01). No new decision ids
 - **The leaves** (`src/workers/sprayKit.ts`). The trees' painter paints nine sprays into an atlas of 768 × 768 texels in the forest kit's worker, in about 0.14 s, with 3.1 MB on the GPU. The greens, the fall, the snow and the winter's bare twigs are the trees' (`grownTreeMaterial` with a `plant`).
 - **The floor** (`src/render/world/ground/undergrowth.ts`, `groundCoverLayer.ts`). Places, density, ranges, fade and obstacles are the floor's. Each species and form is one draw; a plant's turn picks its shape. A young leafy tree is a birch in 25 % of cases where the year's mean is 12 °C and up, and in 75 % at 2 °C and below. The far form takes over at 22 m, where the bush's already did.
 - **Tools.** `tools/undergrowth.preview.ts` draws both looks on a stage, with their cost and how much they blink. `UNDERGROWTH=0` in the render preview keeps the old saplings and bushes under the grown trees.
+
+- **The fall in cold land.** An undergrowth plant's leaves follow `plantedTemperature`, as an orchard's do: where midsummer stays under 14 °C it is green then and turns with its own fall. By the trees' rule a bush beside the northern firs was orange in June.
 
 **Cost.**
 
@@ -4104,7 +4106,6 @@ The numbers are not those of WP-2.158 (81, then 46), whose view was another; tod
 - In deep snow the old saplings and bushes sank away. The grown ones stand in it, as the trees do, so a winter wood has more bare rods than before, and the lowest boughs of a young fir can lie in the snow.
 - In deep shade young firs are still dark, like the firs over them; they were lightened once.
 - The plants sway in the wind, while the grown crowns over them stand still (WP-2.248's open question 4).
-- Where even summer is cold, a bush is yellow in June, as a leafy tree of the kit would be there (the trees' rule by temperature). One stands in the fir wood's review place; the old bush there is green.
 - The ferns are now the floor's most angular plants.
 
 **Open questions.**

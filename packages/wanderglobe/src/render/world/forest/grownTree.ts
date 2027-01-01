@@ -540,9 +540,13 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
       .sub(0.5)
       .mul(2 * LEAFLESS_JITTER),
   );
+  // A plant of the floor turns by its own place's year, as an orchard does: where midsummer itself is
+  // cold, a bush is green then. No leafy tree stands there to ask for the same.
+  const leafTemperature = (c: V4, h: F): F =>
+    plant ? land.plantedTemperature(c, h, up as V3) : land.surfaceTemperature(c, h, up as V3);
   const leafless = () =>
     isCard
-      .mul(step(land.surfaceTemperature(climate.sample(up as V3), raw, up as V3), fell))
+      .mul(step(leafTemperature(climate.sample(up as V3) as V4, raw), fell))
       .mul(step(0, shade))
       .mul(evergreen.oneMinus()) as F;
   // A plant's corners are read in the vertex stage alone: what the fragment needs goes over together,
@@ -680,7 +684,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
     );
     let color: V3 = mix(
       toned,
-      foliage(toned as V3, t, hue as F, value as F),
+      foliage(toned as V3, plant ? leafTemperature(climateHere, rawHere) : t, hue as F, value as F),
       crown.mul(step(0, shade)).mul(evergreen.oneMinus()).mul(twigs.oneMinus()),
     ) as V3;
     const snow = land
