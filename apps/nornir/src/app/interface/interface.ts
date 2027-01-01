@@ -29,7 +29,8 @@ import { Windows } from './windows';
 /** How often the whole of the interface is drawn anew (ms). */
 export const WHOLE = 66;
 
-const onRibbon = (m: MarkView): boolean => m.kind === 'goal' || m.target === true;
+const onRibbon = (m: MarkView): boolean =>
+  m.kind === 'goal' || m.kind === 'place' || m.target === true;
 
 export interface InterfaceHost {
   /** Asks the input layer for an action, as a key would. */

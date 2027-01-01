@@ -290,6 +290,7 @@
     "street": ["birch", "broadleaf", "broadleaf"],
     "orchard": ["broadleaf"]
   },
+  "guardian": { "part": "guardian-hound", "foot": 3.3, "crown": 3.6, "tilt": 2.2 },
   "names": {
     "signs": {
       "adjectives": [

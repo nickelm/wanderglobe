@@ -9070,6 +9070,30 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
 
+### D-1566 · 2026-12-31 · holds · The world's interface has no targets and no bars over the ground
+
+**Question.** The world has no fights yet: nothing to target, nobody in the group, no use for a slot. **Recommended**, and so in the code: the walk shows the compass, the name of the land, the round map where one wants it, messages, quests and oneself; the main window opens with its seven tabs and fills the same bars as on the proving ground, which stay hidden over the ground until there is something to use them on. No sample quests or targets stand in the world. The map and the free camera show no interface. `?ui=interim` has the explorer's lines back.
+
+**Decided** 2027-01-01 (Niklas: "yes"). Holds as recommended.
+
+### D-1567 · 2026-12-31 · holds · The class last played is kept in the browser
+
+**Question.** A character has a people, a look and gear, but no class: on the proving ground the address or the panel says it. The main window in the world needs one. **Recommended**, and so in the code: the class, level and line that one was last, on either page, kept in the browser; an address goes before it, and who was nothing yet is the plain Berserker of level 50. It moves into the character's record once a character begins at level 1.
+
+**Decided** 2027-01-01 (Niklas: "ok"). Holds as recommended.
+
+### D-1568 · 2026-12-31 · holds · A place is called by the smallest thing with a name
+
+**Question.** Several named things hold one spot: a town, a wood, a range, a land. **Recommended**, and so in the code: the settlement within its fields, else the smaller of the wood or moor and the range or plain, else the land; for a swimmer the water first. A new name counts after a second, so that a border does not flicker, and a message says _You enter …_. The ribbon has the three nearest settlements of 100 people or more within 8 km, and the words of the one that one looks at stand under the zone's name.
+
+**Decided** 2027-01-01 (Niklas: "hmm; don't we have zone names? But you may be right..."). Holds as built. There are zones with names since the level map came into the game (WP-3.21, D-1555), after this was built: an area's name and levels show over the world as one enters it, and the compass names the smaller place. WP-3.22b puts a proposal for the two together before him.
+
+### D-1569 · 2026-12-31 · holds · Alt with O lists the places, F1 the keys
+
+**Question.** The seven tabs take L, the list of places, in the world too (D-1510). **Recommended**, and so in the code: the list is on Alt with O, copying the view on Alt with P, the keys' help is hidden until F1, and H shows the coordinates alone, since the interface has a compass and a map.
+
+**Decided** 2027-01-01 (Niklas: "ok"). Holds as recommended.
+
 ### D-1521 · 2026-12-31 · holds · No phone, tablet or controller for now
 
 **Decision** (Niklas, 2026-12-31: "We can maybe forget the phone and tablet. Not sure this will even run on them", and "forget the phone for now (and also the controller) support. It is too complex"). Nornir is made for a computer with a keyboard and a mouse. What works by touch today stays where it is, and nobody extends, tests or designs for it. New parts may leave it out.
@@ -9350,6 +9374,24 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Rationale.** A guardian that walks rounds must be animated in every village in view, and nothing is left to discover. Kills that paid would have the guardian do a player's hunting.
 
+### D-1530 · 2027-01-01 · holds · The English realm's own building style
+
+**Decision.** Niklas, 2027-01-01: "Yes", as recommended. The English peoples name `medieval-north` and build in it wherever they live, as the Norse and the Celts keep their own style. The hound and the red flags go to settlements whose people name the pack; those of no realm keep neither. To be built: the peoples on the history's side, with a new `HISTORY_VERSION`; the rule for the hound and the flags on the world's.
+
+**Question** (WP-2.274). The Norse and the Celtic peoples name their building style and take it wherever they live (D-1469, D-1527). The English peoples name none, so they build by climate: on seed 1983 about three quarters of their settlements of a hundred people and more are in `medieval-north`, and the others, in dry country and the wet tropics, in clay or on posts. Peoples of no realm who live in the north build in `medieval-north` too.
+
+**Today.** The hound belongs to that pack, as the red flags do (D-1432). An English village in dry country has no hound and flies undyed linen, and a northern village of no realm has both a hound and red flags.
+
+**Recommendation.** The English peoples name `medieval-north` in `apps/nornir/src/history/given.ts`, so that each realm is known by its houses, its flag and its guardian. The hound and the red flags then go to settlements whose people name the pack, and those of no realm keep neither. It touches the history's side and takes a new `HISTORY_VERSION`.
+
+### D-1531 · 2027-01-01 · holds · Guards for the towns, and guardians that walk their rounds, after the monsters' camps
+
+**Decision** (P-090). Niklas, at the sign-off of WP-2.273 and WP-2.274: "Mob spawning and patrolling and camp behavior will come later. Then we can address the guardians also patrolling and actually defending a town. We will also need regular guards, not just these high level (70? 80?) giants." So the order is: first how monsters appear, patrol and keep their camps; then the guardians, who also walk rounds and defend their town; and with them ordinary guards in towns and villages. A guardian's level is 70 to 80 as a first figure, over the highest a player reaches.
+
+**Bearing on D-1529.** There a guardian rests until something comes. Rounds are added to that: when it walks and when it rests is settled with that package. That its kills give nothing stays.
+
+**Rationale.** A defender is only as good as what it defends against, so its rules follow those of the monsters. A guardian is one or at most four to a place; guards make a gate look kept every day.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
@@ -9409,3 +9451,23 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision.** Niklas, 2027-01-01: "Yes... you mean fighting afoot? Not sure we will have mounted combat." So fights on foot come before riding. Nobody fights from the saddle; whether anyone ever does is left open.
 
 **Question.** The world's walk has no fights: no combat rules, no target, no health to lose. Foes need all three (WP-3.22b), and the fight's session has the first mount (WP-2.276) next. **Recommended** by both sessions: the fights first. That session builds the fight in the walk; the director's part (WP-3.22a) and the joining of the two (WP-3.22c) are the history session's.
+
+### D-1580 · 2027-01-01 · holds · One who sprints gets away, and a foe that reaches nobody gives up
+
+**Decision** (Niklas, 2027-01-01: "most MMOs have mobs that you can outrun if you sprint to escape. I am not convinced we need mobs that run faster than a sprinting player. You can of course run out of endurance... A mob that is chasing but not hitting the player should give up after a while because they are unable to reach the player ... It might make sense that there are special mobs that are fast"). Three rules. The player can sprint, which costs endurance. No ordinary foe is faster than one who sprints; a few special kinds may be. A chase in which the foe reaches nobody for a while ends, and the group goes home.
+
+**What the original does**, by OpenDAoC: a sprint is 1.3 times the speed; each time endurance comes back, it takes 5 more than that; it needs more than 10 to begin and ends at 5. A monster leaves a fight after 25 s in which it neither struck nor was struck, and the time does not run while it is held. Below a third of its health a monster slows, down to a fifth of its speed.
+
+**What is ours today:** the player runs 9 m/s and has no sprint. Vargar chase at 11 m/s (D-708), the others at 7.5; a chase ends 150 and 100 m from where it began. Measured on 2027-01-01 with a hero who runs from two vargar without a sprint: none lived to 325 m. WP-3.22b builds the three rules and says what it makes of the vargar's speed, which D-708 set.
+
+### D-1581 · 2027-01-01 · holds · A foe's color says how it compares, and a gray one leaves one alone
+
+**Decision** (Niklas, 2027-01-01: "Green con or blue con would be easier, orange harder, red much harder, and purple very hard (much higher level). Gray mobs would not attack you even if aggressive and do not give XP"). A foe's level against one's own gives one of seven colors, as in the original: gray, green, blue, yellow, orange, red, purple. A gray foe never attacks first and is worth no experience.
+
+**What it needs:** the original's table of how many levels each color spans at each level, the color and a sign beside the name (the interface never signals by color alone), and foes that ask for it before they wake. WP-3.22b builds the color and the gray foes' peace; the experience is WP-3.23's.
+
+### D-1590 · 2027-01-01 · holds · The fine tiles' kernel walks the edits from one place, and the fine tiles wait for it
+
+**Decision** (Niklas, 2026-12-30: "Yes", and after his runs "Please go ahead and merge to main"; 2026-12-31: "It plays very well. 28 fps common but very good. No stutter."). The kernel of the fine terrain tiles (`detailKernel.ts`) is D-565's flat walk everywhere: one call into the edit stack, in a loop over the fifteen queries of a vertex's stencil, with the same arithmetic and the same heights to the bit (`tests/gpu/detailKernel.test.ts`); `?detailWgsl=current` gives the text as it was. In Nornir the fine tiles wait for that kernel and the CPU builds none meanwhile (`TerrainRenderer.detailWaits`, `?detailWait=0` as before): the compile begins with the build, the tiles from level 5 down stay coarse until it is there, and an arrival's cover stays with "Preparing the ground for this machine…" and the time it has taken. The tools, the tests and a kernel made again (a change of the fine relief) keep the CPU's tiles. The data tiles' kernel and the bare ground's two stay as they are (Niklas, 2026-12-31: "Perhaps keep them as they are?").
+
+**Rationale.** On the G14 (Chrome on Direct3D, seed 1983, 2026-12-30) the kernel took 450.9, 544.5 and 433.5 s to compile; it was 1.5 s on 2026-12-13 (D-565). Until it was there the CPU built every tile below the bake and every tile with edits on the page's own thread, which stood for up to 43.3 s at a time: the minutes at 1 to 3 frames a second after "Walk here". Direct3D's compiler inlines every call. The walk of the edits was called from many places, so each feature added to the edits since D-565 multiplied through them: 38,057 statements inlined, against 5,407 for the flat walk, which compiled in 27.2 s there and in 13.3 to 48.6 s beside a loading, with nothing waiting for it. The tools run on Vulkan, which does not inline so, and never showed it; `tools/kernelText.preview.ts` now counts what an inlining compiler is given for the fine tiles', the data tiles' and the bare ground's kernels. By that count the data tiles' kernel is 8,634 statements and the bare ground's at level 6, whose every operation the exact rewrite makes a call (D-1010), 23,131; they compile in 15 to 26 s, and the build waited 0.0 to 1.1 s for them. Folding their calls would save at most some 28% of the bare ground's and 40% of the data tiles', and the data tiles' kernel is not exact: another text may move drawn heights by fractions of a millimeter, the roads with them, which would take a new `GENERATOR_VERSION` and new digests.

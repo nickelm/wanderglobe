@@ -5028,6 +5028,18 @@ Not verified: the G14's frame rate; a browser other than Chromium, where a diamo
 
 _Done when_: healing and striking by turns changes no target; keys are given and swap; a layout is moved, locked, reloaded and restored; the skin changes in the middle of the game with nothing else moved; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost with eight in the group and thirty bars is under 1 ms on average.
 
+### WP-2.275 The interface in the world
+
+**Status 2027-01-01: signed off** (P-084, section 10; D-1513, D-1566 to D-1569). In the walk on a computer. Scope:
+
+- **One interface, two hosts** (`proving/playerInterface.ts`): what both pages need, stores, keys, bars and the main window, apart from the proving ground's fight (`proving/gameInterface.ts`) and the walk (`world/worldInterface.ts`).
+- **Where one is** (`world/placeNames.ts`): the name of the place from the world graph, a message on entering another, the settlements round it on the ribbon and the name of the one ahead.
+- **The round map** (`world/roundMapView.ts`): the world map's own picture, drawn over the player and read back.
+- **The challenge** as a quest with a mark; notices as messages; the main window with the player's own gear, and the class last played (`proving/classStore.ts`).
+- Without: fights, targets and working bars in the world, which come with its foes.
+
+**Done when** the walk of a real world shows its places by name, a town ahead is named on the ribbon, the main window opens and closes over it, and the frame's cost is measured.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -5309,9 +5321,13 @@ World track (P-090, D-1528). The tree that wakes, as it stands while it rests: a
 
 World track (P-090, D-1528, D-1529). The bergrese who built the wall and stayed: at rest a heap of boulders with turf and two small pines on its back, its mason's maul before it. A kit part at the posts that `grown/guardians.ts` finds, in the villages and towns of `norse-longhouses`. _Done when_ every Norse village and town of the recorded sites has its guardians, no door or street is blocked by one, and Niklas approves the look in the world. No new world.
 
+**Built** 2027-01-01, signed off 2027-01-01. `guardian-mason` (7.2 × 7.8 × 6.6 m; 3450, 1574 and 960 triangles) joins the kit. The pack now gives its guardian's foot, its reach and the slope it may stand on, since a seated giant takes four times the tree's ground. Over 36 recorded Norse settlements of seed 1983 each of the 13 villages has one and the city Karveg has one at four of its five gates; the 22 hamlets have none, and no front door is shut. With the hound the kit grows from 4.9 to 5.8 MB.
+
 ### WP-2.274 The English guardian at rest
 
 World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound with hanging ears, moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
+
+**Built** 2027-01-01, signed off 2027-01-01. `guardian-hound` (5.0 × 5.1 × 7.8 m; 3526, 1448 and 779 triangles) joins the kit. Over 36 recorded settlements of the English peoples in `medieval-north` on seed 1983 each of the 12 villages has one and the city Laral Woda one at each of its three gates; the 23 hamlets have none, and no front door is shut. A village whose main way in has no room takes the next one (Snemblonem). No house stands between a guardian and its road: where houses line the road outside a gate, it stands by the road further out, as at two gates of Laral Woda; no Celtic or Norse guardian of the recorded settlements moved by that rule. **Next** (D-1530): English settlements in dry country and the wet tropics, which build in other packs and have no hound, take `medieval-north` too.
 
 ### WP-2.256 A smithy in every starting village
 
@@ -5387,7 +5403,7 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.21 The level map in the game** (P-089). "Begin here", the title on entering an area, bands on the world map, the map made in a worker and kept with the world. _Done when:_ from a new hero to the first step outside takes no more than choosing a realm; walking the first 10 km of each realm shows a title at every border and never two within 20 s. Built 2026-12-31 and signed off 2027-01-01 (D-1554 to D-1557); report in `docs/history/levels.md`.
 - **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. In three parts, agreed with the fight's session on 2027-01-01:
   - **WP-3.22a Who lives where**, and waking them round the hero, headless. Signed off 2027-01-01 (D-1558); report in `docs/history/foes.md`.
-  - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save. It comes before riding (D-1559).
+  - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save; a sprint that costs endurance, chases that end, and the con colors (D-1580, D-1581). It comes before riding (D-1559).
   - **WP-3.22c The two joined**: the groups of the land come to life in the walk, on the roads as they are drawn; the measurements of the package's _done when_ in the browser.
 - **WP-3.24 to WP-3.26** camps and patrols, guards on the roads, and a few beasts for the rain forest: P-091, open; the beasts agreed by Niklas on 2027-01-01.
 - **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.

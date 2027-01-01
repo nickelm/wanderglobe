@@ -63,6 +63,21 @@ export interface Intent {
   pressed: Set<Action>;
 }
 
+/** An intent that moves neither the character nor the camera: while the main window is read. */
+export const stillOf = (intent: Readonly<Intent>): Intent => ({
+  ...intent,
+  forward: 0,
+  sidestep: 0,
+  turn: 0,
+  ascend: false,
+  descend: false,
+  orbit: { dx: 0, dy: 0 },
+  look: { dx: 0, dy: 0 },
+  zoom: 0,
+  clicks: [],
+  pressed: new Set(),
+});
+
 /** The events the manager reads; `KeyboardEvent` and `MouseEvent` satisfy them. */
 export interface KeyLike {
   code: string;
