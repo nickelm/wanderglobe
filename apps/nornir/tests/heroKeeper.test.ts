@@ -269,3 +269,13 @@ it('knows a world that is made otherwise now', () => {
   expect(worldIsNew(place, { generator: generator + 1, history: history! })).toBe(true);
   expect(worldIsNew(place, { generator, history: 'nornir-99' })).toBe(true);
 });
+
+describe('the class of a hero', () => {
+  it('is chosen as it is made and kept with it, and may become another', async () => {
+    const { keeper, stored } = page();
+    await keeper.make(looks('Sigurd'), { training: trainingOf({ class: 'tank', level: 1 }) });
+    expect((await stored()).training).toMatchObject({ class: 'tank', level: 1 });
+    await keeper.become(trainingOf({ class: 'lightTank', level: 5 }));
+    expect((await stored()).training).toMatchObject({ class: 'lightTank', level: 5 });
+  });
+});

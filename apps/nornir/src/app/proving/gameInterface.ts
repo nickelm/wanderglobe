@@ -11,7 +11,7 @@
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
-import { CLASSES } from '../../game/classes';
+import { callingOf } from '../../game/classes';
 import type { Care } from '../../game/classes';
 import { conTo } from '../../game/combat';
 import type { CombatEvent, Fighter } from '../../game/combat';
@@ -186,7 +186,7 @@ export abstract class GameInterface extends PlayerInterface {
         line: this.calm(f) ? [CALM, line].filter(Boolean).join(' · ') : line,
         con: c.hostile(me, f) ? conTo(me, f) : null,
       };
-    const { one } = CLASSES[fight.playerClass.class].name;
+    const one = callingOf(fight.playerClass.class, fight.playerClass.level);
     const swing = swingLook(c, PLAYER);
     const { assist } = group ?? {};
     const alone = (group?.members.length ?? 0) === 0;

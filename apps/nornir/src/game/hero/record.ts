@@ -15,7 +15,7 @@
  */
 import { readBars } from '../bars';
 import type { Bars } from '../bars';
-import { BASES, CLASSES, classNamed, LEVELS, trainable } from '../classes';
+import { BASES, CLASSES, classFor, classNamed, LEVELS, trainable } from '../classes';
 import type { BaseId, ClassId, LineId } from '../classes';
 import { readCharacter } from '../character/record';
 import type { CharacterReadOptions, CharacterRecord } from '../character/record';
@@ -153,10 +153,12 @@ const readTraining: Reader<TrainingPart> = (raw, notes) => {
   const level = Math.min(LEVELS.most, Math.max(1, Math.round(raw.level)));
   const known = typeof raw.class === 'string' ? classNamed(raw.class) : undefined;
   if (known) {
-    const line = trainable(known).find((l) => l === raw.trains);
+    // Before the class is chosen there is only the base: one made before D-1657 had a class already.
+    const id = classFor(known, level);
+    const line = trainable(id).find((l) => l === raw.trains);
     if (raw.trains !== undefined && !line)
       notes.push('what the hero trained is no longer a line of the class');
-    return trainingOf({ class: known, level, trains: line });
+    return trainingOf({ class: id, level, trains: line });
   }
   // The class is gone: the first of the same base takes its place.
   const base = typeof raw.base === 'string' && raw.base in BASES ? (raw.base as BaseId) : null;

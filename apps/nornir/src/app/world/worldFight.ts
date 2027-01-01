@@ -18,6 +18,7 @@ import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
 import type { ChaseCamera, WorldScene } from '@nickelm/wanderglobe/render';
 import type { Walker } from '@nickelm/wanderglobe/reference';
+import { LEVELS } from '../../game/classes';
 import type { CharacterController } from '../../game/character/controller';
 import { querySight } from '../../game/combat';
 import { Wake } from '../../game/director';
@@ -412,7 +413,13 @@ export class WorldFight extends Fight implements PlayBody {
   private tell(lessons: readonly Lesson[]): void {
     for (const { text, points, rose } of lessons) {
       this.page.say(`${text}. ${points} experience.`, 'lesson');
-      if (rose) this.page.say(`You are level ${rose} now.`, 'lesson');
+      if (rose)
+        this.page.say(
+          rose === LEVELS.classAt
+            ? `You are level ${rose} now and may choose your class: the map (M), then Class.`
+            : `You are level ${rose} now.`,
+          'lesson',
+        );
     }
   }
 

@@ -76,6 +76,13 @@ describe('what this build cannot read', () => {
     expect(h.training!.trains).toBeUndefined();
   });
 
+  it('takes one below the level of the choice as of its base', () => {
+    const at = (level: number) =>
+      hero({ ...now, training: { v: 1, class: 'lightTank', base: 'fighter', level } }).training;
+    expect(at(1)).toMatchObject({ class: 'tank', base: 'fighter', level: 1 });
+    expect(at(5)).toMatchObject({ class: 'lightTank', level: 5 });
+  });
+
   it('refuses a newer container and what is no hero, in words', () => {
     for (const bad of [null, 7, {}, { ...now, v: 2 }, { ...now, id: '' }]) {
       const read = readHero(bad, CHARACTER_READERS);

@@ -17,7 +17,16 @@ export {
   weaponPerSecond,
 } from './levels';
 export type { HealthWith } from './levels';
-export { BASE_IDS, BASES, CLASS_IDS, CLASSES, classNamed } from './sheets';
+export {
+  BASE_IDS,
+  BASES,
+  callingOf,
+  CLASS_IDS,
+  CLASSES,
+  classesOf,
+  classFor,
+  classNamed,
+} from './sheets';
 export type {
   BaseId,
   BaseSheet,

@@ -213,6 +213,7 @@ import { parseBodyGoto, bodyGoto, troubleGround, TroubleLog } from '../game/char
 import { downloadJson, downloadText, troubleReview } from './troubleReport';
 import { ChallengeGame, PLAYER, slotOf } from './challenge';
 import { Heroes } from './hero';
+import type { ClassAsked } from './hero';
 import { byTheWell } from './hero/byTheWell';
 import { CLOCK_STORE, WorldClocks } from './hero/worldClock';
 import { COPY_STORE, HERO_STORE, HeroStore } from './hero/store';
@@ -1346,7 +1347,10 @@ async function main(): Promise<void> {
   // ---- The character (P-051): made or changed in the creator, over the page
   /** Whether the creator is open: the world and the map rest, and draw nothing. */
   let creatorOpen = false;
-  const changeCharacter = async (accept: string): Promise<'taken' | 'back' | 'failed'> => {
+  const changeCharacter = async (
+    accept: string,
+    of?: ClassAsked,
+  ): Promise<'taken' | 'back' | 'failed'> => {
     if (creatorOpen || buildScreen.active) return 'back';
     creatorOpen = engine.resting = true;
     const listening = input.enabled;
@@ -1355,7 +1359,7 @@ async function main(): Promise<void> {
     input.enabled = false;
     try {
       const creator = await import('./character/creator');
-      const c = await creator.changeCharacter(saves, { accept, device: gpu.device });
+      const c = await creator.changeCharacter(saves, { accept, device: gpu.device, ...of });
       if (c && currentSave)
         await saves.setCharacter(currentSave.id, recordOf(c)).catch((err: unknown) => {
           console.warn('The save keeps its old character', err);
@@ -1535,7 +1539,7 @@ async function main(): Promise<void> {
         fight
           ? { training: trainingOf(fight.playerClass), bars: { v: 1, ...fight.hud.bars.store.all } }
           : {},
-      creator: (accept) => changeCharacter(accept),
+      creator: (accept, of) => changeCharacter(accept, of),
       enter: ({ place }, anew) => {
         if (!place) return;
         const { time, heading, position } = place;

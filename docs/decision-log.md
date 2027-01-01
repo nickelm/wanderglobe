@@ -9920,3 +9920,37 @@ One's own blows, misses, parries and the group's blows were not told in words be
 ### D-1656 · 2027-01-01 · holds · Living towns with a temple have a graveyard
 
 **Decision** (Niklas, 2027-01-01: "graveyards should also exist in living towns _with_ a temple (not just ruins)"). Until now only ruins have them (WP-3.19). The graveyard belongs to the temple's ground in the town's plan, so that no house, street or wall stands on it, and the game can ask for its middle as it does in a ruin. A living town tends its graves: the stones stand, the grass is short, and no tree lies dead. A place without a temple has none, and its people wake at the stone. The plan is the engine's, so the world track builds the graveyard and WP-3.40 uses it.
+
+### D-1657 · 2027-01-01 · holds · A base as the hero is made, the class at level 5
+
+**Question** (Niklas, 2027-01-01, on the live site: "I actually can't make a warrior. It is berserker by default and I can't change this."). P-097 has a viking choose its class at level 5, and neither choice was built. The walk took whatever class the proving ground had last, or the berserker.
+
+**Decision** (Niklas, later that evening: "I should be a Viking first, and then I go to my Warrior trainer at L5 and choose that path"). A new hero is a viking, a mystic, a seer or a rogue: the creator's first page. It is called so, and fights by the sheet of its base's first class. At level 5 a message says that it may choose, and the page offers the two classes of its base. A hero made before this, below level 5, is of its base again. A new hero carries its base's arms, sword and shield for a viking; one that is there already keeps what it carries unless those were its old class's.
+
+**Left open.** The trainers are people of the village, and the villagers come with WP-3.28 and WP-3.29. Until then one chooses at the start screen, and may still change it while at level 5, where the first chapter ends.
+
+### D-1658 · 2027-01-01 · holds · Plain labels for the heroes' list
+
+**Decision** (Niklas, 2027-01-01: 'I dislike the "looks", "let go", "earlier" buttons... We need more normal labels, and also maybe icons'). New hero, Import, Deleted heroes; Play, Edit (Appearance from level 5 on), Export, Log book, Backups, Delete, Restore. Icons come with the start screen's own redesign (P-094), which replaces this list.
+
+### D-1659 · 2027-01-01 · holds · A hero enters its realm at the bind stone
+
+**Decision** (Niklas, 2027-01-01: "Should probably spawn in by the bindstone the first time you join"). Part of WP-3.40. Until the stone is there a new hero begins in the middle of its village, where the stone will stand (D-1653).
+
+### D-1660 · 2027-01-01 · holds · Enter copies a note
+
+**Decision** (the historian's, after Niklas's "it said 'Noted.' and nothing happened"). Enter used to keep a note in the browser and only Ctrl Enter copied it. Enter does both now, and the line says that the note is not sent by itself: one pastes it into the chat.
+
+### D-1661 · 2027-01-01 · holds · More animals near the start
+
+**Decision** (Niklas, 2027-01-01, after his first fox: "Probably need to increase the mob density; there are not enough foxes here"). Ten foxes in place of seven on a ground a third wider, and five bjäror in place of three. Twelve would have had sixteen groups awake at once, over the fourteen the world allows (`WAKE.most`). Numbers to be tuned as he plays. He also says that "we are going to need lots of mob camps" and that he did not know where to go: the next package answers both, with more camps on Freksolm's sheet and their grounds shown on the map (WP-3.41).
+
+### D-1662 · 2027-01-01 · holds · A quest's ground is shown on the map
+
+**Decision** (Niklas, 2027-01-01: "if you get a quest, there should be a highlighted region on your map to show where to find mobs to kill etc. Similar to WoW"). An errand that asks for a kind of animal or for goods marks the grounds of the sheet where they are found, on the world's map and on the round one. The sheet has each ground's middle and width already. For the errands of WP-3.31.
+
+### D-1663 · 2027-01-01 · open · Parchment maps of settlements, and where one gets them
+
+**Question** (Niklas, 2027-01-01: the parchment map "should also be available in a settlement or other point of interest ... zoomed in enough to show the smithy and guild house and maybe the nearby environs. Perhaps you can later acquire this parchment from a local mapmaker or mayor or something (explorer/historian route)"). **Today** WP-2.295 plans one picture, about 5 km square round the hero, for the time in which the ground settles. Nothing draws a settlement close up; its plan names its smithy, guild house, temple, well and the rest.
+
+**Recommendation:** yes, as a second scale of the same drawing: a sheet of the settlement, its houses, streets, walls and named places, with a strip of the land round it. The map of one's first village is in one's pack from the start, since it is there to help. Elsewhere a mapmaker or the village's head has it, for coins or an errand; a ruin's map, with its old name and its lost quarters, is a find for those who seek the past (P-082). A map once owned belongs to the hero's record. The drawing is the world track's with WP-2.295, who sells it comes with the villagers (WP-3.28), and it should be settled together with the fog of war, which is still to be discussed.
