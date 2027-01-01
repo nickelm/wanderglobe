@@ -2,7 +2,8 @@
  * The grown trees' file (P-078, WP-2.248): one GLB in the package's `assets/kits/`, made by our own
  * script (`tools/treeKit/`), loaded as the settlements' kits are (`kit/kitFiles.ts`). Each tree has a
  * near and a middle form, `<kind>-<shape>_lod0` and `_lod1` (young, grown, broad, old), grown from one skeleton. The reader is
- * without three.js, so that the tests and the tools share it.
+ * without three.js, so that the tests and the tools share it. The forest floor's saplings and bushes
+ * are in the same file (WP-2.159, `TreeAbout.plant`): near to some 22 m, and a far form.
  */
 import { assetUrl } from '../../../core/assets';
 import { openGlb, readAccessor } from '../kit/kitGlb';
@@ -47,6 +48,13 @@ export interface TreeAbout {
   /** The height (m) of its lowest leaves at rest, and the triangles of wood in each form: they come first. */
   clear?: number;
   wood?: [number, number];
+  /**
+   * A sapling or a bush of the forest floor (WP-2.159): its cards are sprays that hang at their foot,
+   * `offset` runs from there over `reach` m, `uv` is the sprays' atlas (`sprayKit.ts`), and all shapes
+   * of its kind share one index.
+   */
+  plant?: boolean;
+  reach?: number;
 }
 
 export interface GrownTree {

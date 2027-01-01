@@ -38,6 +38,7 @@ import {
   smokeHoles,
   smokePlaces,
   WALL,
+  lantern,
 } from './interiorHall';
 import { kitchen, KITCHEN_WAY } from './interiorKitchen';
 import { turn, UPRIGHT, warpPoint, type Quat, type WarpParams } from './warp';
@@ -1006,13 +1007,14 @@ function lamps(
   });
   room.lights.push({ at: [at(s), y + 0.2, z], kind: 'lamp', strength: 0.9 });
   const low = gallery > 0 ? gallery - SLAB - 0.55 : 2.6;
-  room.box(
-    'lantern',
-    'pane',
-    [at((edge + long) / 2) - 0.11, low, z - 0.11],
-    [at((edge + long) / 2) + 0.11, low + 0.3, z + 0.11],
-    { shade: 1.5, chamfer: 0.03 },
-  );
+  const x = at((edge + long) / 2);
+  lantern(room, x, low, z);
+  // On a chain from the boards of the gallery, or from the ceiling.
+  const over = gallery > 0 ? gallery - SLAB : flat;
+  room.box('chain', 'iron', [x - 0.015, low + 0.36, z - 0.015], [x + 0.015, over, z + 0.015], {
+    shade: 0.7,
+    chamfer: 0,
+  });
   room.lights.push({ at: [at((edge + long) / 2), low + 0.1, z], kind: 'lamp', strength: 0.7 });
 }
 

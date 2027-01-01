@@ -324,6 +324,22 @@ export function lamp(room: Room, x: number, beam: number, z: number, strength = 
   room.lights.push({ at: [x, y + 0.2, z], kind: 'lamp', strength });
 }
 
+/** A lantern whose light stands at `y`, between an iron foot and cap; what holds it is the caller's. */
+export function lantern(room: Room, x: number, y: number, z: number): void {
+  room.box('lantern', 'pane', [x - 0.1, y + 0.02, z - 0.1], [x + 0.1, y + 0.29, z + 0.1], {
+    shade: 1.5,
+    chamfer: 0.03,
+  });
+  room.box('lantern foot', 'iron', [x - 0.12, y - 0.02, z - 0.12], [x + 0.12, y + 0.03, z + 0.12], {
+    shade: 0.8,
+    chamfer: 0,
+  });
+  room.box('lantern cap', 'iron', [x - 0.13, y + 0.28, z - 0.13], [x + 0.13, y + 0.36, z + 0.13], {
+    shade: 0.85,
+    chamfer: 0.03,
+  });
+}
+
 /** A bench along a wall from `a` to `b` (build-frame x), with a seat every meter or so. */
 export function wallBench(room: Room, inner: Rect, back: boolean, a: number, b: number): void {
   const [lo, hi] = a < b ? [a, b] : [b, a];

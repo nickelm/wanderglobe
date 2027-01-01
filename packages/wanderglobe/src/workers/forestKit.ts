@@ -92,6 +92,8 @@ export const LEAF_TONE_MAX = 2;
 /** What the worker is asked for: the kit, or the grown trees' leaf atlas of a kind (WP-2.248c). */
 export interface ForestKitRequest {
   leaves?: LeafKind;
+  /** The undergrowth's sprays (`sprayKit.ts`, WP-2.159). */
+  sprays?: boolean;
 }
 
 /** The forest kit's level-0 data. */

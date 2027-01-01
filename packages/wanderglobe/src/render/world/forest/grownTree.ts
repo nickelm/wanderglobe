@@ -65,6 +65,7 @@ import {
   select,
   sign,
   sin,
+  sqrt,
   smoothstep,
   step,
   texture,
@@ -232,15 +233,19 @@ export let grownLeafAtlas: LeafAtlas | null = null;
  * before a material is made. Where there is no worker, `leafTexture` paints them.
  */
 export async function paintLeaves(): Promise<void> {
-  if (!atlasTexture) grownLeafAtlas ??= await leavesFromWorker('oak');
+  if (!atlasTexture) grownLeafAtlas ??= await leavesFromWorker({ leaves: 'oak' });
 }
 
 /** The leaves' texture; painted here on the first call if `paintLeaves` has not had them painted. */
 export function leafTexture(): DataTexture {
   if (atlasTexture) return atlasTexture;
-  const a = (grownLeafAtlas ??= leafAtlas('oak'));
+  return (atlasTexture = atlasOf((grownLeafAtlas ??= leafAtlas('oak')), 'tree leaves'));
+}
+
+/** A painted atlas as a texture with its own levels. */
+export function atlasOf(a: LeafAtlas, name: string): DataTexture {
   const t = new DataTexture(a.mips[0] as Uint8Array<ArrayBuffer>, a.size, a.size);
-  t.name = 'tree leaves';
+  t.name = name;
   t.format = RGBAFormat;
   t.type = UnsignedByteType;
   t.magFilter = LinearFilter;
@@ -252,7 +257,7 @@ export function leafTexture(): DataTexture {
     height: a.size >> i,
   }));
   t.needsUpdate = true;
-  return (atlasTexture = t);
+  return t;
 }
 
 /** A form's geometry: three vertex buffers (floats, signed and unsigned bytes) and the index. */
@@ -324,6 +329,41 @@ export interface GrownTreeOptions {
   band?: (distance: F) => { from: F; to: F };
   /** Draws the frames of the tree's impostor instead of a tree in the world (`grownBake.ts`). */
   bake?: GrownBake;
+  /** Draws the forest floor's saplings or bushes instead of trees (`undergrowth.ts`). */
+  plant?: GrownPlant;
+}
+
+/** A plant of the forest floor (WP-2.159): where it stands and which corner is drawn, in the vertex stage. */
+export interface GrownPlant {
+  /** Its foot in the mesh's frame, exaggeration and all (m), its up (unit), its raw height (m). */
+  ground: V3;
+  up: V3;
+  raw: F;
+  /** Its size as it is drawn, its turn (rad) and its shade. */
+  size: F;
+  turn: F;
+  shade: F;
+  /** The corner, as `TreeMesh` has it, with `offset` in meters from the spray's foot. */
+  corner: { position: V3; normal: V3; card: V4; offset: V4; color: V4; uv: V2; wind: V4 };
+  /** A card's own axis across (unit). */
+  axis: V3;
+  /** The sprays' atlas, `LEAF_GRID` tiles a side as the leaves', and its tile of a bare twig. */
+  atlas: DataTexture;
+  bare: number;
+  /**
+   * How far toward the sun its light is looked up (m): past the plant itself, so that the trees shade
+   * it and its own leaves, thinner than the shadow map's texels, do not go in and out of their shadow.
+   */
+  past: F;
+  /** The light its shaded side keeps (`GROWN_LOOK.fill` is the trees'). */
+  fill: number;
+  /**
+   * How its cards turn toward the eye: the tangent of what they lack grows by this. A tree's
+   * (`CARD_EASE`) turn over within a degree or two of the eye's way round them, which shows at arm's
+   * length. Under `fade` of the cosine that is left a leaf drops out.
+   */
+  ease: number;
+  fade: readonly [number, number];
 }
 
 /** How a frame of an impostor is looked at, all in the tree's own frame (m). */
@@ -350,22 +390,30 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide }) as GrownTreeMaterial;
   m.name = 'grown trees';
   m.alphaToCoverage = o.multisampled;
-  const { bake, band } = o;
-  const base = (bake ? vec3(0) : attribute('iBase', 'vec3')) as V3;
-  const up = (bake ? vec3(0, 1, 0) : normalize(attribute('iUp', 'vec3'))) as V3;
+  const { bake, band, plant } = o;
+  const base = (bake || plant ? vec3(0) : attribute('iBase', 'vec3')) as V3;
+  const up = (plant?.up ?? (bake ? vec3(0, 1, 0) : normalize(attribute('iUp', 'vec3')))) as V3;
   // Raw height, scale, angle, shade.
-  const params = (bake ? vec4(0, 1, 0, 1) : attribute('iParams', 'vec4')) as V4;
+  const params = (bake || plant ? vec4(0, 1, 0, 1) : attribute('iParams', 'vec4')) as V4;
+  const { raw, size, turn, shade } = plant ?? {
+    raw: params.x as F,
+    size: params.y as F,
+    turn: params.z as F,
+    shade: params.w as F,
+  };
   const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
   const t1 = cross(up, t0);
-  const ca = cos(params.z);
-  const sa = sin(params.z);
+  const ca = cos(turn);
+  const sa = sin(turn);
   const ax = t0.mul(ca).add(t1.mul(sa));
   const az = t1.mul(ca).sub(t0.mul(sa));
-  const ground = base.add(up.mul(max(params.x, 0).mul(o.exaggeration)));
-  const local = attribute('position', 'vec3');
-  const card = attribute('card', 'vec4');
-  const offset = attribute('offset', 'vec4');
-  const sway = attribute('wind', 'vec4');
+  const ground = plant?.ground ?? base.add(up.mul(max(raw, 0).mul(o.exaggeration)));
+  const own = plant?.corner;
+  const local = own?.position ?? attribute('position', 'vec3');
+  const card = own?.card ?? attribute('card', 'vec4');
+  const offset = own?.offset ?? attribute('offset', 'vec4');
+  const sway = own?.wind ?? attribute('wind', 'vec4');
+  const reach = plant ? 1 : CARD_REACH;
   const isCard = offset.w;
   const toWorld = (v: V3) => (bake ? v : (ax.mul(v.x).add(up.mul(v.y)).add(az.mul(v.z)) as V3));
   const toTree = (v: V3) => (bake ? v : (vec3(dot(v, ax), dot(v, up), dot(v, az)) as V3));
@@ -382,8 +430,8 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
 
   const place = (eye: boolean) =>
     Fn(() => {
-      const mid = local.sub(offset.xyz.mul(CARD_REACH)).toVar();
-      const arm = offset.xyz.mul(CARD_REACH).toVar();
+      const mid = local.sub(offset.xyz.mul(reach)).toVar();
+      const arm = offset.xyz.mul(reach).toVar();
       const n = card.xyz.toVar();
       // The card's own axes, from where its corner lies.
       const sx = sign(card.w);
@@ -392,26 +440,37 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         facing.assign(1);
         If(isCard.greaterThan(0.5), () => {
           n.assign(normalize(n));
-          const u = normalize(arm.mul(sx).sub(cross(n, arm).mul(sy))).toVar();
+          const u = (plant?.axis ?? normalize(arm.mul(sx).sub(cross(n, arm).mul(sy)))).toVar();
           const v = cross(n, u).toVar();
-          const rel = modelWorldMatrix.mul(
-            vec4(ground.add(toWorld(mid as V3).mul(params.y)), 1),
-          ).xyz;
+          const rel = modelWorldMatrix.mul(vec4(ground.add(toWorld(mid as V3).mul(size)), 1)).xyz;
           const view = (bake ? bake.view : normalize(toTree(rel.negate() as V3))).toVar();
           const c = dot(n, view).toVar();
           const a = clamp(abs(c), 0, 1).toVar();
-          const eased = pow(a, float(CARD_EASE.ease)).toVar();
+          const eased = (
+            plant
+              ? a.div(
+                  sqrt(
+                    a.mul(a).add(
+                      a
+                        .mul(a)
+                        .oneMinus()
+                        .div(plant.ease ** 2),
+                    ),
+                  ),
+                )
+              : pow(a, float(CARD_EASE.ease))
+          ).toVar();
           facing.assign(eased);
           // Turn the card by what the ease asks, in the plane of its normal and the view.
-          const turn = acos(a).sub(acos(clamp(eased, 0, 1)));
+          const swung = acos(a).sub(acos(clamp(eased, 0, 1)));
           const toward = view.mul(select(c.lessThan(0), float(-1), float(1))).sub(n.mul(a));
           const w = toward.div(max(length(toward), 1e-4)).toVar();
           const swing = (x: V3) => {
             const k = dot(x, w);
             return x.add(
               w
-                .mul(cos(turn).sub(1))
-                .sub(n.mul(sin(turn)))
+                .mul(cos(swung).sub(1))
+                .sub(n.mul(sin(swung)))
                 .mul(k),
             ) as V3;
           };
@@ -425,14 +484,14 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
       const wind = toTree(vec3(o.wind.velocity as unknown as V3) as V3).toVar();
       const strength = length(wind);
       const t = o.wind.time as unknown as F;
-      const own = params.z.mul(3.7);
+      const ownGust = turn.mul(3.7);
       const limb = sway.w.mul(6.283);
-      const gust = sin(t.mul(0.9).add(own))
+      const gust = sin(t.mul(0.9).add(ownGust))
         .mul(0.5)
-        .add(sin(t.mul(0.37).add(own.mul(1.7))).mul(0.35))
+        .add(sin(t.mul(0.37).add(ownGust.mul(1.7))).mul(0.35))
         .add(0.55);
       const lean = wind.mul(sway.x.mul(gust).mul(0.012));
-      const swingOf = sin(t.mul(1.7).add(limb).add(own)).mul(sway.y).mul(strength).mul(0.007);
+      const swingOf = sin(t.mul(1.7).add(limb).add(ownGust)).mul(sway.y).mul(strength).mul(0.007);
       const flutter = sin(t.mul(5.3).add(limb).add(sway.z.mul(43)).add(mid.x.mul(2.1)))
         .mul(sway.z)
         .mul(strength)
@@ -444,7 +503,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         p.addAssign(vec3(sin(limb), 0.8, cos(limb)).mul(swingOf));
         p.addAssign(vec3(0.6, 1, -0.5).mul(flutter));
       }
-      const world = ground.add(toWorld(p as V3).mul(params.y)).toVar();
+      const world = ground.add(toWorld(p as V3).mul(size)).toVar();
       if (bake) {
         treePoint.assign(p);
         return bake.place(p as V3);
@@ -456,7 +515,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         world.assign(select(b.to.lessThanEqual(b.from), ground, world));
       }
       if (eye) {
-        treePoint.assign(p.mul(params.y));
+        if (!plant) treePoint.assign(p.mul(size));
         const ap = lighting.atmosphere.aerialPerspective(
           modelWorldMatrix.mul(vec4(world, 1)).xyz as V3,
           3,
@@ -475,35 +534,43 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
 
   // The climate is the tree's, so it is read once a vertex; its temperature decides the leaves.
   const climateHere = varying(climate.sample(up as V3) as V4) as V4;
-  const temperature = land.surfaceTemperature(climateHere, params.x, up as V3);
   const evergreen = uniform(o.evergreen ? 1 : 0) as unknown as F;
   const fell = float(LEAFLESS_T).add(
-    fract(params.z.mul(3.17))
+    fract(turn.mul(3.17))
       .sub(0.5)
       .mul(2 * LEAFLESS_JITTER),
   );
-  const bare = (
-    bake
-      ? isCard.mul(bake.bare)
-      : varying(
-          isCard
-            .mul(step(land.surfaceTemperature(climate.sample(up as V3), params.x, up as V3), fell))
-            .mul(step(0, params.w))
-            .mul(evergreen.oneMinus()),
-        )
-  ) as F;
+  // A plant of the floor turns by its own place's year, as an orchard does: where midsummer itself is
+  // cold, a bush is green then. No leafy tree stands there to ask for the same.
+  const leafTemperature = (c: V4, h: F): F =>
+    plant ? land.plantedTemperature(c, h, up as V3) : land.surfaceTemperature(c, h, up as V3);
+  const leafless = () =>
+    isCard
+      .mul(step(leafTemperature(climate.sample(up as V3) as V4, raw), fell))
+      .mul(step(0, shade))
+      .mul(evergreen.oneMinus()) as F;
+  // A plant's corners are read in the vertex stage alone: what the fragment needs goes over together,
+  // for there are sixteen inter-stage variables.
+  const carried = plant ? (varying(vec3(raw, isCard, leafless())) as V3) : null;
+  const rawHere = (carried?.x ?? raw) as F;
+  const onCard = (carried?.y ?? isCard) as F;
+  const bare = (carried?.z ?? (bake ? isCard.mul(bake.bare) : varying(leafless()))) as F;
+  const temperature = land.surfaceTemperature(climateHere, rawHere, up as V3);
   // Bare, a card shows the twigs' tile in place of its own; its corner is in the sign of `card.w`.
-  const own = attribute('leafUv', 'vec2') as V2;
-  const twig = vec2(TWIG_TILE % LEAF_GRID, Math.floor(TWIG_TILE / LEAF_GRID))
+  const leafUv = own?.uv ?? (attribute('leafUv', 'vec2') as V2);
+  const twigTile = plant?.bare ?? TWIG_TILE;
+  const twig = vec2(twigTile % LEAF_GRID, Math.floor(twigTile / LEAF_GRID))
     .add(vec2(step(0, card.w), step(0.7, abs(card.w))))
     .div(LEAF_GRID);
-  const uv = varying(mix(own, twig, step(0.5, bare))) as V2;
-  const atlas = leafTexture();
+  const uv = varying(mix(leafUv, twig, step(0.5, plant ? leafless() : bare))) as V2;
+  const atlas = plant?.atlas ?? leafTexture();
   const cut = texture(atlas, uv).a;
-  m.maskShadowNode = isCard.lessThan(0.5).or(cut.greaterThan(LEAF_CUT)) as Node<'bool'>;
+  m.maskShadowNode = onCard.lessThan(0.5).or(cut.greaterThan(LEAF_CUT)) as Node<'bool'>;
 
-  const normal = normalize(toWorld(attribute('normal', 'vec4').xyz as V3)) as V3;
-  const tint = attribute('color', 'vec4');
+  const normal = normalize(
+    own ? varying(toWorld(own.normal)) : toWorld(attribute('normal', 'vec4').xyz as V3),
+  ) as V3;
+  const tint = own ? (varying(own.color) as V4) : attribute('color', 'vec4');
   const dark = linear(o.colors.dark);
   const mid = linear(o.colors.mid);
   const light = linear(o.colors.light);
@@ -524,11 +591,12 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
     }
     // Read where the control flow is still uniform: the level comes from the screen's derivatives.
     const leaf = texture(atlas, uv).toVar() as V4;
-    const crown = step(0.5, isCard).toVar();
+    const crown = step(0.5, onCard).toVar();
     // In winter a card is of twigs.
     const twigs = crown.mul(step(0.5, bare)).toVar();
     const soft = max(fwidth(leaf.a), 1e-3);
-    const edge = smoothstep(CARD_EASE.fade[0], CARD_EASE.fade[1], facing);
+    const [gone, whole] = plant?.fade ?? CARD_EASE.fade;
+    const edge = smoothstep(gone, whole, facing);
     // Seen from the side, a card's leaves shrink away before it is a line.
     const a = leaf.a.sub(float(1).sub(edge).mul(0.55));
     const cover = (
@@ -571,9 +639,9 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
           twigs,
         ),
       );
-      if (plain) return;
+      if (plain || plant) return;
       If(FOREST_PAINT.leaves.greaterThan(0.5).and(footprint.lessThan(LEAF_FOOTPRINT_MAX)), () => {
-        const cluster = leafTone(treePoint as V3, footprint as F, params.z as F);
+        const cluster = leafTone(treePoint as V3, footprint as F, turn as F);
         paint.assign(vec3(mix(float(1), cluster.tone, GROWN_LOOK.clusters)));
         lean.assign(cluster.lean.mul(GROWN_LOOK.clusters));
       });
@@ -582,7 +650,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
       albedo.assign(
         mix(thinWood, bark, stout).mul(tint.x.mul(0.6).add(0.75)).mul(GROWN_LOOK.barkLight),
       );
-      if (plain) return;
+      if (plain || plant) return;
       If(FOREST_PAINT.bark.greaterThan(0.5).and(footprint.lessThan(BARK_LOOK.patchFade[1])), () => {
         const tone = barkToneOn(
           {
@@ -593,19 +661,19 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
           },
           barkKind,
           footprint as F,
-          params.z as F,
+          turn as F,
         );
         // Where two limbs' barks meet, the paint fades instead of breaking off.
         paint.assign(mix(barkMean, tone, tint.z));
       });
     });
     // A negative shade marks an evergreen tree of a deciduous kind (tropical forest).
-    const toned = albedo.mul(paint).mul(seen).mul(abs(params.w)).toVar();
+    const toned = albedo.mul(paint).mul(seen).mul(abs(shade)).toVar();
     if (bake) return bake.write(toned as V3, lightNormal as V3, treePoint as V3);
     const sample = climateHere;
     const t = temperature.toVar() as F;
     const hue = fall.x
-      .add(fract(params.z.mul(7.31)).sub(0.5).mul(fall.y))
+      .add(fract(turn.mul(7.31)).sub(0.5).mul(fall.y))
       .add(tint.z.sub(0.5).mul(0.25));
     const value = clamp(
       dot(toned, vec3(...LUMA))
@@ -616,15 +684,15 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
     );
     let color: V3 = mix(
       toned,
-      foliage(toned as V3, t, hue as F, value as F),
-      crown.mul(step(0, params.w)).mul(evergreen.oneMinus()).mul(twigs.oneMinus()),
+      foliage(toned as V3, plant ? leafTemperature(climateHere, rawHere) : t, hue as F, value as F),
+      crown.mul(step(0, shade)).mul(evergreen.oneMinus()).mul(twigs.oneMinus()),
     ) as V3;
     const snow = land
       .snowCover(
         t.add(land.snowLineShift({ up: up as V3 })),
         float(0),
         sample.z,
-        fract(params.z.mul(5.71)).sub(0.5).mul(0.35),
+        fract(turn.mul(5.71)).sub(0.5).mul(0.35),
       )
       .mul(crown)
       // It lies on what faces up, and the needles and twigs under the uppermost show through it.
@@ -639,7 +707,15 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
       );
     color = mix(land.wet(color), land.snowColor, snow.mul(0.95)) as V3;
     const n = leanedNormal(lightNormal as V3, lean as V3, ax as V3, up as V3, az as V3);
-    const at = lighting.at(positionWorld as V3, n, mix(float(1), CROWN_RECEIVE, crown));
+    const at = plant
+      ? lighting.at(
+          positionWorld.add(lighting.sunDirection.mul(plant.past)) as V3,
+          n,
+          undefined,
+          undefined,
+          float(1),
+        )
+      : lighting.at(positionWorld as V3, n, mix(float(1), CROWN_RECEIVE, crown));
     const lit = canopyLight(
       lighting,
       color,
@@ -651,7 +727,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
           n.mul(crown).mul(mix(float(GROWN_LOOK.rim), GROWN_LOOK.needleRim, evergreen)),
         ),
       ) as V3,
-      crown.mul(GROWN_LOOK.fill) as F,
+      crown.mul(plant?.fill ?? GROWN_LOOK.fill) as F,
       thin as F,
       crown as F,
     );
