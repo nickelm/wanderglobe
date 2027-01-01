@@ -1,7 +1,7 @@
 {
   "kit": "medieval-north",
   "blender": "5.3.1",
-  "sha256": "d048adb449989e15eb4421523003bf6e6084e63c4691cb7fac556a63f9f7138d",
+  "sha256": "721cec4865e9f8bb6b8c4b61861fe3ce24c076445317730132b7a6644ecbfb53",
   "bay": 2.4,
   "parts": {
     "anvil": {
@@ -403,6 +403,38 @@
       "triangles": [259, 59, 12],
       "slots": ["board", "pane", "post", "shingle"],
       "anchors": {}
+    },
+    "dry-wall-bay": {
+      "class": "prop",
+      "size": [2.4, 0.9, 0.5],
+      "min": [-1.209, -0.45, -0.24],
+      "max": [1.21, 0.913, 0.25],
+      "triangles": [236, 20, 6],
+      "slots": ["stone"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.42, 0],
+          "half": [1.2, 0.42, 0.2],
+          "kind": "block"
+        }
+      ]
+    },
+    "earth-wall-bay": {
+      "class": "prop",
+      "size": [2.4, 0.95, 0.5],
+      "min": [-1.2, -0.45, -0.25],
+      "max": [1.2, 0.93, 0.25],
+      "triangles": [120, 24, 6],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.45, 0],
+          "half": [1.2, 0.45, 0.19],
+          "kind": "block"
+        }
+      ]
     },
     "end-stone": {
       "class": "shell",

@@ -11,6 +11,7 @@ import type { Poly } from '../geom';
 import type { RockKind } from '../../geology/rocks';
 import type { TownBridge } from './bridges';
 import type { Dressing } from './dressing';
+import type { RoofMaterial, WallKind } from './stylePack';
 import type { PileWork } from '../../structures/piles';
 import type { SettlementPlan } from '../types';
 
@@ -209,6 +210,8 @@ export interface House {
   shutBack?: true;
   /** Its style pack's id where it is not the settlement's: a neighbor's house by a border (WP-2.211). */
   pack?: string;
+  /** What it is made of in place of what its rule would draw, where no wood grows (`stuff.ts`). */
+  stuff?: { wall?: WallKind; roof?: RoofMaterial; plaster?: string };
   /** Stable: `<settlement>/building/<n>` in the order of its building. */
   id: string;
   type: HouseType;

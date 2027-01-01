@@ -91,6 +91,7 @@ import { DRESS_KINDS, PLANT_FIELDS } from '../../../world/settlements/grown/dres
 import type { PlantedCover } from '../../../world/placement/cover';
 import { kitOf, packFor, PACKS } from '../../../world/settlements/grown/packs';
 import { regionPacks } from '../../../world/settlements/regionPacks';
+import { withoutWood } from '../../../world/settlements/treeless';
 import { EARTHEN_BY_DEFAULT } from '../../../world/settlements/grown/dryLands';
 import type {
   GroundPatch,
@@ -179,6 +180,8 @@ export interface CityWorld {
   biomeOf: (i: number) => number;
   /** Its moisture there (0..1), which says whether grassland is dry land (`dryLand`). */
   moistureOf?: (i: number) => number;
+  /** The share of forest (0..1) within a day's haul of it (`forestNear`); without it, wood enough. */
+  forestOf?: (i: number) => number;
   rivers: RiverSegments | null;
   /** The small streams near a place (`SettlementWorld.brooks`), where the world has them. */
   brooks?: SettlementWorld['brooks'];
@@ -616,8 +619,11 @@ export class CityLayer {
   private makeInput(i: number): SettlementInput {
     const input = settlementInput(this.factsFor(i), i, this.world!.anchorsOf?.(i) ?? []);
     if (!this.earthen) return input;
-    const { graph, biomeOf, moistureOf } = this.world!;
-    return { ...input, ...regionPacks(graph, biomeOf, (k) => moistureOf?.(k) ?? 1).of(i) };
+    const { graph, biomeOf, moistureOf, forestOf } = this.world!;
+    const moisture = (k: number): number => moistureOf?.(k) ?? 1;
+    Object.assign(input, regionPacks(graph, biomeOf, moisture).of(i));
+    if (forestOf) Object.assign(input, withoutWood(input, forestOf(i), biomeOf(i), moisture(i)));
+    return input;
   }
 
   /** Whether a settlement is grown (P-065) or laid out in wards. */

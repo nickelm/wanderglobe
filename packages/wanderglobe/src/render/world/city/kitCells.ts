@@ -16,7 +16,7 @@
  */
 import type { LitRoom, Shelter } from './roomLight';
 import { driftMesh } from './drifts';
-import { mudOf } from './mud';
+import { mudOf, wallMud } from './mud';
 import { EARTH_GREEN } from './dustTone';
 import { BufferGeometry, Mesh, Vector4 } from 'three/webgpu';
 import { Sphere, Vector3 } from 'three/webgpu';
@@ -191,9 +191,15 @@ export const isPlant = (p: Prop) => plantModel(p.part) !== null;
 
 /**
  * Sorts a plan into the cells of a level, by cell key: with `guests` its houses of a neighbor's pack
- * alone, else all the rest. Those come among the rest only for the dust that lies against them.
+ * alone, else all the rest. Those come among the rest only for the dust that lies against them, where
+ * the plan's own cells draw it (`dusty`).
  */
-export function sortCells(plan: GrownPlan, level: Level, guests = false): Map<string, CellContent> {
+export function sortCells(
+  plan: GrownPlan,
+  level: Level,
+  guests = false,
+  dusty = true,
+): Map<string, CellContent> {
   const size = CELL[level];
   const cells = new Map<string, CellContent & { n: number }>();
   const cell = (i: number, j: number) => {
@@ -240,7 +246,7 @@ export function sortCells(plan: GrownPlan, level: Level, guests = false): Map<st
     }
   };
   const g = plan.grown;
-  const drifted = !!g.dressing?.drifts.length && level !== Level.Far;
+  const drifted = dusty && !!g.dressing?.drifts.length && level !== Level.Far;
   const mine = (h: House) => (guests ? !!h.pack : !h.pack || drifted);
   if (guests) {
     if (level !== Level.Paving && level !== Level.Plants)
@@ -289,7 +295,7 @@ export interface CellSource {
   kit: KitLibrary;
   ranges: GrownRanges;
   shape(house: number): HouseShape;
-  /** The dust drifts of an earthen plan by house (`driftsByHouse`). */
+  /** The dust drifts these cells draw, by house (`driftsByHouse`): only an earthen skin can. */
   drifts?: ReadonlyMap<number, readonly number[]>;
   /** It draws the plan's houses of a neighbor's pack and nothing else (WP-2.211). */
   guests?: true;
@@ -535,7 +541,7 @@ export class CellJob {
         src.pack,
         p.seed,
         src.stone,
-        mudOf(src.plan, src.pack),
+        (p.part === 'earth-wall-bay' ? wallMud : mudOf)(src.plan, src.pack),
         isFlag(p.part) ? stepsOn(src.pack?.palette.leaf?.[0] ?? BANNERS.red) : undefined,
         isPale(p.part) ? PALE_PANE : undefined,
       ),

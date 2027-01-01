@@ -359,6 +359,7 @@ import { SettlementFrame } from '../src/world/settlements/frame';
 import { planSettlement } from '../src/world/settlements/plan';
 import { segDist } from '../src/world/settlements/geom';
 import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
+import { forestAt } from '../src/world/settlements/treeless';
 import { Ground, LandmarkKind, StreetKind, Style } from '../src/world/settlements/types';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
@@ -3747,6 +3748,7 @@ it('renders preview views', { timeout }, async () => {
     highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     moistureOf: (i) => built.world.maps.moisture[built.graph.settlements.cells[i]!] ?? 1,
+    forestOf: (i) => forestAt(global, built.graph, i),
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }

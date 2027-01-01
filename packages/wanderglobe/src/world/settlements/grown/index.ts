@@ -35,6 +35,7 @@ import { patchHeight, patchWater } from './groundPatch';
 import { buildHouse, kitOf } from './packs';
 import { defaultPast } from './past';
 import { settleGuests } from './guests';
+import { setStuff } from './stuff';
 import { harborOf } from './harbor/works';
 import { growOnPiles } from './piles';
 import { onPiles } from './piles/sites';
@@ -285,6 +286,7 @@ export function growSettlement(
     plot: plotOf.get(d.lot.index)!,
     quarter: quarters.of[d.lot.index]!,
   }));
+  setStuff(houses, pack, input.treeless, t.rng.houses.fork('stuff'));
   if (pack.massive || t.guests?.pack.massive)
     markBacks(
       houses,
@@ -403,6 +405,7 @@ export function growSettlement(
     wet: (x, y) => patchWater(patch, x, y),
     rng: own,
     laid: input.laid,
+    treeless: input.treeless,
     ring: standing?.ring,
   });
   const game = gameData({

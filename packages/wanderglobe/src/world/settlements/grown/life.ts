@@ -32,6 +32,8 @@ import type { GrownPlan, Guardian, Harbor, House, Plot, Prop } from './types';
 
 /** Lengths (m) that hold for every pack: they are a body's, not a style's. */
 const LIFE = {
+  /** The share of its fences a place goes without where they are walls. */
+  walled: 0.4,
   /** The path a door keeps free, and how far it is followed to the street. */
   path: 0.75,
   reach: 26,
@@ -54,7 +56,14 @@ const LIFE = {
 /** Where a thing's front (+z of the part) points along a unit vector: the angle of its +x. */
 const facing = (nx: number, ny: number): number => exact.atan2(nx, -ny);
 
-type Kind = 'fence-board' | 'fence-rail' | 'fence-wattle' | 'yard-wall' | 'hedge-bay';
+type Kind =
+  | 'fence-board'
+  | 'fence-rail'
+  | 'fence-wattle'
+  | 'yard-wall'
+  | 'hedge-bay'
+  | 'dry-wall-bay'
+  | 'earth-wall-bay';
 
 /** How much wider than its part a garden gate stands, for a body to pass with ease. */
 const GATE = 1.3;
@@ -75,6 +84,8 @@ export interface LifeInput {
   only?: ReadonlySet<string>;
   /** The line of the wall that stands. */
   ring?: readonly number[];
+  /** Hardly any wood grows near it (`SettlementInput.treeless`). */
+  treeless?: SettlementInput['treeless'];
 }
 
 export class Life {
@@ -93,6 +104,10 @@ export class Life {
   readonly dry: boolean;
   /** A wet land's: things at the water, trees behind the houses and none along the streets. */
   readonly lush: boolean;
+  /** The share of its fences that are low stone walls, and of its woodpiles that are not there. */
+  readonly bare: number;
+  /** What such a wall is of: earth where it is warm and dry, or the field's own stones. */
+  readonly lowWall: Kind;
   /** How closely people live, and so how much they fence off: 0 a hamlet, 1 a city. */
   readonly town: number;
 
@@ -106,6 +121,8 @@ export class Life {
     }
     this.dry = !!o.pack.plants?.dry;
     this.lush = !!o.pack.plants?.wet;
+    this.bare = o.treeless?.share ?? 0;
+    this.lowWall = o.treeless?.warm ? 'earth-wall-bay' : 'dry-wall-bay';
     this.town = [1, 0.75, 0.25, 0, 0][o.plan.tier]!;
     this.quays = o.plan.grown.plots.filter((p) => p.use === 'quay').map((p) => p.polygon);
     this.claim();
@@ -125,7 +142,10 @@ export class Life {
   }
 
   rate(id: string): number {
-    return this.o.pack.life[id] ?? 0;
+    const n = this.o.pack.life[id] ?? 0;
+    // A wall is more work than a fence: fewer plots have one.
+    if (id === 'fence') return n * (1 - LIFE.walled * this.bare);
+    return id === 'woodpile' ? n * (1 - this.bare) : n;
   }
 
   /** The pack's own part where it has another for the same use. */
@@ -509,6 +529,8 @@ export class Life {
 /** What a plot is fenced with, by where it lies and what its people can pay. */
 function fenceOf(l: Life, plot: Plot, h: House | null, r: Rng): { front: Kind; back: Kind } {
   if (!l.has('fence-rail')) return { front: 'yard-wall', back: 'yard-wall' };
+  // Where no wood grows a low wall does for a fence and a hedge alike.
+  if (r.nextFloat() < l.bare) return { front: l.lowWall, back: l.lowWall };
   const fields = plot.use === 'orchard' || h?.type === 'farmhouse' || h?.type === 'barn';
   const stone = l.plan.grown.past.stone !== 0;
   const rich = h?.wealth ?? 0.3;
@@ -585,7 +607,13 @@ function crowns(l: Life, r: Rng): void {
       const s = 0.85 / d;
       const [ox, oy] = [-dy * s, dx * s];
       const kind: Kind =
-        w.crown === 'hedge' && !l.dry ? 'hedge-bay' : l.town > 0.5 ? 'fence-board' : 'fence-wattle';
+        l.bare > 0.5
+          ? l.lowWall
+          : w.crown === 'hedge' && !l.dry
+            ? 'hedge-bay'
+            : l.town > 0.5
+              ? 'fence-board'
+              : 'fence-wattle';
       l.run(kind, p[i]! + ox, p[i + 1]! + oy, p[i + 2]! + ox, p[i + 3]! + oy, r, false);
     }
   }

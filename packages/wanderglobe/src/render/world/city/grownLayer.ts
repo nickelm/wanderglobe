@@ -579,7 +579,7 @@ export class GrownLayer {
         kit: kit.library,
         ranges: this.ranges_,
         shape: (house) => this.shapeOf(state, house, context),
-        ...(g.dressing ? { drifts: driftsByHouse(g.dressing.drifts) } : {}),
+        ...(g.dressing && pack?.massive ? { drifts: driftsByHouse(g.dressing.drifts) } : {}),
       },
     };
     state.guests = this.guestsOf(state, context);
@@ -602,7 +602,11 @@ export class GrownLayer {
     );
     const kit = this.kitSet(pack?.kit ?? '');
     const context: HouseContext = { ...own, pack, kit: kit.library };
-    const { drifts: _, ...source } = s.source;
+    const { drifts: owns, ...source } = s.source;
+    // The dust against an earthen house in a village of timber is drawn with the house.
+    const { dressing } = s.plan.grown;
+    const drifts =
+      pack?.massive && !owns && dressing ? { drifts: driftsByHouse(dressing.drifts) } : {};
     const state: PlanState = {
       ...s,
       kit,
@@ -617,6 +621,7 @@ export class GrownLayer {
       piles: [],
       source: {
         ...source,
+        ...drifts,
         pack,
         kit: kit.library,
         guests: true,
@@ -711,8 +716,10 @@ export class GrownLayer {
   groundChanged(index: number): void {
     const s = this.plans.get(index);
     if (!s) return;
-    const levels = s.source.drifts ? [Level.Paving, Level.Near, Level.Mid] : [Level.Paving];
-    for (const level of levels) for (const c of s.cells.get(level)!.values()) stale(c);
+    for (const { source, cells } of s.guests ? [s, s.guests] : [s]) {
+      const levels = source.drifts ? [Level.Paving, Level.Near, Level.Mid] : [Level.Paving];
+      for (const level of levels) for (const c of cells.get(level)!.values()) stale(c);
+    }
   }
 
   /**
@@ -847,7 +854,10 @@ export class GrownLayer {
     for (const level of LEVELS) {
       let contents = s.contents.get(level);
       if (!contents)
-        s.contents.set(level, (contents = sortCells(s.plan, level, !!s.source.guests)));
+        s.contents.set(
+          level,
+          (contents = sortCells(s.plan, level, !!s.source.guests, !!s.source.drifts)),
+        );
       const cells = s.cells.get(level)!;
       const reach = level === Level.Far ? far : levelReach(r, level);
       const size = CELL[level];
