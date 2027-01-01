@@ -659,206 +659,6 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.266",
-      "date": "2026-12-31",
-      "name": "Pael Kych from the hill",
-      "look": "Round houses under steep straw, hedges and woven fences, pavilions, one old tree and one slender tower: a Celtic village, known without a label.",
-      "eye": {
-        "lat": 35.760716,
-        "lon": -60.138347,
-        "height": 42,
-        "heading": 53.75,
-        "pitch": -11.46
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.266",
-      "date": "2026-12-31",
-      "name": "the green of Pael Kych",
-      "look": "One old tree with glass lamps in its crown and benches round it; a trodden way leads to the long pavilion, and no grass grows on its floor.",
-      "eye": {
-        "lat": 35.773712,
-        "lon": -60.113524,
-        "height": 2.6,
-        "heading": 262.5,
-        "pitch": 2.29
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.266",
-      "date": "2026-12-31",
-      "name": "the green of Pael Kych at dusk",
-      "look": "Lamps in several colors hang in the old tree, small lights glow over the crowns, door lamps burn pale green; windows stay warm.",
-      "eye": {
-        "lat": 35.773712,
-        "lon": -60.113524,
-        "height": 2.6,
-        "heading": 262.5,
-        "pitch": 2.29
-      },
-      "clock": {
-        "day": 172,
-        "hour": 21.6
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.266",
-      "date": "2026-12-31",
-      "name": "a round pavilion in Pael Kych",
-      "look": "Walk onto its floor: a trainer has a place there.",
-      "eye": {
-        "lat": 35.771435,
-        "lon": -60.110595,
-        "height": 2.2,
-        "heading": 77.79,
-        "pitch": 0.0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.266",
-      "date": "2026-12-31",
-      "name": "a gate of Lienarnaral Bylvar",
-      "look": "A turf bank with a hedge on it, wooden towers and a timber gate in place of masonry.",
-      "eye": {
-        "lat": 35.628788,
-        "lon": -34.750798,
-        "height": 3,
-        "heading": 246.33,
-        "pitch": 2.29
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.267",
-      "date": "2026-12-31",
-      "name": "an oval house in Pael Kych",
-      "look": "Two half-round ends on a straight middle under one thatch; behind the slender tower with its winding band.",
-      "eye": {
-        "lat": 35.775942,
-        "lon": -60.109667,
-        "height": 2.2,
-        "heading": 255.0,
-        "pitch": 9.74
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.270",
-      "date": "2026-12-31",
-      "name": "Freksolm from above",
-      "look": "Lanes, yards and the green wander into each other; no border runs as a ruled line.",
-      "eye": {
-        "lat": 51.315046,
-        "lon": 113.828589,
-        "height": 55,
-        "heading": 45.0,
-        "pitch": -34.38
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.270",
-      "date": "2026-12-31",
-      "name": "where the paving of Pael Kych ends",
-      "look": "The paving loses single stones toward its rim and its end, and earth shows between them.",
-      "eye": {
-        "lat": 35.77268,
-        "lon": -60.116513,
-        "height": 2.6,
-        "heading": 120.79,
-        "pitch": -11.46
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.270",
-      "date": "2026-12-31",
-      "name": "the market of Lienarnaral Bylvar",
-      "look": "The paving is whole where street and market meet, and frayed where it meets earth.",
-      "eye": {
-        "lat": 35.647,
-        "lon": -34.802759,
-        "height": 2.6,
-        "heading": 251.15,
-        "pitch": -11.46
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.271",
-      "date": "2026-12-31",
-      "name": "the yards and pastures of Freksolm",
-      "look": "Yards are of the lanes' soil, pastures have dry and lush patches, and the heath runs in between the houses.",
-      "eye": {
-        "lat": 51.315046,
-        "lon": 113.828589,
-        "height": 55,
-        "heading": 45.0,
-        "pitch": -34.38
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
       "package": "WP-2.155",
       "date": "2026-12-31",
       "name": "mesa country: from the road, a ramp",
@@ -960,76 +760,16 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.272",
-      "date": "2026-12-31",
-      "name": "the guardian at a gate of Paelchy",
-      "look": "A strange old tree by the gate: three roots, a pale hollow, small lamps under the crown. Walk up to it.",
-      "eye": {
-        "lat": -24.781461,
-        "lon": -55.869564,
-        "height": 2.4,
-        "heading": 231.1,
-        "pitch": 3.44
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.272",
-      "date": "2026-12-31",
-      "name": "the guardian of Kythach",
-      "look": "It stands by the way in above the shore, over the roofs, and no street tree hides it.",
-      "eye": {
-        "lat": 21.835484,
-        "lon": -33.394582,
-        "height": 1.8,
-        "heading": 12.66,
-        "pitch": 11.46
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.272",
-      "date": "2026-12-31",
-      "name": "the guardian of Denog Erthin at night",
-      "look": "The hollow and its lamps burn pale; everything else is dark. One sees it from the way before one sees the village.",
-      "eye": {
-        "lat": 35.9591,
-        "lon": -74.850936,
-        "height": 1.8,
-        "heading": 216.97,
-        "pitch": 9.74
-      },
-      "clock": {
-        "day": 172,
-        "hour": 21.6
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.273",
+      "package": "WP-2.255",
       "date": "2027-01-01",
-      "name": "the guardian of Kaepparv",
-      "look": "A heap of boulders with turf and two pines on it, a beard of moss, eyes shut, a maul in the grass. Walk round him: from behind he is a mound.",
+      "name": "the street to a gate of Karveg",
+      "look": "The road from outside bends between the houses and leads to the gate, where the guardian sits. Before, it ran straight into the wall.",
       "eye": {
-        "lat": 55.125036,
-        "lon": 112.811669,
-        "height": 1.8,
-        "heading": 311.84,
-        "pitch": 5.73
+        "lat": 41.83479,
+        "lon": 170.07068,
+        "height": 1.9,
+        "heading": 227.16,
+        "pitch": 0
       },
       "clock": {
         "day": 172,
@@ -1040,16 +780,16 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.273",
+      "package": "WP-2.255",
       "date": "2027-01-01",
-      "name": "the guardian at a gate of Karveg",
-      "look": "He sits outside the town gate and leaves the road free.",
+      "name": "Karveg from above its gate",
+      "look": "The curve of the road, with houses along both sides of it.",
       "eye": {
-        "lat": 41.803813,
-        "lon": 169.976665,
-        "height": 1.8,
-        "heading": 41.65,
-        "pitch": 5.73
+        "lat": 41.83786,
+        "lon": 170.07607,
+        "height": 60,
+        "heading": 238.18,
+        "pitch": -24.1
       },
       "clock": {
         "day": 172,
@@ -1060,19 +800,19 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.274",
+      "package": "WP-2.255",
       "date": "2027-01-01",
-      "name": "the guardian of Platholt",
-      "look": "A worn carving of a great hound on a rough slab: hanging ears, a long muzzle, locks along its back. Summer here.",
+      "name": "the street of Paelchy",
+      "look": "Houses, hedges and a lamp stand along the road, which bends out of sight. Before, it ran over the grass behind them.",
       "eye": {
-        "lat": -45.869579,
-        "lon": 115.801936,
-        "height": 1.8,
-        "heading": 268.39,
-        "pitch": 5.73
+        "lat": -24.80487,
+        "lon": -55.88371,
+        "height": 1.9,
+        "heading": 252.55,
+        "pitch": 0
       },
       "clock": {
-        "day": 352,
+        "day": 172,
         "hour": 10.5
       },
       "settled": "given",
@@ -1080,16 +820,56 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.274",
+      "package": "WP-2.255",
       "date": "2027-01-01",
-      "name": "the guardian at a gate of Laral Woda",
-      "look": "The hound by the road outside the West Gate, beside the inn: houses line the road at the gate itself, so it stands past them, where one sees it coming.",
+      "name": "the street of Platholt",
+      "look": "The dirt road is the main street, and the houses face it.",
       "eye": {
-        "lat": -47.243687,
-        "lon": 123.485598,
-        "height": 1.8,
-        "heading": 128.46,
-        "pitch": 5.73
+        "lat": -45.88273,
+        "lon": 115.78466,
+        "height": 1.9,
+        "heading": 284.59,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.255",
+      "date": "2027-01-01",
+      "name": "the street of Revres",
+      "look": "Walk along it to the market: one street, no second road beside it.",
+      "eye": {
+        "lat": 43.53604,
+        "lon": -159.72092,
+        "height": 1.9,
+        "heading": 217.58,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.279",
+      "date": "2027-01-01",
+      "name": "Rosmaet from the south",
+      "look": "Hedges and walls of the fields end at the edge of the town; 4 km of them stood among its houses before.",
+      "eye": {
+        "lat": 41.395,
+        "lon": 116.3635,
+        "height": 150,
+        "heading": 0,
+        "pitch": -17.2
       },
       "clock": {
         "day": 172,
