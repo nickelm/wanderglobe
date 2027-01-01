@@ -1159,13 +1159,13 @@
       "seed": "1983",
       "package": "WP-2.160a",
       "date": "2027-01-01",
-      "name": "tall ferns in a hollow of a fir wood",
-      "look": "A low loose fern in front and the tall shape behind it. Each frond arches as one smooth strip with painted leaflets. Walk round them: nothing flashes. Then set the day to 20 for the fall, when they are gold.",
+      "name": "tall ferns in a hollow of a leafy wood",
+      "look": "Each frond arches as one smooth strip with painted leaflets, in three shapes: tall ones here, shuttlecocks and low loose ones farther on. Walk round and through them: nothing flashes, and nothing jumps at 22 m.",
       "eye": {
-        "lat": 48.00826,
-        "lon": 110.538306,
+        "lat": 29.078377,
+        "lon": -96.969829,
         "height": 1.7,
-        "heading": 290.0,
+        "heading": 20.0,
         "pitch": -10.0
       },
       "clock": {
