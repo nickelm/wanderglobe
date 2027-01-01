@@ -5,7 +5,7 @@
  * color to be told.
  */
 import type { Action } from '../input/actions';
-import { ConSign } from './con';
+import { ConSign } from './conSign';
 import { button, el, fillOf, flagOf, shownOf, Slot, textOf, titleOf } from './dom';
 import { Effects } from './effects';
 import { iconPicture } from './icons';
