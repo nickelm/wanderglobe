@@ -105,6 +105,19 @@ export const treelineSize = (warmest: number): number =>
   (1 - TREE_SIZE_AT_LINE) * smooth(TREELINE_WARMEST_MONTH, TREE_SIZE_WARM, warmest);
 /** Half the distance (m) over which the placement takes the ground's slope for the cover. */
 const SLOPE_STEP = 24;
+/**
+ * A big tree's roots run out some three radii of its trunk, just under level ground, so down a slope
+ * their ends would stand in the air. The tree stands lower by what the ground falls over that way.
+ */
+const ROOTS = {
+  /** From this foot on (m), over this many feet, and never lower than so many feet (`treeFoot`). */
+  from: 0.5,
+  reach: 2.1,
+  most: 1.1,
+  /** The bake's slope counts from this on, over this many meters to each side. */
+  level: 0.06,
+  over: 12,
+} as const;
 /** Hedgerows: lattice (m), half-width of the band along a field boundary (m), share of trees. */
 export const HEDGE_SPACING = 3.5;
 export const HEDGE_HALF_WIDTH = 1.6;
@@ -491,6 +504,22 @@ export function* treePlanter(
       density(u * size - t.x * TILE_TEXELS, v * size - t.y * TILE_TEXELS) >= CANOPY_THRESHOLD
     );
   };
+  /**
+   * How much lower than its ground `h` a tree of this foot stands at the current site (m): the bake
+   * says which way is down, and the ground is asked once, there. On level land it is not asked.
+   */
+  const rootFall = (h: number, foot: number): number => {
+    const { u, v } = directionToCubeFace(d);
+    const [sx, sy] = [u * size - t.x * TILE_TEXELS, v * size - t.y * TILE_TEXELS];
+    const k = ROOTS.over / sampleM;
+    const gx = heightAt(sx + k, sy) - heightAt(sx - k, sy);
+    const gy = heightAt(sx, sy + k) - heightAt(sx, sy - k);
+    const g = Math.sqrt(gx * gx + gy * gy);
+    if (g < ROOTS.level * 2 * ROOTS.over) return 0;
+    const step = (ROOTS.reach * foot) / (sampleM * g);
+    const [x, y] = [sx - gx * step, sy - gy * step];
+    return Math.min(Math.max(h - at.ground(x, y, scratchDir(x, y)), 0), ROOTS.most * foot);
+  };
   /** `open` tells the shape's choice how far the tree stands from a closed stand's inside. */
   const push = (
     kind: TreeKind,
@@ -508,6 +537,7 @@ export function* treePlanter(
       const shape = ctx.shape(kind, { x: d.x * R, y: d.y * R, z: d.z * R, scale, open, lone });
       const foot = ctx.foot?.(kind, shape, scale) ?? 0;
       if (foot > 0 && ctx.clear?.(d, foot)) return;
+      if (foot >= ROOTS.from) h -= rootFall(h, foot);
       let own = shapes.get(key);
       if (!own) shapes.set(key, (own = []));
       own.push(shape);
