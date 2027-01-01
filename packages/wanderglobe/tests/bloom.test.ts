@@ -29,6 +29,25 @@ interface Where {
   spot?: { amount: number; sort: number };
 }
 
+/** The patterns at a place, kept: no day and no climate changes them. */
+const patterns = new Map<
+  string,
+  Pick<Parameters<typeof bloomAt<number>>[1], 'meadow' | 'drift' | 'cluster'>
+>();
+function patternsAt(at: [number, number, number]) {
+  const key = at.join();
+  let found = patterns.get(key);
+  if (!found) {
+    found = {
+      meadow: bloomNoise(...at, MEADOW_CELL),
+      drift: bloomNoise(...at, DRIFT_CELL),
+      cluster: bloomNoise(...at, CLUSTER_CELL)[0],
+    };
+    patterns.set(key, found);
+  }
+  return found;
+}
+
 function bloom(w: Where, day: number, at: [number, number, number] = [1, 2, 3]): Bloom<number> {
   const upY = Math.sin(((w.lat ?? 45) * Math.PI) / 180);
   return bloomAt(NUMBER_OPS, {
@@ -41,9 +60,7 @@ function bloom(w: Where, day: number, at: [number, number, number] = [1, 2, 3]):
     open: w.open ?? 1,
     wet: w.wet ?? 0,
     woods: w.woods ?? 0,
-    meadow: bloomNoise(...at, MEADOW_CELL),
-    drift: bloomNoise(...at, DRIFT_CELL),
-    cluster: bloomNoise(...at, CLUSTER_CELL)[0],
+    ...patternsAt(at),
     detail: 0,
     spot: w.spot,
   });

@@ -5,7 +5,7 @@
       "seed": "1983",
       "package": "WP-2.160b",
       "date": "2027-01-01",
-      "name": "A cool meadow in early summer",
+      "name": "A cool meadow in summer",
       "look": "Daisies with drifts of purple spikes and buttercups, near enough to see each head lean in the wind. Walk on and watch the heads give way to flecks of the same colors on the slopes beyond. Move the clock half a year: nothing flowers.",
       "eye": {
         "lat": -39.521308,
@@ -24,7 +24,7 @@
       "seed": "1983",
       "package": "WP-2.160b",
       "date": "2027-01-01",
-      "name": "A warm meadow in early summer",
+      "name": "A warm meadow in summer",
       "look": "Poppies and cornflowers in drifts. Look along the slope from standing height, then from the free camera some 15 m up: the color should go on past the last heads, at about 58 m, with no line.",
       "eye": {
         "lat": -7.840468,
@@ -44,7 +44,7 @@
       "package": "WP-2.160b",
       "date": "2027-01-01",
       "name": "Bluebells in a leafy wood in spring",
-      "look": "Blue on the floor of a leafy wood for a few weeks before summer. By early summer they are gone.",
+      "look": "Blue on the floor of a leafy wood for a few weeks before summer. Six weeks later (day 112) they are gone.",
       "eye": {
         "lat": 44.289734,
         "lon": 84.14008,
@@ -53,7 +53,7 @@
         "pitch": -7.0
       },
       "clock": {
-        "day": 112,
+        "day": 68,
         "hour": 10
       },
       "settled": "any"
