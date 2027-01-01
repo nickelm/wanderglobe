@@ -64,6 +64,8 @@ interface BufferView {
 }
 interface Node {
   name?: string;
+  mesh?: number;
+  skin?: number;
   children?: number[];
   rotation?: number[];
   scale?: number[];
@@ -80,7 +82,7 @@ interface Animation {
   channels: { sampler: number; target: { node: number; path: Path } }[];
   samplers: { input: number; output: number; interpolation?: string }[];
 }
-interface Gltf {
+export interface Gltf {
   scene?: number;
   scenes: unknown[];
   nodes: Node[];
@@ -108,13 +110,25 @@ interface Track {
   values: Float64Array;
 }
 
-/** The packed GLB of the source GLB. */
-export function packWolf(source: Uint8Array): Uint8Array {
-  const { json, bin } = readGlb(source);
-  if (json.extensionsUsed?.length) throw new Error('The wolf: the source uses extensions');
-  if (json.meshes.length !== 1 || json.skins.length !== 1)
-    throw new Error('The wolf: one mesh and one skin are expected');
-  const [mesh] = json.meshes;
+/** What is packed of an animal of the pack, and at which length (m) its tolerances are measured. */
+export interface Packing {
+  name: string;
+  length: number;
+  kept: readonly string[];
+}
+const WOLF: Packing = { name: 'The wolf', length: LENGTH, kept: WOLF_KEPT };
+
+/** The packed GLB of the wolf's source GLB. */
+export const packWolf = (source: Uint8Array): Uint8Array => packAnimal(readGlb(source), WOLF);
+
+/** The packed GLB of an animal of the pack. Meshes without a skin hang from a bone (the stag's antlers). */
+export function packAnimal(
+  { json, bin }: { json: Gltf; bin: Uint8Array },
+  of: Packing,
+): Uint8Array {
+  const { name: who, kept } = of;
+  if (json.extensionsUsed?.length) throw new Error(`${who}: the source uses extensions`);
+  if (json.skins.length !== 1) throw new Error(`${who}: one skin is expected`);
   const [skin] = json.skins;
 
   /** An accessor's bytes as they lie in the source. */
@@ -123,13 +137,13 @@ export function packWolf(source: Uint8Array): Uint8Array {
     const view = json.bufferViews[a.bufferView];
     const each = SIZE[a.type] * BYTES[a.componentType];
     if (view.byteStride !== undefined && view.byteStride !== each)
-      throw new Error(`The wolf: accessor ${index} is interleaved`);
+      throw new Error(`${who}: accessor ${index} is interleaved`);
     const at = (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
     return bin.slice(at, at + a.count * each);
   };
   const floats = (index: number): Float32Array => {
     if (json.accessors[index].componentType !== FLOAT)
-      throw new Error(`The wolf: accessor ${index} holds no floats`);
+      throw new Error(`${who}: accessor ${index} holds no floats`);
     return new Float32Array(bytesOf(index).buffer);
   };
 
@@ -148,36 +162,40 @@ export function packWolf(source: Uint8Array): Uint8Array {
   };
   const offset = (bytes: number) => (bytes ? { byteOffset: bytes } : {});
 
-  // ---- The mesh: every primitive's data unchanged, one view for each attribute and the indices.
-  const names = Object.keys(mesh.primitives[0].attributes);
-  for (const p of mesh.primitives)
-    if (Object.keys(p.attributes).join() !== names.join())
-      throw new Error('The wolf: the primitives differ in their attributes');
-  const kinds = [
-    ...names.map((name) => ({ of: (p: Primitive) => p.attributes[name], index: false })),
-    { of: (p: Primitive) => p.indices, index: true },
-  ];
-  const written = kinds.map(({ of, index }) => {
-    const first = json.accessors[of(mesh.primitives[0])];
-    const each = SIZE[first.type] * BYTES[first.componentType];
-    const data = concat(mesh.primitives.map((p) => bytesOf(of(p))));
-    // Vertex accessors that share a view must name its stride.
-    return addView(
-      data,
-      index ? { target: ELEMENT_ARRAY_BUFFER } : { byteStride: each, target: ARRAY_BUFFER },
-    );
-  });
-  const at = kinds.map(() => 0);
-  const primitives = mesh.primitives.map((p) => {
-    const put = kinds.map(({ of }, k) => {
-      const a = json.accessors[of(p)];
-      const { byteOffset: _, ...rest } = a;
-      accessors.push({ ...rest, bufferView: written[k], ...offset(at[k]) });
-      at[k] += a.count * SIZE[a.type] * BYTES[a.componentType];
-      return accessors.length - 1;
+  // ---- The meshes: every primitive's data unchanged, one view for each attribute and the indices.
+  // Vertex colors, which the game does not read, are left out.
+  const meshes = json.meshes.map((mesh) => {
+    const names = Object.keys(mesh.primitives[0].attributes).filter((n) => !n.startsWith('COLOR'));
+    for (const p of mesh.primitives)
+      if (names.some((n) => p.attributes[n] === undefined))
+        throw new Error(`${who}: the primitives differ in their attributes`);
+    const kinds = [
+      ...names.map((name) => ({ of: (p: Primitive) => p.attributes[name], index: false })),
+      { of: (p: Primitive) => p.indices, index: true },
+    ];
+    const written = kinds.map(({ of, index }) => {
+      const first = json.accessors[of(mesh.primitives[0])];
+      const each = SIZE[first.type] * BYTES[first.componentType];
+      const data = concat(mesh.primitives.map((p) => bytesOf(of(p))));
+      // Vertex accessors that share a view must name its stride.
+      return addView(
+        data,
+        index ? { target: ELEMENT_ARRAY_BUFFER } : { byteStride: each, target: ARRAY_BUFFER },
+      );
     });
-    const attributes = Object.fromEntries(names.map((name, k) => [name, put[k]]));
-    return { ...p, attributes, indices: put[names.length] };
+    const at = kinds.map(() => 0);
+    const primitives = mesh.primitives.map((p) => {
+      const put = kinds.map(({ of }, k) => {
+        const a = json.accessors[of(p)];
+        const { byteOffset: _, ...rest } = a;
+        accessors.push({ ...rest, bufferView: written[k], ...offset(at[k]) });
+        at[k] += a.count * SIZE[a.type] * BYTES[a.componentType];
+        return accessors.length - 1;
+      });
+      const attributes = Object.fromEntries(names.map((name, k) => [name, put[k]]));
+      return { ...p, attributes, indices: put[names.length] };
+    });
+    return { ...mesh, primitives };
   });
   {
     const { byteOffset: _, ...rest } = json.accessors[skin.inverseBindMatrices];
@@ -189,22 +207,27 @@ export function packWolf(source: Uint8Array): Uint8Array {
   const parent = json.nodes.map(() => -1);
   json.nodes.forEach((n, i) => n.children?.forEach((c) => (parent[c] = i)));
   const moves = new Set<number>();
+  const carries = (node: number): void => {
+    for (let n = node; n >= 0 && !moves.has(n); n = parent[n]) moves.add(n);
+  };
   let lo = Infinity;
   let hi = -Infinity;
-  for (const p of mesh.primitives) {
+  json.nodes.forEach((n, i) => {
+    if (n.mesh !== undefined && n.skin === undefined) carries(i);
+  });
+  for (const p of json.meshes.flatMap((m) => m.primitives)) {
+    if (p.attributes.JOINTS_0 === undefined) continue;
     const joints = bytesOf(p.attributes.JOINTS_0);
     if (json.accessors[p.attributes.JOINTS_0].componentType !== 5121)
-      throw new Error('The wolf: the joints are expected as bytes');
+      throw new Error(`${who}: the joints are expected as bytes`);
     const weights = floats(p.attributes.WEIGHTS_0);
-    for (let i = 0; i < joints.length; i++)
-      if (weights[i] > 0)
-        for (let n = skin.joints[joints[i]]; n >= 0 && !moves.has(n); n = parent[n]) moves.add(n);
+    for (let i = 0; i < joints.length; i++) if (weights[i] > 0) carries(skin.joints[joints[i]]);
     const position = json.accessors[p.attributes.POSITION];
     lo = Math.min(lo, position.min![2]);
     hi = Math.max(hi, position.max![2]);
   }
   /** Meters in one of the model's units: its bind pose is `LENGTH` long, along z. */
-  const unit = LENGTH / (hi - lo);
+  const unit = of.length / (hi - lo);
 
   // ---- The clips.
   const times: number[] = [];
@@ -235,15 +258,15 @@ export function packWolf(source: Uint8Array): Uint8Array {
     return a;
   };
 
-  const missing = WOLF_KEPT.filter((name) => !json.animations.some((a) => a.name === name));
-  if (missing.length) throw new Error(`The wolf: the source lacks the clips ${missing.join(', ')}`);
+  const missing = kept.filter((name) => !json.animations.some((a) => a.name === name));
+  if (missing.length) throw new Error(`${who}: the source lacks the clips ${missing.join(', ')}`);
   const animations = json.animations
-    .filter((a) => WOLF_KEPT.includes(a.name))
+    .filter((a) => kept.includes(a.name))
     .map((animation) => {
       const all = animation.channels.map(({ sampler, target }): Track => {
         const s = animation.samplers[sampler];
         if ((s.interpolation ?? 'LINEAR') !== 'LINEAR')
-          throw new Error(`The wolf: ${animation.name} is not linear`);
+          throw new Error(`${who}: ${animation.name} is not linear`);
         const size = target.path === 'rotation' ? 4 : 3;
         const values = Float64Array.from(floats(s.output));
         if (size === 4)
@@ -272,12 +295,12 @@ export function packWolf(source: Uint8Array): Uint8Array {
       const tracks = all.filter((t) => {
         const rest = stays(t, restOf(json.nodes[t.node], t.path), 0);
         if (t.path === 'scale') {
-          if (!rest) throw new Error(`The wolf: ${animation.name} scales a joint`);
+          if (!rest) throw new Error(`${who}: ${animation.name} scales a joint`);
           return false;
         }
         return moves.has(t.node) && !rest;
       });
-      if (!tracks.length) throw new Error(`The wolf: nothing moves in ${animation.name}`);
+      if (!tracks.length) throw new Error(`${who}: nothing moves in ${animation.name}`);
       // The keys kept, by their number: of a channel that holds still, the first.
       const keys = tracks.map((t) =>
         stays(t, t.values.subarray(0, t.size), 1) ? [0] : [...t.times.keys()],
@@ -285,7 +308,7 @@ export function packWolf(source: Uint8Array): Uint8Array {
       // A clip is as long as its last key is late.
       if (keys.every((k) => k.length === 1)) keys[0] = [0, tracks[0].times.length - 1];
       if (Math.max(...tracks.map((t, i) => t.times[keys[i][keys[i].length - 1]])) !== end)
-        throw new Error(`The wolf: ${animation.name} would end early`);
+        throw new Error(`${who}: ${animation.name} would end early`);
 
       const samplers = tracks.map((t, i) => {
         const input = timesOf(keys[i].map((f) => t.times[f]));
@@ -329,7 +352,7 @@ export function packWolf(source: Uint8Array): Uint8Array {
     view(quantized) !== rotationView ||
     view(Float32Array.from(translations)) !== translationView
   )
-    throw new Error('The wolf: the views are out of order');
+    throw new Error(`${who}: the views are out of order`);
 
   return glb(
     {
@@ -338,7 +361,7 @@ export function packWolf(source: Uint8Array): Uint8Array {
       scenes: json.scenes,
       nodes: json.nodes,
       materials: json.materials,
-      meshes: [{ ...mesh, primitives }],
+      meshes,
       skins: [{ ...skin, inverseBindMatrices }],
       animations,
       accessors,

@@ -3,10 +3,12 @@
  * screen, the areas' titles while the hero walks, and the bands and the three ways on the world map.
  */
 import { KM, Vec3d } from '@nickelm/wanderglobe/core';
+import type { WorldSeed } from '@nickelm/wanderglobe/core';
 import type { WorldMapScene } from '@nickelm/wanderglobe/render';
 import type { OpenedWorld } from '@nickelm/wanderglobe/world';
-import { AreaIndex, Arrivals, pointAt } from '../../game/director';
+import { AreaIndex, Arrivals, pointAt, SheetHaunts, sheetOf } from '../../game/director';
 import type { Area, LevelMap } from '../../game/director';
+import type { Realm, Start } from '../../game/hero';
 import type { Remains } from '../worldMarks';
 import { AreaTitle } from './areaTitle';
 import { beginnings, BeginHere } from './beginHere';
@@ -38,8 +40,10 @@ export interface LevelsHost {
   /** The start screen's box for the realms. */
   offer: HTMLElement;
   radius: number;
-  /** Walks from a village's middle, turned toward `ahead`. */
-  begin(spot: Vec3d, ahead: Vec3d): void;
+  /** Walks from a village's middle, turned toward `ahead`: the beginning of a hero of `realm`. */
+  begin(spot: Vec3d, ahead: Vec3d, realm: Realm): void;
+  /** Who lives round the starts that have a sheet (`SheetHaunts`), null where no world is open. */
+  populate(haunts: SheetHaunts | null): void;
 }
 
 export class WorldLevels {
@@ -47,12 +51,20 @@ export class WorldLevels {
   private readonly screen: BeginHere;
   private readonly arrivals = new Arrivals();
   private readonly at = new Vec3d();
-  private now: { map: LevelMap; index: AreaIndex; cells: Uint16Array | null } | null = null;
+  private now: {
+    map: LevelMap;
+    index: AreaIndex;
+    cells: Uint16Array | null;
+    /** Each way's. */
+    starts: readonly Start[];
+  } | null = null;
   /** Counts the worlds, so that an answer for one that is gone finds nobody. */
   private world = 0;
   private time = 0;
+  private laying = true;
   private looked = -Infinity;
   private here = -1;
+  private sheet: SheetHaunts | null = null;
   private readonly glide: MapGlide;
   private shown = recall();
 
@@ -82,6 +94,7 @@ export class WorldLevels {
     this.close();
     const token = this.world;
     if (!left || !world.global.finish.zones) {
+      this.laying = false;
       this.screen.say('Realms come with the world’s own history: tick its box and generate again.');
       return;
     }
@@ -94,9 +107,20 @@ export class WorldLevels {
       const { seed, radius } = world.params;
       const { zones } = world.global.finish;
       const { map } = levels;
-      const now = { map, index: new AreaIndex(map.areas, { seed, radius, zones }), cells: null };
-      this.now = now;
       const { names } = world.graphWorld.graph.settlements;
+      const now = {
+        map,
+        index: new AreaIndex(map.areas, { seed, radius, zones }),
+        cells: null,
+        starts: map.ways.map((way) => ({
+          realm: remains.homes.homes[way.home]!.base,
+          dir: new Vec3d(...pointAt(way, 0)),
+          village: names[way.start]!,
+        })),
+      };
+      this.now = now;
+      this.sheet = this.sheetIn(map, seed);
+      this.host.populate(this.sheet);
       this.screen.show(beginnings(map, remains.homes, names));
       this.draw();
       const cells = await levels.cells;
@@ -108,6 +132,8 @@ export class WorldLevels {
       console.warn('The levels of this world are missing', err);
       if (!this.now)
         this.screen.say('The realms of this world could not be laid out (see the console).');
+    } finally {
+      if (token === this.world) this.laying = false;
     }
   }
 
@@ -115,11 +141,29 @@ export class WorldLevels {
   close(): void {
     this.world++;
     this.now = null;
+    this.laying = true;
+    this.sheet = null;
+    this.host.populate(null);
     this.arrivals.reset();
     this.here = -1;
     this.title.hide();
     this.screen.say('The realms of a world stand here once it is ready.');
     this.draw();
+  }
+
+  /** The level one begins at who begins to walk at `spot` (D-1588), or null where nobody lives yet. */
+  beginsAt(spot: Readonly<Vec3d>): number | null {
+    return this.sheet?.covers(spot) ? this.sheet.sheet.begins : null;
+  }
+
+  /** The sheet of the first start that has one: one area is built to the end first (P-093). */
+  private sheetIn(map: LevelMap, seed: WorldSeed): SheetHaunts | null {
+    const { radius } = this.host;
+    for (const way of map.ways) {
+      const sheet = sheetOf(seed, new Vec3d(...pointAt(way, 0)), radius);
+      if (sheet) return new SheetHaunts(sheet, radius);
+    }
+    return null;
   }
 
   /** The area the hero was told it is in, null out at sea or where nobody walks. */
@@ -154,9 +198,16 @@ export class WorldLevels {
     this.title.show(map.areas[told]!);
   }
 
+  /** Where the realms begin: null until they are laid out, none in a world without them. */
+  get starts(): readonly Start[] | null {
+    return this.now?.starts ?? (this.laying ? null : []);
+  }
+
   private begin(k: number): void {
     const way = this.now?.map.ways[k];
-    if (way) this.host.begin(new Vec3d(...pointAt(way, 0)), new Vec3d(...pointAt(way, AHEAD)));
+    const start = this.starts?.[k];
+    if (way && start)
+      this.host.begin(start.dir.clone(), new Vec3d(...pointAt(way, AHEAD)), start.realm);
   }
 
   /** Shows a realm's way on the map: its middle in the middle. */
