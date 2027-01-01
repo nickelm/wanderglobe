@@ -123,7 +123,7 @@ import type {
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 46;
+export const GENERATOR_VERSION = 47;
 
 /**
  * The database and its version (tools/browser/page.mjs opens the same). Version 1 had the

@@ -124,7 +124,9 @@ def info(p, lods):
     if p.opening:
         out["opening"] = [tidy(v) for v in p.opening]
     if p.solids:
-        out["solids"] = [{"at": [tidy(v) for v in s["at"]], "half": [tidy(v) for v in s["half"]], "kind": s["kind"]} for s in p.solids]
+        out["solids"] = [{"at": [tidy(v) for v in s["at"]], "half": [tidy(v) for v in s["half"]], "kind": s["kind"], **({"turn": tidy(s["turn"])} if "turn" in s else {})} for s in p.solids]
+    if p.roofs:
+        out["roofs"] = [{k: [tidy(q) for q in v] if isinstance(v, list) else tidy(v) for k, v in r.items()} for r in p.roofs]
     return out
 
 

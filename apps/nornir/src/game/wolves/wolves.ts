@@ -55,6 +55,8 @@ import { isGray } from '../combat';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
 import { along } from '../foes/steer';
 import { PLAIN, shareAt } from '../classes';
+import { BEASTS } from './beasts';
+import type { BeastId, Temper } from './beasts';
 import { JATTEVARG, LEADER, WOLVES } from './numbers';
 import type { LeaderNumbers, WolfNumbers } from './numbers';
 
@@ -110,6 +112,10 @@ export class WolfPack {
   lastBlow = 0;
   /** How far it follows, where its host says so (m). */
   leash: number | null = null;
+  /** What it is a group of, where not of wolves; whom it attacks unasked; how far it wanders (m). */
+  beast: BeastId | null = null;
+  temper: Temper = 'hostile';
+  range: number | null = null;
   /** The pack's leader (a jättevarg), the last of `wolves`, if it was spawned with one. */
   leader: Wolf | null = null;
   /** How many of its wolves, the leader apart, have fallen in this fight. */
@@ -237,6 +243,11 @@ export interface PackOptions {
   /** What its decisions are drawn by, and how far it follows (m), as the foes' (`SpawnOptions`). */
   key?: string;
   leash?: number;
+  /** Other animals than vargar (`beasts.ts`), and whom they attack unasked, in place of their own temper. */
+  beast?: BeastId;
+  temper?: Temper;
+  /** How far from its home it wanders (m). */
+  range?: number;
 }
 
 export class Wolves {
@@ -330,21 +341,26 @@ export class Wolves {
    * them, sitting at the den, the last of the pack's wolves, id `wolf-<pack>-lead`.
    */
   spawn(home: Readonly<Vec3d>, count: number, opts: PackOptions = {}): WolfPack {
-    const size = Math.max(this.n.pack.min, Math.min(this.n.pack.max, Math.round(count)));
+    const animal = opts.beast ? BEASTS[opts.beast] : null;
+    const own = animal?.numbers ?? this.n;
+    const size = Math.max(own.pack.min, Math.min(own.pack.max, Math.round(count)));
     const id = this.packCount++;
     const { level = PLAIN.level } = opts;
     const share = shareAt(level);
     const rolls = this.rolls.fork(opts.key ?? String(id));
     const pack = new WolfPack(id, home.clone().normalize(), size, rolls);
     pack.leash = opts.leash ?? null;
+    pack.beast = opts.beast ?? null;
+    pack.temper = opts.temper ?? animal?.temper ?? 'hostile';
+    pack.range = opts.range ?? null;
     for (let i = 0; i < size + (opts.leader ? 1 : 0); i++) {
       // The leader comes after the wolves and draws from its own fork, so theirs are as before.
       const lead = i === size;
-      const n = lead ? this.leaderNumbers : this.n;
+      const n = lead ? this.leaderNumbers : own;
       const wid = lead ? `wolf-${id}-lead` : `wolf-${id}-${i}`;
       const spec: FighterSpec = {
         id: wid,
-        name: lead ? 'Jättevarg' : 'Varg',
+        name: lead ? 'Jättevarg' : (animal?.name ?? 'Varg'),
         level,
         side: 'hostile',
         health: Math.round(n.health * share.health),
@@ -371,6 +387,8 @@ export class Wolves {
         r,
         lead,
       );
+      // Animals at pasture all graze, the first too.
+      if (animal) w.activity = i % 2 === 0 ? 'sniff' : 'roam';
       // Round the den: a ring, jittered; the leader at the den itself.
       const a = lead ? 0 : (2 * Math.PI * i) / size + r.range(-0.4, 0.4);
       const dist = lead ? 0 : 2.5 + r.range(0, 1.5);
@@ -398,6 +416,13 @@ export class Wolves {
     for (const p of this.packs) for (const w of p.wolves) this.removeWolf(w);
     this.packs.length = 0;
     this.placed = [];
+  }
+
+  /** The pack's home is here from now on: one that roams goes after it. */
+  moveHome(pack: WolfPack, home: Readonly<Vec3d>): void {
+    pack.home.copy(home);
+    const placed = this.placed.find((p) => p.id === pack.id);
+    placed?.home.copy(home);
   }
 
   /** Takes one pack out of the fight and the scene, and out of the reset. */
@@ -592,7 +617,7 @@ export class Wolves {
     const n = w.n;
     const now = this.time;
     // Look for a player now and then, unless the quiet after a load holds.
-    if (now >= w.lookAt && now >= this.quietUntil) {
+    if (this.hunts(w.pack) && now >= w.lookAt && now >= this.quietUntil) {
       w.lookAt = now + this.n.aggro.every;
       const seen = this.spot(w);
       if (seen) {
@@ -605,7 +630,7 @@ export class Wolves {
       return;
     }
     if (!w.hasGoal) {
-      const range = w.activity === 'sniff' ? n.rest.sniffRadius : this.n.pack.home;
+      const range = w.pack.range ?? (w.activity === 'sniff' ? n.rest.sniffRadius : n.pack.home);
       const a = w.rolls.range(0, 2 * Math.PI);
       const r = range * Math.sqrt(w.rolls.nextFloat());
       this.offset(w.pack.home, Math.sin(a) * r, Math.cos(a) * r, w.goal);
@@ -621,6 +646,11 @@ export class Wolves {
     }
     const speed = w.activity === 'sniff' ? n.speed.sniff : n.speed.roam;
     this.drive(w, e / dist, nn / dist, Math.min(speed, dist * 2), dt);
+  }
+
+  /** Whether its wolves attack whom they see now. */
+  hunts(pack: WolfPack): boolean {
+    return pack.temper === 'hostile' || (pack.temper === 'night' && this.night);
   }
 
   private howl(w: Wolf): void {
@@ -834,7 +864,7 @@ export class Wolves {
    */
   private engage(w: Wolf, target: string): void {
     const pack = w.pack;
-    const n = this.n;
+    const n = w.n;
     const t = this.combat.get(target);
     if (pack.target === null || !pack.fighting) {
       pack.target = target;
@@ -849,11 +879,20 @@ export class Wolves {
     const lead = pack.leader !== null && pack.leader.state === 'rest' ? pack.leader : null;
     const howler = lead ?? w;
     this.combat.engage(howler.id, target);
-    this.setState(howler, 'howl');
-    this.emit({ type: 'howl', time: this.time, id: howler.id, target });
+    if (howler.n.howl > 0) {
+      this.setState(howler, 'howl');
+      this.emit({ type: 'howl', time: this.time, id: howler.id, target });
+    } else this.startChase(howler);
+    const shy = pack.beast !== null && BEASTS[pack.beast].shy;
     for (const o of pack.wolves) {
       if (o === howler || o.state !== 'rest') continue;
       if (!lead && this.flat(o, w.controller.spot) > n.pack.assist) continue;
+      if (shy) {
+        // It runs from who struck the other, and comes back.
+        o.routed = true;
+        this.startFlee(o);
+        continue;
+      }
       this.combat.engage(o.id, target);
       this.startChase(o);
     }

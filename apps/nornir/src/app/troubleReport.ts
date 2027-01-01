@@ -44,9 +44,12 @@ export function troubleReview(
 
 /** Hands `file` to the browser as a download. */
 export function downloadJson(name: string, file: unknown): void {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }),
-  );
+  downloadText(name, JSON.stringify(file, null, 2));
+}
+
+/** Hands `text` to the browser as a download. */
+export function downloadText(name: string, text: string, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

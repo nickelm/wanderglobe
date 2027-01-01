@@ -12,6 +12,22 @@ Every file under `apps/nornir/assets/` that Nornir loads at run time, with where
 - **Changed.** The geometry, the skin, the materials and the nodes are byte for byte the source's. Of its twelve clips the ten the game plays are kept (`Gallop_Jump` and `Jump_ToIdle` are left out). Of their channels, those that only repeat the rest pose and those of the four pole targets, which move no vertex, are left out (312 of 1,530 stay; the loader holds the others at rest); a channel that holds still keeps one key, every other key is kept. Rotations are written as 16-bit integers instead of floats. A figure posed from it is within 0.1 mm of one posed from the source. 133,625 bytes fetched (408,340 unpacked) from the source's 1,920,232.
 - **Used by.** The proving page's wolves (`src/app/proving/gltfWolf.ts`), scaled to 1.9 m from nose to tail's tip and lit flat-shaded by the page's lights.
 
+## `animals/`
+
+- **What.** Five more animals of Quaternius's _Ultimate Animated Animals_ pack, each a skinned mesh with the ten motions the game plays; the hoofed ones attack with a butt of the head (`Attack_Headbutt`). Flat materials, no textures.
+- **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, as the wolf's.
+- **Source.** The pack's page, https://quaternius.com/packs/ultimateanimatedanimals.html, from its public download folder (glTF subfolder); downloaded 2027-01-01 for WP-3.22c. The files as they came are some 3 MB each and are not kept in the repository; their digests are below and in `tools/models/animals.ts`, which refuses any other.
+- **Made by.** `tools/models/animals.preview.ts` (`PACK=<folder with the .gltf files> npx vitest run --config apps/nornir/vitest.tools.config.ts tools/models/animals.preview.ts`): the unused motions and the meshes' vertex colors are left out, the rest is packed as the wolf's is. Not edited by hand.
+- **Used by.** The animals of the walk (`src/app/proving/animals.ts`).
+
+| File                        | In the pack  | Triangles | sha256 of the pack's file                                          |
+| --------------------------- | ------------ | --------- | ------------------------------------------------------------------ |
+| `rav.33177b0803.glbz`       | `Fox.gltf`   | 1,848     | `2f36e3c9c75ecddda85c5f9944e98ee1e88e7c679a546534aff1cea8ecde64c7` |
+| `hind.723acf9468.glbz`      | `Deer.gltf`  | 2,098     | `b8afd0647e7a74332ce802c8326dfefe1a2b76da67ab925a631aaddb5ae9bdd4` |
+| `kronhjort.defd0d9631.glbz` | `Stag.gltf`  | 3,670     | `170b964909d16d1ab4d428b1d714f25016913d32481acd9c3d62923192583be6` |
+| `tjur.0b1661e3ab.glbz`      | `Bull.gltf`  | 2,418     | `535da2992eb125d517725159a2eddeb520b72595bcb3021985fc43d2c84bff76` |
+| `hast.efc2abc74f.glbz`      | `Horse.gltf` | 2,182     | `3deb61550dff1d2786d04b6e8559d63ad3907d6ab606ba28ce0af074ed96341b` |
+
 ## `characters/`
 
 - **What.** The characters of P-051: `skins/` (each frame's body with its eyes and brows, and a file for each head of hair, beard and garment, all skinned to 65 bones), `rigid/` (weapons, shields and carried things, a file for each family), `clips/` (the animations, by what a character does), twelve texture sets under `textures/` and `manifest.json`, which names them all. A `.glbz` is a gzipped GLB. Every name but the manifest's carries a digest of the content, so it changes with the file.

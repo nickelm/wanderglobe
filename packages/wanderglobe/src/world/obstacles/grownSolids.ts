@@ -14,7 +14,7 @@ import { bridgeSolids } from '../settlements/grown/bridges';
 import { buildHouse, kitOf, PACKS } from '../settlements/grown/packs';
 import { houseSolids } from '../settlements/grown/solids';
 import type { PlanSolid } from '../settlements/grown/solids';
-import type { GrownPlan, Prop } from '../settlements/grown/types';
+import type { GrownPlan, Prop, TempleSign } from '../settlements/grown/types';
 import { pileSolids } from '../structures/piles';
 import type { PileSolid } from '../structures/piles';
 import { box, round } from './solid';
@@ -26,18 +26,24 @@ const TRUNK = { radius: 0.24, top: 6, foot: 1 };
 const REACH = { house: 24, prop: 8 };
 
 /** Houses are composed once, when a body first comes near. */
-const composed = new WeakMap<GrownPlan, Map<number, PlanSolid[]>>();
+const composed = new WeakMap<GrownPlan, Map<number, { sign?: TempleSign; list: PlanSolid[] }>>();
 
-function solidsOf(plan: GrownPlan, index: number): PlanSolid[] {
+/** What a body meets of one house of a plan. */
+export function solidsOf(plan: GrownPlan, index: number): PlanSolid[] {
   let own = composed.get(plan);
   if (!own) composed.set(plan, (own = new Map()));
-  let list = own.get(index);
-  if (!list) {
-    const house = plan.grown.houses[index]!;
-    const build = buildHouse(house, PACKS[plan.grown.pack]!, plan.grown.past.stone);
-    list = houseSolids(house, build);
-    own.set(index, list);
-  }
+  const house = plan.grown.houses[index]!;
+  const known = own.get(index);
+  // What stands in a temple's middle follows its people's faith.
+  if (
+    known &&
+    known.sign?.aspect === house.sign?.aspect &&
+    known.sign?.stance === house.sign?.stance
+  )
+    return known.list;
+  const build = buildHouse(house, PACKS[plan.grown.pack]!, plan.grown.past.stone);
+  const list = houseSolids(house, build);
+  own.set(index, { list, ...(house.sign ? { sign: house.sign } : {}) });
   return list;
 }
 
@@ -125,7 +131,7 @@ function propSolids(p: Prop, solids: readonly PartSolid[]): PlanSolid[] {
       cls: q.kind,
       x: p.x + c * u + s * v,
       y: p.y + s * u - c * v,
-      angle: p.angle,
+      angle: p.angle + (q.turn ?? 0),
       halfLength: q.half[0]! * p.stretch * p.scale,
       halfWidth: q.half[2]! * p.scale,
       base: z - half,

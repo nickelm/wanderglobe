@@ -469,6 +469,49 @@
       "longFire": [3.2, 3.2],
       "vents": [2, 2]
     },
+    "temple": {
+      "length": [20, 20],
+      "width": [11.6, 11.6],
+      "stories": [1, 1],
+      "ground": 4.3,
+      "upper": 2.2,
+      "plinth": 0.55,
+      "ridge": "across",
+      "roof": [["shingle", 1]],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "wide",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-great",
+      "window": "window-small",
+      "extras": [],
+      "windows": 1,
+      "lit": 1,
+      "late": 0.1,
+      "whole": {
+        "part": "temple-long",
+        "inside": "temple-long-room",
+        "before": 2.35,
+        "room": {
+          "x": 5.4,
+          "z": 9.8,
+          "top": 8.6,
+          "cut": [0.97, 0.243, 6.25]
+        },
+        "open": {
+          "x": 1.1,
+          "z": 3.7
+        }
+      }
+    },
     "storehouse": {
       "length": [9, 14],
       "width": [5.6, 6.8],

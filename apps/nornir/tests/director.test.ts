@@ -3,12 +3,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildWorld, DEFAULT_PLANET_PARAMS, NO_ZONE } from '@nickelm/wanderglobe/contract';
 import type { ZoneRecord } from '@nickelm/wanderglobe/contract';
+import { Vec3d } from '@nickelm/wanderglobe/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   AreaIndex,
   bandOf,
   checkHaunts,
   checkLevels,
+  drawnWays,
   Haunts,
   HAUNTS,
   levelMap,
@@ -16,7 +18,8 @@ import {
   pointAt,
 } from '../src/game/director';
 import { foeKind } from '../src/game/foes';
-import type { DirectorWorld, LevelMap } from '../src/game/director';
+import type { FoeKindId } from '../src/game/foes';
+import type { DirectorWorld, LaidRoads, LevelMap } from '../src/game/director';
 import { homesOf, marksOf, NO_HOME, simulateHistory, worldGiven } from '../src/history';
 import type { Homes } from '../src/history';
 import { buildSnapshot } from '../src/history/snapshot/build';
@@ -128,6 +131,75 @@ describe('the level map', () => {
   });
 });
 
+/** Every road of the graph laid in bends of 300 m to either side, its points 15 m apart. */
+function laidRoads(but: (road: number) => boolean = () => false): LaidRoads {
+  const { graph, radius } = world;
+  const { roads } = graph;
+  const network: number[] = [];
+  const line: number[] = [];
+  const offsets = [0];
+  const origin: number[] = [];
+  const offset: number[] = [];
+  for (let k = 0; k < roads.count; k++) {
+    if (but(k)) continue;
+    const pts: Vec3d[] = [];
+    for (let p = roads.offsets[k]!; p < roads.offsets[k + 1]! - 1; p++) {
+      const at = (q: number) => new Vec3d(...roads.points.subarray(3 * q, 3 * q + 3));
+      const [a, b] = [at(p), at(p + 1)];
+      const far = a.distanceTo(b) * radius;
+      const aside = b.clone().cross(a).normalize();
+      const n = Math.ceil(far / 15);
+      for (let i = p === roads.offsets[k] ? 0 : 1; i <= n; i++) {
+        const t = i / n;
+        const out = (300 / radius) * Math.sin(2 * Math.PI * t);
+        pts.push(
+          a
+            .clone()
+            .scale(1 - t)
+            .addScaled(b, t)
+            .addScaled(aside, out)
+            .normalize(),
+        );
+      }
+    }
+    network.push(0);
+    line.push(k);
+    const first = pts[0]!.clone().scale(radius);
+    origin.push(first.x, first.y, first.z);
+    for (const p of pts) {
+      const d = p.clone().scale(radius).sub(first);
+      offset.push(d.x, d.y, d.z);
+    }
+    offsets.push(offset.length / 3);
+  }
+  return { radius, count: line.length, network, line, offsets, origin, offset };
+}
+
+describe('the ways along their laid roads (WP-3.22c)', () => {
+  it('follow every bend, from the same start to the same end', () => {
+    const lines = drawnWays(map.ways, world.graph.roads, laidRoads());
+    lines.forEach((line, i) => {
+      const way = map.ways[i]!;
+      const off = (a: number[], b: number[]) =>
+        new Vec3d(a[0]!, a[1]!, a[2]!).distanceTo(new Vec3d(b[0]!, b[1]!, b[2]!)) * world.radius;
+      expect(off(pointAt(line, 0), pointAt(way, 0))).toBeLessThan(1);
+      expect(off(pointAt(line, line.length), pointAt(way, way.length))).toBeLessThan(1_000);
+      expect(line.length).toBeGreaterThan(1.01 * way.length);
+      expect(line.length).toBeLessThan(1.6 * way.length);
+      for (let k = 1; k < line.at.length; k++) expect(line.at[k]).toBeGreaterThan(line.at[k - 1]!);
+    });
+  });
+
+  it('keep to the graph where a road is not laid', () => {
+    const lines = drawnWays(
+      map.ways,
+      world.graph.roads,
+      laidRoads(() => true),
+    );
+    lines.forEach((line, i) => expect(line.length).toBeCloseTo(map.ways[i]!.length, 3));
+  });
+});
+
 describe('the groups of the land (WP-3.22)', () => {
   const made = () => new Haunts(world, map, new AreaIndex(map.areas, world));
   const along = (haunts: Haunts) => {
@@ -162,7 +234,7 @@ describe('the groups of the land (WP-3.22)', () => {
       const area = map.areas[index.at(...h.dir)]!;
       expect(h.level).toBeGreaterThanOrEqual(area.low);
       expect(h.level).toBeLessThanOrEqual(area.high);
-      const kind = foeKind(h.kind);
+      const kind = foeKind(h.kind as FoeKindId);
       if (h.people) expect(kind.peoples).toContain(h.people);
       expect(h.count).toBeLessThanOrEqual(4);
     }

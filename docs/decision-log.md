@@ -8621,7 +8621,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.226). Do these choices, made while building, hold? **As built.** 13% of the sky's light is left in a room, down from 45%, so that the fire reads at noon. A hearth in a room one can enter burns at every hour. Chimneys rest: about a tenth of the hearths are out at a time, on cycles of 8 to 15 minutes. From inside, a window shows the world as it is, behind lozenge leading. The inn's stair is boarded up like the guild hall's, since Gauthur, where the open space was seen, has only an inn. **Recommendation.** Yes to all; the room's darkness is one number (`ROOM_LOOK.sky`).
 
-**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
+**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended. The windows are lit panes since D-1534.
 
 ### D-1390 · 2026-12-29 · holds · The classes have the original's names
 
@@ -8646,6 +8646,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.211). The fields' style still comes from the place's own climate, so an earthen village can lie among northern fields. Following the region changes the field system of 12 to 30% of the settlements and the terraces of 90 to 550 a world. Terraces are stored edits of the ground, so it needs a new `GENERATOR_VERSION`. **Recommendation.** Do it together with the next change that bumps the version.
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: with the next change that bumps `GENERATOR_VERSION`.
+
+**Built** 2027-01-01 (WP-2.279, generator version 47). A settlement keeps its interim style's fields where its country's kit knows that style, and takes the kit's first style otherwise. 510 of 16,171 settlements change their field system on seed 1983 (3%), 3,562 of 12,864 on seed 3 (28%), where much of the land lies in regions of raised timber.
 
 ### D-1400 · 2026-12-29 · holds · How names learn the kit
 
@@ -8676,6 +8678,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.229). The field boundaries do not know the planned settlements: at Thol Tho a tall hedge runs along the town's edge and hides the houses from the road. **Recommendation.** Draw no boundary within a planned settlement's outline, for every kit, in the package that makes fields follow their region (D-1399).
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.229: "Hedges [s]top at settlements edge, yes"). As recommended.
+
+**Built** 2027-01-01 (WP-2.279, generator version 47). No boundary within a settlement's outline plus 25 m, for every kit.
 
 ### D-1410 · 2026-12-29 · holds · Villages on piles in the wet tropics
 
@@ -8741,6 +8745,8 @@ A fifth is mended: seen from above, worn stone steps showed ragged dark lines, s
 **Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Keep small-scale relief on flat ground inside towns as a package of its own, after (a): the world track's session reports that Niklas likes the rolling ground in the ruins of Lienar Thraeth and wants it for the living cities too (2026-12-30), and likewise small hills under some villages, where the land has them, as under the Ruins of Inifoze. First measure how much a lane, a yard and a house's edge can bear before doors, steps and paving suffer.
 
 **Decided** 2026-12-30 (Niklas: "Yes to all four […] These stairs too. We do want villages that can be built in the mountains; lots of visual interest."). As recommended, in this order: the slabs and the ground's edges (WP-2.257), paths from the lanes to the doors, the roofs' shapes for a runner (D-1428), then natural ground inside settlements; the roads bend at the next generator bump (WP-2.255).
+
+**Built in part** 2027-01-01 (WP-2.255, generator version 47). The roads bend within a village, a town or a city, 9 m either side in a village to 17 m in a city, and the main streets with them.
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 
@@ -9396,6 +9402,8 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Recommendation.** The English peoples name `medieval-north` in `apps/nornir/src/history/given.ts`, so that each realm is known by its houses, its flag and its guardian. The hound and the red flags then go to settlements whose people name the pack, and those of no realm keep neither. It touches the history's side and takes a new `HISTORY_VERSION`.
 
+**As built.** The peoples on 2027-01-01 (`HISTORY_VERSION` 17), the hound and the flags after them. The engine goes by the pack a people names, wherever it lives: a Norse village on piles, built in the northern kit, flies blue and has no hound. A world without a history (`?history=0`) has no peoples of a realm, so all its flags are undyed and it has no guardians.
+
 ### D-1531 · 2027-01-01 · holds · Guards for the towns, and guardians that walk their rounds, after the monsters' camps
 
 **Decision** (P-090). Niklas, at the sign-off of WP-2.273 and WP-2.274: "Mob spawning and patrolling and camp behavior will come later. Then we can address the guardians also patrolling and actually defending a town. We will also need regular guards, not just these high level (70? 80?) giants." So the order is: first how monsters appear, patrol and keep their camps; then the guardians, who also walk rounds and defend their town; and with them ordinary guards in towns and villages. A guardian's level is 70 to 80 as a first figure, over the highest a player reaches.
@@ -9403,6 +9411,40 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Bearing on D-1529.** There a guardian rests until something comes. Rounds are added to that: when it walks and when it rests is settled with that package. That its kills give nothing stays.
 
 **Rationale.** A defender is only as good as what it defends against, so its rules follow those of the monsters. A guardian is one or at most four to a place; guards make a gate look kept every day.
+
+### D-1532 · 2027-01-01 · holds · The main street follows a road that ends at the settlement's point
+
+**Found** (WP-2.255). Since WP-2.230 a main street takes the line of the laid road, but the search along the road stopped at once where a road began or ended exactly at the settlement's own point, as most do. In such places the street was laid on a guessed line beside the road, and at Karveg the road met the town wall without a gate. WP-2.230's count of houses on the paving did not show it, since the road's paving was kept free all the same.
+
+**Decision.** The road is followed from its very end. Plans of most towns on a road change with it, which the new world version allows for.
+
+### D-1533 · 2027-01-01 · holds · Temples from 1,000 people, with one sign and free healers
+
+**Decision** (P-077). Niklas: "Agree with your recommendations. Thanks. Please proceed!" Places from 1,000 people get a temple, and villages keep the shrine. Every temple has a roof open to the sky over the middle of its floor, and what stands under it follows the town's faith. Healing, the cure of D-1349 and the bind point come first and cost nothing. A death takes no constitution yet. On 2027-01-01 Niklas approved, from pictures, the looks of the English and the Norse temple, the middles for each aspect, and the three settings for how a people stands to it ("Yes to both, build the temples into the towns").
+
+**Rationale.** One sign that holds in every style lets the player know a temple on a continent never seen before. Sickness, graves and lost experience may be enough to lose; constitution is decided after they have been played together.
+
+### D-1534 · 2027-01-01 · holds · Windows are lit panes from both sides
+
+**Decision.** Niklas, 2027-01-01, after walking the towns: "Yes to close windows (even if the temple has an open roof, which is fine)." In inns, guild halls and temples one no longer looks out through a window. It is a pane from inside as from outside: bright by day, dark at night, in lozenge leading, or of hide over two bars in a longhouse. The opening in a temple's roof stays. This replaces the windows of D-1392; the rest of it holds.
+
+**Rationale.** A window that was a pane from the street and a hole from the room did not match itself. The world behind it was cut out of the walls pixel by pixel, in every fragment of a town; that work is gone.
+
+### D-1535 · 2027-01-01 · holds · The English guardian looks more like a wolf
+
+**Decision.** Niklas, 2027-01-01: "And yes about the hound", on the recommendation: a shorter snout and pricked ears, with a broad head and a thick neck. This replaces the hanging ears of P-090.
+
+**Rationale.** The ears hung so that nobody would see Egypt's jackal in it. Breadth of head and neck, blunt ears and a rough slab keep that distance as well, and a guardian should look awake.
+
+### D-1536 · 2027-01-01 · holds · What a realm's settlement is like in a desert
+
+**Decision.** Niklas, 2027-01-01, from the pictures of Satholow, Dedond and Crauveig: signed off as recommended below.
+
+**Question.** On seed 1983, 458 settlements of a hundred people and more that belong to the three realms stand in deserts, warm and cold. Their people build as they do at home, and until WP-2.281 they also had lawns, flower beds, hedges and birches there. What should change with the land, and what stays with the people?
+
+**Recommendation.** The houses, the layout, the flag and the guardian stay the people's. The ground goes by the land, as it does for the earthen settlements: the dust's tone comes from the ground the place stands on, and nothing is sown or hedged. Warm deserts have acacias and palms; cold ones keep the one tree of a green and have no others. Turf on a roof dries to the color of straw. Deserts are the five desert biomes; savanna and shrubland stay green, since grass grows there.
+
+**As built** (WP-2.281): `grown/desert.ts`, `SettlementInput.desert`, `driedPack`.
 
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
@@ -9591,6 +9633,28 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (Niklas, 2027-01-01: "Should be able to zoom the map in and out"). Six steps, each twice the last: in the world 6, 12, 24 (as before), 48, 96 and 192 km from edge to edge, on the proving ground 30 m to 960 m. The wheel over the map, two buttons beside it, or Alt with = and with −. A layout keeps its step. The world map itself has the wheel already. **Found on the way**: the picture leaned as the world map leans at its lowest height, so the round map showed more land than it said, and it slid by a wrong measure as one walked; it is drawn straight down now.
 
+### D-1576 · 2027-01-01 · holds · One starting area first
+
+**Decision** (P-093; Niklas, 2027-01-01: "Yes to all three, start the animals and camps around Freksolm"). Freksolm of seed 1983 is built to the end before any other place: its animals and camps, then its people, errands and guards, each walked and signed off. Nobody lives anywhere else in the walk until then. What lives there is on one sheet (`game/director/sheet.ts`), laid by hand to find the rules by which the director will lay the others; `Haunts`, which fills the whole world by rule (WP-3.22a), waits. **Meanwhile** a new walk from Freksolm begins at level 3, from where its foxes are green and its robbers red, and not at the 5 that D-1588 would give, from where the foxes would be gray. An address with `?level=` and a save keep their own.
+
+### D-1577 · 2027-01-01 · holds · A temper: who attacks unasked
+
+**Decision** (P-093; Niklas: yes to "neutral means that they never attack first"). Every group is hostile, neutral or neutral by day (`Temper`). A neutral one never looks for anybody and fights back when struck; a herd of hinds is shy besides, so the one struck fights and the others run and come back. The vargar of a starting area hunt after dark alone; elsewhere they are as they were. Below level 5 nothing at Freksolm attacks first by day. The rules know it (`hunts`, `temperOf`); the sign at the name comes with WP-2.291.
+
+### D-1578 · 2027-01-01 · holds · One that roams is a camp whose place moves
+
+**Decision** (Niklas, 2027-01-01: "a roaming animal may just be a single animal with a very large camp region"). A roaming animal goes a closed round through the land at 0.6 m/s and grazes within a few meters of where it is. Its place follows from the time alone (`placeAt`), so nobody computes it while the hero is far, it has gone on meanwhile, and it can be tracked. Three roam at Freksolm: a stag, a fox and two wolves. The patrols on the roads (P-091) will use the same rule. **Instead of** a wide range round a fixed place, in which an animal would be anywhere or nowhere and would leave its range's middle as soon as one looked.
+
+### D-1579 · 2027-01-01 · holds · Herbs and ore grow where the land has them; tracking is a hunter's skill
+
+**Decision** (Niklas, 2027-01-01: "herbs and mine and other resources should occur naturally"; "WoW has 'track animals' as a skill, which could be used for hunting"). What one can gather follows from the land: herbs from biome, soil and water, ore from the rock. No sheet names a spot for them; P-093's two marked places become the land's answer there. Tracking shows the animals near, those that roam too, on the round map. Neither is built; both belong to the proposal on gathering and crafting.
+
+### D-1599 · 2027-01-01 · open · Snow for the Norse, and a calendar that moves
+
+**Question** (Niklas, 2027-01-01: "I'd like the Norse player to see snow pretty soon since the realm is Midgard"; "we could randomize time and date (or progress it automatically from when you created the world on a speeded calendar; we discussed 10x)"). **What the code has.** Every world opens in mid-August and its clock runs at one second a second, so nobody sees a winter. Freksolm's coldest month has a mean of −1 °C, and the ground is white from −5 °C: midwinter there gives a dusting. Along the realm's road late January has −4 °C at 26 km, −5 at 38, −6 at 51 and −15 at 155 km. **Recommended**: (1) the calendar runs ten times as fast as the day, counted from the world's making, so that a year takes 36.5 days while a day stays a day; (2) a new world begins on a random day; (3) cold spells, which lower the air by some 4 °C for a few days and turn Freksolm white several times a winter. All three are the engine's (the first is D-159's) and belong to the world track.
+
+**Corrected** (2027-01-01, WP-3.37). A world opens in mid-August of its main continent's hemisphere. That of seed 1983 lies in the south, so Freksolm opens on 13 February, in its late winter, and the clock leaves it there. The cold of the recommendation's third part is what is missing, and a moving calendar would bring the summer.
+
 ### D-1602 · 2027-01-01 · holds · The game waits while the main window is open
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). While the main window is open, the world's clock, the rules, the foes and the character stand still, in the middle of a jump too, in the world and on the proving ground. Before, only the keys rested and a foe could come meanwhile. The window still does not open in a fight: a pause there would be a way out of every one. A world shared on a server (D-1371) could not wait, so nothing in the rules counts on it.
@@ -9602,3 +9666,35 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1604 · 2027-01-01 · holds · The map in the corner, and one's own name
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.
+
+### D-1611 · 2027-01-01 · holds · A hero is kept apart from the world
+
+**Decision** (P-097; Niklas, 2027-01-01: "Yes to all four, start with the lasting save. But remember that, maybe around L10 or so, we should likely start to group up with AI group members that we can track/recruit and maybe eventually switch to (not 100% sure about this anymore)."). A hero has a record of its own (`game/hero/record.ts`): name, people and looks, realm, class and level, bars, time played, and the place where it stands. Each part has its own version and its own reader. A part that a build cannot read stays in the record untouched and is written back, so an older build loses nothing of a newer one's. A class that is gone becomes another of the same base. **The rule from here on**: every package that adds to the hero adds a part or a version, a reader for the form before, and a file under `tests/data/heroes/`; a file there is never edited. Whether a finished game ties heroes to one world (P-094) stays open.
+
+### D-1612 · 2027-01-01 · holds · A walk is the hero's own way or a visit
+
+**Decision** (WP-3.37). The hero moves only on its own way: by _Begin here_, by _Go on_, and by what it walks from there. A click on the map, the list of places, a link, a saved walk, a test with `?level=` or `?class=` and the challenge are visits. They borrow the hero's looks and change nothing in its record. _Go on_ brings the hero back to where it stood. **Why**: Niklas tests the world and plays his hero in the same browser, and a test must never cost him an evening.
+
+### D-1613 · 2027-01-01 · holds · When a hero is kept, and its copies
+
+**Decision** (WP-3.37). The record is written once a minute, on opening the map, on leaving the page and on Ctrl S, never in a fight or after a fall. The last ten states stay beside it: one for each level, one for each time the hero sets out, one before a changed world. Any of them can be taken up again. A hero let go leaves its copies, so it can be brought back. A hero goes out to a file and comes in from one. When two windows play the same hero, the one that wrote last goes on and the other stops writing.
+
+### D-1614 · 2027-01-01 · holds · A hero wakes in a changed world
+
+**Decision** (P-097; WP-3.37). A record names the generator and the history it stood in. When either has changed, its three numbers count for nothing. The hero wakes in the settlement it was nearest to, by name; if that is gone, in the starting village of its realm; in a world without realms, in the settlement nearest to where it stood. One line says what happened.
+
+### D-1615 · 2027-01-01 · holds · A viking chooses a weapon and trains the shield
+
+**Decision** (P-097; Niklas: yes to all four). A viking chooses hammer, sword or axe when it is made and trains the shield from level 1. Built in WP-3.38.
+
+### D-1616 · 2027-01-01 · open · Companions from about level 10, and whether to become one
+
+**Decision** (Niklas, 2027-01-01, quoted in D-1611). Heroes walk alone at first. From about level 10 they find adventurers, follow them and ask them along, by the rules of D-1350 to D-1354. **Open**: whether the player may switch to one of them (D-198, D-1351), of which Niklas is no longer sure. Recommendation: play the group without it in chapter 3, then decide.
+
+### D-1607 · 2027-01-01 · holds · A title says what a place is
+
+**Decision** (P-096; Niklas, 2027-01-01: "Nice, agreed"). On stepping into an old place its title says what it is. Whose it was and how old stays for a scholar to find out.
+
+### D-1608 · 2027-01-01 · holds · When the old places get their names
+
+**Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.

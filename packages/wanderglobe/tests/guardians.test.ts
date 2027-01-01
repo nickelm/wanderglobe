@@ -20,7 +20,7 @@ const posts = (p: GrownPlan) => p.grown.guardians ?? [];
 const realms = REALMS.map((id) => {
   const pack = PACKS[id]!;
   const grow = ({ input, patch }: Site, seed = 5): GrownPlan =>
-    growSettlement(input, patch, seed, pack);
+    growSettlement({ ...input, people: id }, patch, seed, pack);
   const villages: [string, GrownPlan][] = [
     ['on a bay', grow(place('bay', 220, bay(), { port: true }))],
     ['in a valley', grow(place('valley', 320, valley()))],
@@ -187,7 +187,7 @@ it('stands by the road, further out, where houses line it outside a gate', () =>
     ways: [2.94],
   });
   const pack = PACKS['medieval-north']!;
-  const plan = growSettlement(input, patch, 3, pack);
+  const plan = growSettlement({ ...input, people: pack.id }, patch, 3, pack);
   const at = posts(plan).map((g) => {
     const gate = plan.wall!.gates.find((w) => w.name === g.gate)!;
     return Math.hypot(gate.x - g.x, gate.y - g.y);
@@ -200,9 +200,19 @@ it('stands by the road, further out, where houses line it outside a gate', () =>
 
 it('stands nowhere where the pack names none', () => {
   const { input, patch } = place('valley', 320, valley());
-  const plan = growSettlement(input, patch, 5, PACKS['raised-timber']!);
+  const people = 'raised-timber';
+  const plan = growSettlement({ ...input, people }, patch, 5, PACKS[people]!);
   expect(plan.grown.guardians).toBeUndefined();
   expect(settlementGame(plan, 1e6).guardians).toEqual([]);
+});
+
+it("stands nowhere where the people are not the pack's own (D-1530)", () => {
+  const { input, patch } = place('valley', 320, valley());
+  for (const people of [undefined, 'norse-longhouses']) {
+    const plan = growSettlement({ ...input, people }, patch, 5, PACKS['medieval-north']!);
+    expect(plan.grown.guardians).toBeUndefined();
+    expect(plan.grown.props.some((p) => p.part === 'guardian-hound')).toBe(false);
+  }
 });
 
 it('has a light in the tree alone', () => {
