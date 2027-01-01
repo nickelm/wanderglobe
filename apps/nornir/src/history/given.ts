@@ -21,10 +21,11 @@ const STYLE_OF: readonly (readonly [words: RegExp, style: StyleName])[] = [
 export const styleOf = (building: string): StyleName | undefined =>
   STYLE_OF.find(([words]) => words.test(building))?.[1];
 
-/** The engine's houses for a people by its roots, wherever it lives: Norse (D-1469) and Celtic (D-1527). */
-const PACKS: Partial<Record<Base, string>> = {
+/** The engine's houses for a people by its roots, wherever it lives (D-1469, D-1527, D-1530); others build by climate. */
+const PACKS: Record<Base, string> = {
   norse: 'norse-longhouses',
   celtic: 'celtic-greens',
+  english: 'medieval-north',
 };
 
 /** The fewest people over a hall or dwelling that a place is built for (the engine's smallest hamlet). */
