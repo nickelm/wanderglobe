@@ -1302,10 +1302,10 @@
       "name": "Freksolm: the robbers' camp",
       "look": "Five rövare and their leader round a fire, the first foes here that attack unasked. Look for the smoke over the trees on the way.",
       "eye": {
-        "lat": 51.363207,
-        "lon": 114.123886,
+        "lat": 51.367218,
+        "lon": 114.155975,
         "height": 1.8,
-        "heading": 73.1,
+        "heading": 71.6,
         "pitch": 0
       },
       "clock": {

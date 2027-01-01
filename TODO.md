@@ -464,7 +464,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - WP-3.27: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
 - WP-3.31 to WP-3.34: `claude/quirky-noether-jmjqxs`, one starting area as the trial for everything that lives in the land, 2027-01-01.
-- P-096, WP-3.35, WP-3.36, D-1607 to D-1610: `claude/quirky-noether-jmjqxs`, old places in the wild and their names, 2027-01-01.
+- WP-3.35, WP-3.36, D-1607 to D-1610: `claude/quirky-noether-jmjqxs`, old places in the wild and their names, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 - WP-2.291, WP-2.292, D-1605, D-1606: `claude/dazzling-bohr-upjos0`, the interface after Niklas's walk, 2027-01-01.
 - P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
@@ -713,6 +713,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1589, D-1600, D-1601): signed off 2027-01-01. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
 - [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): decided 2027-01-01 (D-1573 to D-1575) ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
 - [ ] **P-093** one starting area first (Niklas, 2027-01-01): approved 2027-01-01 (D-1576 to D-1579); **WP-3.22c, its animals and camps, waits for his walk**; D-1599 (snow and the calendar) waits for his answer. Foes, people and errands at Freksolm alone, each step walked and signed off, before the rules go to other villages and other seeds; what comes later (gathering, epic quests, monsters by Blender) has its place in it ([proposal](apps/nornir/docs/proposals/P-093-one-starting-area-first.md)).
+- [ ] **P-096** old places in the wild, and their names (Niklas, 2027-01-01): **waits for his answer**. A title on stepping into a ruin, names for some of the small remains, and a past of their own for the mountains, where today sheepfolds stand at 8,660 m ([proposal](apps/nornir/docs/proposals/P-096-old-places-in-the-wild.md)). WP-3.35 and WP-3.36.
 - [ ] **P-092** villages that live: people with homes and days, gates that close at night (Niklas, 2027-01-01): decided 2027-01-01 (D-1595 to D-1598); next after WP-3.22c ([proposal](apps/nornir/docs/proposals/P-092-villages-that-live.md)). WP-3.28 to WP-3.30.
 - [ ] **The slow globe** (Niklas, 2027-01-01: 8 FPS on the G14): the map sends the lines of all roads and paths to the GPU whole in every frame (17 MB on seed 1983 without aligned roads) and draws 968,000 of its 1,178,000 triangles for lines the globe does not show. The levels have no part in it. The fix is on the world track's branch.
 - [x] **The English houses** (D-1530): the English peoples name `medieval-north`, `HISTORY_VERSION` 17, signed off 2027-01-01. The hound and the red flags follow on the settlements' side.

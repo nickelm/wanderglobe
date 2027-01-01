@@ -22,7 +22,7 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { PLAIN } from '../../game/classes';
 import type { Combat, CombatEvent } from '../../game/combat';
 import { Wolves } from '../../game/wolves';
-import type { PackOptions, Wolf, WolfObstacles, WolfPack } from '../../game/wolves';
+import type { BeastId, PackOptions, Wolf, WolfObstacles, WolfPack } from '../../game/wolves';
 import type { Relight } from '../world/worldLit';
 import type { PickShape } from './fight';
 import type { Projector } from './fightHud';
@@ -39,14 +39,18 @@ export interface WolfHostOptions {
   relight?: Relight;
 }
 
-/** The bäckahäst's coat: a wet gray, paler at the mane. */
-const BACKAHAST_COAT = { main: 0xb9c0bd, light: 0xd9dedb };
+/** Coats unlike the pack's: an aurochs is a dark brown, a bäckahäst a wet gray. */
+const COATS: Readonly<Partial<Record<BeastId, NonNullable<WolfLook['coat']>>>> = {
+  uroxe: { main: 0x4f3a2c, light: 0x8d745a },
+  backahast: { main: 0xb9c0bd, light: 0xd9dedb },
+};
 
 /** How a wolf is drawn: a varg as the figure is, a pack's leader as a jättevarg. */
 export function lookOf(
   w: Pick<Wolf, 'n' | 'leader'> & { pack?: Pick<WolfPack, 'beast'> },
 ): WolfLook {
-  if (w.pack?.beast === 'backahast') return { size: w.n.size, coat: BACKAHAST_COAT };
+  const coat = w.pack?.beast && COATS[w.pack.beast];
+  if (coat) return { size: w.n.size, coat };
   return w.leader ? { size: w.n.size, coat: JATTEVARG_COAT } : { size: w.n.size };
 }
 

@@ -9,9 +9,20 @@
  */
 import { Color, Mesh, MeshLambertNodeMaterial } from 'three/webgpu';
 import type { Material, Node, Object3D } from 'three/webgpu';
-import { attribute, cameraWorldMatrix, float, normalize, uniform, vec3, vec4 } from 'three/tsl';
+import {
+  attribute,
+  cameraWorldMatrix,
+  float,
+  normalize,
+  normalWorld,
+  uniform,
+  vec3,
+  vec4,
+} from 'three/tsl';
 import { entityMaterial } from '@nickelm/wanderglobe/render';
 import type { PlanetLighting } from '@nickelm/wanderglobe/render';
+import { bounced } from '../character/bounce';
+import { strands } from '../proving/coat';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -35,16 +46,15 @@ export function worldLit(lighting: PlanetLighting): Relight {
 
   const plain = (from: MeshLambertNodeMaterial): Material => {
     const { side, vertexColors, flatShading } = from;
-    const key = `${side}${vertexColors}${flatShading}`;
+    const furred = !!from.userData.strands;
+    const key = `${side}${vertexColors}${flatShading}${furred}`;
     let m = shared.get(key);
     if (!m) {
       const tint = vertexColors ? (attribute('color', 'vec3') as unknown as V3) : vec3(1);
-      const lit = entityMaterial(lighting, {
-        albedo: color.mul(tint) as unknown as V3,
-        opacity,
-        side,
-      });
-      lit.colorNode = (lit.colorNode as V3).add(glow);
+      const albedo = color.mul(furred ? tint.mul(strands()) : tint) as unknown as V3;
+      const lit = entityMaterial(lighting, { albedo, opacity, side });
+      const thrown = bounced(lighting, albedo, normalWorld as unknown as V3);
+      lit.colorNode = (lit.colorNode as V3).add(thrown).add(glow);
       // Seen by the builder alone: the basic material has no such field of its own.
       (lit as unknown as { flatShading: boolean }).flatShading = flatShading;
       shared.set(key, (m = lit));
@@ -78,6 +88,7 @@ export function worldLit(lighting: PlanetLighting): Relight {
       const from = o.material;
       o.userData.madeWith = from;
       const nodes = from.colorNode ?? from.normalNode ?? from.positionNode ?? from.opacityNode;
-      o.material = nodes ? own(from) : plain(from);
+      // An animal's strands are no nodes of its own: every coat has the same.
+      o.material = nodes && !from.userData.strands ? own(from) : plain(from);
     });
 }

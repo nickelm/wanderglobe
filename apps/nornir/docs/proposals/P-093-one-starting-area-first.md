@@ -37,7 +37,7 @@ Freksolm comes first because it lies in temperate forest, where our Norse animal
 
 Distances are from the middle of the village, whose houses reach some 130 m. A hero runs 9 m/s, so 500 m take about a minute. The places on the picture are chosen by hand from a view of the real land; the generator has to find such places by rule.
 
-![The sheet of Freksolm: seven places for foes and animals and three for later, on a view from above](P-093-freksolm.webp)
+![The sheet of Freksolm as it was built: seven places for foes and animals, the rounds of those that roam, and three places for later](P-093-freksolm.webp)
 
 | Place                 | Level  | Who                                     | How many | Distance | Temper                                   |
 | --------------------- | ------ | --------------------------------------- | -------- | -------- | ---------------------------------------- |
@@ -47,7 +47,7 @@ Distances are from the middle of the village, whose houses reach some 130 m. A h
 | 4 The bulls' pasture  | 3      | Wild bulls                              | 5        | 1,200 m  | Neutral, slow and tough                  |
 | 5 The wolves' wood    | 4      | Vargar in pairs                         | 6 to 8   | 1,150 m  | Neutral by day, hostile after dark       |
 | 6 The sandy bend      | 5      | One bäckahäst, a horse that is no horse | 1        | 550 m    | Neutral until touched                    |
-| 7 The robbers' camp   | 5      | Rövare and their leader, round a fire   | 6        | 1,650 m  | Hostile: the first that attack           |
+| 7 The robbers' camp   | 5      | Rövare and their leader, round a fire   | 6        | 1,800 m  | Hostile: the first that attack           |
 
 A neutral creature never attacks first. It fights back when struck, alone at levels 1 and 2 and with its neighbor from level 3 on. The color of its name still tells its level (D-1581), and a sign beside the name tells its temper.
 

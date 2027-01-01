@@ -127,8 +127,8 @@ describe('the wolf model: the loader', () => {
     serve(packed);
     const model = await loadWolfModel('wolf');
     expect(model.bytes).toBe(packed.length);
-    expect(model.triangles).toBe(1962);
-    expect(before.triangles).toBe(1962);
+    expect(model.triangles).toBe(4 * 1962);
+    expect(before.triangles).toBe(4 * 1962);
     expect(Math.abs(model.scale - before.scale)).toBeLessThan(1e-9);
     expect(model.scale).toBeCloseTo(0.36023, 5);
     expect(model.clips.map((c) => c.name)).toEqual([...WOLF_CLIPS]);

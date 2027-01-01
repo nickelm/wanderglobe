@@ -11,8 +11,10 @@
  *   `tools/models/wolf.ts` packs it from the pack's model: the ten clips below, without the
  *   channels that only repeat the rest pose, gzipped; the loader puts a key at rest in their
  *   place (`holdRest`).
- * - **The light.** Its materials become the page's flat-shaded Lambert of the same colors, lit by
- *   the page's sun and sky (D-826), one set per wolf so a hit's flash and the fade are its own.
+ * - **The shape and the coat** (WP-3.22c). The file is faceted; on loading, `softened.ts` rounds it
+ *   (four triangles for one, 7,848, with normals of its own) and `coat.ts` paints its fur.
+ * - **The light.** Its materials become Lambert ones of the same colors, lit by the page's sun and
+ *   sky (D-826), one set per wolf so a hit's flash and the fade are its own.
  * - **The clips.** Each frame a base clip from the state and the speed, cross-faded: _Walk_ under
  *   `GALLOP_FROM` m/s and _Gallop_ above, each played faster or slower with the speed; standing,
  *   _Idle_2_HeadLow_ for a sitter, _Eating_ for a sniffer (its nose at the ground), _Idle_2_ for a
@@ -37,10 +39,13 @@ import {
   Vector3,
   VectorKeyframeTrack,
 } from 'three/webgpu';
+import { materialColor } from 'three/tsl';
 import type { AnimationAction, AnimationClip, Material, Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { unpacked } from '../character/packed';
+import { giveCoat, strands } from './coat';
+import { soften } from './softened';
 import { FADE, LIE, TOPPLE } from './wolfView';
 import type { WolfCue, WolfLook, WolfPose, WolfView } from './wolfView';
 
@@ -118,6 +123,9 @@ export async function loadWolfModel(
   holdRest(scene, gltf.animations);
   scene.updateMatrixWorld(true);
   const size = new Box3().setFromObject(scene).getSize(new Vector3());
+  const scale = length / Math.max(size.z, 1e-3);
+  soften(scene);
+  giveCoat(scene, scale);
   let triangles = 0;
   scene.traverse((o) => {
     if (o instanceof Mesh) {
@@ -128,7 +136,7 @@ export async function loadWolfModel(
   return {
     scene,
     clips: gltf.animations,
-    scale: length / Math.max(size.z, 1e-3),
+    scale,
     snap,
     triangles,
     bytes: packed.byteLength,
@@ -200,9 +208,11 @@ export class GltfWolf implements WolfView {
         const color = (m as unknown as { color?: Color }).color ?? new Color(0x777777);
         const n = new MeshLambertNodeMaterial({
           color: color.clone(),
-          flatShading: true,
+          vertexColors: true,
           side: DoubleSide,
         });
+        n.colorNode = materialColor.mul(strands());
+        n.userData.strands = true;
         // The file's name for it: a look's coat goes by it.
         n.name = m.name;
         this.materials.push(n);
