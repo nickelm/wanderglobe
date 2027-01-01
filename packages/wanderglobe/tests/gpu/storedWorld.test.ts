@@ -134,7 +134,8 @@ describe.skipIf(!gpu)('a stored world', () => {
       page.kernelSoon = async (code, entry, name) => {
         if (name?.includes('bare ground')) bare.add(name);
         const p = await soon(code, entry, name);
-        known.set(p, code.length);
+        // The pass that raises the big forms in the tiles draws them, on every visit (WP-2.155).
+        known.set(p, name === 'the big forms' ? 0 : code.length);
         return p;
       };
       tiles.clear();

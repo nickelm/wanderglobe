@@ -30,7 +30,7 @@ const site = (key: string, x: number): Site => {
 function layer() {
   order.length = 0;
   const terrain = {
-    currentWorld: { radius: R, seed: 1 },
+    currentWorld: { radius: R, seed: 1, synth: { bigForms: null } },
     dataTile: () => ({}),
     requestDataTile: () => undefined,
     exaggerationUniform: { value: 1 },

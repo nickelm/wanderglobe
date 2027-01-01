@@ -320,7 +320,7 @@ export class Engine {
       this.view.forest.grow(loadTrees(), this.renderer);
     const ahead = drawAhead(this.view, {
       radius: params.radius,
-      forms: switches?.bigForms ?? false,
+      forms: switches?.bigForms ?? true,
     });
     let done: Parameters<NonNullable<typeof options.onDone>>[0] | null = null;
     const opening = openWorld({
@@ -378,7 +378,7 @@ export class Engine {
         n: Math.max(options.globalResolution ?? DEFAULT_GLOBAL_RESOLUTION, resolution),
         radius: params.radius,
         reliefScale: params.reliefScale,
-        forms: switches?.bigForms ?? false,
+        forms: switches?.bigForms ?? true,
       });
     let opened: OpenedWorld | null;
     try {

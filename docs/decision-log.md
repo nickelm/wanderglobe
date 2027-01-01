@@ -9332,6 +9332,10 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question** (WP-2.155, after D-967). The forms were merged switched off, until the sluggishness in play was solved (WP-2.175). **Decided** 2026-12-31 (Niklas: "I thought we had decided mesas/buttes were fine? If so, can we bring them in?", then "Now proceed to mesas."). The next step of WP-2.155 turns them on in every new world, with a new generator version and the contract's types. The contract's digests are shown before and after, and move only once he has approved them.
 
+### D-970 · 2027-01-01 · holds · WP-2.155 signed off: mesa country is on `main` at generator 46, and the contract names its forms
+
+**Question** (WP-2.155, stage 5 (a) and (b)). May the contract gain `WorldForms`, `FormCountry`, `BigForm` and `BigFormKind`, and does `?bigForms=0` stay? **Recommendation.** Yes to the types: the director and the historian will need to name a mesa. The nine digests are the same at 46 as at 45, since the graph of the coarse pass has no forms. Keep the switch until the package has run on the G14. **Decided** 2027-01-01 (Niklas: "I will try mesa country tomorrow. Signing off so I can try on main.", asked for the merge with the four types). Holds as recommended. The package is signed off on headless evidence; his run on the G14 is owed.
+
 ### D-1549 · 2026-12-31 · holds · Peoples with Celtic roots build with the greens
 
 **Decision** (P-087, D-1527). The history names the pack `celtic-greens` for every culture on a Celtic base, wherever it lives, as it names `norse-longhouses` for the Norse (D-1469). `HISTORY_VERSION` rises to 15, so that a world kept from before is settled anew; its towns, names and past stay the same, and only the Celtic ones are built differently.
