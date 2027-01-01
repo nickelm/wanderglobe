@@ -1014,6 +1014,26 @@
     },
     {
       "seed": "1983",
+      "package": "WP-2.299",
+      "date": "2027-01-01",
+      "name": "the cliff that cost nothing",
+      "look": "Walk here and jump off on every side: a fall of 25 m kills, and so does the whole cliff, slid or dropped. Turn the camera in the middle of the screen: no words from the browser. Your name is larger.",
+      "eye": {
+        "lat": -25.200667,
+        "lon": 101.299483,
+        "height": 1.8,
+        "heading": 181.7,
+        "pitch": -14.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.291a",
       "date": "2027-01-01",
       "name": "the main window at Denog Erthin",

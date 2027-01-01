@@ -522,8 +522,9 @@ export class InputManager {
     const dy = e.movementY;
     if (Math.abs(dx) > MAX_DELTA || Math.abs(dy) > MAX_DELTA) return;
     if (this.buttons.size === 0) return;
-    // Let go where the page did not hear of it.
-    if (e.buttons === 0) {
+    // Let go where the page did not hear of it. Under the lock it hears all, and Chromium sends a
+    // movement without buttons as it grants one.
+    if (e.buttons === 0 && !this.asked) {
       this.buttons.clear();
       this.press = null;
       this.halted = false;

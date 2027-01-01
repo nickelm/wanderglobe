@@ -421,6 +421,8 @@ describe('the cursor in a drag (D-1634)', () => {
       s.to(960, 540);
       expect(s.input.locked).toBe(false);
       s.to(x, y);
+      // Chromium's own, as it grants the lock.
+      s.to(x, y, 0, { buttons: 0 });
       s.to(x, y);
       expect(s.locks()).toBe(1);
       expect(s.input.locked).toBe(true);
