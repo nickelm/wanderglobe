@@ -11,6 +11,7 @@ import { solidsOf } from '../src/world/obstacles/grownSolids';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { INSIDE, meshHouse } from '../src/world/settlements/grown/composeMesh';
 import { FAR } from '../src/world/settlements/grown/composeTypes';
+import { pointInPoly } from '../src/world/settlements/geom';
 import { growSettlement } from '../src/world/settlements/grown';
 import { believe, burning, middleOf } from '../src/world/settlements/grown/composeWhole';
 import { kitOf, PACKS } from '../src/world/settlements/grown/packs';
@@ -173,6 +174,21 @@ describe('the ground before its door', () => {
         const side = Math.abs(dx * door.outY - dy * door.outX);
         if (q.solid && out > 0 && out < 8) expect(side, `${q.part} at ${out} m`).toBeGreaterThan(2);
       }
+    }
+  });
+});
+
+describe('the ground beside it', () => {
+  it('has no wall standing loose, as a house in an earthen row has one', () => {
+    for (const seed of [7, 8, 9, 10]) {
+      const site = place('town', 1500, plain());
+      const pack = PACKS['earthen-courts']!;
+      const { houses, plots, props } = growSettlement(site.input, site.patch, seed, pack).grown;
+      const plot = plots[houses.find((h) => h.type === 'temple')!.plot]!;
+      const own = props.filter(
+        (q) => q.part === 'yard-wall' && pointInPoly(q.x, q.y, plot.polygon),
+      );
+      expect(own, `seed ${seed}`).toEqual([]);
     }
   });
 });
