@@ -786,8 +786,8 @@ export class WorldMapScene {
     cpu.lap('infra sites');
     this.gameLines.visible.game = this.showGame;
     this.gameLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
-    // The inset names nothing, and dots without names would only crowd it.
-    this.places.visible.towns = this.showTowns && !inset;
+    // The inset names nothing: it keeps the dots and leaves the shields out.
+    this.places.visible.towns = this.showTowns;
     this.places.visible.places = this.showGame && !inset;
     this.places.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.drawHere();
