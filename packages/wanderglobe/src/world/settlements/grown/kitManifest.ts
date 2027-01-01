@@ -25,6 +25,8 @@ export interface PartSolid {
   at: [number, number, number];
   half: [number, number, number];
   kind: 'block' | 'step' | 'floor';
+  /** Turned about +y at its middle (rad). */
+  turn?: number;
 }
 
 export interface KitPartInfo {

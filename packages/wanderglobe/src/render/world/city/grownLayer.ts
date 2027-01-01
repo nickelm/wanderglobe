@@ -37,6 +37,7 @@ import { uniform } from 'three/tsl';
 import { Vec3d } from '../../../core/vec3d';
 import { RockKind } from '../../../world/geology/rocks';
 import type { SettlementFrame } from '../../../world/settlements/frame';
+import { burning } from '../../../world/settlements/grown/composeWhole';
 import { composeHouse, placeDetail } from '../../../world/settlements/grown/compose';
 import { BUILDING_STONE } from '../../../world/settlements/grown/composeColors';
 import { meshHouse, planOf } from '../../../world/settlements/grown/composeMesh';
@@ -44,6 +45,7 @@ import type { GeometryOf, HouseMesh } from '../../../world/settlements/grown/com
 import type { HouseBuild } from '../../../world/settlements/grown/composeTypes';
 import type { KitManifest } from '../../../world/settlements/grown/kitManifest';
 import { kitOf, PACKS, packOf } from '../../../world/settlements/grown/packs';
+import { hasRoom } from '../../../world/settlements/grown/stylePack';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, House, HouseState } from '../../../world/settlements/grown/types';
 import type { V3 } from '../../../world/settlements/grown/warp';
@@ -117,6 +119,7 @@ import {
   pushShelter,
   ROOM_REACH,
   RoomLight,
+  shelterFoot,
   sheltersOf,
 } from './roomLight';
 import type { LitRoom, Shelter } from './roomLight';
@@ -534,7 +537,7 @@ export class GrownLayer {
       lanterns: null,
       lights: lampLights(pack, plan.grown.props, plan.grown.lanterns),
       covered: false,
-      rooms: g.houses.flatMap((h, k) => (!h.pack && pack?.houses[h.type]?.interior ? [k] : [])),
+      rooms: g.houses.flatMap((h, k) => (!h.pack && hasRoom(pack?.houses[h.type]) ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
       piles: [
         ...(decks || timber.length > 0
@@ -648,12 +651,18 @@ export class GrownLayer {
   }
 
   /**
-   * The color of a settlement's banners from now on (sRGB): the plan is drawn again with it, its
-   * light and its ruins as they were.
+   * The color of a settlement's banners from now on (sRGB): the plan is drawn again with it.
    */
   setBanner(index: number, flag: string): void {
     const s = this.plans.get(index);
     if (!s || s.flag === flag) return;
+    this.redraw(index, flag);
+  }
+
+  /** Draws a plan again after a change in its record, its light and its ruins as they were. */
+  redraw(index: number, flag = this.plans.get(index)?.flag): void {
+    const s = this.plans.get(index);
+    if (!s) return;
     const { level, ruins, dust } = s;
     this.setPlan(index, s.frame, s.plan, s.source.ground, s.pack, flag);
     this.setLighting(index, level);
@@ -1033,8 +1042,8 @@ export class GrownLayer {
         if (d > SHELTERED + h.halfLength + h.halfWidth) continue;
         const place = placeIn(h, s.frame, eye);
         for (const q of shelters) {
-          const mid = [0, 1, 2].map((k) => (q.min[k]! + q.max[k]!) / 2) as V3;
-          const away = Math.hypot(...place(...mid));
+          const [x, y, z] = shelterFoot(q);
+          const away = Math.hypot(...place(x, (y + q.max[1]) / 2, z));
           near.push({ d: away, push: (at) => pushShelter(q, place, out, at) });
         }
       }
@@ -1308,6 +1317,8 @@ function hearthsOf(index: number, plan: GrownPlan, frame: SettlementFrame): Plan
       if (past < least) [least, house] = [past, k];
     }
     const [px, py, pz] = planPoint(frame, x, y, hearths[i + 2]!);
+    // No smoke rises from a temple where no fire burns.
+    if (houses[house]?.type === 'temple' && !burning(houses[house].sign)) continue;
     // A smith's fire never rests, and shows from down the street.
     const forge = houses[house]?.type === 'smithy' ? 1 : 0;
     const seed = hash01(index, i, 29) + forge;

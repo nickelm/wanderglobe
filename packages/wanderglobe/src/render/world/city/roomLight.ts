@@ -10,7 +10,7 @@
  *   the lines of sight through it (`lookOut`), and the panes with it but for their leading, so one
  *   sees the world itself. From outside a window is as it was.
  */
-import { MathUtils, Vector3, Vector4 } from 'three/webgpu';
+import { MathUtils, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   abs,
@@ -23,11 +23,16 @@ import {
   fwidth,
   If,
   int,
+  length,
   Loop,
   max,
+  mix,
   normalize,
+  select,
+  smoothstep,
   uniform,
   uniformArray,
+  vec2,
   vec3,
 } from 'three/tsl';
 import type { Vec3d } from '../../../core/vec3d';
@@ -61,6 +66,8 @@ export const ROOM_LOOK = {
   night: { half: 3.1, fall: 2.2, wrap: 0.16, even: 0.008, gain: 1.35 },
   /** The share of the outdoors' light that is left inside: small, so that the fire is seen by day. */
   sky: 0.13,
+  /** The same under a room's open roof, and what reaches the walls round it, so far from its edge (m). */
+  open: { under: 0.85, round: 0.3, reach: 5 },
   /** Slack round the room's box (m): the house leans, its outer walls stand 0.32 m off. */
   slack: 0.12,
   /** What a house has from this far inside the room's walls, which lean, to this far outside (m)
@@ -100,7 +107,12 @@ export const lightAt = (
 ) => weight * MathUtils.lerp(f.wrap, 1, 1 / 3) * (q / f.half2 + 1) ** -f.fall;
 
 /** What a room is lit by: its box and lights in the house's build frame. */
-export type LitRoom = Pick<Interior, 'rooms' | 'lights' | 'fire' | 'unglazed'> & {
+export type LitRoom = Pick<
+  Interior,
+  'rooms' | 'lights' | 'fire' | 'unglazed' | 'open' | 'cut' | 'tint'
+> & {
+  /** The kit built it whole: only what is marked as inside is lit by it, whatever its box holds. */
+  marked?: boolean;
   /** The panes, as they hang in the bent house: the middle and half its width and height. */
   windows?: { at: Point; across: Point; up: Point }[];
 };
@@ -108,8 +120,9 @@ export type LitRoom = Pick<Interior, 'rooms' | 'lights' | 'fire' | 'unglazed'> &
 /** The room of a composed house, its windows found among its faces. */
 export function litRoomOf(b: HouseBuild): LitRoom | null {
   if (!b.interior) return null;
-  const { rooms, lights, faces, fire, unglazed } = b.interior;
-  const windows = faces
+  const { rooms, lights, faces, fire, unglazed, open, cut, tint } = b.interior;
+  const marked = b.interior.windows !== undefined;
+  const panes = faces
     .filter((f) => f.slot === 'pane' && f.points.length === 12)
     .map((f) => {
       const p = [0, 3, 6, 9].map((k) =>
@@ -120,22 +133,75 @@ export function litRoomOf(b: HouseBuild): LitRoom | null {
         [0, 1, 2].map((c) => p.reduce((n, q, i) => n + q[c]! * w[i]!, 0) / 4) as Point;
       return { at: mix([1, 1, 1, 1]), across: mix([-1, 1, 1, -1]), up: mix([-1, -1, 1, 1]) };
     });
-  return { rooms, lights, windows, fire, unglazed };
+  const windows = b.interior.windows ?? panes;
+  return { rooms, lights, windows, fire, unglazed, open, cut, tint, marked };
 }
 
 /** A box no rain or snow falls in (build frame, m; from its floor to its ceiling). */
 export interface Shelter {
   min: Point;
   max: Point;
+  /** Turned about the house's upright axis, as a part's `ry` turns it (rad). */
+  turn?: number;
+}
+
+/** The middle of a shelter's floor. */
+export function shelterFoot({ min, max, turn = 0 }: Shelter): Point {
+  const [x, z] = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2];
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  return [x * c + z * s, min[1], z * c - x * s];
+}
+
+/** A room whose roof is open over its middle, as boxes round the opening: rain falls in by it. */
+function roundOpening(
+  { min, max }: { min: Point; max: Point },
+  open: { x: number; z: number },
+  cut: readonly [number, number, number] = [0, 0, 1],
+): Shelter[] {
+  const [floor, top] = [min[1], max[1]];
+  const wall = 0.25;
+  const [a, b, c] = cut;
+  if (a > 0 && Math.abs(a - b) < 1e-3) {
+    // Eight walls: a box from the opening to each.
+    const half = (max[2] + wall) * Math.tan(Math.PI / 8);
+    return Array.from({ length: 8 }, (_, k) => ({
+      min: [-half, floor, open.z],
+      max: [half, top, max[2] + wall],
+      turn: (k * Math.PI) / 4,
+    }));
+  }
+  /** How far the room reaches to its sides at `z`. */
+  const wide = (z: number): number => wall + (a > 0 ? Math.min(max[0], (c - b * z) / a) : max[0]);
+  const out: Shelter[] = [];
+  const side = wide(open.z / 2);
+  const mid = (open.z + max[2]) / 2;
+  for (const s of [-1, 1]) {
+    const lie = (p: number, q: number): [number, number] => (s < 0 ? [-q, -p] : [p, q]);
+    const [x0, x1] = lie(open.x, side);
+    out.push({ min: [x0, floor, -open.z], max: [x1, top, open.z] });
+    for (const [p, q] of [
+      [open.z, mid],
+      [mid, max[2] + wall],
+    ] as const) {
+      const [z0, z1] = lie(p, q);
+      // As wide as at its wider end: the eaves keep that much dry outside.
+      const half = wide(p);
+      out.push({ min: [-half, floor, z0], max: [half, top, z1] });
+    }
+  }
+  return out;
 }
 
 /** What of a house a body can stand in under a roof: its room, and an earthen one's niches. */
 export function sheltersOf(b: HouseBuild): Shelter[] {
-  const out: Shelter[] = (b.interior?.rooms ?? []).map(({ min, max }) => ({
-    // To the walls' outer faces: the door's opening is under the lintel.
-    min: [min[0] - 0.25, min[1], min[2] - 0.25],
-    max: [max[0] + 0.25, max[1], max[2] + 0.25],
-  }));
+  const { rooms = [], open, cut } = b.interior ?? {};
+  const out: Shelter[] = open
+    ? rooms.flatMap((r) => roundOpening(r, open, cut))
+    : rooms.map(({ min, max }) => ({
+        // To the walls' outer faces: the door's opening is under the lintel.
+        min: [min[0] - 0.25, min[1], min[2] - 0.25],
+        max: [max[0] + 0.25, max[1], max[2] + 0.25],
+      }));
   for (const n of b.niches ?? []) {
     const f = b.footprint[n.mass];
     if (!f) continue;
@@ -180,15 +246,16 @@ export function pushShelter(
   out: number[],
   at: number,
 ): void {
-  const mid = [(q.min[0] + q.max[0]) / 2, q.min[1], (q.min[2] + q.max[2]) / 2] as const;
+  const mid = shelterFoot(q);
+  const [c, s] = [Math.cos(q.turn ?? 0), Math.sin(q.turn ?? 0)];
   const o = place(...mid);
   const unit = (p: Point): Point => [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
   const box = [
     ...o,
     (q.max[0] - q.min[0]) / 2,
-    ...unit(place(mid[0] + 1, mid[1], mid[2])),
+    ...unit(place(mid[0] + c, mid[1], mid[2] - s)),
     (q.max[2] - q.min[2]) / 2,
-    ...unit(place(mid[0], mid[1], mid[2] + 1)),
+    ...unit(place(mid[0] + s, mid[1], mid[2] + c)),
     q.max[1] - q.min[1],
   ];
   box.forEach((v, k) => (out[at * 12 + k] = v));
@@ -230,6 +297,14 @@ export class RoomLight {
   /** How the light falls now: the half distance squared, steepness, wrap, even (`ROOM_LOOK`). */
   private readonly fall = uniform(new Vector4(2.1 ** 2, 1, 0.4, 0.06));
 
+  /** 1 where only what is marked as inside belongs to the room (`LitRoom.marked`). */
+  private readonly marked = uniform(0);
+  /** The color of its flames' light. */
+  private readonly warm = uniform(new Vector3(...ROOM_LOOK.warm));
+  /** |x| · a + |z| · b < c within its walls; and the opening in its roof, half sizes (0: none). */
+  private readonly cut = uniform(new Vector3(0, 0, 1));
+  private readonly opening = uniform(new Vector2());
+
   get lit(): boolean {
     return this.on.value > 0;
   }
@@ -260,6 +335,10 @@ export class RoomLight {
     const o = this.center.value;
     put(...mid, o);
     this.half.value.set(mid[0] - box.min[0], mid[1] - box.min[1], mid[2] - box.min[2]);
+    this.marked.value = room.marked ? 1 : 0;
+    this.warm.value.fromArray(room.tint ?? ROOM_LOOK.warm);
+    this.cut.value.set(...(room.cut ?? [0, 0, 1]));
+    this.opening.value.set(room.open?.x ?? 0, room.open?.z ?? 0);
     this.axes.forEach((axis, k) => {
       put(mid[0] + Number(k === 0), mid[1] + Number(k === 1), mid[2] + Number(k === 2), axis.value);
       axis.value.sub(o).normalize();
@@ -296,7 +375,24 @@ export class RoomLight {
     if (!this.lit) return -Infinity;
     const d = AWAY.subVectors(p, this.center.value);
     const { x, y, z } = this.half.value;
-    return Math.min(...[x, y, z].map((half, k) => half - Math.abs(d.dot(this.axes[k]!.value))));
+    const along = this.axes.map((axis) => Math.abs(d.dot(axis.value))) as [number, number, number];
+    const { x: a, y: b, z: c } = this.cut.value;
+    return Math.min(x - along[0], y - along[1], z - along[2], c - a * along[0] - b * along[2]);
+  }
+
+  /** The outdoors' share of the light at a point about the eye, under the room's roof. */
+  private skyAt(p: Readonly<Vector3>): number {
+    const { x, y: z } = this.opening.value;
+    if (x <= 0) return ROOM_LOOK.sky;
+    const d = AWAY.subVectors(p, this.center.value);
+    const off = (k: number, half: number) =>
+      Math.max(0, Math.abs(d.dot(this.axes[k]!.value)) - half);
+    const { under, round, reach } = ROOM_LOOK.open;
+    return MathUtils.lerp(
+      under,
+      round,
+      MathUtils.smoothstep(Math.hypot(off(0, x), off(2, z)), 0, reach),
+    );
   }
 
   /** The room's light at a figure `light.at`, where it stands in the room and no tunnel lights it. */
@@ -313,18 +409,18 @@ export class RoomLight {
       const q = (l.x - p.x) ** 2 + (l.y - p.y) ** 2 + (l.z - p.z) ** 2;
       sum += lightAt(l.w, q, { half2, fall, wrap });
     }
-    const share = 1 - ROOM_LOOK.sky;
+    const share = 1 - this.skyAt(p);
     light.shelter.value = inside * share;
-    const [r, g, b] = ROOM_LOOK.warm;
+    const { x: r, y: g, z: b } = this.warm.value;
     light.torches.value.set(r, g, b).multiplyScalar((sum * this.strength.value) / share);
   }
 
   /**
    * Lets the fragment at `relative` go where the eye, in the room, looks out through a window: the
    * wall, the panes and the shutters outside it, and of the pane itself (`within`, 1 on it) all but
-   * its leading. In uniform control flow, before the surface is shaded.
+   * its leading. What a room built whole has inside (`roofed`) stays. In uniform control flow, before the surface is shaded.
    */
-  lookOut(relative: V3, within: F, uv: Node<'vec2'>): void {
+  lookOut(relative: V3, within: F, roofed: F, uv: Node<'vec2'>): void {
     const [size, bar] = ROOM_LOOK.lead;
     // A lattice of lozenges, its bars never thinner than a pixel: far off they would shimmer.
     const across = uv.x.add(uv.y).div(size).toVar();
@@ -344,7 +440,10 @@ export class RoomLight {
           abs(dot(d, this.axes[2]!)).sub(this.half.z),
         );
         const [from, to] = ROOM_LOOK.wall;
-        If(past.greaterThan(from).and(past.lessThan(to)), () => {
+        // A room built whole has windows that stand in from its box: what is outside is not marked.
+        const whole = this.marked.greaterThan(0.5);
+        const behind = select(whole, roofed.lessThan(0.5), past.greaterThan(from));
+        If(behind.and(past.lessThan(to)), () => {
           Loop(this.windowCount, ({ i }) => {
             const k = int(i).mul(3);
             const at = this.windows.element(k) as unknown as Node<'vec4'>;
@@ -371,7 +470,7 @@ export class RoomLight {
   }
 
   /** (warm light on a surface of `normal` at `relative`, xyz; the outdoors' share, w). */
-  shade(relative: V3, normal: V3): { warm: V3; outdoors: F } {
+  shade(relative: V3, normal: V3, roofed: F): { warm: V3; outdoors: F } {
     const warm = vec3(0).toVar();
     const outdoors = float(1).toVar();
     // In the caller's own flow: its variables are the caller's.
@@ -385,7 +484,7 @@ export class RoomLight {
             ),
           )
           .reduce((a, b) => a.and(b));
-        If(inside, () => {
+        If(inside.and(this.marked.lessThan(0.5).or(roofed.greaterThan(0.5))), () => {
           const { x: half2, y: steep, z: wrap, w: even } = this.fall;
           const sum = float(even).toVar();
           for (let i = 0; i < ROOM_LIGHTS; i++) {
@@ -396,8 +495,13 @@ export class RoomLight {
             const fall = q.div(half2).add(1).pow(steep.negate());
             sum.addAssign(l.w.mul(facing).mul(fall));
           }
-          warm.assign(vec3(...ROOM_LOOK.warm).mul(sum.mul(this.strength)));
-          outdoors.assign(ROOM_LOOK.sky);
+          warm.assign(this.warm.mul(sum.mul(this.strength)));
+          const { under, round, reach } = ROOM_LOOK.open;
+          const off = vec2(abs(dot(d, this.axes[0]!)), abs(dot(d, this.axes[2]!)));
+          const far = smoothstep(0, reach, length(max(off.sub(this.opening), 0)));
+          outdoors.assign(
+            select(this.opening.x.greaterThan(0), mix(float(under), round, far), ROOM_LOOK.sky),
+          );
         });
       });
     }

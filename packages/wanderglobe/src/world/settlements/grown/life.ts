@@ -180,8 +180,8 @@ export class Life {
         room.take(q.cls === 'block' ? Taken.House : Taken.Step, {
           x: h.x + c * q.x + s * q.z,
           y: h.y + s * q.x - c * q.z,
-          ux: c,
-          uy: s,
+          ux: exact.cos(h.angle + (q.turn ?? 0)),
+          uy: exact.sin(h.angle + (q.turn ?? 0)),
           hu: q.halfX,
           hv: q.halfZ,
         });
@@ -662,6 +662,8 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
     const own = r.fork(`${k}`);
     const plot = g.plots[h.plot];
     const main = homes[h.plot] === k;
+    // Nobody lives in a temple.
+    if (h.type === 'temple') return;
     if (h.state === 'abandoned' || h.state === 'burnt' || h.state === 'ruined') {
       // Weeds have the run of it.
       if (plot && main)

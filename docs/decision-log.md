@@ -9406,7 +9406,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1533 · 2027-01-01 · holds · Temples from 1,000 people, with one sign and free healers
 
-**Decision** (P-077). Niklas: "Agree with your recommendations. Thanks. Please proceed!" Places from 1,000 people get a temple, and villages keep the shrine. Every temple has a roof open to the sky over the middle of its floor, and what stands under it follows the town's faith. Healing, the cure of D-1349 and the bind point come first and cost nothing. A death takes no constitution yet.
+**Decision** (P-077). Niklas: "Agree with your recommendations. Thanks. Please proceed!" Places from 1,000 people get a temple, and villages keep the shrine. Every temple has a roof open to the sky over the middle of its floor, and what stands under it follows the town's faith. Healing, the cure of D-1349 and the bind point come first and cost nothing. A death takes no constitution yet. On 2027-01-01 Niklas approved, from pictures, the looks of the English and the Norse temple, the middles for each aspect, and the three settings for how a people stands to it ("Yes to both, build the temples into the towns").
 
 **Rationale.** One sign that holds in every style lets the player know a temple on a continent never seen before. Sickness, graves and lost experience may be enough to lose; constitution is decided after they have been played together.
 

@@ -15,6 +15,8 @@ export const TOWN_SIGHTS = [
   'guildhall room',
   'guildhall kitchen',
   'bell tower',
+  'temple door',
+  'temple room',
   'inn door',
   'inn room',
   'inn kitchen',
@@ -102,6 +104,18 @@ export function townStop(
       if (!end) return null;
       const from: P2 = [door.x - 2.8 * door.outX, door.y - 2.8 * door.outY];
       return view(from, [end.x, end.y], -3 * DEG, houses[door.house]!.floorZ + EYE);
+    }
+    case 'temple door':
+    case 'temple room': {
+      const door = nearest(doors.filter((d) => houses[d.house]!.type === 'temple' && d.main))[0];
+      if (!door) return null;
+      const at: P2 = [door.x, door.y];
+      const out = Math.atan2(door.outY, door.outX);
+      if (sight === 'temple door')
+        return before(at, out, [0, 0.35, -0.35, 0.7, -0.7], [17, 14, 11, 8], 3);
+      const from: P2 = [door.x - 1.1 * door.outX, door.y - 1.1 * door.outY];
+      const h = houses[door.house]!;
+      return view(from, [h.x, h.y], -2 * DEG, h.floorZ + EYE);
     }
     case 'guildhall kitchen':
     case 'inn kitchen': {

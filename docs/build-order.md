@@ -5273,6 +5273,8 @@ World track (D-1399, D-1409), with WP-2.255 since both change the land. The fiel
 
 World track (P-077, D-1533), after WP-2.255 and WP-2.279 are signed off. A great house that the player enters, on or near the market of every place from 1,000 people, in `medieval-north` and `norse-longhouses`; its roof is open to the sky over the middle of the floor, with the signs of each aspect and stance under it, beds along the walls and posts for the healers. _Done when_ Niklas approves the looks from pictures, and every town of 1,000 on seeds 3 and 1983 has one that a body can enter.
 
+**Built** 2027-01-01. A temple is a house type that the kit holds whole: one part for the outside, one for the room (`temples.py`, `HouseRule.whole`, `grown/composeWhole.ts`). `services.ts` asks for one from 1,000 people on, as near the market as a lot with the room allows. Measured on all 12 recorded settlements of seed 1983 and 8 of seed 3 with 1,000 people and more, up to 12,300 (`tools/temples.preview.ts`): each has a temple, 18 to 62 m from its market, with a door that a body can walk to; no other door is lost; houses are 0.2% fewer over all. A man of 1.8 m and a troll of 3.2 m walk in and to both healers under all 21 faiths and the hearth (`tests/temple.test.ts`). `CityLayer.setFaith` takes what a town's people hold to and how they stand to it; until somebody says, a hearth burns. Plans change, the stored world does not, so the world version stays.
+
 ### WP-2.280 Temples: the Celtic
 
 World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done when_ as for WP-2.238.

@@ -299,7 +299,7 @@ export function aisles(
 }
 
 /** A bowl of stone with a flame, on two cords from the beam. */
-function lamp(room: Room, x: number, beam: number, z: number): void {
+export function lamp(room: Room, x: number, beam: number, z: number): void {
   const y = beam - 0.85;
   room.box('lamp', 'stone', [x - 0.13, y, z - 0.13], [x + 0.13, y + 0.1, z + 0.13], {
     shade: 0.6,

@@ -28,6 +28,14 @@ export type Slot =
 /** The room (m) a porch of each kind takes before the front wall, its steps not counted. */
 export const PORCH_ROOM = { none: 0, small: 1.45, wide: 2.3 } as const;
 
+/** The room (m) a house of this rule takes before its front wall. */
+export const roomBefore = (rule: Pick<HouseRule, 'porch' | 'whole'>): number =>
+  rule.whole ? rule.whole.before + 0.6 : PORCH_ROOM[rule.porch];
+
+/** Whether a house of this rule has a room that a body can enter and that is lit from within. */
+export const hasRoom = (rule?: Pick<HouseRule, 'interior' | 'whole'>): boolean =>
+  rule?.interior !== undefined || rule?.whole !== undefined;
+
 export interface StreetRule {
   halfWidth: number;
   /** Steepest grade (rise over run); steeper stretches become steps. */
@@ -123,6 +131,21 @@ export interface CourtRule {
   low?: number;
 }
 
+/** A house the kit holds whole (`composeWhole.ts`): its shell and its room, each one part. */
+export interface WholeRule {
+  part: string;
+  inside: string;
+  /** How far its stoop stands out before the front wall (m). */
+  before: number;
+  /**
+   * The room from its middle (half sizes, and its height over the floor, m); where its plan is no
+   * rectangle, also |x| · a + |z| · b < c.
+   */
+  room: { x: number; z: number; top: number; cut?: [number, number, number] };
+  /** The opening in the roof over its middle (half sizes, m). */
+  open: { x: number; z: number };
+}
+
 /** One building type's grammar: masses, roof and the parts that dress it. */
 export interface HouseRule {
   /** Footprint (m), ridge along the length. */
@@ -187,6 +210,8 @@ export interface HouseRule {
   lowerDoor?: string;
   /** What a body finds inside; absent, nobody enters. */
   interior?: 'common room' | 'guild hall';
+  /** One part of the kit and its room, in place of walls and roofs by the bay. */
+  whole?: WholeRule;
   /** It carries a bell tower in a settlement of so many people or more (`composeTower.ts`). */
   tower?: number;
   /** How deep the kitchen behind its bar or its racks is (m); absent, none (`interiorKitchen.ts`). */

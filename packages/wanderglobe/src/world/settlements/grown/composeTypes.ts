@@ -67,6 +67,8 @@ export interface PartPlacement {
   clip?: number[];
   /** A massive wall under a row of roof poles: the width of the bay they are laid out in (m). */
   poles?: number;
+  /** In a room: its panes are flames and embers. */
+  glow?: true;
   /** The point of a rigid part that stays on the bent wall or roof, in its own scaled frame. */
   about?: V3;
 }
@@ -186,6 +188,14 @@ export interface Interior {
   unglazed?: true;
   /** The rooms' boxes, for indoor light and dry air: min, max in the straight frame. */
   rooms: { min: V3; max: V3 }[];
+  /** The windows of a room the kit built whole: the middle, half the width and half the height. */
+  windows?: { at: V3; across: V3; up: V3 }[];
+  /** An opening in the roof over the room's middle (half sizes, m): sky and rain come in by it. */
+  open?: { x: number; z: number };
+  /** The room's walls where its box has none: |x| · a + |z| · b < c. */
+  cut?: [number, number, number];
+  /** The color of its light (linear), where it is not a flame's. */
+  tint?: V3;
   /** What a body meets inside, in the straight frame (y is up). */
   solids: HouseSolid[];
   /** Places to stand or sit, for a game: before the bar, at a table, by the hearth, upstairs. */
@@ -209,6 +219,8 @@ export interface InteriorSpot {
     | 'racks'
     | 'practice post'
     | 'notice board'
+    /** Beside the beds of a temple. */
+    | 'healer'
     /** In the kitchen, between the table and the fire: the cook's place. */
     | 'cook';
   at: V3;
@@ -226,6 +238,8 @@ export interface HouseSolid {
   halfZ: number;
   base: number;
   top: number;
+  /** Turned about its own middle, as a part's `ry` turns it (rad); absent, square to the house. */
+  turn?: number;
 }
 
 /** A place at a house's front: the smith's by the anvil, and the customer's before it. */

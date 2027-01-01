@@ -18,6 +18,8 @@
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
  *        the rooms of a site: `guildroom`, `guilddais`, and `guild` or `inn` + `hearth`, `stairs`
  *        or `window`,
+ *        `temple`, `templedoor`, `templeroom`, `templebeds`, `templeup`, `templewindow` and
+ *        `templetop`, each also with `night`; FAITH=ice/ward (what its people hold to, P-077),
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit),
  *        SUN=elevation,azimuth and RUN=seconds for every shot in place of its own,
  *        FLAG=blue, green, red or linen (the settlement's banners; what its people fly),
@@ -36,10 +38,11 @@ import { bannerOf, BANNERS } from '../src/render/world/city/dyes';
 import type { Style } from '../src/world/settlements/types';
 import { GROWN_RANGES } from '../src/render/world/city/kitCells';
 import { defaultPast, growSettlement } from '../src/world/settlements/grown';
+import { believe } from '../src/world/settlements/grown/composeWhole';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
 import { buildHouse, PACKS } from '../src/world/settlements/grown/packs';
-import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
+import type { GrownPlan, Prop, TempleSign } from '../src/world/settlements/grown/types';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import {
@@ -196,6 +199,8 @@ function grownSite(path: string) {
   const plan = growSettlement(s.input, s.patch, s.seed, sitePack(s.input), {
     past: process.env.SCARS ? scarred(past) : past,
   });
+  const [aspect, stance] = (process.env.FAITH ?? '').split('/');
+  if (stance) believe(plan, { aspect, stance } as TempleSign);
   return { plan, ground: (x: number, y: number) => patchHeight(s.patch, x, y) - 0.3 };
 }
 
@@ -307,6 +312,30 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
     const { q, from } = eye;
     const to = [q.x + 1.6 * Math.cos(q.facing), q.y + 1.6 * Math.sin(q.facing)] as const;
     more[name] = { sun: [42, 215], from: [...from, 2.6], to: [...to, 1.1], fov: 58 };
+  }
+  const temple = plan.grown.houses.find((h) => h.type === 'temple');
+  if (temple) {
+    const build = buildHouse(temple, PACKS[plan.grown.pack]!, plan.grown.past.stone);
+    const room = build.interior!.rooms[0]!.max;
+    const up = temple.floorZ - ground(...spot(temple, 0, 0));
+    const see = (x: number, y: number, z: number): [number, number, number] => [
+      ...spot(temple, x, z),
+      up + y,
+    ];
+    const front = temple.halfWidth;
+    const views: [string, Shot['from'], Shot['to'], number][] = [
+      ['temple', [...clearOf(temple), 2], see(0, 3.6, 0), 74],
+      ['templedoor', see(0.3, 1.1, front + 6), see(0, 1.9, 0), 62],
+      ['templeroom', see(0.5, 1.75, room[2] - 1.1), see(0, 1.3, -1), 74],
+      ['templebeds', see(-1.2, 1.75, -2.9), see(room[0], 0.9, -room[2] * 0.75), 74],
+      ['templeup', see(0, 1.7, room[2] * 0.6), see(0, 8, -1.5), 80],
+      ['templewindow', see(-1.6, 1.75, 1.5), see(room[0], 2.1, -1), 60],
+      ['templetop', see(-34, 30, front + 20), see(0, 2, 0), 55],
+    ];
+    for (const [name, from, to, fov] of views) {
+      more[name] = { sun: [42, 215], from, to, fov };
+      more[`${name}night`] = { sun: [-14, 280], from, to, fov };
+    }
   }
   if (guild) {
     // The room's own spots, on whichever side the hearth lies.

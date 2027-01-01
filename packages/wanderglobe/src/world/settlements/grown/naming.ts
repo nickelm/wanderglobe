@@ -60,6 +60,7 @@ const MAKERS: Record<string, string> = {
 
 const BY_TYPE: Partial<Record<HouseType, [string, number]>> = {
   shrine: ['Shrine', 6],
+  temple: ['Temple', 7],
   hall: ['Hall', 5],
   guildhall: ['Guild Hall', 5],
   mill: ['Mill', 7],

@@ -103,4 +103,4 @@ The order after the bridges, Kesveg's streets and the lake jetties seems right t
 3. The cure and the bind point come first, with healing, all free.
 4. A death takes no constitution yet.
 
-**Since the proposal was written** the Norse and the Celtic realm have their own packs (`norse-longhouses`, `celtic-greens`), which the tables above do not know. Each pack gets its temple, so the work is one package more: WP-2.238 the English and the Norse temple with the signs, WP-2.280 the Celtic one, WP-2.239 the earthen and the raised-timber one. The looks are approved from pictures first.
+**Since the proposal was written** the Norse and the Celtic realm have their own packs (`norse-longhouses`, `celtic-greens`), which the tables above do not know. Each pack gets its temple, so the work is one package more: WP-2.238 the English and the Norse temple with the signs, WP-2.280 the Celtic one, WP-2.239 the earthen and the raised-timber one. The looks are approved from pictures first. The English temple became a house of eight stone walls under an open crown, and the long hall with three roofs went to the Norse; Niklas approved both, and the signs, on 2027-01-01.

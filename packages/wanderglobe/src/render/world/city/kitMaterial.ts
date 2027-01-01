@@ -335,7 +335,7 @@ function lightBuilt(
     });
     outside = mixed as unknown as V3;
   }
-  const inside = room?.shade(relative, s.normal);
+  const inside = room?.shade(relative, s.normal, roofed as unknown as F);
   let taken = outside;
   if (inside) {
     taken = outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3;
@@ -469,7 +469,8 @@ export function shellMaterial(
   m.colorNode = Fn(() => {
     applyBand(band, length(positionWorld) as F);
     if (vWhole) frayed(vWhole, vUv, length(positionWorld) as F);
-    room?.lookOut(positionWorld as unknown as V3, withinOf(vNormal.w as F), vUv);
+    const pane = vNormal.w as F;
+    room?.lookOut(positionWorld as unknown as V3, withinOf(pane), insideOf(pane), vUv);
     const s: Surface = {
       color: vColor,
       normal: normalize(vNormal.xyz) as V3,
@@ -712,7 +713,7 @@ export function instanceMaterial(
       );
       return L.applyAerial(lit, air.inscatter, air.transmittance);
     }
-    room?.lookOut(positionWorld as unknown as V3, float(0) as F, vUv);
+    room?.lookOut(positionWorld as unknown as V3, float(0) as F, float(0) as F, vUv);
     const s: Surface = {
       color: vColor,
       normal,
