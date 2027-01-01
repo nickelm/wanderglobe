@@ -833,7 +833,7 @@
         "hour": 10.5
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -853,7 +853,7 @@
         "hour": 10.5
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -873,7 +873,7 @@
         "hour": 10.5
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -893,7 +893,7 @@
         "hour": 10.5
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -913,7 +913,7 @@
         "hour": 10.5
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -933,7 +933,7 @@
         "hour": 10.5
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -942,10 +942,19 @@
       "name": "the temple of Rosmaet",
       "look": "The same house in a city of 12,000, on its market.",
       "town": "temple door",
-      "eye": { "lat": 41.50866, "lon": 116.36921, "height": 1.7, "heading": 94.1, "pitch": 0 },
-      "clock": { "day": 172, "hour": 10.5 },
+      "eye": {
+        "lat": 41.50866,
+        "lon": 116.36921,
+        "height": 1.7,
+        "heading": 94.1,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -954,22 +963,40 @@
       "name": "the temple of Laral Woda",
       "look": "The English temple, eight walls of stone under an open crown. Walk in.",
       "town": "temple door",
-      "eye": { "lat": -47.24133, "lon": 123.55237, "height": 1.7, "heading": 214.0, "pitch": 0 },
-      "clock": { "day": 172, "hour": 10.5 },
+      "eye": {
+        "lat": -47.24133,
+        "lon": 123.55237,
+        "height": 1.7,
+        "heading": 214.0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
       "package": "WP-2.238",
       "date": "2027-01-01",
       "name": "inside the temple of Laral Woda",
-      "look": "Beds along the walls, and windows that look out on the town. Come back after dark: the fire lights it.",
+      "look": "Beds along the walls, and windows that glow by day without a view of the town. Come back after dark: the fire lights the room and the panes are dark.",
       "town": "temple room",
-      "eye": { "lat": -47.24305, "lon": 123.55066, "height": 1.7, "heading": 214.0, "pitch": 0 },
-      "clock": { "day": 172, "hour": 10.5 },
+      "eye": {
+        "lat": -47.24305,
+        "lon": 123.55066,
+        "height": 1.7,
+        "heading": 214.0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -978,10 +1005,19 @@
       "name": "the temple of Dondres",
       "look": "The Norse temple, by the market. Walk up the steps and in.",
       "town": "temple door",
-      "eye": { "lat": 21.01948, "lon": 114.25704, "height": 1.7, "heading": 9.72, "pitch": 0 },
-      "clock": { "day": 172, "hour": 10.5 },
+      "eye": {
+        "lat": 21.01948,
+        "lon": 114.25704,
+        "height": 1.7,
+        "heading": 9.72,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -990,10 +1026,39 @@
       "name": "inside the temple of Dondres",
       "look": "Look up: the roof is open. A fire burns in the middle, since nobody has said what this town believes in.",
       "town": "temple room",
-      "eye": { "lat": 21.02153, "lon": 114.25741, "height": 1.7, "heading": 9.72, "pitch": 0 },
-      "clock": { "day": 172, "hour": 10.5 },
+      "eye": {
+        "lat": 21.02153,
+        "lon": 114.25741,
+        "height": 1.7,
+        "heading": 9.72,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.274",
+      "date": "2027-01-01",
+      "name": "the hound of Platholt, with his new head",
+      "look": "Short snout, blunt ears that stand up, broad head and thick neck. He should look like a wolf, not like a jackal. Summer here.",
+      "eye": {
+        "lat": -45.869579,
+        "lon": 115.801936,
+        "height": 1.8,
+        "heading": 268.39,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 352,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

@@ -5351,6 +5351,8 @@ World track (P-077, D-1533), after WP-2.255 and WP-2.279 are signed off. A great
 
 **Built** 2027-01-01. A temple is a house type that the kit holds whole: one part for the outside, one for the room (`temples.py`, `HouseRule.whole`, `grown/composeWhole.ts`). `services.ts` asks for one from 1,000 people on, as near the market as a lot with the room allows. Measured on all 12 recorded settlements of seed 1983 and 8 of seed 3 with 1,000 people and more, up to 12,300 (`tools/temples.preview.ts`): each has a temple, 18 to 62 m from its market, with a door that a body can walk to; no other door is lost; houses are 0.2% fewer over all. A man of 1.8 m and a troll of 3.2 m walk in and to both healers under all 21 faiths and the hearth (`tests/temple.test.ts`). `CityLayer.setFaith` takes what a town's people hold to and how they stand to it; until somebody says, a hearth burns. Plans change, the stored world does not, so the world version stays.
 
+Measured again on all 19 English places of 1,000 people and more of seed 1983 after the English peoples took their own style everywhere (`HISTORY_VERSION` 17, D-1530): each has a temple, 19 to 78 m from its market, and no door is lost. The same change moves or renames no place of this world. The windows of inns, guild halls and temples are lit panes since D-1534, and the hound of WP-2.274 has a short snout and pricked ears since D-1535.
+
 ### WP-2.280 Temples: the Celtic
 
 World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done when_ as for WP-2.238.
