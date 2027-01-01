@@ -465,6 +465,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - P-093, WP-3.31 to WP-3.34: `claude/quirky-noether-jmjqxs`, one starting area as the trial for everything that lives in the land, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 - WP-2.290 to WP-2.292, D-1602 to D-1606: `claude/dazzling-bohr-upjos0`, the left axe, the round map, and the interface after Niklas's walk, 2027-01-01.
+- P-094, P-095: `claude/dazzling-bohr-upjos0`, worlds and heroes as the first screens, and one to spare, 2027-01-01.
 
 ## Known Gaps
 
