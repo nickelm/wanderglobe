@@ -12,7 +12,7 @@ import { courtWays } from './courtWays';
 import type { HouseBuild, HouseStair } from './composeTypes';
 import type { HeightAt } from './levels';
 import { footprint } from './lines';
-import { Taken } from './room';
+import { gateAngle, Taken } from './room';
 import type { Room } from './room';
 import { placesOf } from './places';
 import type { Yard } from './practiceYards';
@@ -447,13 +447,14 @@ function wayFrom(
 }
 
 /** Turns a bay of fence into a gate, in the same line. */
-export function openBay(p: Prop, ground: HeightAt): void {
+function openBay(p: Prop, o: Pick<GameDataInput, 'ground' | 'room'>): void {
   const long = 2.4 * p.stretch * p.scale;
   p.part = 'garden-gate';
   p.stretch = Math.min(1.5, Math.max(0.9, (long - 0.2) / 1.3));
   p.scale = 1;
   p.grade = 0;
-  p.z = ground(p.x, p.y);
+  p.z = o.ground(p.x, p.y);
+  p.angle = gateAngle(o.room, p.x, p.y, p.angle, p.stretch);
 }
 
 export function gameData(o: GameDataInput): GameData {
@@ -538,7 +539,7 @@ export function gameData(o: GameDataInput): GameData {
         return;
       }
       for (const q of way.gates) {
-        if (props[q]!.part !== 'garden-gate') openBay(props[q]!, ground);
+        if (props[q]!.part !== 'garden-gate') openBay(props[q]!, o);
       }
       let last = net.node(x + ox * 0.75, y + oy * 0.75);
       if (d.main) gate = last;
@@ -636,7 +637,7 @@ function reach(o: GameDataInput, net: Net, grid: Grid, x: number, y: number): nu
   for (const body of [WALK.body, WALK.slim])
     way ??= wayFrom(o, { x, y, ox, oy }, [...near, ...near], 0, 0, body, grid);
   if (!way) return null;
-  for (const q of way.gates) if (o.props[q]!.part !== 'garden-gate') openBay(o.props[q]!, o.ground);
+  for (const q of way.gates) if (o.props[q]!.part !== 'garden-gate') openBay(o.props[q]!, o);
   const first = net.node(x, y);
   let last = first;
   for (let q = 0; q < way.points.length; q += 2) {

@@ -9356,6 +9356,16 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (P-087, D-1527). The history names the pack `celtic-greens` for every culture on a Celtic base, wherever it lives, as it names `norse-longhouses` for the Norse (D-1469). `HISTORY_VERSION` rises to 15, so that a world kept from before is settled anew; its towns, names and past stay the same, and only the Celtic ones are built differently.
 
+### D-1528 · 2026-12-31 · holds · Every realm's villages have a guardian of their own
+
+**Decision** (P-090). Niklas, on the sketches of the tree that wakes: "I like the look." And: "The other realms also need a guardian." The Celtic guardian is the tree of P-090: three roots, no face, a light in the hollow, two unequal boughs. The Norse realm gets a bergrese and the English a church grim, as the proposal's table has them; their looks are settled on pictures of their own. Whether a guardian rests and what its kills give is D-1529. The part that rests is built first (WP-2.272).
+
+### D-1529 · 2027-01-01 · holds · A guardian rests until something comes, and its kills give nothing
+
+**Decision** (P-090, questions 2 and 4). Niklas, at the sign-off of WP-2.272: "Agree with your recos." A guardian stands at its post as a tree, a heap of boulders or a carved hound until a monster comes near or attacks someone inside; then it wakes, fights, goes back and closes. What it kills gives the player no experience and no loot.
+
+**Rationale.** A guardian that walks rounds must be animated in every village in view, and nothing is left to discover. Kills that paid would have the guardian do a player's hunting.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
@@ -9401,3 +9411,17 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (WP-3.21). The page measures the nine starts' slopes, where the villages stand once those at sea are moved to dry land, on the level-6 tiles of the bare ground (`groundSlopes`, `TileSynthesizer.bare`). A worker then makes the map and after it the area of each cell, 1,024 to a face edge. Both are kept with the ruins under the world's key with `DIRECTOR_VERSION`. The offline tool measures the same ground of the same world.
 
 **Rationale.** The height function without tiles knows the ground only every 1.5 km, too coarse for a village. The tiles as they are drawn differ in their last digits from GPU to GPU, and they carry streams and big forms that arrive while the world opens, so a start could have hung on the moment of asking. The kernel of the bare ground is exact (D-1010). Before this, the tool used villages not yet moved ashore and a ground without the valley floors: it measured 3% at Luanenaeth, where the game measures 19%, and named another start for Meigaruan than the game did.
+
+### D-1558 · 2027-01-01 · holds · Who camps where: worked out from the seed near the hero, and steadily along the ways
+
+**Decision.** Signed off by Niklas on 2027-01-01 with WP-3.22a, as recommended. A few beasts for the rain forest, where Traleth begins, follow WP-3.22.
+
+**Question.** Where do foes live, and which? D-1238 leaves who camps where to the history and the level to the place. **Recommended**, and so in the code (WP-3.22a): a group in most squares of 620 m, worked out from the seed when a hero comes near and never stored; along the three ways one group in every 1,350 m, in sight of the road and too far off to attack. Wolves come by the biome, robbers by the race of the place or the tribe no realm rules (D-1015), draugar by the ruins. None stands within 150 m of a village's houses, whose reach was measured on 240 grown villages. Up to level 5 nearly all groups are ones a hero alone can beat.
+
+**Rationale.** A loose scatter alone left gaps of up to eight and a half minutes on the ways. With the steady line, a group comes into sight every 2.3 to 2.6 minutes on all 30 ways of ten seeds, and never more than 4 minutes apart.
+
+### D-1559 · 2027-01-01 · holds · Fights in the walk before the first mount
+
+**Decision.** Niklas, 2027-01-01: "Yes... you mean fighting afoot? Not sure we will have mounted combat." So fights on foot come before riding. Nobody fights from the saddle; whether anyone ever does is left open.
+
+**Question.** The world's walk has no fights: no combat rules, no target, no health to lose. Foes need all three (WP-3.22b), and the fight's session has the first mount (WP-2.276) next. **Recommended** by both sessions: the fights first. That session builds the fight in the walk; the director's part (WP-3.22a) and the joining of the two (WP-3.22c) are the history session's.

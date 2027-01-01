@@ -16,9 +16,16 @@ import { Web } from './web';
 export { areaCells, AreaIndex, bandOf } from './areas';
 export { ARRIVAL, Arrivals } from './arrivals';
 export { checkLevels, titlesOn } from './check';
+export { checkHaunts, seenOn, SIGHT } from './haunted';
+export { Haunts, housesReach } from './haunts';
+export type { Haunt, HauntBy } from './haunts';
 export type { LevelReport, Told } from './check';
-export { DIRECTOR_VERSION, LEVELS, NO_AREA, RUN, START, WAY } from './numbers';
+export { DIRECTOR_VERSION, HAUNTS, LEVELS, NO_AREA, RUN, START, WAY } from './numbers';
 export type * from './types';
+export { campOn } from './camp';
+export type { CampGround } from './camp';
+export { Wake, WAKE } from './wake';
+export type { Unmade, WakeHost } from './wake';
 export { cellAt, pointAt, wayLevel } from './way';
 
 type Triple = [number, number, number];

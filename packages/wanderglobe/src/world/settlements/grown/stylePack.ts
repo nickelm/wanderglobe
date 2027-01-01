@@ -310,6 +310,11 @@ export interface GreensRule {
   ring: number;
 }
 
+/** What guards its villages and towns (P-090): the part that stands for it while it rests. */
+export interface GuardianRule {
+  part: string;
+}
+
 export interface StylePack {
   id: string;
   title: string;
@@ -434,6 +439,7 @@ export interface StylePack {
   props?: Record<string, string>;
   /** What stands on and about its greens (`greens.ts`); absent, a great tree and its benches. */
   greens?: GreensRule;
+  guardian?: GuardianRule;
   names: {
     /** Inn signs: "the {adjective} {thing}". */
     signs: { adjectives: string[]; things: string[] };

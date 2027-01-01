@@ -957,6 +957,66 @@
       },
       "view": "cam",
       "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.272",
+      "date": "2026-12-31",
+      "name": "the guardian at a gate of Paelchy",
+      "look": "A strange old tree by the gate: three roots, a pale hollow, small lamps under the crown. Walk up to it.",
+      "eye": {
+        "lat": -24.781461,
+        "lon": -55.869564,
+        "height": 2.4,
+        "heading": 231.1,
+        "pitch": 3.44
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.272",
+      "date": "2026-12-31",
+      "name": "the guardian of Kythach",
+      "look": "It stands by the way in above the shore, over the roofs, and no street tree hides it.",
+      "eye": {
+        "lat": 21.835484,
+        "lon": -33.394582,
+        "height": 1.8,
+        "heading": 12.66,
+        "pitch": 11.46
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.272",
+      "date": "2026-12-31",
+      "name": "the guardian of Denog Erthin at night",
+      "look": "The hollow and its lamps burn pale; everything else is dark. One sees it from the way before one sees the village.",
+      "eye": {
+        "lat": 35.9591,
+        "lon": -74.850936,
+        "height": 1.8,
+        "heading": 216.97,
+        "pitch": 9.74
+      },
+      "clock": {
+        "day": 172,
+        "hour": 21.6
+      },
+      "settled": "given",
+      "history": "nornir-16"
     }
   ]
 }

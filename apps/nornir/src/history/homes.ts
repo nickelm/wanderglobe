@@ -1,10 +1,12 @@
 /**
  * What the director needs of the history to lay the levels over the land (P-089): each realm's homeland,
- * its capital and the villages a hero of it could begin in, and where the shards lie. Settlements are
+ * its capital and the villages a hero of it could begin in, and where the shards lie. And what it needs to
+ * say who camps where: which race lives in a place, and which tribes no realm rules (D-1015). Settlements are
  * named by their place in `WorldGiven`, which the world's graph keeps (`SettlementList.given`).
  */
 import { settledOf } from './given';
-import type { Base, HistoryRecord } from './record/types';
+import { PEOPLES } from './record/types';
+import type { Base, HistoryRecord, PeopleKind } from './record/types';
 import type { HistorySnapshot } from './snapshot/format';
 
 export type Triple = [number, number, number];
@@ -28,12 +30,25 @@ export interface Home {
   starts: HomeStart[];
 }
 
+/** People no realm rules, in lands of their own. */
+export interface FreeTribe {
+  name: string;
+  kind: PeopleKind;
+  /** Whether a realm beside them calls them friends: they rob nobody then. */
+  friendly: boolean;
+}
+
 export interface Homes {
   homes: Home[];
-  /** Cells per face edge of the grid `land` lies on (`CubeGrid`). */
+  /** Cells per face edge of the grid `land`, `folk` and `free` lie on (`CubeGrid`). */
   n: number;
   /** By cell: whose homeland it is, an index into `homes`, `NO_HOME` where nobody's or the sea. */
   land: Uint8Array;
+  /** By cell: the race most of whose people live there, an index into `PEOPLES`, `NO_HOME` where nobody does. */
+  folk: Uint8Array;
+  tribes: FreeTribe[];
+  /** By cell: the tribe whose land it is, an index into `tribes`, `NO_HOME` elsewhere. */
+  free: Uint8Array;
   /** Where the shards lie. */
   shards: Triple[];
 }
@@ -61,10 +76,29 @@ export function homesOf(record: HistoryRecord, snapshot: Readonly<HistorySnapsho
       }),
     });
   }
+  // The last change of each region's culture is today's.
+  const folk = new Uint8Array(regions.count).fill(NO_HOME);
+  const { region, value } = record.regions.culture;
+  for (let i = 0; i < region.length; i++)
+    folk[region[i]] = value[i] < 0 ? NO_HOME : PEOPLES.indexOf(record.cultures[value[i]].people);
+  const free = new Uint8Array(regions.count).fill(NO_HOME);
+  const tribes = record.tribes.map((t, i): FreeTribe => {
+    for (const r of t.regions) free[r] = i;
+    return {
+      name: record.names[t.name].text,
+      kind: t.kind,
+      friendly: t.stances.some((s) => s.stance === 'friendly'),
+    };
+  });
+  const byCell = (of: Uint8Array): Uint8Array =>
+    Uint8Array.from(grid.region, (r) => (r < 0 ? NO_HOME : of[r]));
   return {
     homes,
     n: grid.n,
-    land: Uint8Array.from(grid.region, (r) => (r < 0 ? NO_HOME : whose[r])),
+    folk: byCell(folk),
+    tribes,
+    free: byCell(free),
+    land: byCell(whose),
     shards: record.shards.map(({ region: r }) => [
       regions.dir[3 * r],
       regions.dir[3 * r + 1],

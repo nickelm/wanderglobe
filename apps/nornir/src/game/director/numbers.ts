@@ -102,3 +102,35 @@ export const START = {
 
 /** How fast a hero runs (m/s), for what is told in minutes. */
 export const RUN = 9;
+
+/** Who camps in the land (WP-3.22). */
+export const HAUNTS = {
+  /** One place for a group in every square this wide, somewhere in its inner part, and how often it has one. */
+  every: 620,
+  inner: 0.7,
+  share: 0.88,
+  /**
+   * None within this of a village's houses. How far those reach goes by the root of its people: measured on 40
+   * villages of each size from 20 to 900 people, none reaches farther than this.
+   */
+  clear: 150,
+  houses: { base: 40, root: 9, town: 13 },
+  /** Beyond its houses a village's fields: bjäror keep to them, from this level on. */
+  fields: 900,
+  bjara: 5,
+  /** How many of the ruins, graves, battlefields and villas have their dead, and how many their robbers. */
+  dead: 0.35,
+  robbed: 0.3,
+  /**
+   * Beside a way: one group in every stretch this long (two minutes and a half at a run), put off its middle by up
+   * to half this share of it, so far from the road, and no other group nearer to the road than `own`.
+   */
+  road: { every: 1_350, waver: 0.4, off: [60, 125], own: 330 },
+  /** Another group keeps this far from a place of the past that has one. */
+  apart: 260,
+  /** Up to this level a hero alone meets what it can beat, and little else, which keeps off the way. */
+  gentle: 5,
+  hard: { early: 0.06, later: 0.22, off: 300, from: 3 },
+  /** Jättevargar lead a pack from this level on. */
+  leader: 12,
+} satisfies Record<string, unknown>;

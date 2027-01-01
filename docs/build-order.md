@@ -5303,11 +5303,27 @@ World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and
 
 **Built** 2026-12-31, signed off the same day. Nineteen parts join the northern kit (two of them for WP-2.267), which grows from 3.1 to 4.4 MB, and `grown/greens.ts` places them. The class trainers' places lie in the small pavilions and are reached on foot. Lamps burn in a color of the pack's own; those in the green's tree and a third of the posts' in several, and the trees' crowns carry small lights (Niklas, 2026-12-31). No plan of another pack changes. Frame time at Freksolm against the same village in the northern pack, on the software renderer, two runs each: 8% more from the hill, 2% more on the green, 3% less from the hill at dusk; two runs of one view differ by 2 to 17%.
 
+**After sign-off**, 2026-12-31. The history names the pack since `HISTORY_VERSION` 15 (D-1549): on seed 1983, 852 of 3,245 places. Forty-eight of them, from 13 to 8,296 people, were grown and walked. Every green has its tree or its stones; two doors of the city Gevrone were shut, by a garden gate whose open leaf stood before the porch. A gate now opens to the roomier side (`gateAngle`, `room.ts`), in every pack.
+
 ### WP-2.267 Oval houses
 
 World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short middle under one steep thatch, for cottages, farmhouses and workshops; the middle keeps its rooms, doors and walking rules. _Done when_ a village reads as round houses from the next hill, and every door and room can be walked.
 
 **Built** 2026-12-31 with WP-2.266, signed off the same day. Cottages, farmhouses, workshops and barns of the `celtic-greens` pack end in half a round where a gable is free; the roofs' slabs follow. No house of another pack changes.
+
+### WP-2.272 The Celtic guardian at rest
+
+World track (P-090, D-1528). The tree that wakes, as it stands while it rests: a part of the northern kit beside the way in of a Celtic village, and at up to four gates of a town. _Done when_ every Celtic village and town of the recorded sites has its guardians, no door or street is blocked by one, a game can read where each rests, and Niklas approves the look in the world. No new world.
+
+**Built** 2026-12-31, signed off 2027-01-01. `guardian-tree` (12 m with its roots in the ground, 11.3 m over it) joins the kit, which grows from 4.4 to 4.9 MB; `grown/guardians.ts` places it. Over the 48 recorded Celtic settlements of seed 1983 each of the 17 villages has one, the town Paelchy has one at both its gates and the city Gevrone at four of its seven; the 29 hamlets have none, and no front door is shut. `settlementGame` lists them (`guardians`). **Left:** the hollow burns as bright as a lamp, since the kit has one light for its lamps, though P-090 wants it dim at rest; the crown keeps its leaves in winter; the engine has no switch yet that hides the part while the game draws the living one, which comes with phase 5.
+
+### WP-2.273 The Norse guardian at rest
+
+World track (P-090, D-1528, D-1529). The bergrese who built the wall and stayed: at rest a heap of boulders with turf and two small pines on its back, its mason's maul before it. A kit part at the posts that `grown/guardians.ts` finds, in the villages and towns of `norse-longhouses`. _Done when_ every Norse village and town of the recorded sites has its guardians, no door or street is blocked by one, and Niklas approves the look in the world. No new world.
+
+### WP-2.274 The English guardian at rest
+
+World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound with hanging ears, moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
 
 ### WP-2.256 A smithy in every starting village
 
@@ -5381,7 +5397,10 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 
 - **WP-3.20 The level map** (P-089, D-1550 to D-1552). The director's first piece, headless: zones, roads and settlements read through the contract, a start and a way for each realm, named areas with bands of levels. _Done when:_ on ten seeds every realm has a start on a road or path with slopes under 15% within 500 m; its way passes through every level from 1 to 50 with no jump of more than three between neighbors; no area on it is farther than 15 minutes' run from the next up to level 20, and 45 after that; a map of each seed shows it; the same seed gives the same map. Built and signed off 2026-12-31; report in `docs/history/levels.md`.
 - **WP-3.21 The level map in the game** (P-089). "Begin here", the title on entering an area, bands on the world map, the map made in a worker and kept with the world. _Done when:_ from a new hero to the first step outside takes no more than choosing a realm; walking the first 10 km of each realm shows a title at every border and never two within 20 s. Built 2026-12-31 and signed off 2027-01-01 (D-1554 to D-1557); report in `docs/history/levels.md`.
-- **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. To be agreed with the sessions of the fight and the companions first.
+- **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. In three parts, agreed with the fight's session on 2027-01-01:
+  - **WP-3.22a Who lives where**, and waking them round the hero, headless. Signed off 2027-01-01 (D-1558); report in `docs/history/foes.md`.
+  - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save. It comes before riding (D-1559).
+  - **WP-3.22c The two joined**: the groups of the land come to life in the walk, on the roads as they are drawn; the measurements of the package's _done when_ in the browser.
 - **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.
 
 The order from here (D-1466, D-1477; the two packages of P-083 put first by Niklas on 2026-12-30, foes before facts and finds on 2026-12-31): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, WP-3.18, WP-3.19, WP-3.20 to WP-3.23, WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.
