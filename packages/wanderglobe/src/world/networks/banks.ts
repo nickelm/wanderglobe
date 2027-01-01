@@ -146,12 +146,7 @@ export function keepOffBanks(
 }
 
 /** Draws the line toward its running mean over `k` points to either side, where it has moved. */
-function soften(
-  points: Vec3d[],
-  off: Float64Array,
-  free: (i: number) => number,
-  k: number,
-): void {
+function soften(points: Vec3d[], off: Float64Array, free: (i: number) => number, k: number): void {
   const share = mean(
     off.map((o) => Math.min(1, Math.abs(o))),
     k,
