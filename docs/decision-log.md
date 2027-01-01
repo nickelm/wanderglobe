@@ -9560,7 +9560,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question.** A class in the walk is at level 50 unless the address says another (`?level=`), and the zones near a start hold levels 1 to 10: every foe there would be gray, and leave one alone. **Recommended**: until WP-3.23 a walk gives one the middle of its first zone's levels. Not built; it belongs with WP-3.22c, which brings the foes.
 
-**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Built in WP-3.22c; since WP-3.38 a hero begins at level 1 (D-1628), and this holds for no walk any more.
 
 ### D-1589 · 2027-01-01 · holds · What a difference in level does to a blow
 
@@ -9698,3 +9698,25 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1608 · 2027-01-01 · holds · When the old places get their names
 
 **Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.
+
+### D-1625 · 2027-01-01 · holds · One clock for each world
+
+**Decision** (Niklas, 2027-01-01: "I think there is one clock, yes... But when you log back in, you will not be back at the time you logged out, but at the time the world is in", and "we will have a global time as soon as you start the game (one clock shared between all)"). A world has one time for everybody in it. A hero taken up again finds the hour the world has come to, by whichever hero was played there last. An older copy of a hero comes back at the world's hour too. The first hero to begin in a world sets its clock.
+
+**In the code.** `app/hero/worldClock.ts` keeps the time by the seed, so a world made anew by a later build keeps it; it is written each time a hero is kept. A hero's own record still says when it was left, which serves where the world has no clock yet. Visits, tests and the challenge keep hours of their own and leave the clock alone. A hero nobody plays is out of the world for now; whether it lives on where it was left belongs to the simulation of adventurers (P-027).
+
+**Since.** We spend no time on the best hour for a first evening: after the first hero nobody begins at it.
+
+### D-1626 · 2027-01-01 · open · Whether the clock runs on while nobody plays
+
+**Question.** D-164 says that the world stops when the game closes. Niklas's words of 2027-01-01 ("at the time the world is in") fit that, and also a clock that runs on by the wall. **Today:** it stops (D-164). **Recommended:** that it stays so until there are adventurers and villagers whose lives would fill the hours; a world that moved on by itself would change nothing yet but the light.
+
+### D-1627 · 2027-01-01 · holds · What a hero learns from
+
+**Decision** (P-097, accepted by Niklas 2027-01-01; the numbers are first guesses). A yellow kill is worth 100 points, and the other colors 0, 40, 70, 130 and 170 (D-1581). Levels 2, 3, 4 and 5 take 10, 20, 30 and 40 such kills; P-097 had 35 for the last, and the simulated hero came out just under its 90 minutes. Each place of the area counts as two kills at its first sight, and the robbers' leader as ten at his first fall. Who shared a kill learns its share. Level 5 is the last until the next chapter is built (`CLIMB.last`).
+
+**What is kept** is what was learned since the level, never a sum from the beginning: when we change these numbers the next level moves and none is taken away. It is a part of the hero's record of its own, `learned`, with what has counted once (`tests/data/heroes/2027-01b-v1.json`).
+
+### D-1628 · 2027-01-01 · holds · A hero begins at level 1, and wakes by the well
+
+**Decision** (P-097). A new hero begins at level 1 at Freksolm; D-1588's level 3 was for the time without experience. One that falls wakes by the well of the village whose area it fell in, or of the nearest settlement, with all it has and all it has learned. At a new level it is whole again at once. A walk that is no hero's journey rises where it began, as before.

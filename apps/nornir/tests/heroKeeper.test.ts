@@ -24,6 +24,7 @@ function page(factory = new IDBFactory()) {
   const store = new HeroStore(factory);
   const at = { level: 1, busy: false, clock: 1000 };
   const said: string[] = [];
+  const clock: number[] = [];
   const keeper = new HeroKeeper(
     store,
     () =>
@@ -35,13 +36,14 @@ function page(factory = new IDBFactory()) {
           },
     (t) => said.push(t),
     () => (at.clock += 1),
+    ({ time }) => clock.push(time),
   );
   const stored = async (): Promise<HeroRecord> => {
     const r = await store.get(keeper.hero!.id);
     if (!r?.ok) throw new Error('not there');
     return r.hero;
   };
-  return { factory, store, at, said, keeper, stored };
+  return { factory, store, at, said, clock, keeper, stored };
 }
 
 describe('the keeper of a hero', () => {
@@ -69,6 +71,19 @@ describe('the keeper of a hero', () => {
     at.busy = false;
     keeper.play(0.1);
     await vi.waitFor(async () => expect((await stored()).place).toBeDefined());
+  });
+
+  it('keeps a hero at the next quiet moment when something has happened, and tells the time of it', async () => {
+    const { keeper, at, clock } = page();
+    await keeper.make(looks('Ylva'));
+    expect(clock).toEqual([]);
+    keeper.set();
+    at.busy = true;
+    keeper.soon();
+    keeper.play(0.1);
+    at.busy = false;
+    keeper.play(0.1);
+    await vi.waitFor(() => expect(clock).toHaveLength(1));
   });
 
   it('leaves the hero alone on a visit, but for its looks', async () => {

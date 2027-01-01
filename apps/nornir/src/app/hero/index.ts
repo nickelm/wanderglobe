@@ -19,6 +19,7 @@ import { HeroBox } from './heroBox';
 import { HeroKeeper, worldIsNew } from './keeper';
 import type { Look } from './keeper';
 import type { HeroStore } from './store';
+import type { WorldClocks } from './worldClock';
 
 export interface HeroesHost {
   /** The start screen's box for them. */
@@ -53,10 +54,20 @@ export class Heroes {
 
   constructor(
     private readonly store: HeroStore,
+    private readonly clocks: WorldClocks,
     private readonly host: HeroesHost,
     recalled: Promise<unknown>,
   ) {
-    this.keeper = new HeroKeeper(store, host.look, (t) => host.say(t));
+    this.keeper = new HeroKeeper(
+      store,
+      host.look,
+      (t) => host.say(t),
+      undefined,
+      ({ world, time }) =>
+        void clocks
+          .set(world.params.seed, time)
+          .catch((e: unknown) => console.warn('The world’s clock was not kept', e)),
+    );
     this.screen = new HeroBox(host.box, {
       goOn: (id) => void this.goOn(id).catch(this.failed),
       make: () => void this.make('Make this hero').catch(this.failed),
@@ -160,11 +171,15 @@ export class Heroes {
     if (!read?.ok) return this.host.say(read ? read.reason : 'That hero is not here any more.');
     if (read.notes.length) console.info(`The hero: ${read.notes.join('; ')}.`);
     await this.choose(read.hero);
-    const { place } = read.hero;
-    if (!place) return;
+    const { place: left } = read.hero;
+    if (!left) return;
+    // The world has gone on with whoever played in it since.
+    const time = (await this.clocks.at(left.world.params.seed)) ?? left.time;
+    const place = { ...left, time };
+    const hero = { ...read.hero, place };
     const anew = worldIsNew(place, { generator: GENERATOR_VERSION, history: historyKey() });
-    this.waking = anew ? read.hero : null;
-    this.host.enter(read.hero, anew);
+    this.waking = anew ? hero : null;
+    this.host.enter(hero, anew);
   }
 
   /**

@@ -151,6 +151,12 @@ export class WorldLevels {
     this.draw();
   }
 
+  /** The village whose sheet's area this is in; null where nobody lives yet. */
+  villageAt(spot: Readonly<Vec3d>): { name: string; dir: Vec3d } | null {
+    const { sheet } = this;
+    return sheet?.covers(spot) ? { name: sheet.sheet.village, dir: sheet.at([0, 0]) } : null;
+  }
+
   /** The level one begins at who begins to walk at `spot` (D-1588), or null where nobody lives yet. */
   beginsAt(spot: Readonly<Vec3d>): number | null {
     return this.sheet?.covers(spot) ? this.sheet.sheet.begins : null;

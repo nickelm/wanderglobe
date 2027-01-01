@@ -1,6 +1,6 @@
 # P-097: A hero of your own, and saves that last
 
-Status: in build order (WP-3.37 to WP-3.39)
+Status: in build order (WP-3.37 signed off, WP-3.38 under way, WP-3.39)
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01 (below); continues P-093 (one starting area first) and P-089 (experience)
 Phase: 3

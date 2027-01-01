@@ -12,7 +12,7 @@ import type { HeroRead, HeroRecord, PlacePart, Realm } from '../../game/hero';
 import type { HeroStore } from './store';
 
 /** What the page knows of the hero now; null while there is nothing worth keeping (a fight, a fall). */
-export type Look = () => Pick<HeroRecord, 'training' | 'bars' | 'place'> | null;
+export type Look = () => Pick<HeroRecord, 'training' | 'learned' | 'bars' | 'place'> | null;
 
 /** Seconds of play between two writings. */
 export const KEEP_EVERY = 60;
@@ -34,6 +34,8 @@ export class HeroKeeper {
     private readonly look: Look,
     private readonly say: (text: string) => void,
     private readonly clock = seconds,
+    /** Told where and when the hero was, each time that is kept. */
+    private readonly kept?: (place: Readonly<PlacePart>) => void,
   ) {}
 
   get hero(): Readonly<HeroRecord> | null {
@@ -94,6 +96,11 @@ export class HeroKeeper {
     if (this.since >= KEEP_EVERY && this.look()) void this.keep();
   }
 
+  /** Something worth it has happened: the hero is kept at the next moment that is one. */
+  soon(): void {
+    this.since = KEEP_EVERY;
+  }
+
   /** Keeps the hero as it is; false where this is no moment for it, or it could not be written. */
   async keep(): Promise<boolean> {
     if (!this.going || !this.now) return false;
@@ -103,6 +110,7 @@ export class HeroKeeper {
     this.now = { ...this.now, ...seen };
     this.since = 0;
     const kept = await this.write();
+    if (kept && seen.place) this.kept?.(seen.place);
     const level = seen.training?.level;
     if (kept && level !== undefined && before !== undefined && level > before)
       this.copy(`at level ${level}`);
