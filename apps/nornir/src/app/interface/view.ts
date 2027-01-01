@@ -98,7 +98,7 @@ export interface MapView {
   /** The ground from above, north up, `across` m from edge to edge. */
   readonly picture: CanvasImageSource;
   readonly across: number;
-  /** How much of it the round map shows, 120 m unless it says so. */
+  /** How much of it the round map shows at its zoom 0, 120 m unless it says so. */
   readonly shows?: number;
   /** Where the player is on it, 0 to 1 from the west and from the north. */
   readonly x: number;

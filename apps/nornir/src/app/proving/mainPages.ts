@@ -14,6 +14,7 @@ import {
   build,
   CARES,
   CLASSES,
+  fightsLeft,
   LEVELS,
   LINE_STYLES,
   LINES,
@@ -436,6 +437,9 @@ export class MainPages {
             act('on', item.slot === 'mainHand' ? 'Take in hand' : 'Put on', () =>
               bag.wear(item.id),
             ),
+            ...(fightsLeft(this.host.fight.playerClass.class, item.type)
+              ? [act('left', 'In the left hand', () => bag.wear(item.id, 'offHand'))]
+              : []),
           ]),
         ),
       },

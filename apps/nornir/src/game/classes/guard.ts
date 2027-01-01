@@ -72,6 +72,13 @@ export function trainingWith(of: Build, weapons: readonly WeaponTypeId[]): numbe
   return Math.max(weaponRank(of), weapons.length > 1 ? twoWeapons : 0) / of.level;
 }
 
+/**
+ * Whether a class fights with this weapon in its left hand (D-1600): an axe and nothing else, by those who
+ * train the left axe.
+ */
+export const fightsLeft = (id: ClassId, type: string): boolean =>
+  type === 'axe' && CLASSES[id].lines.includes('twoWeapons');
+
 /** How many ranks of evasion a class has by a level. */
 export const evasionAt = ({ class: id, level }: Build): number =>
   CLASSES[id].abilities.find((a) => a.id === 'evasion')?.at.filter((l) => l <= level).length ?? 0;

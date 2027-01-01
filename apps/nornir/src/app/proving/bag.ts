@@ -6,13 +6,14 @@
 import { peopleById } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
 import { carriedItem, putOn, REFUSAL_TEXT, SLOTS, takeOff, wornAt } from '../../game/items';
-import type { CarryResult, Item, PartCatalog } from '../../game/items';
+import type { CarryResult, Item, PartCatalog, Slot } from '../../game/items';
 import { madeItem } from './armory';
 
-/** One of each way to fight, and a few things to wear. */
+/** One of each way to fight, with an axe for the left hand, and a few things to wear. */
 const SAMPLES = [
   'sword',
   'axe',
+  'axe.2',
   'mace',
   'shield',
   'greatsword',
@@ -44,7 +45,7 @@ export class Bag {
     const { appearance } = this.wearer.character();
     const people = peopleById(appearance.people)!;
     this.lies = SAMPLES.flatMap(
-      (type) => madeItem(type, `bag/${type}`, catalog, people, LEVEL) ?? [],
+      (what) => madeItem(what.split('.')[0], `bag/${what}`, catalog, people, LEVEL) ?? [],
     );
   }
 
@@ -80,10 +81,10 @@ export class Bag {
     return null;
   }
 
-  /** Puts an item on, or takes it in hand; says why not. */
-  wear(id: string): string | null {
+  /** Puts an item on, or takes it in hand, the left one where it is told so; says why not. */
+  wear(id: string, slot?: Slot): string | null {
     const people = peopleById(this.wearer.character().appearance.people)!;
-    return this.carry(putOn(this.carried, id, { people }));
+    return this.carry(putOn(this.carried, id, { people, slot }));
   }
 
   /** Takes an item off, into the bag; says why not. */

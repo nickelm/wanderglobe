@@ -178,7 +178,7 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
   priest: 'mace.shield',
   shaman: 'mace.shield',
   archer: 'bow',
-  assassin: 'sword.dagger',
+  assassin: 'sword.axe',
 };
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
 const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock or Mouse 4 autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · Alt P copy place · R reset · Tab target, click select, Esc clear`;

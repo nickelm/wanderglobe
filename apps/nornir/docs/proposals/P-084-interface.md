@@ -66,7 +66,7 @@ As the design has it: the group at the upper left, the compass ribbon with the z
 
 Added to the design, since the brief or the fights ask for it: a diamond before an enemy's name and a dot before a friend's; what lies on oneself and on the targets, with how far each target is; what is being cast, over one's own frame, and the time to the next blow under it; a star for the main assist.
 
-**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with M the round map, Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
+**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with M the round map (and with = and − closer and farther out), Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
 
 ### 5. Quickbars and actions (stage 3)
 
@@ -103,7 +103,7 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 
 - **The same interface over the walk.** The compass, messages, quests, oneself and the main window are those of the proving ground. Since WP-3.22b it has targets, names, bars and numbers over the ground too; the group is still missing (D-1566).
 - **The zone's name** is that of the level map's zone; the smallest named thing that holds the spot, out of the world graph, stands under it with the zone's levels (D-1568, D-1587). Settlements within 8 km stand on the ribbon as small houses; the one ahead is named with its distance.
-- **The round map** is the world's own map from its lowest height, 24 km across, drawn anew after 2.5 km. It is off by default, and costs nothing then.
+- **The round map** is the world's own map seen straight down, 24 km across, and from 6 to 192 km by the wheel, its buttons or its keys (D-1601), drawn anew after a tenth of what it shows. It is off by default, and costs nothing then.
 - **The class** is the one last played (D-1567). The challenge is a quest with its goal on the ribbon.
 
 ## Stages

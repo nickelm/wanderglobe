@@ -2,7 +2,7 @@
  * The world's own map as the picture of the interface's round map (P-084, WP-2.275): the map scene drawn
  * north up over the player into a target of its own and read back. The map draws the whole globe's tiles
  * at once, so it is drawn anew only once the player has gone a way, or while its tiles are still coming;
- * between two pictures the round map slides over the last one.
+ * between two pictures the round map slides over the last one. Farther out it is drawn from higher up.
  */
 import { DEG, Vec3d } from '@nickelm/wanderglobe/core';
 import { MAP_FLOOR } from '@nickelm/wanderglobe/render';
@@ -13,9 +13,10 @@ import type { MapView } from '../interface/view';
 
 /** The picture's side (px; a row of it is a multiple of 256 bytes). */
 const SIDE = 1024;
-/** What the round map shows of it from edge to edge (m), and how far one goes until it is drawn anew. */
+/** What the round map shows of it from edge to edge at its zoom 0 (m). */
 const SHOWS = 24_000;
-const GONE = 2500;
+/** How far one goes until it is drawn anew, as a share of what is shown, and no less than that at zoom 0. */
+const GONE = 0.1;
 /** How often it is drawn while tiles are missing, and how often that is worth it (ms, times). */
 const EVERY = 1500;
 const TRIES = 12;
@@ -37,8 +38,11 @@ export class RoundMapView {
   private readonly canvas = document.createElement('canvas');
   private readonly ctx = this.canvas.getContext('2d');
   private image: ImageData | null = null;
-  /** Where the picture was drawn, null before the first. */
+  /** Where the picture was drawn, null before the first, and from how high (m). */
   private at: Vec3d | null = null;
+  private high = MAP_FLOOR;
+  /** From how high it was asked for last. */
+  private wanted = MAP_FLOOR;
   private asked = false;
   private tries = 0;
   private last = -Infinity;
@@ -51,9 +55,9 @@ export class RoundMapView {
     this.canvas.width = this.canvas.height = SIDE;
   }
 
-  /** What the picture shows from edge to edge (m). */
-  private get across(): number {
-    return 2 * MAP_FLOOR * Math.tan((this.map.camera.fov * DEG) / 2);
+  /** What a picture from so high shows from edge to edge, as a share of the height. */
+  private get wide(): number {
+    return 2 * Math.tan((this.map.camera.fov * DEG) / 2);
   }
 
   /** Another world: the picture is of the old one. */
@@ -63,16 +67,27 @@ export class RoundMapView {
     this.last = -Infinity;
   }
 
-  /** The map for where one stands, null until there is a picture. Call it before the frame is drawn. */
-  view(spot: Readonly<Vec3d>, now: number): MapView | null {
+  /**
+   * The map for where one stands, `zoom` doublings farther out than at first; null until there is a
+   * picture. Call it before the frame is drawn.
+   */
+  view(spot: Readonly<Vec3d>, zoom: number, now: number): MapView | null {
     const { at, radius } = this;
+    const way = GONE * SHOWS * 2 ** Math.max(0, zoom);
     const gone = at ? at.distanceTo(spot) * radius : Infinity;
-    if (gone > GONE) this.tries = 0;
+    // All that is shown until it is drawn anew lies within the picture.
+    const high = Math.max(MAP_FLOOR, (SHOWS * 2 ** zoom + 2 * way) / this.wide);
+    if (high !== this.wanted) {
+      this.wanted = high;
+      this.tries = 0;
+      this.last = -Infinity;
+    }
+    if (gone > way) this.tries = 0;
     if (!this.asked && this.tries < TRIES && now - this.last > EVERY) void this.draw(spot, now);
     if (!at) return null;
     const north = new Vec3d(0, 1, 0).addScaled(at, -at.y).normalize();
     const east = north.clone().cross(at);
-    const { across } = this;
+    const across = this.high * this.wide;
     return {
       picture: this.canvas,
       across,
@@ -97,15 +112,21 @@ export class RoundMapView {
     const kept = { ...pick(orbit) };
     const before = renderer.getRenderTarget();
     const there = spot.clone();
+    const high = this.wanted;
+    // Straight down: the map itself leans the more the lower it is.
+    const { limits } = orbit;
+    const { maxTilt } = limits;
     try {
       orbit.lat = Math.asin(Math.max(-1, Math.min(1, spot.y)));
       orbit.lon = Math.atan2(spot.x, spot.z);
       orbit.heading = 0;
-      orbit.altitude = orbit.targetAltitude = MAP_FLOOR;
+      orbit.altitude = orbit.targetAltitude = high;
+      limits.maxTilt = 0;
       renderer.setRenderTarget(target);
       map.renderInset(0, SIDE);
     } finally {
       renderer.setRenderTarget(before);
+      limits.maxTilt = maxTilt;
       Object.assign(orbit, kept);
     }
     const whole = map.relief.stats.pending === 0;
@@ -119,6 +140,7 @@ export class RoundMapView {
       this.image.data.set(bytes);
       ctx.putImageData(this.image, 0, 0);
       this.at = there;
+      this.high = high;
     } catch (e) {
       console.warn('The round map could not be read', e);
       this.tries = TRIES;

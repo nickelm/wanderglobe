@@ -118,7 +118,9 @@ export class WorldInterface extends GameInterface {
       marks,
       quests: goal ? [goal] : [],
       sample: false,
-      map: this.ui!.layout.windows.map.shown ? this.map.view(walked.spot, 1000 * this.now) : null,
+      map: this.ui!.layout.windows.map.shown
+        ? this.map.view(walked.spot, this.ui!.layout.zoom, 1000 * this.now)
+        : null,
     };
   }
 
