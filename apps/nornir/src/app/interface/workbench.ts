@@ -402,6 +402,7 @@ document.body.append(switches);
 
 for (const text of ['You face the Raider Chief.', 'Root holds Raider.', 'Orm: I need a heal!'])
   say(text);
+said.push({ text: 'Raider hits you for 45.', at: performance.now(), taken: 'hit' });
 
 function press(pressed: ReadonlySet<Action>): void {
   if (pressed.size === 0) return;
