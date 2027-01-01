@@ -1,7 +1,7 @@
 {
   "kit": "medieval-north",
   "blender": "5.3.1",
-  "sha256": "6b1aed5197a39dae0e827891c963d103e0b1001650bbdd065f79346f3b8f074f",
+  "sha256": "198d94ed90d23c4130f01b42811d158a14b0d68b09684ac42dac5f5313b6706f",
   "bay": 2.4,
   "parts": {
     "anvil": {
@@ -5283,7 +5283,7 @@
       "class": "shell",
       "size": [2.4, 2.5, 0.22],
       "min": [-1.3, 0, -0.045],
-      "max": [1.2, 2.51, 0.069],
+      "max": [1.2, 2.51, 0.07],
       "triangles": [300, 26, 2],
       "slots": ["plaster", "post"],
       "anchors": {},

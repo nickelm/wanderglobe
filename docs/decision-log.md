@@ -9446,6 +9446,14 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **As built** (WP-2.281): `grown/desert.ts`, `SettlementInput.desert`, `driedPack`.
 
+### D-1537 · 2027-01-01 · open · A wall the sun skims takes no shadow from the map
+
+**Question.** Niklas, 2027-01-01, on a picture of an oval house: "What are the gray triangle patterns near the door?" They are the shadow of the house's own eave and posts. Where the sun only skims a wall, one texel of the shadow map (12 cm) is drawn out to some 70 cm, and each triangle of the slightly uneven wall has its own bias, so the shadow's edge comes in spikes. With the buildings' shadows switched off, the wall is clean. What should such a wall do?
+
+**Recommendation.** An upright face takes the map's shadow in full from a cosine of 0.35 to the sun (about 20° off the wall) and less and less below it, where the painted ramp shades it alone (`ObjectShadow.wallTerminator`); the ground keeps its limit of 0.05, so shadows on streets and greens stay as they were. A finer map would cost memory and time in every frame and only make the spikes smaller. The cost of the recommendation: under a skimming sun an eave's shadow on the wall fades out.
+
+**As built:** as recommended, and waiting for Niklas's look. The wattle walls are also laid flat and behind their corner posts, so that neither rods nor plaster show through (`greens.py`).
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
