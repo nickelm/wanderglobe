@@ -25,6 +25,8 @@ Seed 1983 has 15,993 places that do not build in earth already. Forest cover is 
 | 5 to 15%               | 850    | mostly tundra, cold desert and savanna                           |
 | Over 15%               | 13,976 | everywhere else                                                  |
 
+As built (WP-2.306), over all 16,171 settlements of seed 1983: 14,303 are unchanged, 547 take earthen houses (358 in full, 189 in part) and 1,321 stone and turf (672 in full, 649 in part).
+
 So the question touches about one place in eight.
 
 ## Options

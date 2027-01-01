@@ -1086,6 +1086,106 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Satholow: earth among timber",
+      "look": "Three of four ordinary houses are earthen; the inn and the hall keep their timber. Low walls of earth stand where fences stood.",
+      "eye": {
+        "lat": -24.66206,
+        "lon": 107.214584,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Satholow: a lane between the two",
+      "look": "The daub of the timbered houses has the color of the clay beside them, and the dust at the walls' feet that of the ground.",
+      "eye": {
+        "lat": -24.656216,
+        "lon": 107.224797,
+        "height": 1.8,
+        "heading": 40.2,
+        "pitch": 1.2
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Dedond: longhouses and earthen houses",
+      "look": "A Norse village in hot desert.",
+      "eye": {
+        "lat": 25.160861,
+        "lon": 122.683285,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Crauveig: round roofs and earthen houses",
+      "look": "A Celtic village in red rock desert; the pavilions and the inn keep their wood.",
+      "eye": {
+        "lat": 26.892873,
+        "lon": -56.613769,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Farv Klaaren: stone and turf in the cold",
+      "look": "No wood and no warmth: the people's own houses in stone under turf, with dry-stone walls.",
+      "eye": {
+        "lat": 36.015374,
+        "lon": -173.333771,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

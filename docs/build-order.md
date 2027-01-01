@@ -5434,6 +5434,8 @@ World track (P-098, D-1539). Lamps close together along the English streets and 
 
 World track (P-099, D-1540). Earthen houses among the people's own in warm, dry, treeless land, stone and turf in cold treeless land, and low walls in place of fences in both. _Done when_ Satholow, Dedond and Crauveig show no fence of wood and three ordinary houses of earth in four, and a place with forest round it is built as before.
 
+Built (2027-01-01). `forestNear` takes the mean of the forest map within 8 km of a settlement: under 5% the change applies in full, from 5 to 15% by half. In warm, dry land three ordinary houses of four come from `earthen-courts`, by the path that gives a border town its neighbors' houses (D-1207), and the others are daubed in the color of the ground. In cold land the people's own shapes stand in stone, under turf where the pack has it. Fences become low walls. Guild halls, inns, temples and every trade's own house keep the people's timber. Of seed 1983's 16,171 settlements 14,303 are as before, 547 take earthen houses and 1,321 stone and turf. Mended on the way, in border towns too: the dust drifted against an earthen house in a timbered town had the wrong material and showed as blue-gray slabs.
+
 ### WP-2.304 Mill wheels that turn
 
 World track (D-1471). The wheel of a working mill turns with the water under it. _Done when_ the paddles in the water move as fast as the stream, and the wheel of an abandoned mill stands still.
