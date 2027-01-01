@@ -9350,13 +9350,23 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Rationale.** A guardian that walks rounds must be animated in every village in view, and nothing is left to discover. Kills that paid would have the guardian do a player's hunting.
 
-### D-1530 · 2027-01-01 · open · The English realm's own building style
+### D-1530 · 2027-01-01 · holds · The English realm's own building style
+
+**Decision.** Niklas, 2027-01-01: "Yes", as recommended. The English peoples name `medieval-north` and build in it wherever they live, as the Norse and the Celts keep their own style. The hound and the red flags go to settlements whose people name the pack; those of no realm keep neither. To be built: the peoples on the history's side, with a new `HISTORY_VERSION`; the rule for the hound and the flags on the world's.
 
 **Question** (WP-2.274). The Norse and the Celtic peoples name their building style and take it wherever they live (D-1469, D-1527). The English peoples name none, so they build by climate: on seed 1983 about three quarters of their settlements of a hundred people and more are in `medieval-north`, and the others, in dry country and the wet tropics, in clay or on posts. Peoples of no realm who live in the north build in `medieval-north` too.
 
 **Today.** The hound belongs to that pack, as the red flags do (D-1432). An English village in dry country has no hound and flies undyed linen, and a northern village of no realm has both a hound and red flags.
 
 **Recommendation.** The English peoples name `medieval-north` in `apps/nornir/src/history/given.ts`, so that each realm is known by its houses, its flag and its guardian. The hound and the red flags then go to settlements whose people name the pack, and those of no realm keep neither. It touches the history's side and takes a new `HISTORY_VERSION`.
+
+### D-1531 · 2027-01-01 · holds · Guards for the towns, and guardians that walk their rounds, after the monsters' camps
+
+**Decision** (P-090). Niklas, at the sign-off of WP-2.273 and WP-2.274: "Mob spawning and patrolling and camp behavior will come later. Then we can address the guardians also patrolling and actually defending a town. We will also need regular guards, not just these high level (70? 80?) giants." So the order is: first how monsters appear, patrol and keep their camps; then the guardians, who also walk rounds and defend their town; and with them ordinary guards in towns and villages. A guardian's level is 70 to 80 as a first figure, over the highest a player reaches.
+
+**Bearing on D-1529.** There a guardian rests until something comes. Rounds are added to that: when it walks and when it rests is settled with that package. That its kills give nothing stays.
+
+**Rationale.** A defender is only as good as what it defends against, so its rules follow those of the monsters. A guardian is one or at most four to a place; guards make a gate look kept every day.
 
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
