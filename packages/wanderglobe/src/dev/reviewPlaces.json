@@ -101,6 +101,63 @@
     },
     {
       "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "young trees and bushes across a pool",
+      "look": "With ?trees=grown: young broadleaves with few branches and bushes of several stems. Walk round the pool and among them; no leaf should flash, and nothing should jump as you come within 22 m.",
+      "eye": {
+        "lat": 29.080805,
+        "lon": -96.963819,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "two bushes at a great tree's foot",
+      "look": "With ?trees=grown: look at the leaves from a meter away, then turn the clock to winter; the bushes are bare rods that stand in the snow.",
+      "eye": {
+        "lat": 29.095422,
+        "lon": -96.978975,
+        "height": 1.7,
+        "heading": 220,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "young firs at the edge of a fir wood",
+      "look": "With ?trees=grown: young firs with a whorl of boughs for each year, in the greens of the firs behind them. Without the switch they are smooth cones.",
+      "eye": {
+        "lat": 53.719404,
+        "lon": -132.118001,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 150,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
       "package": "WP-3.18",
       "date": "2026-12-31",
       "name": "Haelmaed: the temple's floor",
