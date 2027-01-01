@@ -2,7 +2,7 @@
  * The grown trees' file (P-078, WP-2.248) and their painted leaves, without a GPU: five kinds in four
  * shapes, the budgets, a trunk that carries every branch, no leaves in the air, two forms with one
  * outline, shapes that differ as their names say, an atlas that keeps its cover from level to level,
- * and the bytes the script wrote.
+ * and the bytes the script wrote. The saplings and bushes of the same file: undergrowth.test.ts.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -22,14 +22,15 @@ import type { TreeKind } from '../src/world/placement/trees';
  * The hash of `assets/kits/trees.glb`. A change of the grower changes it: build the file again with
  * tools/treeKit/build.py, look at the trees, and set the hash it prints.
  */
-const SHA = '6d97964a6eed5c233897931de661c068cd9565aea7975986406120ac30f70ecc';
+const SHA = '546eadfc0ed89cb06e890e076b19d0e51fb30f796dd5ebbf08c2e59c4b555758';
 /** Triangles: near (to 40 m) and middle (to 200 m, the class's budget in spec.ts). */
 const BUDGET = [1500, 420] as const;
 
 const bytes = readFileSync(fileURLToPath(treeKitUrl()));
-const trees = parseTrees(
+const all = parseTrees(
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
 );
+const trees = new Map([...all].filter(([, t]) => !t.about.plant));
 
 type P = [number, number, number];
 const at = (a: Float32Array, i: number): P => [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 2]!];
