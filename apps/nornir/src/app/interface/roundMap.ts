@@ -8,12 +8,15 @@ import { button, el, Slot } from './dom';
 import { ZOOMS } from './layout';
 import { skinVars } from './skin';
 import type { Skin } from './skin';
-import type { MapView, MarkView } from './view';
+import { iconOf } from './icons';
+import type { GroundMark, MapView, MarkView } from './view';
 
 const SIDE = 168;
 /** What it shows from edge to edge (m). */
 const ACROSS = 120;
 const EVERY = 100;
+/** A ground is drawn no smaller than this (px), and only this near: farther out they would lie on one another (px/m). */
+const GROUND = { least: 7, near: 1 / 40 };
 
 export class RoundMap {
   readonly el = el('ni-map');
@@ -89,7 +92,15 @@ export class RoundMap {
     }
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = colors['--shade'];
-    for (const { kind, bearing, away } of marks) {
+    for (const { kind, bearing, away, ground } of marks) {
+      if (ground && px >= GROUND.near)
+        this.ground(
+          ctx,
+          ground,
+          c + away * px * Math.sin(bearing),
+          c - away * px * Math.cos(bearing),
+          px,
+        );
       // The picture has the settlements already, and what stands in them is too near for it.
       if (kind !== 'goal' && kind !== 'enemy' && kind !== 'friend') continue;
       const r = Math.min(away * px, c - 7);
@@ -113,5 +124,30 @@ export class RoundMap {
         ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
       }
     }
+  }
+
+  /** A ground with its level, in the color of how that compares; dashed where one has only heard of it. */
+  private ground(ctx: CanvasRenderingContext2D, g: GroundMark, x: number, y: number, px: number) {
+    const { color = '' } = iconOf(`con.${g.con}`);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(GROUND.least, g.over * px), 0, 2 * Math.PI);
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    if (!g.found) ctx.setLineDash([2.5, 2]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '700 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = this.colors['--shade'];
+    ctx.strokeText(String(g.level), x, y + 0.5);
+    ctx.fillStyle = color;
+    ctx.fillText(String(g.level), x, y + 0.5);
+    ctx.restore();
   }
 }

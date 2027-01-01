@@ -99,7 +99,7 @@ describe('a layout', () => {
   it('has its round map closer and farther out, a step at a time and no more than it goes', () => {
     let l = DEFAULT_LAYOUT;
     const seen = [-1, -1, -1, 1].map((by) => (l = zoomed(l, by)).zoom);
-    expect(seen).toEqual([-1, -2, -2, -1]);
+    expect(seen).toEqual([-1, -2, -3, -2]);
     for (let i = 0; i < 9; i++) l = zoomed(l, 1);
     expect(l.zoom).toBe(ZOOMS.most);
     expect(readLayout(JSON.parse(JSON.stringify(l)))).toEqual(l);

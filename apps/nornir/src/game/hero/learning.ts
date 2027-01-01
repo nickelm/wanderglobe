@@ -57,6 +57,11 @@ export class Learning {
     return out;
   }
 
+  /** Whether the hero has been at a place of this world. */
+  knows(id: string): boolean {
+    return this.done.has(`${this.seed}/place ${id}`);
+  }
+
   /** The hero is at a place. */
   at(id: string, title: string): Lesson[] {
     const out: Lesson[] = [];

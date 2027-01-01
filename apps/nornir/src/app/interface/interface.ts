@@ -31,9 +31,9 @@ import { Windows } from './windows';
 /** How often the whole of the interface is drawn anew (ms). */
 export const WHOLE = 66;
 
-/** Everything but those who fight, of whom it has one's target alone. */
-const onRibbon = (m: MarkView): boolean =>
-  (m.kind !== 'enemy' && m.kind !== 'friend') || m.target === true;
+/** Everything but those who fight and where they live, of whom it has what one is after alone. */
+const onRibbon = ({ kind, target }: MarkView): boolean =>
+  (kind !== 'enemy' && kind !== 'friend' && kind !== 'ground') || target === true;
 
 export interface InterfaceHost {
   /** Asks the input layer for an action, as a key would. */

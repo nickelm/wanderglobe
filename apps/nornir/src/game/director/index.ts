@@ -25,6 +25,8 @@ export type * from './types';
 export { drawnWays } from './drawn';
 export type { LaidRoads, WayLine } from './drawn';
 export { placeAt } from './beat';
+export { groundsNear, HUNT, levelsOfGround } from './hunting';
+export type { Ground, GroundNear } from './hunting';
 export { FREKSOLM, SHEET, SheetHaunts, sheetOf } from './sheet';
 export type { Sheet, SheetPlace } from './sheet';
 export { campOn } from './camp';

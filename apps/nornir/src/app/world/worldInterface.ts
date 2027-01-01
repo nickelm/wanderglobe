@@ -15,6 +15,7 @@ import type { MarkView, QuestView } from '../interface/view';
 import { distanceText } from '../challenge/words';
 import { GameInterface } from '../proving/gameInterface';
 import type { Here } from '../proving/gameInterface';
+import { groundMarks, whereTo } from './huntingMarks';
 import type { Landmarks, Sight } from './landmarks';
 import { PlaceNames, titled } from './placeNames';
 import type { Near } from './placeNames';
@@ -42,6 +43,10 @@ export class WorldInterface extends GameInterface {
   private place = '';
   private round: readonly Near[] = [];
   private sights: readonly Sight[] = [];
+  private grounds: readonly MarkView[] = [];
+  /** The level one was last told for where to go. */
+  private told = 0;
+  private hunts: Pick<WorldFight, 'groundsNear' | 'playerClass'> | null = null;
   private next = { name: '', times: 0 };
   private asked = -Infinity;
   private walked!: Walked;
@@ -67,6 +72,7 @@ export class WorldInterface extends GameInterface {
       others: this.others,
       keyLines: this.keyLines,
     });
+    this.hunts = fight;
     this.shown = false;
   }
 
@@ -74,6 +80,7 @@ export class WorldInterface extends GameInterface {
   open(graph: WorldGraph): void {
     this.names = new PlaceNames(graph);
     this.map.forget();
+    this.told = 0;
     this.place = '';
     this.next = { name: '', times: 0 };
     this.asked = -Infinity;
@@ -86,6 +93,7 @@ export class WorldInterface extends GameInterface {
     const { name, round } = this.names.at(spot, wet);
     this.round = round;
     this.sights = this.landmarks.near(spot);
+    this.hunt(spot);
     if (name === this.place) return void (this.next = { name: '', times: 0 });
     // Along a border the name would flicker.
     this.next = { name, times: name === this.next.name ? this.next.times + 1 : 1 };
@@ -93,6 +101,20 @@ export class WorldInterface extends GameInterface {
     const first = !this.place;
     this.place = name;
     if (name && !first) this.say(`You enter ${name}.`, 'place');
+  }
+
+  /** Marks the grounds one knows of, and says at each new level where to go. */
+  private hunt(spot: Readonly<Vec3d>): void {
+    const { hunts } = this;
+    if (!hunts) return;
+    const { level } = hunts.playerClass;
+    const near = hunts.groundsNear(spot);
+    this.grounds = groundMarks(near, spot, level);
+    if (level === this.told) return;
+    const words = whereTo(near, spot, level);
+    if (!words) return;
+    this.told = level;
+    this.say(words, 'lesson');
   }
 
   /** Draws it over a frame of the walk; `now` in ms. */
@@ -114,6 +136,7 @@ export class WorldInterface extends GameInterface {
     }));
     for (const { kind, tag, name, bearing, away } of this.sights)
       marks.push({ kind, tag, bearing, away, label: `${titled(name)} · ${distanceText(away)}` });
+    marks.push(...this.grounds);
     if (goal)
       marks.push({
         kind: 'goal',

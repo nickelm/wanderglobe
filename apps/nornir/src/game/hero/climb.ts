@@ -15,7 +15,7 @@ export const CLIMB = {
   /** What a kill is worth by the foe's color (points). */
   worth: { gray: 0, green: 40, blue: 70, yellow: 100, orange: 130, red: 170, purple: 170 },
   /** How many yellow kills each level takes, from the first on; the last holds for all after it. */
-  needs: [10, 20, 30, 40, 45, 50],
+  needs: [8, 13, 18, 22, 30, 40],
   /** The first visit to a place, and the first fall of its leader (points). */
   place: 200,
   leader: 1_000,

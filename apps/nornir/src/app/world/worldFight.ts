@@ -21,8 +21,8 @@ import type { Walker } from '@nickelm/wanderglobe/reference';
 import { LEVELS } from '../../game/classes';
 import type { CharacterController } from '../../game/character/controller';
 import { querySight } from '../../game/combat';
-import { Wake } from '../../game/director';
-import type { Haunt, Haunts, SheetHaunts, SheetPlace } from '../../game/director';
+import { groundsNear, Wake } from '../../game/director';
+import type { GroundNear, Haunt, Haunts, SheetHaunts, SheetPlace } from '../../game/director';
 import { Learning, LogBook } from '../../game/hero';
 import type { HeroRecord, Lesson } from '../../game/hero';
 import { peopleById } from '../../game/character/peoples';
@@ -105,7 +105,8 @@ export interface FightPage {
 }
 
 /** Who lives round here: the sheet's, which knows its places, or any other haunts. */
-type Lives = Pick<Haunts, 'near'> & Partial<Pick<SheetHaunts, 'fires' | 'foundAt' | 'placeOf'>>;
+type Lives = Pick<Haunts, 'near'> &
+  Partial<Pick<SheetHaunts, 'fires' | 'foundAt' | 'grounds' | 'placeOf'>>;
 
 export class WorldFight extends Fight implements PlayBody {
   readonly wolves: WolfHost;
@@ -392,6 +393,13 @@ export class WorldFight extends Fight implements PlayBody {
     const before = this.learning.learned.done.length;
     this.tell(teach());
     return this.learning.learned.done.length > before;
+  }
+
+  /** The grounds the hero knows of round here, the nearest first (WP-3.41). */
+  groundsNear(spot: Readonly<Vec3d>): readonly GroundNear[] {
+    const known = (id: string) => this.learning.knows(id);
+    const { radius } = this.page;
+    return groundsNear(this.lives?.grounds ?? [], spot, this.playerClass.level, known, radius);
   }
 
   /** Learns of the place one comes to, the first time. */

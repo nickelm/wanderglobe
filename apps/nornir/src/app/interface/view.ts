@@ -93,15 +93,26 @@ export type SightId = 'center' | 'inn' | 'guild' | 'temple' | 'ruin';
 
 /** Something on the ribbon or the round map: where it lies, clockwise from north (rad), and how far (m). */
 export interface MarkView {
-  readonly kind: 'goal' | 'place' | 'enemy' | 'friend' | SightId;
+  readonly kind: 'goal' | 'place' | 'enemy' | 'friend' | 'ground' | SightId;
   readonly bearing: number;
   readonly away: number;
-  /** One of the two targets: on the ribbon too, where the others are on the map alone. */
+  /** One of the two targets, or a ground to go to: on the ribbon too, where the others are on the map alone. */
   readonly target?: boolean;
   /** Its words under the ribbon while one looks its way. */
   readonly label?: string;
   /** A word or two that stand under it all the time, where there is room. */
   readonly tag?: string;
+  /** A ground on which somebody lives, as the round map draws it. */
+  readonly ground?: GroundMark;
+}
+
+export interface GroundMark {
+  /** Its radius (m), the lowest level there, and how that compares with one's own. */
+  readonly over: number;
+  readonly level: number;
+  readonly con: ConId;
+  /** One has been there; of the others one has heard. */
+  readonly found: boolean;
 }
 
 export interface MapView {
