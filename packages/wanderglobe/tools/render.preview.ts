@@ -3762,7 +3762,7 @@ it('renders preview views', { timeout }, async () => {
   // SITES=<module>: what a host puts on the world (P-079, tools/hostSites.ts). A still waits for
   // what is near, so a site takes one frame.
   scene.sites.budgetMs = 10_000;
-  await setHostSites(scene, built.graph.settlements);
+  await setHostSites(scene, built.graph.settlements, record ? [record] : []);
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   if (late) scene.addWalks([], late.laid);
   scene.terrainReady = true;

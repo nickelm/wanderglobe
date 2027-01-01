@@ -492,7 +492,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
   - [ ] _Full screen by itself, and Chrome's word on Esc at every turn of the camera_ (to the class and interface session, which has the input).
 - **Niklas's review places, G14, 2027-01-01, night.** Good: the stone circles of Luanenaeth, the desert's sagebrush, one speed on every slope, Satholow (30 fps), the hound of Platholt, and the highlands at 27.702675, -54.545431 ("Look at all the fine detail in this area: awesome").
   - [x] _An oak on two roads side by side_ (35.979521, -74.790617): ways kept off a tree's middle only, and a grown oak is over a meter thick. Its whole foot keeps off now (`treeFoot`).
-  - [ ] _Those two roads_: an old way a few meters from a track of today should join it (world track with the history session).
+  - [x] _Those two roads_: an old way within 60 m of a road or track of today that goes its way bends onto it, and nothing of it is drawn there (`oldJoins.ts`).
+  - [x] _A great oak's roots ended in the air_ on a slope (seen on a frame of that place): a big tree stands lower by what the ground falls over its roots (`ROOTS` in `trees.ts`).
   - [x] _Two rocks, one in the air on a slope_ (-23.644408, 96.194646): boulders lie as the ground leans (`placement/cover.ts`).
   - [x] _A bough in midair_ (-24.916226, 100.681320): sprays of a round crown that touched nothing are drawn in to the next (`tools/treeKit/grow/crown.py`). To be seen on a frame.
   - [x] _Rain almost level past a runner_ (Dedond Sands): a fifth of a runner's own speed shows in the streaks, a flier's all (`shownShare`).

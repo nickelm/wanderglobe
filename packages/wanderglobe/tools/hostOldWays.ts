@@ -84,11 +84,14 @@ export function siteLayerOf(
 }
 
 /** Gives the scene the old roads of `OLD_WAYS`, where it is set, once its world and sites are. */
-export async function setHostOldWays(scene: WorldScene): Promise<void> {
+export async function setHostOldWays(
+  scene: WorldScene,
+  today: readonly Alignments[] = [],
+): Promise<void> {
   const file = process.env.OLD_WAYS;
   if (!file) return;
   const { pieces, record } = deserialize(readFileSync(file)) as SavedOldWays;
   const host = (await readOldWays(process.env.SITES!)).oldWayHost(() => Promise.resolve(null));
-  const lines = dressOldWays(record, pieces, host, (sites) => scene.sites.addSites(sites));
+  const lines = dressOldWays(record, pieces, host, (sites) => scene.sites.addSites(sites), today);
   scene.addWalks([], null, lines);
 }
