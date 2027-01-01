@@ -996,7 +996,7 @@ export class GrassLayer {
           .mul(land.forestFloor)
           .toVar();
         // Off under snow and ice, thinner on steep ground; what the ground's look does not
-        // decide (water, roads, a town) over all; a town's green full.
+        // decide (water, roads, a town) over all; a town's green full, but for those.
         const steep = length(S.xyz);
         const keep = float(1)
           .sub(smoothstep(0.05, 0.35, g.snowy))
@@ -1012,12 +1012,8 @@ export class GrassLayer {
             .add(tuft.mul(pick(KIND.tuft)))
             .add(floorTufts.mul(pick(KIND.floor)))
             .div(total);
-        const density = mix(min(total, 1).mul(keep), float(1), float(green));
-        const shells = mix(
-          min(lawn.add(heather).add(floorTufts), 1).mul(keep),
-          float(1),
-          float(green),
-        );
+        const density = mix(min(total, 1).mul(keep), U.w, float(green));
+        const shells = mix(min(lawn.add(heather).add(floorTufts), 1).mul(keep), U.w, float(green));
         outAlbedo.element(k).assign(vec4(albedo, density));
         // What flowers here, where the grass may stand: a town's greens are mown.
         const tall = mix(
