@@ -2738,7 +2738,7 @@ ${
  * Has the kernels compiled that a build of a world of this size will ask for, beside its first
  * stages: on some drivers each takes many seconds (D-565). They hang on nothing of the world
  * (`tileKernelText`), and a wrong guess costs no more than the stage's own wait. `drawing` is the
- * tiles' own, which every world needs; `bare` the levels whose bare ground will be read: a new world
+ * tiles' own, which every world needs, with the big forms' pass after it (`forms`); `bare` the levels whose bare ground will be read: a new world
  * reads level 6 and level 3, a world stored without its ground level 3, any other none. With `after`
  * they compile one after another behind it, where memory is short. Resolves once all are there.
  */
@@ -2748,8 +2748,9 @@ export async function warmTileKernels(
   {
     bare,
     drawing,
+    forms = false,
     after,
-  }: { bare: readonly number[]; drawing: boolean; after: Promise<void> | null },
+  }: { bare: readonly number[]; drawing: boolean; forms?: boolean; after: Promise<void> | null },
   tuning?: Partial<typeof TILE_SYNTH_TUNING>,
 ): Promise<void> {
   const shape: TileKernelShape = {
@@ -2770,6 +2771,7 @@ export async function warmTileKernels(
       );
     }),
     ...(drawing ? [() => gpu.kernelSoon(tileKernelText(shape, null), 'main', DATA_TILES)] : []),
+    ...(drawing && forms ? [() => formsKernel(gpu)] : []),
   ];
   // A kernel that is refused fails the stage that needs it.
   const all: Promise<unknown>[] = [];

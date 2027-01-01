@@ -69,6 +69,7 @@ import type { BuiltWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
 import { keptGround } from './keptGround';
 import { keptWater } from './keptWater';
+import { raiseForms } from './previewForms';
 import { previewGiven, previewKey, previewWorld } from './previewWorld';
 
 /** What a file kept, its vectors made vectors again. */
@@ -126,10 +127,10 @@ export async function walkabilityWorld(
   const key = previewKey(params, COARSE_RESOLUTION, gres);
   const early = keep ? keptWater(key) : null;
   const finished = early?.water() ?? null;
-  const { index, water, version, synth, drawn } = await riverTerrain(
+  const rivers = await riverTerrain(
     global,
     params,
-    (rivers, planned) =>
+    (along, planned) =>
       new TileSynthesizer(global.grid, {
         seed: params.seed,
         reliefScale: params.reliefScale,
@@ -147,7 +148,7 @@ export async function walkabilityWorld(
         province: f.province,
         basinCell: f.drainage.basinCell,
         basinLevel: f.drainage.basinLevel,
-        index: rivers,
+        index: along,
         water: planned,
         wonders: tileWonders(wonders),
         settlements,
@@ -158,7 +159,9 @@ export async function walkabilityWorld(
       elsewhere: () => Promise.resolve(finished),
     },
   );
+  const { index, water, version, synth, drawn } = rivers;
   if (water && !finished) early?.keepWater(water.finished());
+  await raiseForms({ params, global, graph: built.graph, ...rivers });
   waterOnGraph(built.graph, water, world.maps.discharge);
   if (!early?.peaks(built.graph.features)) {
     await peaksOnTiles(built.graph, synth, R);

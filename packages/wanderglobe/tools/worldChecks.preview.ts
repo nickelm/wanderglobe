@@ -43,6 +43,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import { testGpu } from '../tests/gpu/device';
 import { keptGround } from './keptGround';
+import { raiseForms } from './previewForms';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
@@ -101,11 +102,13 @@ it('runs the build’s cheap checks on the benchmark seeds', async () => {
         index,
       });
     // The rivers the record's roads cross: the water plan's, or those of before it.
-    const { index: riverIndex, synth } = await riverTerrain(global, params, make, {
+    const rivers = await riverTerrain(global, params, make, {
       planned: (al.water ?? 0) > 0,
       settlements: tileSettlements(built.graph.settlements),
       ...keptGround(params.seed, global.n),
     });
+    const { index: riverIndex, synth } = rivers;
+    await raiseForms({ params, global, graph: built.graph, ...rivers });
     // The edits as the app builds them (`openWorld`'s `editsOf`).
     const t0 = performance.now();
     const records = tunnelRecords(al);

@@ -19,7 +19,7 @@
  * plan's points, WP-2.93a), PROFILE_DETAIL=0 (the profile reads the level-6 data without the
  * render detail, for D-560's comparison), ROUTER_DETAIL=1 (the roads route over the level-6 data
  * with the render detail, D-667's variant; 0, the default, without it, D-669), ROUTER_LEVEL5=1 (the roads route over the level-5
- * relief, as generator 32 did, WP-2.112), BIG_FORMS=1 (with the mesa countries, WP-2.155).
+ * relief, as generator 32 did, WP-2.112), BIG_FORMS=0 (without the mesa countries, WP-2.155).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
@@ -73,7 +73,6 @@ import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../src/world/riverIndex';
 import { TerrainEdits } from '../src/world/edits';
-import { worldBigForms } from '../src/world/forms/worldForms';
 import { testGpu } from '../tests/gpu/device';
 import { previewGiven, previewWorld } from './previewWorld';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
@@ -81,6 +80,7 @@ import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { riverTerrain } from '../src/world/water/worldRivers';
 import { tileTuningFromEnv } from './tileTuning';
 import { keptGround } from './keptGround';
+import { raiseForms } from './previewForms';
 
 const env = process.env;
 // WP-2.112's study (D-667): the roads' router ground.
@@ -180,11 +180,7 @@ it('aligns the network of a world', async () => {
       ...keptGround(params.seed, global.n),
     });
     const { index: rivers, synth } = terrain;
-    // BIG_FORMS=1: round the mesa countries (WP-2.155), as the app aligns with ?bigForms=1.
-    if (env.BIG_FORMS === '1')
-      await synth.setForms(
-        await worldBigForms({ params, global, graph: built.graph, index: rivers, synth }),
-      );
+    await raiseForms({ params, global, graph: built.graph, ...terrain });
     waterVersion = terrain.version;
     index = rivers;
     const lookup = new TaskRiverLookup(rivers, R);

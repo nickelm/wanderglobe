@@ -34,7 +34,10 @@ import type {
 } from './open/storedParts';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 45: the roads
+ * Bump whenever generation output changes, so cached worlds are regenerated. 46: the mesas, buttes
+ * and fins stand in every world (WP-2.155, D-969): the world graph names them (`WorldGraph.forms`),
+ * the level-6 tiles carry them, and the roads, tracks, seams and terraces are laid round them; the
+ * global maps, the water plan and the graph of the coarse pass are unchanged. 45: the roads
  * are numbered before the footpaths in the alignment record (WP-2.174a, D-1122), so the small variation
  * of their banks and surface, and a ford's stones, come from other draws; the physical world, the graph
  * and every link's line, profile and structures are unchanged. 44: settlements in
@@ -120,7 +123,7 @@ import type {
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 45;
+export const GENERATOR_VERSION = 46;
 
 /**
  * The database and its version (tools/browser/page.mjs opens the same). Version 1 had the
@@ -144,7 +147,7 @@ const TRAILS: GameStoreSpec = { name: 'trails', keyPath: 'key' };
 const LINKS: GameStoreSpec = { name: 'links', keyPath: 'key' };
 /**
  * What takes a world long to make and is no part of its record (WP-2.175, `open/storedParts.ts`): its
- * drawn ground and water plan, and the roads, seams and terraces round the big forms.
+ * drawn ground and water plan, and the roads, seams and terraces without the big forms.
  */
 const GROUNDS: GameStoreSpec = { name: 'grounds', keyPath: 'key' };
 const ROADS: GameStoreSpec = { name: 'roads', keyPath: 'key' };
