@@ -238,6 +238,8 @@ describe('a fighter', () => {
       foeBuild('lightTank', 45, 'alv').blow.perSecond,
     );
     const [young] = a.spawn('huskarl', 0, 12, { people: 'human', count: 1, level: 10 }).foes;
+    // So far below the player it begins nothing by itself.
+    a.foes.engage(young, 'player');
     a.run(15, () => {
       a.player.health = a.player.spec.health;
       young.fighter.health = 0.2 * young.fighter.spec.health;

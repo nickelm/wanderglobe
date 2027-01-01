@@ -8621,7 +8621,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.226). Do these choices, made while building, hold? **As built.** 13% of the sky's light is left in a room, down from 45%, so that the fire reads at noon. A hearth in a room one can enter burns at every hour. Chimneys rest: about a tenth of the hearths are out at a time, on cycles of 8 to 15 minutes. From inside, a window shows the world as it is, behind lozenge leading. The inn's stair is boarded up like the guild hall's, since Gauthur, where the open space was seen, has only an inn. **Recommendation.** Yes to all; the room's darkness is one number (`ROOM_LOOK.sky`).
 
-**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
+**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended. The windows are lit panes since D-1534.
 
 ### D-1390 · 2026-12-29 · holds · The classes have the original's names
 
@@ -8646,6 +8646,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.211). The fields' style still comes from the place's own climate, so an earthen village can lie among northern fields. Following the region changes the field system of 12 to 30% of the settlements and the terraces of 90 to 550 a world. Terraces are stored edits of the ground, so it needs a new `GENERATOR_VERSION`. **Recommendation.** Do it together with the next change that bumps the version.
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: with the next change that bumps `GENERATOR_VERSION`.
+
+**Built** 2027-01-01 (WP-2.279, generator version 47). A settlement keeps its interim style's fields where its country's kit knows that style, and takes the kit's first style otherwise. 510 of 16,171 settlements change their field system on seed 1983 (3%), 3,562 of 12,864 on seed 3 (28%), where much of the land lies in regions of raised timber.
 
 ### D-1400 · 2026-12-29 · holds · How names learn the kit
 
@@ -8676,6 +8678,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.229). The field boundaries do not know the planned settlements: at Thol Tho a tall hedge runs along the town's edge and hides the houses from the road. **Recommendation.** Draw no boundary within a planned settlement's outline, for every kit, in the package that makes fields follow their region (D-1399).
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.229: "Hedges [s]top at settlements edge, yes"). As recommended.
+
+**Built** 2027-01-01 (WP-2.279, generator version 47). No boundary within a settlement's outline plus 25 m, for every kit.
 
 ### D-1410 · 2026-12-29 · holds · Villages on piles in the wet tropics
 
@@ -8741,6 +8745,8 @@ A fifth is mended: seen from above, worn stone steps showed ragged dark lines, s
 **Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Keep small-scale relief on flat ground inside towns as a package of its own, after (a): the world track's session reports that Niklas likes the rolling ground in the ruins of Lienar Thraeth and wants it for the living cities too (2026-12-30), and likewise small hills under some villages, where the land has them, as under the Ruins of Inifoze. First measure how much a lane, a yard and a house's edge can bear before doors, steps and paving suffer.
 
 **Decided** 2026-12-30 (Niklas: "Yes to all four […] These stairs too. We do want villages that can be built in the mountains; lots of visual interest."). As recommended, in this order: the slabs and the ground's edges (WP-2.257), paths from the lanes to the doors, the roofs' shapes for a runner (D-1428), then natural ground inside settlements; the roads bend at the next generator bump (WP-2.255).
+
+**Built in part** 2027-01-01 (WP-2.255, generator version 47). The roads bend within a village, a town or a city, 9 m either side in a village to 17 m in a city, and the main streets with them.
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 
@@ -9404,6 +9410,30 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Rationale.** A defender is only as good as what it defends against, so its rules follow those of the monsters. A guardian is one or at most four to a place; guards make a gate look kept every day.
 
+### D-1532 · 2027-01-01 · holds · The main street follows a road that ends at the settlement's point
+
+**Found** (WP-2.255). Since WP-2.230 a main street takes the line of the laid road, but the search along the road stopped at once where a road began or ended exactly at the settlement's own point, as most do. In such places the street was laid on a guessed line beside the road, and at Karveg the road met the town wall without a gate. WP-2.230's count of houses on the paving did not show it, since the road's paving was kept free all the same.
+
+**Decision.** The road is followed from its very end. Plans of most towns on a road change with it, which the new world version allows for.
+
+### D-1533 · 2027-01-01 · holds · Temples from 1,000 people, with one sign and free healers
+
+**Decision** (P-077). Niklas: "Agree with your recommendations. Thanks. Please proceed!" Places from 1,000 people get a temple, and villages keep the shrine. Every temple has a roof open to the sky over the middle of its floor, and what stands under it follows the town's faith. Healing, the cure of D-1349 and the bind point come first and cost nothing. A death takes no constitution yet. On 2027-01-01 Niklas approved, from pictures, the looks of the English and the Norse temple, the middles for each aspect, and the three settings for how a people stands to it ("Yes to both, build the temples into the towns").
+
+**Rationale.** One sign that holds in every style lets the player know a temple on a continent never seen before. Sickness, graves and lost experience may be enough to lose; constitution is decided after they have been played together.
+
+### D-1534 · 2027-01-01 · holds · Windows are lit panes from both sides
+
+**Decision.** Niklas, 2027-01-01, after walking the towns: "Yes to close windows (even if the temple has an open roof, which is fine)." In inns, guild halls and temples one no longer looks out through a window. It is a pane from inside as from outside: bright by day, dark at night, in lozenge leading, or of hide over two bars in a longhouse. The opening in a temple's roof stays. This replaces the windows of D-1392; the rest of it holds.
+
+**Rationale.** A window that was a pane from the street and a hole from the room did not match itself. The world behind it was cut out of the walls pixel by pixel, in every fragment of a town; that work is gone.
+
+### D-1535 · 2027-01-01 · holds · The English guardian looks more like a wolf
+
+**Decision.** Niklas, 2027-01-01: "And yes about the hound", on the recommendation: a shorter snout and pricked ears, with a broad head and a thick neck. This replaces the hanging ears of P-090.
+
+**Rationale.** The ears hung so that nobody would see Egypt's jackal in it. Breadth of head and neck, blunt ears and a rough slab keep that distance as well, and a guardian should look awake.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
@@ -9478,6 +9508,67 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **What it needs:** the original's table of how many levels each color spans at each level, the color and a sign beside the name (the interface never signals by color alone), and foes that ask for it before they wake. WP-3.22b builds the color and the gray foes' peace; the experience is WP-3.23's.
 
+### D-1582 · 2027-01-01 · holds · The sprint
+
+**Question.** What does a sprint cost under our own numbers? **Recommended**, and so in the code (`COMBAT.sprint`): F begins and ends it; 1.3 times the speed, 11.7 m/s; while one moves no endurance comes back and 5 go each second, so a full bar lasts 19 s; it needs more than 10 to begin, ends at 5, and after 6 s of standing still. These are the original's figures (by OpenDAoC), but for one: there endurance comes back in ticks that the sprint outweighs by 5, and ours comes back at 10 a second, so the sprint stops it instead. _Charge_ costs nothing, as there.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. He asked whether the share is the original's: it is, 1.3 by OpenDAoC.
+
+### D-1583 · 2027-01-01 · holds · Two of the original's speeds left out
+
+**Question.** In the original a monster under a third of its health slows, down to a fifth of its speed, and every player runs 25% faster out of combat. **Recommended**: take neither for now. Foes of ours flee when they are hurt (wolves under 20%), which the slow would undo; and the walk's 9 m/s already is the faster run. Either is one line if it is missed in play.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended.
+
+### D-1584 · 2027-01-01 · holds · Vargar stay faster than a run and slower than a sprint
+
+**Question.** D-708 gave the wolves 11 m/s so that they catch whoever runs at 9. Does that hold beside D-1580? **Recommended**, and so in the code: yes. A sprint at 11.7 m/s leaves them behind, and every foe that neither strikes nor is struck for 25 s gives up (`COMBAT.chase`); the leash stays. Measured at equal level, twenty chases each, from the edge of their sight: everybody gets away. Without a sprint two vargar leave 68% of the health and three 46%; with it nobody is bitten. They turn back 120 to 167 m on.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. "Some special mobs might be faster": a kind may have a speed over the sprint as its own trait; none has yet.
+
+### D-1585 · 2027-01-01 · holds · Where one rises in the world
+
+**Question.** Who falls in the walk rises where? The code puts one back where the walk began. **Recommended**: in the graveyard of the nearest settlement, or of a ruined town that has one (Niklas's wish; WP-3.19 lays them and the game can ask for their middle), in a package of its own, with what a death costs (P-077).
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+
+### D-1586 · 2027-01-01 · holds · The map holds the fight, and a fight holds the save
+
+**Question.** One player, one clock: what goes on under the world map, and may one save in a fight? **Recommended**, and so in the code: the fight stands still while the map is open, as it does under a card; a save by hand in a fight is refused with a word, and the walk's own saves wait until it is over, since foes are not saved (D-712).
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended.
+
+### D-1587 · 2027-01-01 · holds · The zone over the place
+
+**Question** (Niklas on D-1568: "don't we have zone names?"). The level map's zones and the smaller places both have names; which stands on the compass? **Recommended**, and so in the code: the zone, as his brief has it, and under it in small letters the place and the zone's levels: _Denog Erthin Woods_, _Denog Erthin · Levels 17–22_. Out at sea, or in a world without realms, the place stands alone as before.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended.
+
+### D-1588 · 2027-01-01 · holds · The level of one who walks, until there is experience
+
+**Question.** A class in the walk is at level 50 unless the address says another (`?level=`), and the zones near a start hold levels 1 to 10: every foe there would be gray, and leave one alone. **Recommended**: until WP-3.23 a walk gives one the middle of its first zone's levels. Not built; it belongs with WP-3.22c, which brings the foes.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+
+### D-1589 · 2027-01-01 · holds · What a difference in level does to a blow
+
+**Question** (Niklas: "orange harder, red much harder, and purple very hard"). A higher foe of ours has more health and hits harder; the chance to hit it, and to be hit by it, is the same at every level. Measured at level 30 against one rövare of each color, twenty fights each, in plain gear and without healing, as wins and the health left:
+
+| Color (level) | Berserker, two axes | Shadowblade, sword and dagger |
+| ------------- | ------------------- | ----------------------------- |
+| green (24)    | 100%, 87%           | 100%, 89%                     |
+| blue (27)     | 100%, 82%           | 100%, 79%                     |
+| yellow (30)   | 100%, 74%           | 100%, 68%                     |
+| orange (33)   | 100%, 66%           | 95%, 55%                      |
+| red (36)      | 100%, 54%           | 95%, 48%                      |
+| purple (39)   | 90%, 45%            | 75%, 34%                      |
+| purple (42)   | 75%, 30%            | 60%, 20%                      |
+| purple (50)   | 20%, 7%             | 0%, 0%                        |
+
+**Recommended**: let each level between the two move the chance to miss, both ways, as the original does between players and monsters; its figure is to be read from the sources before it is built. A small package of its own after WP-3.22b, measured by this table: red then costs most fights alone, and purple nearly all. Not built.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet. The Shadowblade of the table held a dagger, which D-1600 has taken from its left hand since.
+
 ### D-1590 · 2027-01-01 · holds · The fine tiles' kernel walks the edits from one place, and the fine tiles wait for it
 
 **Decision** (Niklas, 2026-12-30: "Yes", and after his runs "Please go ahead and merge to main"; 2026-12-31: "It plays very well. 28 fps common but very good. No stutter."). The kernel of the fine terrain tiles (`detailKernel.ts`) is D-565's flat walk everywhere: one call into the edit stack, in a loop over the fifteen queries of a vertex's stencil, with the same arithmetic and the same heights to the bit (`tests/gpu/detailKernel.test.ts`); `?detailWgsl=current` gives the text as it was. In Nornir the fine tiles wait for that kernel and the CPU builds none meanwhile (`TerrainRenderer.detailWaits`, `?detailWait=0` as before): the compile begins with the build, the tiles from level 5 down stay coarse until it is there, and an arrival's cover stays with "Preparing the ground for this machine…" and the time it has taken. The tools, the tests and a kernel made again (a change of the fine relief) keep the CPU's tiles. The data tiles' kernel and the bare ground's two stay as they are (Niklas, 2026-12-31: "Perhaps keep them as they are?").
@@ -9521,3 +9612,23 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1598 · 2027-01-01 · holds · Children come after the grown-ups
 
 **Decision** (P-092; Niklas, 2027-01-01: "I guess so?", on the recommendation). Children need bodies of their own and come once the grown-ups work.
+
+### D-1600 · 2027-01-01 · holds · The left hand takes an axe
+
+**Decision** (Niklas, 2027-01-01: "SB - remember that they have left axe, so only off-hand axe (no dagger)"). Of the classes of the Norse realm, those who train _Left axe_ fight with two weapons, the Berserker and the Shadowblade, and the weapon in the left hand is an axe (`fightsLeft`). The bag offers an axe for the left hand to them and to nobody else; until now it could put no weapon there. On the proving ground a Shadowblade begins with a sword and an axe, and so do those of a group. The right hand is as it was. **Left alone**: the ulvhednar among the foes, who often hold a dagger there, since they are foes and told from a bärsärk by it; and the arms one chooses at the creation of a character or in an address, which ask for no class.
+
+### D-1601 · 2027-01-01 · holds · The round map goes closer and farther out
+
+**Decision** (Niklas, 2027-01-01: "Should be able to zoom the map in and out"). Six steps, each twice the last: in the world 6, 12, 24 (as before), 48, 96 and 192 km from edge to edge, on the proving ground 30 m to 960 m. The wheel over the map, two buttons beside it, or Alt with = and with −. A layout keeps its step. The world map itself has the wheel already. **Found on the way**: the picture leaned as the world map leans at its lowest height, so the round map showed more land than it said, and it slid by a wrong measure as one walked; it is drawn straight down now.
+
+### D-1602 · 2027-01-01 · holds · The game waits while the main window is open
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01). While the main window is open, the world's clock, the rules, the foes and the character stand still, in the middle of a jump too, in the world and on the proving ground. Before, only the keys rested and a foe could come meanwhile. The window still does not open in a fight: a pause there would be a way out of every one. A world shared on a server (D-1371) could not wait, so nothing in the rules counts on it.
+
+### D-1603 · 2027-01-01 · holds · Damage one takes is told in the messages
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01: "You take 45 damage from falling."). A fall, a blow, a spell and a wound each give a line of their own, in a color of the skin for it (`names.taken`); a critical hit says so, and its number over one's head is larger and red. Of the five lines at most three tell of damage, so that a fight leaves room for the rest, until combat has a tab of its own (WP-2.291).
+
+### D-1604 · 2027-01-01 · holds · The map in the corner, and one's own name
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.

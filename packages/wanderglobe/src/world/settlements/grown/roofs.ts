@@ -199,6 +199,8 @@ export function houseRoofs(b: HouseBuild): RoofSlab[] {
     for (let i = 0; i < n; i++)
       strip(p.from + ((p.to - p.from) * i) / n, p.from + ((p.to - p.from) * (i + 1)) / n);
   }
+  // Of a house the kit holds whole, the kit says where its roofs lie.
+  out.push(...(b.slabs ?? []));
   for (const part of b.parts) {
     if (!(part.lods & 1)) continue;
     const rigid = part.cls === 'shell' ? null : warpRigid(b.warp, part.at, part.turn, part.about);

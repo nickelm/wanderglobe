@@ -29,6 +29,8 @@ import { Biome } from '../biomes';
 import type { WorldGraph } from '../graph/graph';
 import { SETTLEMENT_RIVER } from '../graph/graph';
 import { Rock, rockOf } from '../lithology';
+import { KIT_STYLES, kitOfPack } from '../settlements/regionKits';
+import { regionsOf } from '../settlements/regions';
 import { settlementStyles } from '../settlements/styles';
 import { Style } from '../settlements/types';
 
@@ -285,8 +287,8 @@ export function settlementGround(
 
 /**
  * Every settlement's field system and boundary style (WP-2.64a): its cultural region's tradition
- * (the interim style region's, D-171, as the settlement generator assigns styles) varied by its
- * ground. Deterministic for a seed.
+ * (the interim style's, D-171, where the style region's or the people's kit knows it, else that
+ * kit's own, D-1399) varied by its ground. Deterministic for a seed.
  */
 export function settlementFields(
   graph: WorldGraph,
@@ -301,12 +303,18 @@ export function settlementFields(
     boundary: new Uint8Array(count),
     style: new Uint8Array(count),
   };
-  const styles = settlementStyles(graph, (i) => maps.biome[s.cells[i]!] ?? 0);
+  // The country's ways are its region's or its people's (D-1399), not the single place's climate.
+  const biomeOf = (i: number) => maps.biome[s.cells[i]!] ?? 0;
+  const regions = regionsOf(graph, biomeOf, (i) => maps.moisture?.[s.cells[i]!] ?? 1);
   const r = rng(seed, 'field-systems');
+  const styles = settlementStyles(graph, biomeOf);
   const p = new Vec3d();
   for (let i = 0; i < count; i++) {
     const draw = r.nextFloat();
-    const style = styles[i]! as Style;
+    const named = s.packs?.[s.culture![i]!];
+    const ways = KIT_STYLES[named ? kitOfPack(named) : regions.kit[regions.of[i]!]!]!;
+    const own = styles[i]! as Style;
+    const style = ways.includes(own) ? own : ways[0]!;
     const t = TRADITIONS[style];
     p.set(s.points[i * 3]!, s.points[i * 3 + 1]!, s.points[i * 3 + 2]!);
     const g = settlementGround(maps, p, radius, (s.flags[i]! & SETTLEMENT_RIVER) !== 0);

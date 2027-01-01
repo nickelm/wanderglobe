@@ -165,6 +165,25 @@ describe('what is carried', () => {
     expect(bag.items.map((i) => i.id)).toEqual(expect.arrayContaining([sword, shield]));
   });
 
+  it('an axe goes into the left hand of those who train it, and nothing else does (D-1600)', () => {
+    const left = (id: ClassId) => {
+      const w = window_(id, 50);
+      const sword = w.bag.items.find((i) => i.type === 'sword')!.id;
+      expect(w.bag.wear(sword)).toBeNull();
+      const inLeft = cardsOf(w.pages, 'tabInventory').filter((c) =>
+        w.pages.more(c.id)?.acts.some((a) => a.id === 'left'),
+      );
+      return { ...w, inLeft };
+    };
+    const of = (id: ClassId) => left(id).inLeft.map((c) => c.line);
+    expect(CLASS_IDS.filter((id) => of(id).length > 0)).toEqual(['lightTank', 'assassin']);
+    expect(new Set(of('assassin'))).toEqual(new Set(['Axe']));
+    const { inLeft, pages, worn } = left('assassin');
+    pages.does(inLeft[0].id, 'left');
+    const { mainHand, offHand } = worn().items;
+    expect([mainHand?.type, offHand?.type]).toEqual(['sword', 'axe']);
+  });
+
   it('refuses in words what cannot be done', () => {
     const { bag } = window_('tank', 50);
     expect(bag.wear('nothing-of-the-sort')).toBeTruthy();

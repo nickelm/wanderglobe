@@ -78,7 +78,8 @@ describe('the pack of longhouses', () => {
         const text = JSON.stringify(compose(h));
         expect(JSON.stringify(compose(h)) === text, `${type} ${n}`).toBe(true);
         expect(text.includes('null,null'), `${type} ${n}`).toBe(false);
-        expect(compose(h, null).parts.length).toBeGreaterThan(8);
+        // A temple is one piece and its steps.
+        if (type !== 'temple') expect(compose(h, null).parts.length).toBeGreaterThan(8);
       }
   });
 

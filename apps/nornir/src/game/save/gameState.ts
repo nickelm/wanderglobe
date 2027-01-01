@@ -143,7 +143,8 @@ function readVitals(raw: unknown, notes: string[]): VitalsRecord | null {
   const full = fullVitals();
   return {
     v: VITALS_VERSION,
-    health: Math.max(0, Math.min(full.health, raw.health)),
+    // How much health one can have depends on the class and the level, which whoever takes it knows.
+    health: Math.max(0, raw.health),
     vigor: Math.max(0, Math.min(full.vigor, raw.vigor)),
   };
 }

@@ -222,8 +222,8 @@ type FrozenInput = Pick<
   | 'lithology'
 >;
 
-/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time; 39 at D-1003, with the graph's below; 40 at D-1010, 41 at WP-2.167, 42 at D-1055, 43 at WP-2.124, 44 at WP-2.202, 45 at WP-2.174a and 46 at WP-2.155, the digests unchanged: the coarse graph has no `peakTrails` and no `forms`, and settlements move ashore after it). */
-const PINNED_VERSION = 46;
+/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time; 39 at D-1003, with the graph's below; 40 at D-1010, 41 at WP-2.167, 42 at D-1055, 43 at WP-2.124, 44 at WP-2.202, 45 at WP-2.174a, 46 at WP-2.155 and 47 at WP-2.255, the digests unchanged: the coarse graph has no `peakTrails` and no `forms`, and settlements move ashore after it). */
+const PINNED_VERSION = 47;
 
 /**
  * The pinned digests, taken 2026-12-15 at `PINNED_VERSION`. They move only

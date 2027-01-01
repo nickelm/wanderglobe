@@ -26,6 +26,8 @@ export class Quests {
 
 /** How many messages stand at once, and how long one does (s). */
 export const MESSAGES = { most: 5, lasts: 12, fades: 2 };
+/** How many of them may tell of damage: a fight leaves room for the rest. */
+export const TAKEN = 3;
 
 export class Messages {
   readonly el = el('ni-shade ni-messages');
@@ -34,6 +36,7 @@ export class Messages {
     this.el.append(line);
     return {
       text: textOf(line),
+      taken: new Slot<string>((kind) => (line.dataset.taken = kind)),
       seen: new Slot<number>((k) => (line.style.opacity = String(k / 10))),
     };
   });
@@ -45,6 +48,7 @@ export class Messages {
     this.lines.forEach((line, i) => {
       const m = now[i - first];
       line.text.set(m?.text ?? '');
+      line.taken.set(m?.taken ?? '');
       line.seen.set(m ? Math.ceil(10 * Math.min(1, (MESSAGES.lasts - m.age) / MESSAGES.fades)) : 0);
     });
   }

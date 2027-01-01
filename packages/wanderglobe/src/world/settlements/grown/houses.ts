@@ -12,7 +12,7 @@ import { mergeLots } from './lots';
 import type { Footprint } from './lines';
 import { Land } from './net';
 import { roomFor } from './services';
-import { PORCH_ROOM } from './stylePack';
+import { roomBefore } from './stylePack';
 import type { HouseRule, StylePack } from './stylePack';
 import { farmsteads, isSolid, mixRule, plotRule } from './town';
 import type { Lot, Town } from './town';
@@ -185,6 +185,7 @@ function typeFor(t: Town, lot: Lot, r: Rng): HouseType {
 export function buildHouses(t: Town, past: SettlementPast): Built {
   const b = new Built(t);
   buildGuildHall(t, b, past);
+  buildTemple(t, b, past);
   const built = new Set(b.drafts.map((d) => d.lot));
   const lots = t.lots.filter((l) => !l.gone && l.use === 'house' && !built.has(l));
   const lost: NonNullable<Lot['claim']>[] = [];
@@ -258,13 +259,34 @@ function buildGuildHall(t: Town, b: Built, past: SettlementPast): void {
     b.add(d);
     return true;
   };
-  if (on(first)) return;
+  if (!on(first)) buildFartherOut(t, first, HALL, on);
+}
+
+/** The temple next, which has one size: on its own lot, or on one farther out. */
+function buildTemple(t: Town, b: Built, past: SettlementPast): void {
+  const first = t.lots.find((l) => !l.gone && l.claim?.type === 'temple');
+  if (!first) return;
+  const on = (lot: Lot): boolean => {
+    const d = buildOn(t, b, lot, 'temple', past, t.rng.houses.fork(`lot-${lot.index}`));
+    if (d) b.add(d);
+    return d !== null;
+  };
+  if (!on(first)) buildFartherOut(t, first, roomFor(t.pack, 'temple', WHOLE.behind), on);
+}
+
+/** Tries a claimed building on the next lots toward the edge that have the room, joined as need be. */
+function buildFartherOut(
+  t: Town,
+  first: Lot,
+  room: { front: number; depth: number },
+  on: (lot: Lot) => boolean,
+): void {
   const others = t.lots
-    .filter((l) => !l.gone && !l.claim && l.use === 'house' && l.depth >= HALL.depth)
+    .filter((l) => !l.gone && !l.claim && l.use === 'house' && l.depth >= room.depth)
     .sort((p, q) => p.net - q.net || p.index - q.index);
   for (const l of others) {
     if (l.gone) continue;
-    const lot = mergeLots(t, l, HALL.front, HALL.depth, 6);
+    const lot = mergeLots(t, l, room.front, room.depth, 6);
     if (!lot) continue;
     lot.claim = first.claim;
     if (on(lot)) {
@@ -274,6 +296,9 @@ function buildGuildHall(t: Town, b: Built, past: SettlementPast): void {
     lot.claim = null;
   }
 }
+
+/** A house of one size (`HouseRule.whole`): the ground beside it and behind it on its lot (m). */
+const WHOLE = { gap: 0.55, behind: 0.4 };
 
 /** The least hall with a room to walk into, and the lot it is sought on (m). */
 const HALL = { length: 20, front: 23.5, depth: 17 };
@@ -295,7 +320,12 @@ const inRow = (t: Town, lot: Lot): boolean =>
   plotRule(t, lot.kind).gap[1] < 0.3 && !(lot.claim && isGreat(lot.claim.type));
 
 const isGreat = (type: HouseType): boolean =>
-  type === 'inn' || type === 'hall' || type === 'guildhall' || type === 'shrine' || type === 'mill';
+  type === 'inn' ||
+  type === 'hall' ||
+  type === 'guildhall' ||
+  type === 'temple' ||
+  type === 'shrine' ||
+  type === 'mill';
 
 function buildOn(
   t: Town,
@@ -329,7 +359,8 @@ function buildOn(
   const regular = lot.regular;
   const pick = (range: readonly [number, number], bias = 0.5): number =>
     range[0] + (range[1] - range[0]) * (regular ? bias : 0.5 * bias + 0.5 * r.nextFloat());
-  const gap = row ? 0 : Math.max(0.4, pick(plot.gap, 0.4));
+  const { whole = null } = pack.houses[type] ?? {};
+  const gap = row ? 0 : whole ? WHOLE.gap : Math.max(0.4, pick(plot.gap, 0.4));
   // A guest in a row leaves the gap to a house of the other pack beside it.
   const [left, right] = row ? strangers(t, lot) : [0, 0];
   const room = widthAt(lot, 6) - (row ? 0.02 + left + right : 2 * gap);
@@ -348,6 +379,11 @@ function buildOn(
     across = row ? Math.min(room, rule.length[1] * slack) : Math.min(long, room);
     deep = Math.min(wide, 0.75 * lot.depth);
   }
+  // What the kit holds whole has one size: it stands there so, or not at all.
+  if (whole) {
+    if (across < wide - 0.01) return null;
+    deep = long;
+  }
   // Rooms round a court take the lot to its back, where the next house's wall stands.
   const fills = solid && row && !!pack.houses[type]?.court && !lot.claim;
   if (fills) deep = Math.min(SOLID.deep * rule.width[1], lot.depth - plot.setback[0] - 0.05);
@@ -365,8 +401,9 @@ function buildOn(
   if (lot.claim?.type === 'shrine') setback = Math.max(setback, 2.2);
   if (lot.claim?.type === 'mill') setback = 3;
   // A porch stands on the plot, never in the street: a small one where there is nearly room for it.
-  const porch = PORCH_ROOM[rule.porch];
-  if (rule.porch === 'wide' || setback > 0.45 * porch)
+  const porch = roomBefore({ porch: rule.porch, whole: whole ?? undefined });
+  if (whole) setback = porch;
+  else if (rule.porch === 'wide' || setback > 0.45 * porch)
     setback = Math.max(setback, Math.min(porch, lot.depth - deep));
   const turn = (loose && !isGreat(type) && lot.kind !== 'harbor' && loose.turn) || 0.055;
   const jitter = regular ? 0 : row ? r.range(-0.012, 0.012) : r.range(-turn, turn);
@@ -403,7 +440,8 @@ function buildOn(
       return { house, lot, feet: wing ? [f, wing.foot] : [f], yard: false };
     }
     // Back from the street first, then smaller.
-    if (tries % 3 === 0) setback += 0.45;
+    if (whole) setback += 0.3;
+    else if (tries % 3 === 0) setback += 0.45;
     else {
       across *= 0.94;
       if (tries > 4) deep *= 0.93;
@@ -593,7 +631,8 @@ function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
   const farm = house.type === 'farmhouse' ? 1.5 : house.type === 'cottage' ? 0.6 : 0.3;
   if (house.type === 'inn') wants.push('barn');
   else if (!lot.claim && r.chance(Math.min(0.95, (mix.barn ?? 0) * farm))) wants.push('barn');
-  if (house.type !== 'shrine' && r.chance(mix.shed ?? 0)) wants.push('shed');
+  const sacred = house.type === 'shrine' || house.type === 'temple';
+  if (!sacred && r.chance(mix.shed ?? 0)) wants.push('shed');
   const [ax, ay, bx, by] = lot.frontage;
   const front = exact.hypot(bx - ax, by - ay);
   const ux = (bx - ax) / front;

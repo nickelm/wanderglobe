@@ -212,6 +212,32 @@ export const EXPECTED_GREENS: Readonly<Record<string, Expected>> = {
   'guardian-tree': { cls: 'prop', size: [8.2, 11.9, 7.7], slot: 'post', lie: 'foot' },
 };
 
+const whole = (size: [number, number, number], slot: Slot): Expected => ({
+  cls: 'prop',
+  size,
+  slot,
+  lie: 'foot',
+});
+
+/** Temples, each a shell and its room, and what may stand in their middle (P-077), by id. */
+export const EXPECTED_TEMPLES: Readonly<Record<string, Expected>> = {
+  'temple-long': { ...whole([14, 11.8, 24.4], 'board'), opening: [2.5, 3.35] },
+  'temple-long-room': whole([11.6, 9.4, 21.2], 'board'),
+  'temple-crown': { ...whole([19, 13.6, 20.5], 'stone'), opening: [2.6, 3.3] },
+  'temple-crown-room': whole([14.4, 10.4, 15.2], 'stone'),
+  'sign-hearth': whole([2.5, 2.4, 2.5], 'stone'),
+  'sign-fire': whole([2.3, 1.8, 2.3], 'iron'),
+  'sign-ice': whole([2.7, 2.7, 2.5], 'stone'),
+  'sign-deep': whole([3.1, 0.9, 3.1], 'stone'),
+  'sign-storm': whole([3.1, 3.5, 1.2], 'post'),
+  'sign-stone': whole([2.3, 3, 2.1], 'stone'),
+  'sign-bloom': whole([3.2, 4.7, 3.2], 'leaf'),
+  'sign-sand': whole([2.9, 1, 2.9], 'stone'),
+  'round-worship': whole([5.1, 0.6, 5.1], 'cloth'),
+  'round-ward': whole([5.1, 2.4, 5.1], 'post'),
+  'round-shun': whole([5, 1, 5], 'stone'),
+};
+
 const deck = (d: number, h: number, slot: Slot, w = 2.4): Expected => ({
   cls: 'shell',
   size: [w, h, d],
@@ -286,7 +312,11 @@ export const EXPECTED_RAISED: Readonly<Record<string, Expected>> = {
 
 /** What the grammar knows of a part, whichever kind of pack asks for it. */
 export const expectedOf = (id: string): Expected | undefined =>
-  EXPECTED[id] ?? EXPECTED_MASSIVE[id] ?? EXPECTED_RAISED[id] ?? EXPECTED_GREENS[id];
+  EXPECTED[id] ??
+  EXPECTED_MASSIVE[id] ??
+  EXPECTED_RAISED[id] ??
+  EXPECTED_GREENS[id] ??
+  EXPECTED_TEMPLES[id];
 
 /**
  * Other names a kit may use for the same part, tried in order: the grammar and a kit are written

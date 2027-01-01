@@ -22,6 +22,7 @@ const TYPES = new Set([
   'shrine',
   'hall',
   'guildhall',
+  'temple',
   'storehouse',
   'gatehouse',
 ]);
@@ -152,6 +153,15 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     if (h.longFire) {
       range(`${type}.longFire`, h.longFire, 2);
       if (!h.interior || !h.vents) say(`${type}.longFire`, 'wants a room, and vents over it');
+    }
+    if (h.whole) {
+      const { part: shell, inside, before, room, open } = h.whole;
+      for (const id of [shell, inside]) part(`${type}.whole`, id);
+      number(`${type}.whole.before`, before, 0, 4);
+      number(`${type}.whole.room`, Math.min(room.x, room.z, room.top), 2, 20);
+      number(`${type}.whole.open`, Math.max(open.x - room.x, open.z - room.z), -20, 0);
+      if (h.length[0] !== h.length[1] || h.width[0] !== h.width[1])
+        say(`${type}.whole`, 'has one size');
     }
     if (h.interior && (h.ground < 3.4 || h.length[0] < 14))
       say(`${type}.interior`, 'too small to enter');

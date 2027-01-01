@@ -589,7 +589,7 @@ describe('the proving ground’s foes: the wolves’ part', () => {
   it('puts a pack where the ask says', () => {
     const calls: unknown[] = [];
     const wolves = {
-      spawn: (n: number, o?: object) => calls.push(['den', n, o]),
+      put: (n: number, o?: object) => calls.push(['den', n, o]),
       spawnAt: (x: number, y: number, n: number, o?: object) => calls.push([x, y, n, o]),
     };
     startFoes(foesOf('jattevarg@5,6,varg:9'), page().foes, wolves);

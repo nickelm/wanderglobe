@@ -347,14 +347,17 @@ export function roadArms(t: Town): Arm[] {
     const n = nearestOn(p, s, t.site.x, t.site.y);
     const L = s[s.length - 1]!;
     const main = road.roadClass === 0 || main0;
+    const within = (a: number): boolean => {
+      const o = onLine(p, s, a);
+      return exact.hypot(o.x, o.y) <= far;
+    };
     // The part that runs within reach, from its nearest point outward each way.
     const upTo = (from: number, way: 1 | -1): number => {
       let a = from;
-      while (a > 0 && a < L) {
-        const o = onLine(p, s, a);
-        if (exact.hypot(o.x, o.y) > far) break;
+      // The first step is taken from the road's very end too: most begin at the middle.
+      do {
         a += 8 * way;
-      }
+      } while (a > 0 && a < L && within(a));
       return Math.max(0, Math.min(L, a));
     };
     if (exact.hypot(n.x, n.y) > far) continue;

@@ -6,7 +6,7 @@ import { KM, Vec3d } from '@nickelm/wanderglobe/core';
 import type { WorldMapScene } from '@nickelm/wanderglobe/render';
 import type { OpenedWorld } from '@nickelm/wanderglobe/world';
 import { AreaIndex, Arrivals, pointAt } from '../../game/director';
-import type { LevelMap } from '../../game/director';
+import type { Area, LevelMap } from '../../game/director';
 import type { Remains } from '../worldMarks';
 import { AreaTitle } from './areaTitle';
 import { beginnings, BeginHere } from './beginHere';
@@ -52,6 +52,7 @@ export class WorldLevels {
   private world = 0;
   private time = 0;
   private looked = -Infinity;
+  private here = -1;
   private readonly glide: MapGlide;
   private shown = recall();
 
@@ -115,9 +116,15 @@ export class WorldLevels {
     this.world++;
     this.now = null;
     this.arrivals.reset();
+    this.here = -1;
     this.title.hide();
     this.screen.say('The realms of a world stand here once it is ready.');
     this.draw();
+  }
+
+  /** The area the hero was told it is in, null out at sea or where nobody walks. */
+  get area(): Area | null {
+    return this.now?.map.areas[this.here] ?? null;
   }
 
   /** Each frame; `spot` is where the hero walks, null while nobody does. */
@@ -139,8 +146,12 @@ export class WorldLevels {
     if (this.time - this.looked < LOOK) return;
     this.looked = this.time;
     const { index, map } = this.now;
-    const told = this.arrivals.step(this.time, index.at(spot.x, spot.y, spot.z));
-    if (told >= 0) this.title.show(map.areas[told]!);
+    const at = index.at(spot.x, spot.y, spot.z);
+    const told = this.arrivals.step(this.time, at);
+    if (at < 0) this.here = -1;
+    if (told < 0) return;
+    this.here = told;
+    this.title.show(map.areas[told]!);
   }
 
   private begin(k: number): void {

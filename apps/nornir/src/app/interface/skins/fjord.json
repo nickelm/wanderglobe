@@ -23,7 +23,7 @@
   "thinMana": "#86b4f5",
   "enemy": "#ff8872",
   "friend": "#86dca4",
-  "names": { "enemy": "#ffe3a0", "chief": "#ffbd94", "friend": "#b4f2c9" },
+  "names": { "enemy": "#ffe3a0", "chief": "#ffbd94", "friend": "#b4f2c9", "taken": "#ffb9ab" },
   "tiles": {
     "plain": "#47595d",
     "blue": "#3f5f98",

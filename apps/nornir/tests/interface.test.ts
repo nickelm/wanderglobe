@@ -14,7 +14,10 @@ import {
   placedAt,
   readLayout,
   WINDOW_IDS,
+  withShown,
   withWindow,
+  zoomed,
+  ZOOMS,
 } from '../src/app/interface/layout';
 import {
   contrastOf,
@@ -91,6 +94,35 @@ describe('a layout', () => {
       expect(readLayout(junk)).toEqual(DEFAULT_LAYOUT);
     const { size, back } = readLayout({ windows: { group: { size: 99, back: -1 } } }).windows.group;
     expect([size, back]).toEqual([1.6, 0]);
+  });
+
+  it('has its round map closer and farther out, a step at a time and no more than it goes', () => {
+    let l = DEFAULT_LAYOUT;
+    const seen = [-1, -1, -1, 1].map((by) => (l = zoomed(l, by)).zoom);
+    expect(seen).toEqual([-1, -2, -2, -1]);
+    for (let i = 0; i < 9; i++) l = zoomed(l, 1);
+    expect(l.zoom).toBe(ZOOMS.most);
+    expect(readLayout(JSON.parse(JSON.stringify(l)))).toEqual(l);
+    expect([99, 1.4, 'x'].map((zoom) => readLayout({ zoom }).zoom)).toEqual([ZOOMS.most, 1, 0]);
+  });
+
+  it('has its round map in the corner, the quests under it, and both as they were without it', () => {
+    const on = withShown(DEFAULT_LAYOUT, 'map', true);
+    expect(on.windows.map).toEqual({ ...DEFAULT_LAYOUT.windows.quests, back: 0.72 });
+    expect(on.windows.quests.y.off).toBeGreaterThan(168 + on.windows.map.y.off);
+    expect(withShown(on, 'map', false)).toEqual(DEFAULT_LAYOUT);
+    // Quests that were moved stay where they are, and so they do for a map that was.
+    const moved = withWindow(DEFAULT_LAYOUT, 'quests', { x: { from: 'start', off: 5 } });
+    expect(withShown(moved, 'map', true).windows.quests).toEqual(moved.windows.quests);
+    const away = withWindow(DEFAULT_LAYOUT, 'map', { x: { from: 'start', off: 5 } });
+    expect(withShown(away, 'map', true).windows.quests).toEqual(away.windows.quests);
+  });
+
+  it('kept from before the map stood in the corner has it there now', () => {
+    const before = withWindow(DEFAULT_LAYOUT, 'map', { y: { from: 'start', off: 152 } });
+    const kept = (shown: boolean) => readLayout(withWindow(before, 'map', { shown }));
+    expect(kept(false)).toEqual(DEFAULT_LAYOUT);
+    expect(kept(true)).toEqual(withShown(DEFAULT_LAYOUT, 'map', true));
   });
 });
 

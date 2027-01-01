@@ -168,6 +168,7 @@ import {
 import { ActionMenu } from './character/actionMenu';
 import { PlayerFigure } from './character/player';
 import { rigFor } from './character/playerBody';
+import { sharedSurface } from './character/sharedSurface';
 import type { PlayerBody } from './character/playerBody';
 import { changed, wardrobeOf } from './character/wardrobe';
 import { worldSurface } from './character/worldSurface';
@@ -213,12 +214,16 @@ import { CharacterController } from '../game/character/controller';
 import { parseBodyGoto, bodyGoto, troubleGround, TroubleLog } from '../game/character/trouble';
 import { downloadJson, troubleReview } from './troubleReport';
 import { ChallengeGame, PLAYER, slotOf } from './challenge';
+import { classOf, levelOf } from './proving/classRow';
+import { ClassStore } from './proving/classStore';
+import { foesOf } from './proving/provingFoes';
 import { ProvingTouch } from './proving/touch';
 import { hasTouch, TouchControls } from './touchControls';
 import { PlayerLight } from './playerLight';
 import { TouchMenu } from './touchMenu';
 import { WalkGround } from './walkGround';
 import { RoundMapView } from './world/roundMapView';
+import { WorldFight } from './world/worldFight';
 import { WorldInterface } from './world/worldInterface';
 import { browserStorage } from './interface/stores';
 import { weatherLine } from './weatherLine';
@@ -647,13 +652,20 @@ async function main(): Promise<void> {
   // is there. `?figure=plain` keeps that one; `?people=`, `?weapon=` and `?armor=` change it.
   const dressed = changed(currentCharacter(), wardrobeOf(query));
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
+  /** One surface for the player and whoever it meets. */
+  const surface = sharedSurface((assets) => worldSurface(assets, globe.lighting, renderer));
+  /** The fight in the walk (WP-3.22b), where the game's interface is. */
+  let fight: WorldFight | null = null;
   const hero = new PlayerFigure(
     {
       radius,
       floorAt: (d, feet, reach) => walk.query?.floorAt(d, feet, reach)?.floor ?? null,
-      surface: (assets) => worldSurface(assets, globe.lighting, renderer),
+      surface,
       add: (f) => void f.addTo(globe.entities),
-      place: (f, feet, up, forward) => f.place(feet, up, forward),
+      place: (f, feet, up, forward) => {
+        f.place(feet, up, forward);
+        fight?.stood(f, feet, up, forward);
+      },
       turn: (heading) => void (walker.body.heading = heading),
     },
     { standIn: figure.group },
@@ -682,6 +694,7 @@ async function main(): Promise<void> {
     eye: globe.chase.eye as Readonly<Vec3d>,
     forward: globe.chase.forward,
     follows: true,
+    target: null as Readonly<Vec3d> | null,
   };
   /** Emotes, sitting and lying down, on Y. */
   const actionMenu = new ActionMenu(hero, (text) => notice(text));
@@ -807,6 +820,30 @@ async function main(): Promise<void> {
   let keysListed = false;
   /** The character's controls in the chase view, the proving page's too (WP-2.121). */
   const controls = new ChaseControls();
+  if (ui) {
+    const classes = new ClassStore(browserStorage);
+    fight = new WorldFight({
+      globe,
+      renderer,
+      radius,
+      seed: worldParams.seed,
+      walk,
+      walker,
+      hero,
+      surface,
+      input,
+      controls,
+      bars: ui,
+      classes,
+      trained: classOf(query, classes.read()),
+      say: (text) => ui.say(text),
+    });
+    fight.onEvent = (e) => {
+      fight!.act(e);
+      ui.take(e);
+    };
+    ui.join(fight);
+  }
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
   let picked: Vec3d | null = null;
 
@@ -972,12 +1009,21 @@ async function main(): Promise<void> {
     } else setMode('walk');
     globe.resetAtmosphere();
   };
+  /** `?foes=rovare:2,varg:3` and `?foeLevel=`: groups ahead of where a walk begins, to try a fight with. */
+  const askedFoes = foesOf(query.get('foes'));
+  const askedLevel = query.has('foeLevel') ? levelOf(query.get('foeLevel')) : null;
   /** Enters the walk: a save's challenge goes on where it stood; any other walk has none. */
   const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
     startWalk(dir, at, heading, feet);
     const { challenge: saved, vitals } = at?.game ?? {};
     if (saved && walk.events) challenge.play.resume(saved, walk.events, vitals);
     else challenge.play.walk(dir, at?.heading ?? heading ?? 0, vitals);
+    fight?.groups.ahead(
+      askedFoes,
+      dir,
+      at?.heading ?? heading ?? 0,
+      askedLevel ?? fight.playerClass.level,
+    );
     writeUrl();
   };
 
@@ -1092,6 +1138,11 @@ async function main(): Promise<void> {
   const saveGame = async (name?: string, quiet = false): Promise<SaveRecord | null> => {
     const place = currentPlace();
     if (!place || !shown) return null;
+    // Its foes would be gone from what is written.
+    if (!quiet && challenge.play.player.inCombat) {
+      notify('Not in a fight.');
+      return null;
+    }
     const dir = place.dir.clone().normalize();
     // The feet, so a tunnel's floor, a deck and the water's depth come back (WP-2.122).
     const position = dir.clone().scale(radius + place.feet);
@@ -1367,6 +1418,7 @@ async function main(): Promise<void> {
     },
     save: () => void saveGame(undefined, true),
     start: startChallenge,
+    body: fight,
     lineElsewhere: ui !== null,
   });
   const acts = new CombatDrive({ id: PLAYER });
@@ -1682,6 +1734,7 @@ async function main(): Promise<void> {
     heights = null;
     walk.close();
     challenge.close();
+    fight?.empty();
     trouble = null;
     picked = null;
     start.setSpot(null, false);
@@ -2321,6 +2374,7 @@ async function main(): Promise<void> {
       walk,
       hero,
       challenge,
+      fight,
       weatherFeed,
       renderScale,
       governor,
@@ -2508,6 +2562,8 @@ async function main(): Promise<void> {
     say: (line) => console.info(line),
   });
   let wasOnMap = false;
+  /** Whether the main window is open: the game waits while it is read (WP-2.290). */
+  let reads = false;
   await engine.start((now) => {
     const began = performance.now();
     const frameMs = now - last;
@@ -2541,14 +2597,14 @@ async function main(): Promise<void> {
       }
     } else governor.hold(now);
     const dt = Math.min(frameMs, 100) / 1000;
-    // A card holds the clock and the character (WP-2.125a).
-    if (!challenge.play.holding) gameTime += dt * timeParams.rate;
+    // A card holds the clock and the character (WP-2.125a), and so does the main window.
+    if (!challenge.play.holding && !reads) gameTime += dt * timeParams.rate;
     if (bench) {
       if (globe.terrainReady && shown) bench.start(now);
       bench.beforeFrame(now, frameMs);
     }
     globe.gameTime = gameTime;
-    globe.paused = timeParams.rate === 0;
+    globe.paused = timeParams.rate === 0 || reads;
     holdAudio();
     sunDirection(gameTime, orbitParams, calendar, globe.sun);
     globe.terrain.land.seasonPhase.value = seasonPhase(gameTime, orbitParams, calendar);
@@ -2585,8 +2641,7 @@ async function main(): Promise<void> {
     if (intent.pressed.has('places') && !fair()) panel.toggle();
     if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding;
     if (viewParams.mode === 'walk') ui?.act(intent.pressed);
-    // Nobody walks while the main window is read.
-    const reads = ui?.reading === true;
+    reads = ui?.reading === true;
     if (reads) input.halt();
     if (viewParams.mode !== 'walk' || reads) actionMenu.open = false;
     else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
@@ -2612,11 +2667,12 @@ async function main(): Promise<void> {
       }
       freeLine.textContent = touch ? free.briefStatus() : free.status();
     }
-    walkedTime = Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
+    walkedTime = reads ? 0 : Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
     /** Whether the hero waits for the ground, under the cover or before the first tiles. */
     let standing = false;
     if (viewParams.mode === 'walk') {
       const w = walker.input;
+      const led = fight?.pursuing.now != null;
       // The camera's follow is the debug panel's and F8's (D-097), kept in the browser.
       controls.follow = viewParams.cameraFollow;
       const steer = controls.frame(
@@ -2624,9 +2680,10 @@ async function main(): Promise<void> {
         {
           dt,
           radPerPixel: radPerPixel(),
-          orbiting: input.orbiting,
+          orbiting: input.orbiting || (led && input.dragging),
           touch: fingers,
           still: challenge.play.still,
+          led,
         },
         walker,
         globe.chase,
@@ -2636,6 +2693,9 @@ async function main(): Promise<void> {
       w.turn = steer.turn;
       w.run = steer.run;
       if (steer.jump) w.jump = true;
+      if (reads) fight?.pursuing.end();
+      fight?.steer(dt, steer, intent.pressed);
+      fight?.take(reads ? new Set() : intent.pressed, reads ? [] : steer.picks);
       if (intent.pressed.has('copyView')) copyTheView();
       if (steer.followChanged) {
         viewParams.cameraFollow = steer.followChanged;
@@ -2653,7 +2713,7 @@ async function main(): Promise<void> {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();
-      } else if (!challenge.play.holding)
+      } else if (!challenge.play.holding && !reads)
         for (let n = walkSteps.advance(dt); n > 0; n--) {
           walker.step(walkSteps.dt);
           if (walker.body.landed) challenge.play.landed(walker.body.landed);
@@ -2662,6 +2722,7 @@ async function main(): Promise<void> {
       walker.pose(walkSteps.alpha, globe.chase.target);
       raiseTarget();
     }
+    if (fight) fight.paused = viewParams.mode === 'map' || reads;
     if (shown && walked)
       challenge.frame(
         dt,
@@ -2682,7 +2743,9 @@ async function main(): Promise<void> {
         heroView.eye = eye;
         heroView.forward = globe.chase.forward;
         heroView.follows = viewParams.mode === 'walk';
+        heroView.target = fight?.looksAt ?? null;
         hero.update(walker.body, heroPose, heroView, walkedTime);
+        fight?.place(eye);
         if (hero.figure) {
           editsView?.update(eye, now);
           return;
@@ -2744,14 +2807,14 @@ async function main(): Promise<void> {
     // The orientation HUD over the world view: the compass, the readouts and the moving
     // map inset (WP-2.100); it hides itself while the whole map shows (the snapshot's mode).
     if (hud.visible) hud.update(now, dt, hudState());
+    fight?.after(globe.chase.eye, viewParams.mode === 'walk' && !challenge.play.holding);
     if (ui && viewParams.mode === 'walk') {
-      const { player } = challenge.play;
       ui.frame(
         {
           eye: globe.chase.eye,
           spot: walker.spot,
           wet: walker.body.swimming,
-          health: player.health / player.spec.health,
+          area: levels.area,
           goal: challenge.goal,
         },
         globe.chase.forward,

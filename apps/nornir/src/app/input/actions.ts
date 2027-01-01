@@ -17,6 +17,7 @@ export type Action =
   | 'jump'
   | 'descend'
   | 'toggleRun'
+  | 'sprint'
   | 'autorun'
   | 'freeCamera'
   | 'map'
@@ -85,7 +86,10 @@ export const INTERFACE_ACTIONS = [
   'leadFriend',
   'enemyNames',
   'friendNames',
+  'ownName',
   'roundMap',
+  'mapCloser',
+  'mapFarther',
   'lockWindows',
   'nextLayout',
   'quickbinds',
@@ -144,6 +148,8 @@ export const DEFAULT_BINDINGS: Keymap = {
   jump: [{ key: 'Space' }],
   descend: [{ key: 'KeyX' }],
   toggleRun: [{ key: 'ShiftLeft' }, { key: 'ShiftRight' }],
+  // Where the interface is on (`withInterface`); a bar's slot has it everywhere.
+  sprint: [],
   // Both side buttons: a mouse's back button sends Mouse 4 or Mouse 5 depending on the mouse
   // and its driver (Niklas's MX Anywhere 3S).
   autorun: [{ key: 'NumLock' }, { button: 3 }, { button: 4 }],
@@ -204,11 +210,15 @@ export function withInterface(bindings: Keymap): Keymap {
   const alt = (key: string): readonly Binding[] => [{ key, with: 'alt' }];
   return {
     ...out,
+    sprint: [{ key: 'KeyF' }],
     copyView: alt('KeyP'),
     places: alt('KeyO'),
     enemyNames: alt('KeyN'),
     friendNames: alt('KeyF'),
+    ownName: alt('KeyY'),
     roundMap: alt('KeyM'),
+    mapCloser: alt('Equal'),
+    mapFarther: alt('Minus'),
     lockWindows: alt('KeyK'),
     nextLayout: alt('KeyL'),
     quickbinds: alt('KeyB'),
@@ -227,6 +237,7 @@ const MOVEMENT: readonly Action[] = [
   'turnLeft',
   'turnRight',
   'toggleRun',
+  'sprint',
   'autorun',
   'resetCamera',
   'snapback',
