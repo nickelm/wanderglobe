@@ -1,7 +1,7 @@
 /**
  * Names and health bars above heads (P-084): apart for enemies and friends, for those near enough, and
  * for so many at the most; one's target is always among them. An enemy's bar is squared with a diamond
- * before the name and its con behind it, a friend's rounded with a dot. Whoever is held keeps the sign of it over its head with
+ * before the name and its con behind it, a friend's rounded with a dot; the player has a name alone. Whoever is held keeps the sign of it over its head with
  * the names off, so that nobody wakes a foe unawares (WP-2.222).
  */
 import { ConSign } from './con';
@@ -16,9 +16,10 @@ export const PLATES = { most: 30, away: 60, far: 28 };
 export interface Named {
   readonly enemies: boolean;
   readonly friends: boolean;
+  readonly own: boolean;
 }
-const named = (p: PlateView, names: Named): boolean =>
-  p.side === 'enemy' ? names.enemies : names.friends;
+const named = ({ side }: PlateView, { enemies, friends, own }: Named): boolean =>
+  side === 'enemy' ? enemies : side === 'friend' ? friends : own;
 
 /** Who has a plate: the target first, then the nearest. */
 export function platesOf(all: readonly PlateView[], names: Named): PlateView[] {

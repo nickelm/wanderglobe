@@ -51,8 +51,8 @@ export interface Place {
 
 export interface Layout {
   readonly windows: Readonly<Record<WindowId, Place>>;
-  /** Whose names stand over their heads. */
-  readonly names: { readonly enemies: boolean; readonly friends: boolean };
+  /** Whose names stand over their heads; `own` is the player's. */
+  readonly names: { readonly enemies: boolean; readonly friends: boolean; readonly own: boolean };
   /** Whether the second and the third bar show; their keys work all the same. */
   readonly bars: { readonly ctrl: boolean; readonly alt: boolean };
   /** How far out the round map is, in doublings: 0 as designed, below it closer. */
@@ -78,18 +78,21 @@ const at = (
   shown,
 });
 
+/** How far down the quests stand with the round map over them (px). */
+const UNDER_MAP = 206;
+
 export const DEFAULT_LAYOUT: Layout = {
   windows: {
     group: at(['start', 22], ['start', 22], 0.72),
     compass: at(['middle', 0], ['start', 14], 0.72),
-    map: at(['end', 22], ['start', 152], 0.72, false),
+    map: at(['end', 22], ['start', 22], 0.72, false),
     quests: at(['end', 22], ['start', 22], 0.5),
     messages: at(['start', 24], ['end', 122], 0),
     targets: at(['middle', 0], ['end', 99], 0.76),
     bars: at(['middle', 0], ['end', 17], 0.9),
     bank: at(['end', 22], ['end', 106], 0.72),
   },
-  names: { enemies: true, friends: true },
+  names: { enemies: true, friends: true, own: true },
   bars: { ctrl: true, alt: true },
   zoom: 0,
 };
@@ -163,6 +166,22 @@ export const withWindow = (l: Layout, id: WindowId, change: Partial<Place>): Lay
   windows: { ...l.windows, [id]: { ...l.windows[id], ...change } },
 });
 
+const hangs = (p: Place, x: Hang, y: Hang): boolean =>
+  p.x.from === x.from && p.x.off === x.off && p.y.from === y.from && p.y.off === y.off;
+
+/**
+ * The layout with a window shown or hidden. The round map and the quests share the upper right corner:
+ * quests that nobody has moved go down for the map, and up again without it.
+ */
+export function withShown(l: Layout, id: WindowId, shown: boolean): Layout {
+  const to = withWindow(l, id, { shown });
+  const { map, quests } = DEFAULT_LAYOUT.windows;
+  if (id !== 'map' || !hangs(l.windows.map, map.x, map.y)) return to;
+  const under: Hang = { from: 'start', off: UNDER_MAP };
+  const [was, now] = shown ? [quests.y, under] : [under, quests.y];
+  return hangs(l.windows.quests, quests.x, was) ? withWindow(to, 'quests', { y: now }) : to;
+}
+
 const record = (x: unknown): Record<string, unknown> =>
   typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
 const number = (x: unknown, least: number, most: number, or: number): number =>
@@ -192,10 +211,14 @@ export function readLayout(raw: unknown): Layout {
   };
   const n = record(names);
   const b = record(bars);
-  return {
+  const l: Layout = {
     windows: Object.fromEntries(WINDOW_IDS.map((id) => [id, place(id)])) as Layout['windows'],
-    names: { enemies: yes(n.enemies, true), friends: yes(n.friends, true) },
+    names: { enemies: yes(n.enemies, true), friends: yes(n.friends, true), own: yes(n.own, true) },
     bars: { ctrl: yes(b.ctrl, true), alt: yes(b.alt, true) },
     zoom: Math.round(number(zoom, ZOOMS.least, ZOOMS.most, d.zoom)),
   };
+  // Where the map stood at first, under the quests: whoever left it there has it in the corner now.
+  const { x, y } = d.windows.map;
+  if (!hangs(l.windows.map, x, { from: 'start', off: 152 })) return l;
+  return withShown(withWindow(l, 'map', { x, y }), 'map', l.windows.map.shown);
 }

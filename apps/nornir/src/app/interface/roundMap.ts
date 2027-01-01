@@ -1,6 +1,7 @@
 /**
  * The round map (P-084), an option beside the compass: the ground from above, north up, drawn at most ten
- * times a second. The wheel over it, its two buttons and their keys take it closer and farther out.
+ * times a second. The wheel over it, its two buttons and their keys take it closer and farther out. The
+ * arrowhead in its middle turns with the character, in every frame.
  */
 import type { Action } from '../input/actions';
 import { button, el, Slot } from './dom';
@@ -21,6 +22,10 @@ export class RoundMap {
   private last = -Infinity;
   private colors: Record<string, string> = {};
   private readonly zoom: Slot<number>;
+  private readonly self = el('ni-map-self', 'span');
+  private readonly faces = new Slot<number>(
+    (deg) => (this.self.style.transform = `rotate(${deg}deg)`),
+  );
 
   constructor(ask: (a: Action) => void, keyOf: (a: Action) => string) {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -52,6 +57,7 @@ export class RoundMap {
     );
     this.el.append(
       this.canvas,
+      this.self,
       el('ni-map-north', 'span', 'N'),
       el('ni-map-steps', 'div', closer, farther),
     );
@@ -62,13 +68,12 @@ export class RoundMap {
     this.last = -Infinity;
   }
 
-  show(
-    map: MapView | null,
-    zoom: number,
-    heading: number,
-    marks: readonly MarkView[],
-    now: number,
-  ): void {
+  /** Turns the player's arrowhead to where the character faces, clockwise from north (rad). */
+  turn(facing: number): void {
+    this.faces.set(Math.round((facing * 180) / Math.PI));
+  }
+
+  show(map: MapView | null, zoom: number, marks: readonly MarkView[], now: number): void {
     const { ctx, colors } = this;
     this.zoom.set(zoom);
     if (!ctx || now - this.last < EVERY) return;
@@ -108,19 +113,5 @@ export class RoundMap {
         ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
       }
     }
-    // Oneself: an arrowhead where the camera looks.
-    ctx.save();
-    ctx.translate(c, c);
-    ctx.rotate(heading);
-    ctx.fillStyle = colors['--words'];
-    ctx.beginPath();
-    ctx.moveTo(0, -8);
-    ctx.lineTo(5.5, 6);
-    ctx.lineTo(0, 3);
-    ctx.lineTo(-5.5, 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
   }
 }

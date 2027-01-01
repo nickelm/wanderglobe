@@ -2562,6 +2562,8 @@ async function main(): Promise<void> {
     say: (line) => console.info(line),
   });
   let wasOnMap = false;
+  /** Whether the main window is open: the game waits while it is read (WP-2.290). */
+  let reads = false;
   await engine.start((now) => {
     const began = performance.now();
     const frameMs = now - last;
@@ -2595,14 +2597,14 @@ async function main(): Promise<void> {
       }
     } else governor.hold(now);
     const dt = Math.min(frameMs, 100) / 1000;
-    // A card holds the clock and the character (WP-2.125a).
-    if (!challenge.play.holding) gameTime += dt * timeParams.rate;
+    // A card holds the clock and the character (WP-2.125a), and so does the main window.
+    if (!challenge.play.holding && !reads) gameTime += dt * timeParams.rate;
     if (bench) {
       if (globe.terrainReady && shown) bench.start(now);
       bench.beforeFrame(now, frameMs);
     }
     globe.gameTime = gameTime;
-    globe.paused = timeParams.rate === 0;
+    globe.paused = timeParams.rate === 0 || reads;
     holdAudio();
     sunDirection(gameTime, orbitParams, calendar, globe.sun);
     globe.terrain.land.seasonPhase.value = seasonPhase(gameTime, orbitParams, calendar);
@@ -2639,8 +2641,7 @@ async function main(): Promise<void> {
     if (intent.pressed.has('places') && !fair()) panel.toggle();
     if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding;
     if (viewParams.mode === 'walk') ui?.act(intent.pressed);
-    // Nobody walks while the main window is read.
-    const reads = ui?.reading === true;
+    reads = ui?.reading === true;
     if (reads) input.halt();
     if (viewParams.mode !== 'walk' || reads) actionMenu.open = false;
     else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
@@ -2666,7 +2667,7 @@ async function main(): Promise<void> {
       }
       freeLine.textContent = touch ? free.briefStatus() : free.status();
     }
-    walkedTime = Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
+    walkedTime = reads ? 0 : Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
     /** Whether the hero waits for the ground, under the cover or before the first tiles. */
     let standing = false;
     if (viewParams.mode === 'walk') {
@@ -2712,7 +2713,7 @@ async function main(): Promise<void> {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();
-      } else if (!challenge.play.holding)
+      } else if (!challenge.play.holding && !reads)
         for (let n = walkSteps.advance(dt); n > 0; n--) {
           walker.step(walkSteps.dt);
           if (walker.body.landed) challenge.play.landed(walker.body.landed);
@@ -2721,7 +2722,7 @@ async function main(): Promise<void> {
       walker.pose(walkSteps.alpha, globe.chase.target);
       raiseTarget();
     }
-    if (fight) fight.paused = viewParams.mode === 'map';
+    if (fight) fight.paused = viewParams.mode === 'map' || reads;
     if (shown && walked)
       challenge.frame(
         dt,
