@@ -113,6 +113,8 @@ export const EXPECTED: Readonly<Record<string, Expected>> = {
   'post-raking': proud('shell', [0.2, 1.6, 0.95], 'post'),
   'barge-board': { ...strip('post', 0.4), size: [0.075, 0.4, 1.2] },
   'barge-horn': { ...strip('post', 0.4), size: [0.075, 0.4, 1.1] },
+  'dry-wall-bay': { cls: 'prop', size: [2.4, 0.9, 0.5], slot: 'stone', lie: 'foot' },
+  'earth-wall-bay': { cls: 'prop', size: [2.4, 0.95, 0.5], slot: 'plaster', lie: 'foot' },
 };
 
 const round = (h: number): Expected => ({
@@ -182,8 +184,6 @@ export const EXPECTED_MASSIVE: Readonly<Record<string, Expected>> = {
   'door-surround': proud('shell', [1.8, 2.75, 0.2], 'paint'),
   'wall-band': proud('shell', [2.4, 0.42, 0.08], 'paint'),
   'pots-dyed': prop([1.3, 0.95, 0.7], 'paint'),
-  'dry-wall-bay': { cls: 'prop', size: [2.4, 0.9, 0.5], slot: 'stone', lie: 'foot' },
-  'earth-wall-bay': { cls: 'prop', size: [2.4, 0.95, 0.5], slot: 'plaster', lie: 'foot' },
   'yard-wall': { cls: 'shell', size: [2.4, 2.4, 0.5], slot: 'plaster', lie: 'foot' },
   'garden-gate': { cls: 'prop', size: [1.3, 1.85, 1], slot: 'board', lie: 'foot' },
   'market-stall': { cls: 'prop', size: [3, 2.75, 2.2], slot: 'cloth', lie: 'foot' },
