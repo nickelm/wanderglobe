@@ -28,7 +28,7 @@ describe('a hero', () => {
 
   it('rises, and says so once', () => {
     const { me, learning } = hero();
-    for (let k = 0; k < 9; k++) learning.felled('a fox', 1, 1);
+    for (let k = 1; k < CLIMB.needs[0]; k++) learning.felled('a fox', 1, 1);
     expect(me.rises).toEqual([]);
     expect(learning.felled('a fox', 1, 1)[0].rose).toBe(2);
     expect(me.rises).toEqual([2]);

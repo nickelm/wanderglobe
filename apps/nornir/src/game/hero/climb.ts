@@ -17,7 +17,7 @@ export const CLIMB = {
   /** How many yellow kills each level takes, from the first on; the last holds for all after it. */
   needs: [8, 13, 18, 22, 30, 40],
   /** The first visit to a place, and the first fall of its leader (points). */
-  place: 200,
+  place: 100,
   leader: 1_000,
   /** The last level of the chapter that is built: nobody learns beyond it yet. */
   last: 5,

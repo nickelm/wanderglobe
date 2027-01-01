@@ -37,7 +37,9 @@ Freksolm comes first because it lies in temperate forest, where our Norse animal
 
 Distances are from the middle of the village, whose houses reach some 130 m. A hero runs 9 m/s, so 500 m take about a minute. The places on the picture are chosen by hand from a view of the real land; the generator has to find such places by rule.
 
-![The sheet of Freksolm as it was built: seven places for foes and animals, the rounds of those that roam, and three places for later](P-093-freksolm.webp)
+![The sheet of Freksolm with WP-3.41: sixteen grounds with their levels, and the rounds of those that roam](P-093-freksolm.webp)
+
+The picture shows the sheet since WP-3.41 (D-1673). The table below is the first plan, of seven grounds.
 
 | Place                 | Level  | Who                                     | How many | Distance | Temper                                   |
 | --------------------- | ------ | --------------------------------------- | -------- | -------- | ---------------------------------------- |
