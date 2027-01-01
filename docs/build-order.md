@@ -4193,7 +4193,7 @@ World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01
 
 **Look at** the three review places (a cool and a warm meadow in summer, bluebells in a leafy wood in spring). **Weak:** from afar the meadows are soft tints with flecks and no longer single flowers, paler on a hillside seen from above; the heath's spikes are close in color to its ground. **Not verified:** the time on the G14 (the limit is 0.5 ms; the software renderer says nothing of it), whether the far flecks stay calm in motion (they are never under a few pixels by construction), and a look in the browser.
 
-**Open questions.** (1) Which sites carry daisies: recommended, those with standing walls and headstones in green country, by the site's own radius at strength 0.9; not every mound. (2) On a phone the flowers are off altogether; recommended to keep that until the G14's figure is known, then to try the far color alone. (3) Flowers by the field's edges and on fallow land: none on any farmed plot but pasture today; recommended as a later step with the farmland's own package.
+**Open questions.** (1) Which sites carry daisies: recommended, those with standing walls and headstones in green country, by the site's own radius at strength 0.9; not every mound. (2) On a phone the flowers are off altogether; recommended to keep that until the G14's figure is known, then to try the far color alone. (3) Flowers by the field's edges and on fallow land: none on any farmed plot but pasture today; recommended as a later step with the farmland's own package. **Decided** 2027-01-01 as recommended (D-1619).
 
 ### WP-2.293 The map's names and marks
 

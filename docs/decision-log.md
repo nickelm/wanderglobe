@@ -9718,3 +9718,13 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Question** (WP-2.160a, 1). Do the bushes of open land turn with the trees, where they stayed green all year?
 
 **Decision** (Niklas, 2027-01-01: "Yes to make them turn orange and red. (Unless there are evergreen bushes too.)"). They turn orange and red. The gray-green bushes of dry land are evergreen and keep their color.
+
+### D-1619 · 2027-01-01 · holds · Where the flower meadows end: ruins, weak machines, fields
+
+**Question** (WP-2.160b). Which old sites fill with daisies, do flowers show on the smaller profile, and do they grow at the fields' edges?
+
+**Decision** (Niklas, 2027-01-01: "I accept your three flower recommendations"). Daisies fill the sites with standing walls or headstones in green country, at 0.9 of the densest, and no others; the host says which (`LaidSite.flowers`). The device profile has none. Flowers on fallow land and along the fields come with the farmland's own package.
+
+### D-1620 · 2027-01-01 · holds · Phones and tablets are dropped
+
+**Decision** (Niklas, 2027-01-01: "I think we should drop phones. This never worked reliably on them before anyway, and the UI is so complex now that I shudder to think what it would take to build touch-enabled ones"). D-1521 set them aside for now; this ends them, tablets included, since both need the same touch interface. Nothing is built, tested or kept slim for them. What serves them alone may go when its file is next in hand: the touch controls and menu, the shell's device budget, the half-size textures. Limits that WebGPU itself sets stay, such as the shaders' room for private variables.
