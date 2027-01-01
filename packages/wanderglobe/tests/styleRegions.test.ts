@@ -276,7 +276,19 @@ describe('a people that names its pack', () => {
 
   it('has no houses of its neighbors’, and they are as they were', () => {
     for (const i of all(w))
-      expect(packs.of(i)).toEqual(theirs(i) ? { pack: 'norse-longhouses' } : before.of(i));
+      expect(packs.of(i)).toEqual(
+        theirs(i) ? { pack: 'norse-longhouses', people: 'norse-longhouses' } : before.of(i),
+      );
     expect(all(w).filter((i) => theirs(i) && before.of(i).guests).length).toBeGreaterThan(5);
+  });
+
+  it('is known for its own in a village on piles too, whatever that is built with (D-1530)', () => {
+    const i = all(w).find(theirs)!;
+    const was = s.flags[i]!;
+    s.flags[i] = was | SETTLEMENT_PILES;
+    const { pack, ...rest } = packs.of(i);
+    s.flags[i] = was;
+    expect(rest).toEqual({ people: 'norse-longhouses' });
+    expect(pack).not.toBe('norse-longhouses');
   });
 });

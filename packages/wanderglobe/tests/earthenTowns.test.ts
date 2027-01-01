@@ -151,19 +151,13 @@ describe('the color of a town', () => {
     // The north's leaves are leaves: its halls take the color house by house.
     const north = PACKS['medieval-north']!;
     expect(flaggedPack(north, BANNERS.green)).toBe(north);
-    expect(bannerOf(Style.Nordic)).toBe(BANNERS.blue);
-    expect(bannerOf(Style.Arid)).toBe(BANNERS.red);
   });
 
   it('flies undyed linen with dark steps where its people have no realm (D-1432)', () => {
-    for (const pack of ['earthen-courts', 'raised-timber'])
-      for (const style of [Style.Nordic, Style.Arid])
-        expect(bannerOf(style, pack)).toBe(BANNERS.linen);
-    // Who is Norse shows in the houses, not in the climate they stand in.
-    for (const style of [Style.Nordic, Style.Western]) {
-      expect(bannerOf(style, 'norse-longhouses')).toBe(BANNERS.blue);
-      expect(bannerOf(style, 'medieval-north')).toBe(BANNERS.red);
-    }
+    for (const people of [undefined, 'earthen-courts', 'raised-timber'])
+      expect(bannerOf(people)).toBe(BANNERS.linen);
+    expect(bannerOf('norse-longhouses')).toBe(BANNERS.blue);
+    expect(bannerOf('medieval-north')).toBe(BANNERS.red);
     const { linen, ...realms } = BANNERS;
     const pale = stepsOn(BANNERS.blue);
     for (const flag of Object.values(realms)) expect(stepsOn(flag)).toBe(pale);

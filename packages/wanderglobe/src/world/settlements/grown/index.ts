@@ -342,6 +342,7 @@ export function growSettlement(
     grown: {
       ends,
       pack: pack.id,
+      ...(input.people ? { people: input.people } : {}),
       past,
       specialty: input.specialty ?? null,
       eras: eras.map((e) => ({ year: e.year, people: e.people, event: e.event?.text ?? null })),

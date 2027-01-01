@@ -9402,6 +9402,8 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Recommendation.** The English peoples name `medieval-north` in `apps/nornir/src/history/given.ts`, so that each realm is known by its houses, its flag and its guardian. The hound and the red flags then go to settlements whose people name the pack, and those of no realm keep neither. It touches the history's side and takes a new `HISTORY_VERSION`.
 
+**As built.** The peoples on 2027-01-01 (`HISTORY_VERSION` 17), the hound and the flags after them. The engine goes by the pack a people names, wherever it lives: a Norse village on piles, built in the northern kit, flies blue and has no hound. A world without a history (`?history=0`) has no peoples of a realm, so all its flags are undyed and it has no guardians.
+
 ### D-1531 · 2027-01-01 · holds · Guards for the towns, and guardians that walk their rounds, after the monsters' camps
 
 **Decision** (P-090). Niklas, at the sign-off of WP-2.273 and WP-2.274: "Mob spawning and patrolling and camp behavior will come later. Then we can address the guardians also patrolling and actually defending a town. We will also need regular guards, not just these high level (70? 80?) giants." So the order is: first how monsters appear, patrol and keep their camps; then the guardians, who also walk rounds and defend their town; and with them ordinary guards in towns and villages. A guardian's level is 70 to 80 as a first figure, over the highest a player reaches.

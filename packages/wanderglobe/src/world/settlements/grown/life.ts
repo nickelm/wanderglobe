@@ -1156,7 +1156,8 @@ export function bringLife(o: LifeInput): LifeOutput {
   if (l.lush) poundingSheds(l, homes, o.rng.fork('sheds'));
   const { greens } = o.pack;
   const taught = greens ? aboutGreen(l, greens, o.rng.fork('greens')) : [];
-  const { guardian } = o.pack;
+  // A guardian is a realm's: it stands where the people are those of the pack (D-1530).
+  const guardian = o.plan.grown.people === o.pack.id ? o.pack.guardian : undefined;
   const guardians = guardian ? postGuardians(l, guardian, o.rng.fork('guardians')) : [];
   const yards = practiceYards(
     { plan: o.plan, room: l.room, ground: o.ground, put: l.put.bind(l) },

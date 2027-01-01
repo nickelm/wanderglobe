@@ -250,6 +250,7 @@ export function growOnPiles(
     },
     grown: {
       pack: pack.id,
+      ...(input.people ? { people: input.people } : {}),
       past,
       specialty: input.specialty ?? null,
       eras: [{ year: now, people: input.population, event: null }],

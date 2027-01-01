@@ -24,7 +24,7 @@ export const BORDER = {
 export interface RegionPacks {
   regions: StyleRegions;
   /** What settlement `i`'s input takes from its people or its region; nothing where its style says the same. */
-  of(i: number): Pick<SettlementInput, 'pack' | 'guests'>;
+  of(i: number): Pick<SettlementInput, 'pack' | 'people' | 'guests'>;
   /** The kit its region waits for, or null. */
   waits(i: number): string | null;
   /** How far inside its region it lies (m), as far as `BORDER.depth`: half the way over the border. */
@@ -83,15 +83,19 @@ function makePacks(
     inside,
     waits: (i) => (kitOf(i).pack ? null : kitOf(i).id),
     of: (i) => {
+      const named = s.packs?.[s.culture![i]!];
+      const people = named ? { people: named } : {};
       // A village on piles is of raised timber in that kit's regions (D-1410) and of the northern
       // kit everywhere else (P-068), and has no neighbors' houses.
       if (s.flags[i]! & SETTLEMENT_PILES)
-        return kitOf(i).pack === 'raised-timber' ? { pack: 'raised-timber' } : {};
+        return {
+          ...people,
+          ...(kitOf(i).pack === 'raised-timber' ? { pack: 'raised-timber' } : {}),
+        };
       const style = styles[i]!;
       const taken = (pack: string) =>
         packForStyle(style as SettlementInput['style'])?.id === pack ? {} : { pack };
-      const named = s.packs?.[s.culture![i]!];
-      if (named) return taken(named);
+      if (named) return { ...people, ...taken(named) };
       const { pack } = kitOf(i);
       // Until its region's kit is built, a settlement is what its style and climate make it.
       if (!pack)

@@ -1,6 +1,5 @@
 import { hash01 } from '../../common/kit/cellMesh';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
-import { Style } from '../../../world/settlements/types';
 import type { GrownPlan } from '../../../world/settlements/grown/types';
 
 /**
@@ -15,25 +14,19 @@ export const BANNERS = {
   linen: '#D6C49C',
 } as const;
 
-/**
- * What the peoples who build with a pack fly (D-1431, D-1432): blue the Norse, wherever they live,
- * and green the Celts; undyed linen those of no realm; red the north's others, of whom the engine cannot tell the
- * English from the Celts.
- */
+/** What the peoples of the three realms fly (D-1431), by the pack each names for its own. */
 const FLOWN: Readonly<Record<string, string>> = {
   'norse-longhouses': BANNERS.blue,
   'celtic-greens': BANNERS.green,
   'medieval-north': BANNERS.red,
-  'earthen-courts': BANNERS.linen,
-  'raised-timber': BANNERS.linen,
 };
 
 /**
- * What a settlement flies until the game says otherwise: by its houses' pack, or by its style
- * (blue the Nordic, red the others) where it has none.
+ * What a settlement flies until the game says otherwise: its realm's color, by the pack its people
+ * names (`SettlementInput.people`), wherever and in whatever houses it lives; undyed linen where it
+ * names none (D-1432, D-1530).
  */
-export const bannerOf = (style: Style, pack?: string): string =>
-  (pack && FLOWN[pack]) || (style === Style.Nordic ? BANNERS.blue : BANNERS.red);
+export const bannerOf = (people?: string): string => (people && FLOWN[people]) || BANNERS.linen;
 
 /** The steps sewn on a flag: dark on a pale one, pale on a strong color. */
 export function stepsOn(flag: string): string {

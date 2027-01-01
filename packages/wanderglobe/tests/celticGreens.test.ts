@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import { paletteColors, isPale } from '../src/render/world/city/kitProps';
 import { bannerOf, BANNERS } from '../src/render/world/city/dyes';
 import { isPackId } from '../src/world/settlements/packIds';
-import { Style } from '../src/world/settlements/types';
 import { growSettlement } from '../src/world/settlements/grown';
 import { EXPECTED_GREENS } from '../src/world/settlements/grown/grammarParts';
 import { buildHouse, kitOf, PACKS } from '../src/world/settlements/grown/packs';
@@ -60,7 +59,7 @@ describe('the pack', () => {
   it('is sound, all its parts are in the kit, and it flies green', () => {
     expect(validatePack(pack, kit)).toEqual([]);
     expect(isPackId(pack.id)).toBe(true);
-    expect(bannerOf(Style.Nordic, pack.id)).toBe(BANNERS.green);
+    expect(bannerOf(pack.id)).toBe(BANNERS.green);
   });
 
   it('has its green’s parts as large as the grammar takes them to be', () => {
