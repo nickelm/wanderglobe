@@ -417,7 +417,9 @@ const openToSun = (hollow: F): F => float(1).sub(max(hollow, 0).mul(SNOW_HOLLOW.
  * ground; `seasonal` m at most where the snow does not last the year (the annual mean over
  * `lasting` °C: lowland winters, where towns, roads and props stand); none on settled land
  * (habitability from `settled[0]` to `settled[1]`) or within `road` m of a road's edge (full
- * from `road[1]`). It tapers in over the vertex's snow decision `taper` (the edge's rounded lip)
+ * from `road[1]`), nor within a town, village or hamlet near the eye (`town`: the shares of its
+ * built-up radius, each with so many meters more, between which the depth comes in), whose own ground
+ * is drawn over the snow. It tapers in over the vertex's snow decision `taper` (the edge's rounded lip)
  * and fades with distance over `range` (m). The ground itself never moves (Rule 12). The CPU twin
  * `snowDepthAt` (snowDepth.ts) reads the same constants (WP-2.47).
  */
@@ -431,6 +433,9 @@ export const SNOW_DEPTH = {
   lasting: [2, -3],
   settled: [0.2, 0.35],
   road: [2, 10],
+  town: [1.05, 15, 1.5, 60],
+  /** So many towns near the eye are known at once. */
+  towns: 8,
   taper: [0.45, 0.68],
 } as const;
 
@@ -702,6 +707,9 @@ export class LandShading {
    * and the lip's light and blue shadow; 1 on, 0 off (`OFF=snowDepth`).
    */
   readonly snowDepthScale = uniform(1);
+  /** The settlements near the eye (unit direction, built-up radius in m; 0 none), for the depth. */
+  readonly snowTowns = Array.from({ length: SNOW_DEPTH.towns }, () => new Vector4());
+  private readonly snowTownsNode = uniformArray(this.snowTowns, 'vec4');
 
   /**
    * An albedo on wet ground: darker (water fills the pores, to about 60%) and
@@ -1276,6 +1284,17 @@ export class LandShading {
             .mul(settled)
             .mul(fade)
             .toVar();
+          If(d.greaterThan(0), () => {
+            const [a, b, c, e] = SNOW_DEPTH.town;
+            for (let k = 0; k < SNOW_DEPTH.towns; k++) {
+              const town = this.snowTownsNode.element(int(k)) as unknown as Node<'vec4'>;
+              const away = length(up.sub(town.xyz)).mul(this.radius);
+              const r = town.w;
+              d.mulAssign(
+                select(r.greaterThan(0), smoothstep(r.mul(a).add(b), r.mul(c).add(e), away), 1),
+              );
+            }
+          });
           if (i.roadGap) {
             const gap = i.roadGap;
             If(d.greaterThan(0), () => {

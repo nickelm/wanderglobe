@@ -1,0 +1,369 @@
+{
+  "kind": "nornir-hero",
+  "hero": {
+    "v": 1,
+    "id": "hero-of-wp-3.39",
+    "madeAt": 1798823000,
+    "savedAt": 1798830000,
+    "played": 6420.5,
+    "realm": "norse",
+    "character": {
+      "v": 1,
+      "appearance": {
+        "version": 2,
+        "name": "Torvald",
+        "people": "human",
+        "body": {
+          "frame": "masculine"
+        },
+        "height": 1.75,
+        "proportions": {
+          "build": 0,
+          "shoulders": 0,
+          "hips": 0,
+          "arms": 0,
+          "legs": 0,
+          "head": 0,
+          "hands": 0
+        },
+        "skin": {
+          "index": 6,
+          "light": 0,
+          "warm": 0
+        },
+        "hair": {
+          "style": "parted",
+          "color": "#46301f"
+        },
+        "facialHair": "none",
+        "face": "even",
+        "features": {
+          "jaw": 0,
+          "cheeks": 0,
+          "nose": 0,
+          "noseWidth": 0,
+          "browTilt": 0,
+          "eyeSize": 0,
+          "lips": 0,
+          "ears": 0
+        },
+        "eyes": "#5a3a1f",
+        "extras": []
+      },
+      "equipment": {
+        "v": 1,
+        "items": {
+          "chest": {
+            "v": 1,
+            "id": "starting-road-tunic",
+            "seed": "starting:road:sword:cloth.moss:cloth.undyed:leather.chestnut",
+            "slot": "chest",
+            "type": "tunic",
+            "armorWeight": "cloth",
+            "parts": ["peasant.tunic"],
+            "materials": {
+              "primary": "cloth.undyed",
+              "secondary": "cloth.moss",
+              "metal": "metal.iron",
+              "accent": "cloth.moss"
+            },
+            "wear": 0.15,
+            "trim": "none",
+            "rarity": "common",
+            "name": "Undyed Tunic",
+            "stats": {},
+            "level": 1
+          },
+          "legs": {
+            "v": 1,
+            "id": "starting-road-breeches",
+            "seed": "starting:road:sword:cloth.moss:cloth.undyed:leather.chestnut",
+            "slot": "legs",
+            "type": "breeches",
+            "armorWeight": "leather",
+            "parts": ["ranger.breeches"],
+            "materials": {
+              "primary": "leather.chestnut",
+              "metal": "metal.iron"
+            },
+            "wear": 0.15,
+            "trim": "none",
+            "rarity": "common",
+            "name": "Chestnut Breeches",
+            "stats": {},
+            "level": 1
+          },
+          "feet": {
+            "v": 1,
+            "id": "starting-road-boots",
+            "seed": "starting:road:sword:cloth.moss:cloth.undyed:leather.chestnut",
+            "slot": "feet",
+            "type": "boots",
+            "armorWeight": "leather",
+            "parts": ["ranger.boots"],
+            "materials": {
+              "primary": "leather.chestnut",
+              "secondary": "leather.umber",
+              "metal": "metal.iron"
+            },
+            "wear": 0.15,
+            "trim": "none",
+            "rarity": "common",
+            "name": "Chestnut Boots",
+            "stats": {},
+            "level": 1
+          },
+          "belt": {
+            "v": 1,
+            "id": "starting-road-belt",
+            "seed": "starting:road:sword:cloth.moss:cloth.undyed:leather.chestnut",
+            "slot": "belt",
+            "type": "belt",
+            "armorWeight": "leather",
+            "parts": ["ranger.belt", "buckle.square", "pouch.flap"],
+            "materials": {
+              "primary": "leather.chestnut",
+              "secondary": "leather.umber",
+              "metal": "metal.iron"
+            },
+            "wear": 0.15,
+            "trim": "none",
+            "rarity": "common",
+            "name": "Chestnut Belt",
+            "stats": {},
+            "level": 1
+          },
+          "shoulders": {
+            "v": 1,
+            "id": "starting-road-mantle",
+            "seed": "starting:road:sword:cloth.moss:cloth.undyed:leather.chestnut",
+            "slot": "shoulders",
+            "type": "mantle",
+            "armorWeight": "cloth",
+            "parts": ["nornir.mantle"],
+            "materials": {
+              "primary": "cloth.moss",
+              "secondary": "cloth.undyed"
+            },
+            "wear": 0.15,
+            "trim": "none",
+            "rarity": "common",
+            "name": "Moss Mantle",
+            "stats": {},
+            "level": 1
+          },
+          "mainHand": {
+            "v": 1,
+            "id": "starting-sword-sword",
+            "seed": "starting:road:sword:cloth.moss:cloth.undyed:leather.chestnut",
+            "slot": "mainHand",
+            "type": "sword",
+            "weaponClass": "oneHanded",
+            "parts": [
+              "sword.blade.arming",
+              "sword.guard.cross",
+              "sword.grip.cord",
+              "sword.pommel.lobed"
+            ],
+            "materials": {
+              "primary": "metal.iron",
+              "secondary": "leather.umber",
+              "metal": "metal.iron",
+              "accent": "bone.antler"
+            },
+            "wear": 0.15,
+            "trim": "none",
+            "rarity": "common",
+            "name": "Iron Sword",
+            "stats": {},
+            "level": 1
+          },
+          "cloak": {
+            "v": 1,
+            "id": "item-16b9539096b99cf3",
+            "seed": "1983:nornir-finds/fixture/cloak",
+            "slot": "cloak",
+            "type": "hideCloak",
+            "armorWeight": "leather",
+            "parts": ["nornir.cloak"],
+            "materials": {
+              "primary": "leather.grey",
+              "secondary": "leather.black",
+              "metal": "metal.bronze",
+              "accent": "cloth.heather"
+            },
+            "wear": 0,
+            "trim": "none",
+            "rarity": "uncommon",
+            "name": "Fine Grey Riding Cloak",
+            "stats": {
+              "armor": 4,
+              "health": 3
+            },
+            "level": 3
+          }
+        },
+        "drawn": false
+      }
+    },
+    "training": {
+      "v": 1,
+      "class": "tank",
+      "base": "fighter",
+      "level": 7
+    },
+    "learned": {
+      "v": 1,
+      "into": 1250,
+      "done": ["1983/place lager", "1983/leader lager"]
+    },
+    "pack": {
+      "v": 1,
+      "items": [
+        {
+          "v": 1,
+          "id": "item-dbc21c12d3dc9e35",
+          "seed": "1983:nornir-finds/fixture/arms",
+          "slot": "mainHand",
+          "type": "greataxe",
+          "weaponClass": "twoHanded",
+          "parts": ["greataxe.head.broad", "greataxe.haft.ringed"],
+          "materials": {
+            "primary": "metal.steel",
+            "secondary": "wood.pine",
+            "metal": "metal.bronze",
+            "accent": "bone.antler"
+          },
+          "wear": 0.31,
+          "trim": "none",
+          "rarity": "uncommon",
+          "name": "Stout Steel Broadaxe",
+          "stats": {
+            "damage": 22,
+            "health": 3
+          },
+          "level": 3,
+          "speed": 5
+        }
+      ],
+      "goods": {
+        "foxPelt": 4,
+        "antlers": 1
+      },
+      "coins": 123,
+      "had": ["1983/cloak", "1983/arms"],
+      "rolls": 37
+    },
+    "log": {
+      "v": 1,
+      "evenings": [
+        {
+          "began": 1798823000,
+          "last": 1798830000,
+          "spent": {
+            "fighting": 1800.5,
+            "walking": 3400,
+            "still": 1220
+          },
+          "levels": {
+            "1": 420.5,
+            "2": 6000
+          },
+          "longest": 410,
+          "kills": {
+            "rav": 9,
+            "kronhjort": 1
+          },
+          "hardest": {
+            "name": "Kronhjort",
+            "level": 3,
+            "own": 2
+          },
+          "falls": ["Kronhjort"],
+          "places": ["Foxes by the road"],
+          "deeds": [],
+          "gear": ["A cloak"],
+          "coins": 0
+        }
+      ]
+    },
+    "names": {
+      "v": 1,
+      "last": "Laeknir",
+      "title": "Battle Enforcer"
+    },
+    "bars": {
+      "v": 1,
+      "sets": {
+        "tank": {
+          "places": [
+            "engage",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "seen": ["engage"]
+        }
+      },
+      "hidden": [2]
+    },
+    "place": {
+      "v": 1,
+      "world": {
+        "params": {
+          "seed": "1983",
+          "radius": 500000,
+          "plateCount": 14,
+          "oceanFraction": 0.7,
+          "erosionStrength": 1,
+          "temperatureOffset": 0,
+          "moistureScale": 1,
+          "reliefScale": 0.15696123057604772,
+          "axialTilt": 0.40910517666747087,
+          "solarDay": 86400,
+          "year": 31536000
+        },
+        "tectonicN": 256,
+        "globalN": 512,
+        "generatorVersion": 46,
+        "history": "nornir-17"
+      },
+      "position": [285921.9980506186, 390507.1068380234, -126354.08856063426],
+      "heading": 1.25,
+      "near": {
+        "name": "Freksolm",
+        "off": 35
+      },
+      "time": 250000.5,
+      "weather": "live",
+      "health": 0.8,
+      "vigor": 1
+    }
+  }
+}

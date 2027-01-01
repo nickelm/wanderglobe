@@ -12,6 +12,7 @@ import {
   guardOf,
   healsOf,
   holdsOf,
+  LEVELS,
   illsOf,
   manaOf,
   quickCastAt,
@@ -33,7 +34,10 @@ export function arm(
   id: string,
   of: Build,
   worn: Worn,
-  made: Pick<SwingMade, 'speeds' | 'gear'> = {},
+  made: Pick<SwingMade, 'speeds' | 'gear'> & {
+    /** What its finds add to its health, as far as its level allows; the best gear has that in it. */
+    health?: number;
+  } = {},
 ): void {
   const { weapons } = worn;
   const { spec } = combat.get(id);
@@ -42,7 +46,8 @@ export function arm(
   // The best gear hastens a swing as much as gear may (D-1441).
   const swing = of.geared ? { ...made, gear: RULES.swing.gear } : made;
   combat.wield(id, classSwing(weapons, of, swing));
-  combat.endow(id, build(of).health);
+  const finds = of.geared ? 0 : Math.min(made.health ?? 0, LEVELS.items.health * of.level);
+  combat.endow(id, build(of).health + finds);
   combat.protect(id, guardOf(of, worn), of.level);
   combat.teach(id, stylesOf(of, worn), caresAt(of), surgeAt(of));
   combat.learn(id, allSpells(of, weapons), manaOf(of), quickCastAt(of), concentrationFor(of));

@@ -5,7 +5,7 @@
  * clock and a weather preset. It mirrors the setup of tools/render.preview.ts without that
  * tool's switches; folding the two into one module is a follow-up.
  */
-import { readKit } from './grownKit.scene';
+import { readKitFile } from './kitDisk';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
@@ -255,7 +255,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   // SITES=<module>: a host's sites (P-079), laid under the frame's own budget as in the app.
   await setHostSites(scene, built.graph.settlements);
   // The kit from the disk: Node does not fetch a file.
-  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
+  scene.grown.readKit = async (file) => readKitFile(file);
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,

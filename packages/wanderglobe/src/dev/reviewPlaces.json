@@ -1140,6 +1140,226 @@
         "hour": 10
       },
       "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis: the great fire",
+      "look": "The Norse burn one every night in the open middle, with logs to sit on. It sinks to embers after midnight: set the clock to 03:30 to see them.",
+      "eye": {
+        "lat": 57.905596,
+        "lon": 95.052764,
+        "height": 1.7,
+        "heading": 53.1,
+        "pitch": -1.5
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis: a basket of fire at the way in",
+      "look": "A fire on a post beside each way in to a Norse village, until dawn. The light on the snow is warm; it was violet before.",
+      "eye": {
+        "lat": 57.909473,
+        "lon": 94.985897,
+        "height": 1.8,
+        "heading": 76.9,
+        "pitch": 0.9
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis by night from the hill",
+      "look": "Red, wavering fires and few lamps: a Norse village. Compare it with Blorcrof.",
+      "eye": {
+        "lat": 57.906397,
+        "lon": 95.037666,
+        "height": 5,
+        "heading": 88.6,
+        "pitch": -3.5
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Blorcrof: lamps at the way in",
+      "look": "The English set a pair of lamps at each way in and a lamp every 30 m along the main street.",
+      "eye": {
+        "lat": -29.717521,
+        "lon": 159.91766,
+        "height": 1.9,
+        "heading": 105.6,
+        "pitch": 1.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 23
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Blorcrof by night from the hill",
+      "look": "A string of small warm points along each street: an English village.",
+      "eye": {
+        "lat": -29.716374,
+        "lon": 159.915417,
+        "height": 30,
+        "heading": 103.8,
+        "pitch": -5.8
+      },
+      "clock": {
+        "day": 172,
+        "hour": 23
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Satholow: earth among timber",
+      "look": "Three of four ordinary houses are earthen; the inn and the hall keep their timber. Low walls of earth stand where fences stood.",
+      "eye": {
+        "lat": -24.66206,
+        "lon": 107.214584,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Satholow: a lane between the two",
+      "look": "The daub of the timbered houses has the color of the clay beside them, and the dust at the walls' feet that of the ground.",
+      "eye": {
+        "lat": -24.656216,
+        "lon": 107.224797,
+        "height": 1.8,
+        "heading": 40.2,
+        "pitch": 1.2
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Dedond: longhouses and earthen houses",
+      "look": "A Norse village in hot desert.",
+      "eye": {
+        "lat": 25.160861,
+        "lon": 122.683285,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Crauveig: round roofs and earthen houses",
+      "look": "A Celtic village in red rock desert; the pavilions and the inn keep their wood.",
+      "eye": {
+        "lat": 26.892873,
+        "lon": -56.613769,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Farv Klaaren: stone and turf in the cold",
+      "look": "No wood and no warmth: the people's own houses in stone under turf, with dry-stone walls.",
+      "eye": {
+        "lat": 36.015374,
+        "lon": -173.333771,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.304",
+      "date": "2027-01-01",
+      "name": "Denog Erthin: the mill wheel",
+      "look": "The wheel turns with the stream, its paddles as fast as the water under them, and stands still at an abandoned mill.",
+      "eye": {
+        "lat": 35.9546,
+        "lon": -74.84864,
+        "height": 1.7,
+        "heading": 289.64,
+        "pitch": -3
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

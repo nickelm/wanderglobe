@@ -1,8 +1,9 @@
 /**
- * A settlement kit's geometry from its GLB (P-065), without three.js, so the same reader serves
- * the main thread, a worker, the Node tools and the tests. The kit is our own (Blender scripts in
- * `tools/settlementKit/`), so the reader takes what they write and nothing else: one binary
- * chunk, no compression, no images, triangles.
+ * A kit's geometry, and its reader from a GLB (P-065), without three.js, so that the same code
+ * serves the main thread, a worker, the Node tools and the tests. The settlement kits ship packed
+ * (`kitPacked.ts`); a GLB is the trees' kit. Both are our own (Blender scripts in
+ * `tools/settlementKit/` and `tools/treeKit/`), so the reader takes what they write and nothing
+ * else: one binary chunk, no compression, no images, triangles.
  *
  * Each mesh node `<id>_lod0` to `_lod2` becomes a `KitMesh`: its primitives, one per material
  * slot (`mn_<slot>`), merged into one indexed list with the slot kept per vertex. Texture

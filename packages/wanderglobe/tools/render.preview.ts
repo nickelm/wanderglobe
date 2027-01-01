@@ -183,7 +183,7 @@
  * (gitignored).
  */
 import { carryBefore } from './carried';
-import { readKit } from './grownKit.scene';
+import { readKitFile } from './kitDisk';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/dev/bench/benchStats';
@@ -361,6 +361,7 @@ import { SettlementFrame } from '../src/world/settlements/frame';
 import { planSettlement } from '../src/world/settlements/plan';
 import { segDist } from '../src/world/settlements/geom';
 import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
+import { forestAt } from '../src/world/settlements/treeless';
 import { Ground, LandmarkKind, StreetKind, Style } from '../src/world/settlements/types';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
@@ -3735,7 +3736,7 @@ it('renders preview views', { timeout }, async () => {
   // Settlements from their plans; CITIES=0 draws the old town scatter.
   scene.citiesOn = process.env.CITIES !== '0';
   // The kit from the disk: Node does not fetch a file.
-  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
+  scene.grown.readKit = async (file) => readKitFile(file);
   // EARTHEN=0 leaves the earthen and the raised-timber packs out (WP-2.210, D-1438).
   if (process.env.EARTHEN === '0') scene.cities.earthen = false;
   scene.cities.setWorld({
@@ -3749,6 +3750,7 @@ it('renders preview views', { timeout }, async () => {
     highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     moistureOf: (i) => built.world.maps.moisture[built.graph.settlements.cells[i]!] ?? 1,
+    forestOf: (i) => forestAt(global, built.graph, i),
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }

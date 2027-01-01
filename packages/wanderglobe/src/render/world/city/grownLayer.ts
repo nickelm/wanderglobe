@@ -44,7 +44,7 @@ import { meshHouse, planOf } from '../../../world/settlements/grown/composeMesh'
 import type { GeometryOf, HouseMesh } from '../../../world/settlements/grown/composeMesh';
 import type { HouseBuild } from '../../../world/settlements/grown/composeTypes';
 import type { KitManifest } from '../../../world/settlements/grown/kitManifest';
-import { kitOf, PACKS, packOf } from '../../../world/settlements/grown/packs';
+import { kitOf, packFiles, PACKS, packOf } from '../../../world/settlements/grown/packs';
 import { hasRoom } from '../../../world/settlements/grown/stylePack';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, House, HouseState } from '../../../world/settlements/grown/types';
@@ -64,7 +64,7 @@ import type { CullView } from '../../common/terrain/quadtree';
 import { FIRE, LIFE, since, SMOKE_LOOK } from '../effects/chimneySmoke';
 import type { Hearth } from '../effects/chimneySmoke';
 import type { EffectsSystem } from '../effects/effectsSystem';
-import type { FirePlace } from '../effects/hearthFire';
+import type { FirePlace, Flame } from '../effects/hearthFire';
 import { INTERIOR_BOXES } from '../infra/interiorAir';
 import type { IndoorLight } from '../infra/tunnelLayer';
 import { LIGHT_KINDS, lightPointMaterial, lightQuad } from '../infra/lightPoints';
@@ -100,6 +100,7 @@ import {
   KitSlots,
   landWeather,
   shellMaterial,
+  SPIN_ROUND,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
 import { BANNERS, driedPack, dyedPack, flaggedPack, isFlag, stepsOn } from './dyes';
@@ -112,6 +113,8 @@ import { crownLights, FESTOON, houseLights, lampLights } from './festoon';
 import { LANTERN_LOOK } from './lanternLights';
 import type { LanternLights } from './lanternLights';
 import { nightShare, solarHour, windowsAwake } from './nightHours';
+import { burnsAt, OPEN_LIGHT, openFiresOf, waver } from './openFires';
+import type { OpenFire } from './openFires';
 import {
   flicker,
   litRoomOf,
@@ -141,10 +144,24 @@ const BOATS = 'medieval-north';
 interface KitSet {
   library: KitLibrary;
   modeler: HouseModeler;
-  /** Asked for by `useKit`, and under way. */
-  asked: boolean;
-  loading: boolean;
+  manifest: KitManifest | null;
+  /** The files asked for by `useKit`, and how many of them are under way. */
+  asked: Set<string>;
+  loading: number;
+  /** The files no settlement needs, and since when (ms). */
+  idle: Map<string, number>;
+  /** The files given back: asked for again by the next settlement that needs them. */
+  gone: Set<string>;
 }
+
+/** A house of a kit that is not here: every part a box. */
+const PLAIN_MODELER = grammarModeler(null);
+/**
+ * A kit's file is given back when no settlement has needed it for so long, which is looked at this
+ * often (ms): who turns round at a border does not fetch a file twice.
+ */
+const KIT_KEPT = 60_000;
+const KIT_CHECK = 5_000;
 
 /**
  * Added to a cell's distance when choosing what to build next (m): the coarse levels first. The far
@@ -170,8 +187,11 @@ interface PlanState {
   pack: StylePack | null;
   flag: string;
   plan: GrownPlan;
-  /** The kit of its pack. */
+  /** The kit of its pack, and the files of it that its houses are built of (`packFiles`). */
   kit: KitSet;
+  files: readonly string[];
+  /** Whether boats or timber bridges of the northern kit lie at it. */
+  boats: boolean;
   frame: SettlementFrame;
   source: CellSource;
   /** Everything the plan holds lies within `reach` of (cx, cy); its middle height is `z` (m). */
@@ -197,6 +217,8 @@ interface PlanState {
   rooms: number[];
   /** The chimneys, which house each stands on, and whether its fire is out. */
   hearths: { house: number; hearth: Hearth; cold: boolean }[];
+  /** The fires that burn in the open at night. */
+  fires: OpenFire[];
   /** The decks of a village on piles or of a harbor and the bridges, and whether they are in reach. */
   piles: PileWorks[];
   decked: boolean;
@@ -335,10 +357,12 @@ export class GrownLayer {
   private readonly plans = new Map<number, PlanState>();
   private readonly slots = new KitSlots();
   private readonly nearBand = ALWAYS();
+  private readonly wheelBand = ALWAYS();
   private readonly plantBand = ALWAYS();
   private readonly shell: MeshBasicNodeMaterial;
   private readonly paving: MeshBasicNodeMaterial;
   private readonly parts: KitPools;
+  private readonly wheels: KitPools;
   private readonly plants: KitPools;
   private readonly impostors: KitImpostors | null;
   /** The materials of packs with a skin of their own, made when a plan of theirs is first drawn. */
@@ -375,10 +399,9 @@ export class GrownLayer {
     this.weather = w;
     this.shell = shellMaterial(lighting, w, false, this.room);
     this.paving = shellMaterial(lighting, w, true);
-    this.parts = new KitPools(
-      instanceMaterial(lighting, w, this.slots, 'built', this.room),
-      this.nearBand,
-    );
+    const built = instanceMaterial(lighting, w, this.slots, 'built', this.room);
+    this.parts = new KitPools(built, this.nearBand);
+    this.wheels = new KitPools(built, this.wheelBand);
     this.plants = new KitPools(
       instanceMaterial(lighting, w, this.slots, 'tree'),
       this.plantBand,
@@ -393,7 +416,7 @@ export class GrownLayer {
       this.lanternRange,
       this.lanternBrightness,
     );
-    this.group.add(this.parts.group, this.plants.group);
+    this.group.add(this.parts.group, this.wheels.group, this.plants.group);
     if (this.impostors) this.group.add(this.impostors.group);
     this.setRanges({});
   }
@@ -407,6 +430,7 @@ export class GrownLayer {
     Object.assign(this.ranges_, some);
     const r = this.ranges_;
     this.nearBand.set(-2, -1, r.near - r.nearFade, r.near);
+    this.wheelBand.set(-2, -1, r.mid - r.midFade, r.mid);
     // Without impostors the trees' meshes end at their range.
     this.plantBand.set(-2, -1, r.plants - r.plantFade / 2, r.plants + r.plantFade / 2);
     this.impostors?.setRanges(r);
@@ -419,8 +443,15 @@ export class GrownLayer {
   private kitSet(id: string): KitSet {
     let k = this.kits.get(id);
     if (!k) {
-      const modeler = grammarModeler(null);
-      k = { library: new KitLibrary(id), modeler, asked: false, loading: false };
+      k = {
+        library: new KitLibrary(id),
+        modeler: PLAIN_MODELER,
+        manifest: null,
+        asked: new Set(),
+        loading: 0,
+        idle: new Map(),
+        gone: new Set(),
+      };
       this.kits.set(id, k);
     }
     return k;
@@ -432,19 +463,85 @@ export class GrownLayer {
   }
 
   /**
-   * Loads a kit by id in the background, once; boxes stand in until it is there, and if it
-   * fails. The other kits' settlements are not touched.
+   * Loads files of a kit in the background (`packFiles`; without a list, its first), each once;
+   * boxes stand in until all that a settlement needs are there, and if one fails. The settlements
+   * that need none of them are not touched.
    */
-  async useKit(id: string, manifest: KitManifest | null): Promise<void> {
+  async useKit(
+    id: string,
+    manifest: KitManifest | null,
+    files: readonly string[] = [id],
+  ): Promise<void> {
     const k = this.kitSet(id);
-    if (k.asked) return;
-    k.asked = k.loading = true;
-    try {
-      const kit = await this.readKit(id);
-      if (kit) this.setKit(kit, manifest, id);
-    } finally {
-      k.loading = false;
+    this.useManifest(k, manifest);
+    const wanted = files.filter((f) => !k.asked.has(f) && !k.library.holds([f]));
+    for (const f of wanted) {
+      k.asked.add(f);
+      k.gone.delete(f);
+      k.idle.delete(f);
     }
+    k.loading += wanted.length;
+    await Promise.all(
+      wanted.map(async (f) => {
+        try {
+          const parts = await this.readKit(f);
+          if (parts) this.setFile(k, f, parts);
+          // Without a people's own parts its houses still have those that all share.
+          else if (f !== id) this.setFile(k, f, new Map());
+        } finally {
+          k.loading--;
+        }
+      }),
+    );
+  }
+
+  private useManifest(k: KitSet, manifest: KitManifest | null): void {
+    if (!manifest || k.manifest === manifest) return;
+    k.manifest = manifest;
+    k.modeler = grammarModeler(manifest);
+  }
+
+  /** One file's parts have come: the settlements that now have all of theirs are built of them. */
+  private setFile(k: KitSet, file: string, parts: Kit): void {
+    k.library.setFile(file, parts);
+    for (const s of this.states()) if (s.kit === k && s.files.includes(file)) this.rebuild(s);
+    this.impostors?.refresh();
+  }
+
+  private rebuild(s: PlanState): void {
+    s.shapes.clear();
+    s.revision++;
+  }
+
+  /** When the files that no settlement needs were last looked over (ms). */
+  private looked = 0;
+
+  /**
+   * Gives back the files that no settlement has needed for a minute: their parts, and what the GPU
+   * holds of them.
+   */
+  dropIdleKits(now = performance.now()): void {
+    if (now - this.looked < KIT_CHECK) return;
+    this.looked = now;
+    const needed = new Map<KitSet, Set<string>>([...this.kits.values()].map((k) => [k, new Set()]));
+    for (const s of this.states()) for (const f of s.files) needed.get(s.kit)!.add(f);
+    for (const s of this.plans.values()) if (s.boats) needed.get(this.kitSet(BOATS))!.add(BOATS);
+    for (const [k, files] of needed)
+      for (const f of k.asked) {
+        if (files.has(f) || !k.library.holds([f])) k.idle.delete(f);
+        else if (!k.idle.has(f)) k.idle.set(f, now);
+        else if (now - k.idle.get(f)! >= KIT_KEPT) this.dropFile(k, f);
+      }
+  }
+
+  private dropFile(k: KitSet, file: string): void {
+    k.asked.delete(file);
+    k.idle.delete(file);
+    k.gone.add(file);
+    const ending = k.library.dropFile(file);
+    if (!ending) return;
+    for (const pools of [this.parts, this.wheels, ...[...this.skins.values()].map((s) => s.parts)])
+      pools.drop(ending);
   }
 
   /**
@@ -453,14 +550,10 @@ export class GrownLayer {
    */
   setKit(kit: Kit | null, manifest: KitManifest | null, id = manifest?.kit ?? ''): void {
     const k = this.kitSet(id);
-    k.asked ||= kit !== null;
+    k.manifest = manifest;
     k.modeler = grammarModeler(manifest);
     k.library.setKit(kit);
-    for (const s of this.states()) {
-      if (s.kit !== k) continue;
-      s.shapes.clear();
-      s.revision++;
-    }
+    for (const s of this.states()) if (s.kit === k) this.rebuild(s);
     this.impostors?.refresh();
   }
 
@@ -523,6 +616,8 @@ export class GrownLayer {
       pack,
       flag,
       kit,
+      files: pack ? packFiles(pack) : [],
+      boats: !!decks?.boats.length || timber.length > 0,
       frame,
       cx,
       cy,
@@ -541,6 +636,7 @@ export class GrownLayer {
       covered: false,
       rooms: g.houses.flatMap((h, k) => (!h.pack && hasRoom(pack?.houses[h.type]) ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
+      fires: openFiresOf(pack ? kitOf(pack) : null, plan.grown.props, frame),
       piles: [
         ...(decks || timber.length > 0
           ? [new PileWorks(decks, frame, origin, this.shell, this.group, boats, timber)]
@@ -574,7 +670,7 @@ export class GrownLayer {
         kit: kit.library,
         ranges: this.ranges_,
         shape: (house) => this.shapeOf(state, house, context),
-        ...(g.dressing ? { drifts: driftsByHouse(g.dressing.drifts) } : {}),
+        ...(g.dressing && pack?.massive ? { drifts: driftsByHouse(g.dressing.drifts) } : {}),
       },
     };
     state.guests = this.guestsOf(state, context);
@@ -584,6 +680,11 @@ export class GrownLayer {
     // The northern kit brings its own boats; another's harbor sends for them.
     if (decks?.boats.length && pack?.kit && pack.kit !== BOATS)
       void this.useKit(BOATS, kitOf(PACKS[BOATS]!));
+    // What was given back while its settlements were far is sent for again.
+    for (const s of state.guests ? [state, state.guests] : [state]) {
+      const again = s.files.filter((f) => s.kit.gone.has(f));
+      if (again.length > 0) void this.useKit(s.kit.library.id, s.kit.manifest, again);
+    }
     this.impostors?.setPlan(index, { plan, frame, origin: state.origin, reach, kit: kit.library });
   }
 
@@ -597,10 +698,16 @@ export class GrownLayer {
     );
     const kit = this.kitSet(pack?.kit ?? '');
     const context: HouseContext = { ...own, pack, kit: kit.library };
-    const { drifts: _, ...source } = s.source;
+    const { drifts: owns, ...source } = s.source;
+    // The dust against an earthen house in a village of timber is drawn with the house.
+    const { dressing } = s.plan.grown;
+    const drifts =
+      pack?.massive && !owns && dressing ? { drifts: driftsByHouse(dressing.drifts) } : {};
     const state: PlanState = {
       ...s,
       kit,
+      files: pack ? packFiles(pack) : [],
+      boats: false,
       contents: new Map(),
       cells: new Map(LEVELS.map((l) => [l, new Map()])),
       shapes: new Map(),
@@ -608,9 +715,11 @@ export class GrownLayer {
       rooms: [],
       // Smoke, decks and lanterns are the whole plan's.
       hearths: [],
+      fires: [],
       piles: [],
       source: {
         ...source,
+        ...drifts,
         pack,
         kit: kit.library,
         guests: true,
@@ -705,8 +814,10 @@ export class GrownLayer {
   groundChanged(index: number): void {
     const s = this.plans.get(index);
     if (!s) return;
-    const levels = s.source.drifts ? [Level.Paving, Level.Near, Level.Mid] : [Level.Paving];
-    for (const level of levels) for (const c of s.cells.get(level)!.values()) stale(c);
+    for (const { source, cells } of s.guests ? [s, s.guests] : [s]) {
+      const levels = source.drifts ? [Level.Paving, Level.Near, Level.Mid] : [Level.Paving];
+      for (const level of levels) for (const c of cells.get(level)!.values()) stale(c);
+    }
   }
 
   /**
@@ -723,7 +834,8 @@ export class GrownLayer {
     if (shape) return shape;
     const record = s.plan.grown.houses[index]!;
     const state = s.ruins.get(index);
-    shape = s.kit.modeler(state ? { ...record, state } : record, context);
+    const modeler = s.kit.library.holds(s.files) ? s.kit.modeler : PLAIN_MODELER;
+    shape = modeler(state ? { ...record, state } : record, context);
     if (s.shapes.size >= SHAPES_KEPT) s.shapes.delete(s.shapes.keys().next().value!);
     s.shapes.set(index, shape);
     if (shape.shelters?.length) s.shelters.set(index, shape.shelters);
@@ -732,11 +844,11 @@ export class GrownLayer {
   }
 
   private sinks(s: PlanState): CellSinks {
-    const { paving, plants } = this;
+    const { paving, plants, wheels } = this;
     const { pack } = s.source;
     const name: SkinName | null = pack?.massive ? 'earth' : pack?.damp ? 'damp' : null;
-    if (!name) return { shell: this.shell, paving, parts: this.parts, plants };
-    return { ...this.skin(name), paving, plants };
+    if (!name) return { shell: this.shell, paving, parts: this.parts, wheels, plants };
+    return { ...this.skin(name), paving, plants, wheels };
   }
 
   /** The materials of a skin, made on the first call. */
@@ -785,6 +897,7 @@ export class GrownLayer {
    */
   update(eye: Readonly<Vec3d>, heightAboveGround: number, view: CullView | null = null): void {
     const { stats } = this;
+    this.dropIdleKits();
     const flat = this.exaggeration === null || this.exaggeration.value === 1;
     this.group.visible = this.enabled && flat;
     Object.assign(stats, NOTHING);
@@ -793,6 +906,7 @@ export class GrownLayer {
     stats.plans = this.plans.size;
     if (!this.group.visible) {
       this.updateSmoke(null);
+      this.effects?.openFires.setFlames([]);
       this.lanternLights?.begin();
       this.lanternLights?.finish(0);
       return;
@@ -800,6 +914,7 @@ export class GrownLayer {
     const queue: { s: PlanState; cell: Cell; score: number }[] = [];
     for (const s of this.states()) this.choose(s, eye, heightAboveGround, queue);
     this.build(queue);
+    this.slots.clock.value = (this.effects?.time ?? 0) % SPIN_ROUND;
     this.raise();
     this.impostors?.update(eye);
     for (const s of this.states()) this.place(s, eye);
@@ -807,7 +922,7 @@ export class GrownLayer {
     this.lightLanterns(eye);
     this.updateSmoke(eye);
     this.measure(eye, view);
-    const loading = [...this.kits.values()].filter((k) => k.loading).length;
+    const loading = [...this.kits.values()].reduce((n, k) => n + k.loading, 0);
     stats.pending += queue.length + (this.impostors?.pending ?? 0) + loading;
   }
 
@@ -840,7 +955,10 @@ export class GrownLayer {
     for (const level of LEVELS) {
       let contents = s.contents.get(level);
       if (!contents)
-        s.contents.set(level, (contents = sortCells(s.plan, level, !!s.source.guests)));
+        s.contents.set(
+          level,
+          (contents = sortCells(s.plan, level, !!s.source.guests, !!s.source.drifts)),
+        );
       const cells = s.cells.get(level)!;
       const reach = level === Level.Far ? far : levelReach(r, level);
       const size = CELL[level];
@@ -864,7 +982,7 @@ export class GrownLayer {
       if (wanted.size !== cells.size) this.dropCells(s, level, (key) => wanted.has(key));
     }
     if (s.piles.some((w) => !w.stands)) s.covered = false;
-    if (!s.source.guests && !s.lanterns && s.plan.grown.lanterns.length)
+    if (!s.source.guests && !s.lanterns && s.plan.grown.lanterns.length + s.fires.length > 0)
       s.lanterns = this.makeLanterns(s);
     this.setBands(s, ex, ey, ez);
   }
@@ -912,6 +1030,8 @@ export class GrownLayer {
       if (cell.job.step()) continue;
       const job = cell.job;
       cell.job = null;
+      // A middle cell wants a place among the instances' only where a wheel turns in it.
+      if (job.instances.size > 0 && cell.slot < 0) cell.slot = this.slots.take();
       job.finish(this.sinks(s), cell.slot, s.level);
       if (cell.mesh) {
         if (cell.level === Level.Far) castShadows(cell.mesh, 'buildings');
@@ -970,12 +1090,34 @@ export class GrownLayer {
     return s.level * windowsAwake(solarHour(s.origin, this.lighting.sunDirection.value));
   }
 
-  /** Hands the burning lanterns near the eye to the scene's lighting. */
+  /** Hands the burning lanterns and open fires near the eye to the scene's lighting, and the fires'
+   * flames to the effects. */
   private lightLanterns(eye: Readonly<Vec3d>): void {
+    const sun = this.lighting.sunDirection.value;
+    const night = nightShare(eye, sun);
     const lights = this.lanternLights;
+    lights?.begin();
+    const flames: Flame[] = [];
+    for (const s of this.plans.values()) {
+      if (!s.contents.size) continue;
+      for (const f of s.fires) {
+        const { size, strength, end } = f.great ? OPEN_LIGHT.great : OPEN_LIGHT.basket;
+        // A town that is blacked out has none.
+        const burning = s.level > 0 ? night * burnsAt(f.great, solarHour(f.at, sun)) : 0;
+        flames.push({ at: f.at, along: f.along, out: f.out, size, burning });
+        if (!(burning > 0)) continue;
+        const now = burning * waver(this.effects?.time ?? 0, f.seed);
+        // From the middle of its flames.
+        const up = (0.9 * size) / f.at.length();
+        const at = [f.at.x, f.at.y, f.at.z].map((v) => v * (1 + up)) as V3;
+        lights?.add(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z, OPEN_LIGHT.color, {
+          end,
+          strength: (strength * now) / night,
+        });
+      }
+    }
+    this.effects?.openFires.setFlames(flames);
     if (!lights) return;
-    lights.begin();
-    const night = nightShare(eye, this.lighting.sunDirection.value);
     if (night > 0)
       for (const s of this.plans.values()) {
         if (!s.contents.size) continue;
@@ -1078,6 +1220,16 @@ export class GrownLayer {
       offset.push(0, 0, 0, z);
       tint.push(...(s.lights[i / 3] ?? color), size);
     }
+    // So do its open fires, which their flames stand before near by.
+    if (s.level > 0)
+      for (const f of s.fires) {
+        const p = planPoint(s.frame, f.x, f.y, 0);
+        base.push(p[0] - s.origin.x, p[1] - s.origin.y, p[2] - s.origin.z);
+        up.push(...(s.frame.toSphere(f.x, f.y) as V3));
+        offset.push(0, 0, 0, f.z + (f.great ? 0.8 : 0.3));
+        const { glow } = OPEN_LIGHT;
+        tint.push(...glow.color, f.great ? glow.great : glow.basket);
+      }
     // The small lights in the crowns glow in the same draw.
     if (s.level > 0)
       for (const l of [
@@ -1212,6 +1364,7 @@ export class GrownLayer {
     }
     for (const [pools, casts, at] of [
       [this.parts, false, 5],
+      [this.wheels, false, 5],
       ...[...this.skins.values()].map((k) => [k.parts, false, 5] as const),
       [this.plants, true, 6],
     ] as const) {
@@ -1237,6 +1390,7 @@ export class GrownLayer {
     this.clear();
     this.updateSmoke(null);
     this.parts.clear();
+    this.wheels.clear();
     this.plants.clear();
     this.impostors?.dispose();
     this.shell.dispose();
@@ -1328,6 +1482,8 @@ function hearthsOf(index: number, plan: GrownPlan, frame: SettlementFrame): Plan
     const [px, py, pz] = planPoint(frame, x, y, hearths[i + 2]!);
     // No smoke rises from a temple where no fire burns.
     if (houses[house]?.type === 'temple' && !burning(houses[house].sign)) continue;
+    // A great fire's smoke is no house's.
+    if (least > 4) house = -1;
     // A smith's fire never rests, and shows from down the street.
     const forge = houses[house]?.type === 'smithy' ? 1 : 0;
     const seed = hash01(index, i, 29) + forge;

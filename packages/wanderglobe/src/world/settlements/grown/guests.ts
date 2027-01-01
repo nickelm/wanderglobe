@@ -1,9 +1,10 @@
 /**
- * The neighbors' houses in a settlement near a border of style regions (WP-2.211, D-1267). The
- * settlement keeps its own plan; on some of its lots stands a house of the neighbors' pack, whole.
- * In a town they are one quarter, on the side the neighbors live on; in a village they stand among
- * the others. What is everybody's (inn, guild hall, shrine, mill, and every trade's own house), the
- * harbor and the walls stay the settlement's own.
+ * The neighbors' houses in a settlement near a border of style regions (WP-2.211, D-1267), and the
+ * earthen houses of a place where no wood grows (WP-2.306). The settlement keeps its own plan; on
+ * some of its lots stands a house of the neighbors' pack, whole. In a town they are one quarter, on
+ * the side the neighbors live on; in a village they stand among the others. What is everybody's
+ * (inn, guild hall, shrine, mill, and every trade's own house), the harbor and the walls stay the
+ * settlement's own.
  */
 import type { StylePack } from './stylePack';
 import { TOWNLY } from './town';
@@ -23,6 +24,7 @@ export function settleGuests(t: Town): void {
   const r = t.rng.houses.fork('guests');
   const many = Math.min(open.length, Math.floor(lots.length * guests.share + r.nextFloat()));
   let rank: (l: Lot) => number;
+  const { toward } = guests;
   if (t.peak >= TOWNLY) {
     const at = (l: Lot): [number, number] => [
       0.5 * (l.frontage[0] + l.frontage[2]) - t.site.x,
@@ -30,10 +32,11 @@ export function settleGuests(t: Town): void {
     ];
     const far = lots.map((l) => sq(...at(l))).sort((a, b) => a - b);
     const out = OUT * Math.sqrt(far[far.length >> 1] ?? 0);
-    const [x, y] = [out * guests.toward[0], out * guests.toward[1]];
+    const [x, y] = toward ? [out * toward[0], out * toward[1]] : [0, 0];
     rank = (l) => {
       const [u, v] = at(l);
-      return sq(u - x, v - y);
+      // Without a side they stand outward: the rich in the middle have their timber hauled.
+      return toward ? sq(u - x, v - y) : -sq(u, v);
     };
   } else {
     const drawn = new Map(open.map((l) => [l, r.nextFloat()]));

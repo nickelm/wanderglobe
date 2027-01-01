@@ -1,4 +1,4 @@
-"""Build the kit: GLB, manifest and, on request, contact sheets. See README.md.
+"""Build the kit: its packed files, its manifest and, on request, contact sheets. See README.md.
 
     /opt/blender-venv/bin/python tools/settlementKit/build.py                 # the whole kit
     ... build.py --only door-basket,window-small --sheet /tmp/sheet           # look at two parts
@@ -27,6 +27,7 @@ def main():
     ap.add_argument("--silhouette", action="store_true", help="also draw the silhouette sheet")
     ap.add_argument("--tones", default="", help="folder of tones.mjs: draw the engine's material textures")
     ap.add_argument("--out", default="", help="write the kit under this folder instead of the repository")
+    ap.add_argument("--glb", default="", help="also write the whole kit as this GLB, to look at in a viewer")
     ap.add_argument("--width", type=int, default=1200)
     ap.add_argument("--samples", type=int, default=14)
     a = ap.parse_args(argv)
@@ -60,11 +61,18 @@ def main():
         import bpy
 
         base = a.out or ENGINE
-        glb = os.path.join(base, "assets", "kits", f"{a.kit}.glb")
+        rest = {i: m for i, m in meshes.items()}
+        files = {}
+        for name, own in [*sorted(parts.FILES.get(a.kit, {}).items()), (None, None)]:
+            some = rest if name is None else {i: rest.pop(i) for i in own if i in rest}
+            full = a.kit if name is None else f"{a.kit}.{name}"
+            out = os.path.join(base, "assets", "kits", f"{full}.kit")
+            files[full] = (export.write_packed(out, a.kit, some), sorted(some))
+            print(f"{out}\n  {os.path.getsize(out)} bytes, {len(some)} parts")
         man = os.path.join(base, "src", "data", "settlements", f"{a.kit}.kit.json")
-        sha = export.write_glb(glb, a.kit, meshes)
-        export.write_manifest(man, a.kit, bpy.app.version_string, sha, {i: export.info(lib.PARTS[i], meshes[i]) for i in ids})
-        print(f"{glb}\n  {os.path.getsize(glb)} bytes, {len(ids)} parts, sha256 {sha}")
+        export.write_manifest(man, a.kit, bpy.app.version_string, files, {i: export.info(lib.PARTS[i], meshes[i]) for i in ids})
+        if a.glb:
+            export.write_glb(a.glb, a.kit, meshes)
     if a.sheet:
         from kit import sheet
 

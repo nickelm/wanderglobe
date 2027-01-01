@@ -113,6 +113,8 @@ export const EXPECTED: Readonly<Record<string, Expected>> = {
   'post-raking': proud('shell', [0.2, 1.6, 0.95], 'post'),
   'barge-board': { ...strip('post', 0.4), size: [0.075, 0.4, 1.2] },
   'barge-horn': { ...strip('post', 0.4), size: [0.075, 0.4, 1.1] },
+  'dry-wall-bay': { cls: 'prop', size: [2.4, 0.9, 0.5], slot: 'stone', lie: 'foot' },
+  'earth-wall-bay': { cls: 'prop', size: [2.4, 0.95, 0.5], slot: 'plaster', lie: 'foot' },
 };
 
 const round = (h: number): Expected => ({

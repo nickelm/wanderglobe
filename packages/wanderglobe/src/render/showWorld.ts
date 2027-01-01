@@ -23,6 +23,7 @@ import { nameArches } from '../world/names';
 import { earthenSettlements } from '../world/settlements/fromGraph';
 import { keptShore } from '../world/settlements/storedShore';
 import { CITY_POPULATION } from '../world/settlements/tiers';
+import { forestAt } from '../world/settlements/treeless';
 import { meanGround } from '../world/weather/climate';
 import { WaterIndex } from '../world/water/waterIndex';
 import type { WeatherGrid } from '../world/weather/grid';
@@ -115,6 +116,7 @@ export function showWorld(
     highWater: (i) => synth.highWater(i),
     biomeOf: (i) => world.maps.biome[gw.graph.settlements.cells[i]!] ?? 0,
     moistureOf: (i) => world.maps.moisture[gw.graph.settlements.cells[i]!] ?? 1,
+    forestOf: (i) => forestAt(global, gw.graph, i),
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }

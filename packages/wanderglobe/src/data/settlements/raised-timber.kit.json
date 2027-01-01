@@ -1,7 +1,9 @@
 {
   "kit": "raised-timber",
   "blender": "5.3.1",
-  "sha256": "e780ecc2ed48022962aa90f69966fd92042ed3cdae3eff4f5a3a018f4bf07cc4",
+  "files": {
+    "raised-timber": "61683607ec6b26e0abd018f9365732b441102b52126cd612bec7c95e031dad48"
+  },
   "bay": 2.4,
   "parts": {
     "basket-stack": {

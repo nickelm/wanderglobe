@@ -9582,7 +9582,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question.** Who falls in the walk rises where? The code puts one back where the walk began. **Recommended**: in the graveyard of the nearest settlement, or of a ruined town that has one (Niklas's wish; WP-3.19 lays them and the game can ask for their middle), in a package of its own, with what a death costs (P-077).
 
-**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet. Narrowed by D-1653 and D-1654 (2027-01-01): a bind stone in the village, and the graveyard by choice.
 
 ### D-1586 · 2027-01-01 · holds · The map holds the fight, and a fight holds the save
 
@@ -9793,7 +9793,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1628 · 2027-01-01 · holds · A hero begins at level 1, and wakes by the well
 
-**Decision** (P-097). A new hero begins at level 1 at Freksolm; D-1588's level 3 was for the time without experience. One that falls wakes by the well of the village whose area it fell in, or of the nearest settlement, with all it has and all it has learned. At a new level it is whole again at once. A walk that is no hero's journey rises where it began, as before.
+**Decision** (P-097). A new hero begins at level 1 at Freksolm; D-1588's level 3 was for the time without experience. One that falls wakes by the well of the village whose area it fell in, or of the nearest settlement, with all it has and all it has learned. At a new level it is whole again at once. A walk that is no hero's journey rises where it began, as before. Since D-1653 (2027-01-01) a bind stone is to take the well's place, in WP-3.40.
 
 ### D-1629 · 2027-01-01 · holds · Half levels from 40, and what a Warrior can afford
 
@@ -9820,6 +9820,30 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1610 · 2027-01-01 · holds · Robbers drop what chance makes
 
 **Decision** (Niklas, 2027-01-01: "Robbers might drop RoG (random object generator) items and weapons"). Beasts give what they are made of: hides, antlers, meat. Robbers carry coins and, now and then, a thing from the generator (`game/items/`), of their own level. The three sure finds stay beside it, so that luck decides what is extra and never whether a hero is dressed. WP-3.39.
+
+### D-1505 · 2027-01-01 · holds · A hero on its journey has what it wears
+
+**Question** (WP-3.39). D-1441 gives everybody the best gear of their level until there is something to find. Now there is. **Today** a hero on its journey has the health its own finds add (`stats.health`, every piece from uncommon on), up to the original's 4 a level, and nothing of the best gear's attributes and haste. At level 5 that is at most 20 points beside a viking's 112; three finds give about 13. A visit, a test address and the proving ground keep the best gear. The simulated climb of WP-3.38 always fought without it, so its 90 to 150 minutes hold, and a hero of today's build is a little weaker than yesterday's at the same level. What a class counts as wearing stays as in D-1244. **Recommendation:** keep it for chapter 1. Attributes on gear come with the itemization proposal, which the crafts need too.
+
+**Decided** 2027-01-01 (Niklas: "keep D-1505"). As recommended.
+
+### D-1506 · 2027-01-01 · holds · What foes leave, and how one takes it up
+
+**Decision** (WP-3.39, after P-097 and D-1610). Every kind has its own: pelts and hides, venison and aurochs beef, antlers, horns, a lock of a bäckahäst's wet mane, and of a bjära the charred yarn it was made of. People have coins, 3 to 7 copper for each of their levels, and one in seven a piece of gear that its finder can use. It lies where the foe fell, in a sack with a glint over it that shows above the grass, for five minutes, and whoever comes within 4 m takes it up: one who fights hand to hand has it at once, an archer walks over. There is no window and no key for it. Goods are counted and take no room, until a full bag means something.
+
+**In the code.** `game/finds/` has the tables and the rules, `app/world/heroFinds.ts` the hero's own. Each find is rolled by the hero's id and its number, so that loading a hero again changes no luck.
+
+### D-1560 · 2027-01-01 · holds · The three sure finds
+
+**Decision** (WP-3.39, P-097). The first stag leaves a cloak (for a troll, who wears none, something for the head), the bäckahäst a weapon like the one in the hero's hand, and the robbers' leader, rarest of the three, something for the chest in the heaviest stuff the class may wear. Each comes once to a hero; after that the same foe leaves what its kind leaves. Either stag will do, the one of the clearing or the one that roams.
+
+### D-1561 · 2027-01-01 · holds · The log book goes by evenings
+
+**Decision** (WP-3.39; Niklas on P-097: Warhammer Online's log book, Darktide's counts). The hero's record keeps what it did evening by evening: time at each level, fighting, on the way and standing still, the longest stretch without a fight, kills by kind, the hardest foe, falls and before whom, places, deeds, gear, coins. Four hours away end an evening. The start screen shows the latest and all of them together (_Log book_ beside the hero), and the file of notes carries the same pages. The interface's session may draw it in the main window from `WorldFight.log` and `pagesOf`.
+
+### D-1562 · 2027-01-01 · holds · What one tries on is not the hero's, and no find is lost to the creator
+
+**Decision** (WP-3.39). On a visit the bag has its samples, and wearing one of them changed the hero for good. Since finds count, that would have given a level 50 sword to a hero of level 1 and taken its own away: now whatever is put on during a visit stays there. The other way about, a find that the creator takes off goes into the hero's bag. The record has three new parts, each with its version and a file in `tests/data/heroes/`: `pack`, `log`, and `names` for a last name and a title, which nothing sets yet.
 
 ### D-1633 · 2027-01-01 · holds · A cliff is one fall, to its foot
 
@@ -9854,3 +9878,21 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 3. _One clock for all heroes of a world._ "Yes, one clock."
 4. _What is fixed._ "Class is fixed (people respec is possible)." Read so: a class stays once it is chosen at level 5 (P-097); a hero may change its people later, as well as spend its points anew. How, and at what price, is open.
 5. _How many heroes._ "No. Let's not put a cap on anything now." No limit on heroes or worlds; the lists scroll. Departs from the recommended eight.
+
+### D-1653 · 2027-01-01 · holds · A bind stone in the middle of each village
+
+**Decision** (Niklas, 2027-01-01: "I guess we should introduce bind stones in the center of the village; nice DAoC feature (instead of a well)"; "Could be done later"). A village has a bind stone at its center, and the fallen wake beside it. It takes the well's part in D-1628; the well itself stays, for the people who draw water there. It is the bind point of D-169. To be built as WP-3.40; until then a hero wakes by the well.
+
+### D-1654 · 2027-01-01 · holds · A nearer graveyard, if one chooses
+
+**Decision** (Niklas, 2027-01-01: "If a graveyard is closer, you can choose to raise there instead"). Who falls nearer to a graveyard than to their stone is asked which it shall be. This narrows D-1585, which had the nearest graveyard as the only place. The graveyards are those of WP-3.19, in ruined towns with a temple; living towns with a temple get one too (D-1656).
+
+### D-1655 · 2027-01-01 · holds · Whose stone one wakes at
+
+**Question** (WP-3.40). In Dark Age of Camelot a hero binds at a stone, by choice, and wakes there until they bind at another. **Today** one wakes in the village whose area one fell in, or in the nearest settlement (D-1628), without having chosen anything. **Recommendation:** binding, by a key at the stone, with a new hero bound in its first village. To move on then means something: one binds in the next village before the harder land, and the game says so on the first visit to a stone. Should somebody fall very far from their stone, the nearer graveyard of D-1654 is there.
+
+**Decided** 2027-01-01 (Niklas: "And you use /bind (or a button) to bind at the well."). By hand, with `/bind` or a button that shows when one stands at the bind stone. He wrote "the well"; we read it as the stone that D-1653 puts in its place.
+
+### D-1656 · 2027-01-01 · holds · Living towns with a temple have a graveyard
+
+**Decision** (Niklas, 2027-01-01: "graveyards should also exist in living towns _with_ a temple (not just ruins)"). Until now only ruins have them (WP-3.19). The graveyard belongs to the temple's ground in the town's plan, so that no house, street or wall stands on it, and the game can ask for its middle as it does in a ruin. A living town tends its graves: the stones stand, the grass is short, and no tree lies dead. A place without a temple has none, and its people wake at the stone. The plan is the engine's, so the world track builds the graveyard and WP-3.40 uses it.
