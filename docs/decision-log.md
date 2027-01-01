@@ -9372,7 +9372,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1556 · 2026-12-31 · holds · The levels are colors on the world map, through a hook that knows nothing of levels
 
-**Decision** (WP-3.21). The map takes a wash of color by region and lines from a game (`setWash`, `setGameLines`); Nornir lays its levels with them, from green to violet over 41% of the land's own color, and the three ways as dashed lines. While they show, the map's night falls at 30% of its strength, since a level that cannot be read at night is no use to who begins there. Pointing at a realm on the start screen turns the map to its way. All areas show, with a switch on the start screen that the browser remembers. When the hero's knowledge of the world exists (WP-3.16), only the areas it knows will show.
+**Decision** (WP-3.21). The map takes a wash of color by region and lines from a game (`setWash`, `setGameLines`); Nornir lays its levels with them, from green to violet over 41% of the land's own color, and the three ways as dashed lines. While they show, the map's night falls at 30% of its strength, since a level that cannot be read at night is no use to who begins there. Pointing at a realm on the start screen turns the map to its way. All areas show, with a switch on the start screen that the browser remembers. They show from the first visit (Niklas, 2027-01-01). When the hero's knowledge of the world exists (WP-3.16), only the areas it knows will show.
 
 **Rationale.** Another game on the same world would show its own regions, so the engine gets the drawing and the game keeps the meaning (Rule 16).
 

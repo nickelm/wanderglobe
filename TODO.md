@@ -673,7 +673,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.18** the ruins, a second pass (P-083, D-1497 to D-1500): masonry built stone by stone, soot in patches, dust in the land's color, floors, a lined pool, walls to hide behind. Signed off 2026-12-31 ([report](docs/history/ruins-second-pass.md)). Unmeasured: frame time on the G14. The fields do not read `LaidSite.wild` yet (world track).
 - [x] **WP-3.19** graves and small remains (P-083, D-1501 to D-1503): a walled graveyard by every temple of a ruin, dead trees by age, more small remains round the starting villages. Signed off 2026-12-31 ([report](docs/history/graves-and-small-remains.md)). For the world track: draw `LaidSite.trees` and give them solids.
 - [x] **WP-3.20** the level map (P-089, D-1550 to D-1553): signed off 2026-12-31 ([report](docs/history/levels.md)).
-- [ ] **WP-3.21** the level map in the game (P-089, D-1554 to D-1557): built 2026-12-31, waiting for Niklas ([report](docs/history/levels.md)). Open: should the levels show on the map at the first visit, as now?
+- [x] **WP-3.21** the level map in the game (P-089, D-1554 to D-1557): signed off 2027-01-01 ([report](docs/history/levels.md)).
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.
