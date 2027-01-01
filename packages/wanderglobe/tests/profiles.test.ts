@@ -217,7 +217,7 @@ function fakeHost() {
       rangeScale: 1,
       maxAltitude: 60,
       release: mark('grass'),
-      flowers: { enabled: true, range: 48, release: mark('flowers') },
+      flowers: { enabled: true, range: 58, release: mark('flowers') },
     },
     groundCover: {
       enabled: true,

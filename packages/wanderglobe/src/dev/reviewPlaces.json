@@ -3,6 +3,63 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "A cool meadow in early summer",
+      "look": "Daisies with drifts of purple spikes and buttercups, near enough to see each head lean in the wind. Walk on and watch the heads give way to flecks of the same colors on the slopes beyond. Move the clock half a year: nothing flowers.",
+      "eye": {
+        "lat": -39.521308,
+        "lon": 146.82686,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": -7.0
+      },
+      "clock": {
+        "day": 342,
+        "hour": 10
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "A warm meadow in early summer",
+      "look": "Poppies and cornflowers in drifts. Look along the slope from standing height, then from the free camera some 15 m up: the color should go on past the last heads, at about 58 m, with no line.",
+      "eye": {
+        "lat": -7.840468,
+        "lon": 144.751561,
+        "height": 1.7,
+        "heading": 180.0,
+        "pitch": -7.0
+      },
+      "clock": {
+        "day": 340,
+        "hour": 10
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "Bluebells in a leafy wood in spring",
+      "look": "Blue on the floor of a leafy wood for a few weeks before summer. By early summer they are gone.",
+      "eye": {
+        "lat": 44.289734,
+        "lon": 84.14008,
+        "height": 1.7,
+        "heading": 135.0,
+        "pitch": -7.0
+      },
+      "clock": {
+        "day": 112,
+        "hour": 10
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
       "package": "WP-3.21",
       "date": "2026-12-31",
       "name": "Freksolm: where Taureem begins",

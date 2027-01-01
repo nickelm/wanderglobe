@@ -293,7 +293,7 @@ Each layer has `enabled`, its `range` (m from the eye, from and to), an optional
 | Layer              | Draws                                                                         | Range (m)               | Ceiling (m) | Share | Bands (m)                      |
 | ------------------ | ----------------------------------------------------------------------------- | ----------------------- | ----------- | ----- | ------------------------------ |
 | `grass`            | The grass field near the eye                                                  | 0–60                    | 60          | —     |                                |
-| `flowers`          | Flowers in the carpet (needs `grass`) and the meadows' color afar (WP-2.160b) | 0–48                    |             | —     |                                |
+| `flowers`          | Flowers in the carpet (needs `grass`) and the meadows' color afar (WP-2.160b) | 0–58                    |             | —     |                                |
 | `cover`            | Ground cover: shrubs, rocks; tufts of flowers where `flowers` is off          | 0–800                   |             | 1     |                                |
 | `buildings`        | The structure layer: industry and the town scatter                            | 0–12,000                | 15,000      | 1     |                                |
 | `trees`            | The mesh trees (off, the whole forest goes, impostors too)                    | 0–200                   | 4,000       | 1     |                                |

@@ -2039,8 +2039,8 @@ export class LandShading {
           cover.assign(seen.cover.mul(far));
         } else {
           color.assign(bloomColorNode(b.shares));
-          // The blades hold the flowers' tint as an eye sees it that looks along them.
-          cover.assign(bloomCoverNode(density as unknown as F, float(0.4) as F).mul(far));
+          // The blades hold the flowers' tint under the heads, and for a while where those end.
+          cover.assign(bloomCoverNode(density as unknown as F, float(0.65) as F).mul(far));
           sorts.assign(packSorts(b.sorts));
         }
       });

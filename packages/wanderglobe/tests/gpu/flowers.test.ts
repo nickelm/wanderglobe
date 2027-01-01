@@ -55,14 +55,14 @@ describe.skipIf(!gpu)('the flowers', () => {
     terrain.land.bloom.strength.value = 1;
     terrain.land.seasonPhase.value = (160 - 79) / 365;
     const kernel = probe.rootKernel();
-    const sow = async (at: [number, number, number]) => {
+    const sow = async (at: [number, number, number], color = [0.12, 0.2, 0.05]) => {
       const set = (name: string, k: number, v: number[]) =>
         probe.gpu.inputs[name]!.array.set(v, k * 4);
       for (let k = 0; k < N * N; k++) {
         const [x, z] = [k % N, Math.floor(k / N)];
         set('pos', k, [x - 62, 0, z - 62, 500]);
         set('up', k, [0, 1, 0, 1]);
-        set('color', k, [0.12, 0.2, 0.05, 0]);
+        set('color', k, [...color, 0]);
         set('landform', k, [0.2, 0, 0, 0]);
         set('slope', k, [0, 0, 0, 0]);
         set('wrapped', k, [at[0] + x, at[1], at[2] + z, 0]);
@@ -131,6 +131,14 @@ describe.skipIf(!gpu)('the flowers', () => {
     console.log(`in the view ${seen}, ${grass.flowers.stats.triangles} triangles`);
     expect(seen).toBeLessThan(round * 0.4);
     expect(seen).toBeGreaterThan(round * 0.12);
+
+    // The soil of a heath or a steppe flowers too, if less.
+    const heath = await sow(rich, [0.3, 0.27, 0.12]);
+    let full = 0;
+    for (let k = 0; k < N * N; k++) full += heath[k * 4]! / (N * N);
+    console.log(`on a heath's soil ${full.toFixed(2)} full`);
+    expect(full).toBeGreaterThan(0.2);
+    await sow(rich);
 
     // Switched off and on again: the same.
     grass.flowers.release();

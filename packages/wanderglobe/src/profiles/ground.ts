@@ -61,8 +61,8 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
   layers: {
     // Clumps to 20 m over shells to 60 m (the `mix` treatment, D-332), under an eye 60 m up.
     grass: { enabled: true, range: [0, 60], ceiling: 60, share: null },
-    // The heads; the meadows' color takes over from 12 to 42 m and ends at 3 km (WP-2.160b).
-    flowers: { enabled: true, range: [0, 48], share: null },
+    // The heads; the meadows' color takes over from 14 to 44 m and ends at 3 km (WP-2.160b).
+    flowers: { enabled: true, range: [0, 58], share: null },
     // The farthest kind, the large boulders; each kind's own range is its share of it.
     cover: { enabled: true, range: [0, 800], share: 1 },
     // The farthest kind, the great boulders; `simple` is where the ferns give way to their simpler

@@ -13,7 +13,7 @@
  *   meadow seen from its edge is of flowers and not of lines; spikes stand upright. A stem is one
  *   triangle. 25 triangles a bunch.
  * - **With the grass.** A head stands at its sort's share of the grass's height round it and leans
- *   in the same gusts. From `THIN_FROM` m on fewer and larger heads stand, and over the last third
+ *   in the same gusts. From `THIN_FROM` m on fewer and larger heads stand, and over the last quarter
  *   of the range they shrink into the carpet, whose color has turned to theirs by then.
  */
 import {
@@ -91,9 +91,11 @@ const SPACING = 0.4;
 export const HEADS = 5;
 const BUNCH = 0.26;
 /** From where fewer, larger heads stand (m), the share left at the range's end, and their size. */
-const THIN_FROM = 7;
-const THIN_TO = 0.3;
-const FAR_SIZE = 1.6;
+const THIN_FROM = 5;
+const THIN_TO = 0.12;
+const FAR_SIZE = 1.8;
+/** The share of the range over which they shrink into the carpet at its end. */
+const FADE = 0.26;
 /** The stems are drawn within (m). */
 const STEMS = 16;
 /** The cells of the widest lattice: the profile's range each way. */
@@ -190,7 +192,7 @@ export class FlowerLayer {
     cn: uniform(1, 'uint'),
     off: uniform(new Vector2()),
     key: uniform(new Vector2()),
-    range: uniform(48),
+    range: uniform(58),
     /** The anchor relative to the eye, the up there, and the view: forward, right, up, and the
      * tangents of its half angles. */
     offset: uniform(new Vector3()),
@@ -364,7 +366,7 @@ export class FlowerLayer {
               const away = smoothstep(THIN_FROM, u.range, dist).toVar();
               const stay = smoothstep(0, 0.15, mix(1.15, THIN_TO, away).sub(hash(6)));
               const range = u.range.mul(mix(0.84, 1, hash(7)));
-              const fade = smoothstep(0, 1, range.sub(dist).div(range.mul(0.34)));
+              const fade = smoothstep(0, 1, range.sub(dist).div(range.mul(FADE)));
               const size = stay.mul(fade).toVar();
               If(seen.and(size.greaterThan(0.02)), () => {
                 const at = int(atomicAdd(args.element(1) as unknown as Node<'uint'>, 1))

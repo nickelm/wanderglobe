@@ -11,6 +11,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { it } from 'vitest';
+import { defaultEpoch, seasonPhase, VERNAL_EQUINOX_DAY } from '../src/core/calendar';
 import { localFrame, tangentHeading } from '../src/core/greatCircle';
 import { directionToCubeFace } from '../src/core/coords';
 import { rng } from '../src/core/rng';
@@ -46,7 +47,7 @@ const env = process.env;
 interface Kind {
   mean: [number, number];
   moisture: [number, number];
-  /** The day of the year in the north; the south's half a year on. */
+  /** The day of a year of 365 from January 1 in the north; the south's half a year on. */
   day: number;
   woods?: boolean;
   /** Meters over the sea at least. */
@@ -73,6 +74,17 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
   const { R } = w;
   const r = rng(w.params.seed, 'flower-meadows');
   const climate = new Float32Array(4);
+
+  const orbit = w.params;
+  const cal = defaultEpoch(new Vec3d(...w.world.info.mainContinent), orbit);
+  /** The world's whole days as the render preview counts them: day 0 is not the year's first. */
+  const phaseOf = (day: number) => seasonPhase(day * orbit.solarDay, orbit, cal);
+  const dayAt = (phase: number) => {
+    let best = 0;
+    const off = (d: number) => Math.abs(((phaseOf(d) - phase + 1.5) % 1) - 0.5);
+    for (let d = 1; d < 366; d++) if (off(d) < off(best)) best = d;
+    return best;
+  };
 
   /** The global grid's cell under a direction, and whether a lake lies in it or beside it. */
   const cellOf = (d: Vec3d) => {
@@ -108,7 +120,7 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
     const green = Math.min(1, Math.max(0, (cg - Math.max(cr, cb)) * 14));
     w.ctx.climate(d, climate);
     const mean = climate[0]! - earthElevation(h, climate[3]!, w.params.reliefScale) * LAPSE_RATE;
-    const phase = ((((day - 79) / 365) % 1) + 1) % 1;
+    const phase = phaseOf(day);
     const [x, y, z] = [d.x, d.y, d.z].map((c) => wrapWave(c * (R + h))) as [number, number, number];
     const wooded = forest > 0.5 ? 1 : 0;
     const open = steep > 0.5 ? 0 : Math.max(green, 0.75) * (1 - Math.min(1, forest * 2.5));
@@ -162,7 +174,7 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
       if (habitabilityAt(w.infra.habitability, w.infra.habitabilityResolution, c) > 0.25) continue;
       tried++;
       await w.load([c]);
-      const day = ((k.day + (c.y < 0 ? 182 : 0) - 1) % 365) + 1;
+      const day = dayAt(((k.day - VERNAL_EQUINOX_DAY) / 365 + (c.y < 0 ? 0.5 : 0) + 1) % 1);
       for (let gy = -12; gy <= 12; gy++)
         for (let gx = -12; gx <= 12; gx++) {
           const d = step(step(c, 0, gy * 110), Math.PI / 2, gx * 110);
