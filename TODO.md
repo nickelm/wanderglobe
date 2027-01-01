@@ -463,8 +463,10 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - WP-3.27, D-1576 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
 - D-1599: `claude/quirky-noether-jmjqxs`, villages that live, 2027-01-01.
+- P-093, WP-3.31 to WP-3.34: `claude/quirky-noether-jmjqxs`, one starting area as the trial for everything that lives in the land, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 - WP-2.291, WP-2.292, D-1605, D-1606: `claude/dazzling-bohr-upjos0`, the interface after Niklas's walk, 2027-01-01.
+- P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
 
 ## Known Gaps
 
@@ -717,7 +719,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
   - [x] _Interface, small._ Built in WP-2.290: fewer words, the map in the corner, one's own name, the pause, and damage told in the messages.
   - [ ] _Interface, larger._ More in the details on the right: how strength and the others work on damage, and a breakdown of what strengthens one. Styles and magic as areas that open, by line (Sword, Axe, Hammer, Left Axe, Parry). A panel with time, date, weather, temperature and wind. A settings screen later (simple or grown trees, reflections).
   - [ ] _Messages._ Damage one takes is told (WP-2.290). Still to come: combat's messages in a tab of their own, with which window shows which kind, and in what color, for the player to set, as the original has it. The areas' titles across the screen are liked as they are.
-  - [ ] _First screens._ The challenge and the review places leave the main screen; the list on L stays. First the worlds: a seed or a saved world, with a small globe and its characters' pictures, made and deleted there. Then the world's heroes, some eight at most, made, changed and deleted. Needs a proposal.
+  - [ ] _First screens._ The challenge and the review places leave the main screen; the list on L stays. First the worlds: a seed or a saved world, with a small globe and its characters' pictures, made and deleted there. Then the world's heroes, some eight at most, made, changed and deleted. Proposed in [P-094](apps/nornir/docs/proposals/P-094-worlds-and-heroes.md), which waits for Niklas.
   - [ ] _Villagers._ How to animate many cheaply: D-934's baked figures, once D-933's bench (`gallery.html?bench=31`) has run on the G14. Their days are the history track's.
 - [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.
 - [ ] **Camp sites** for the historian (Niklas, 2026-12-31, passed on by the world track): a good place for a camp as a kind of small site, such as the one he found on seed 1983 (`cam=-30.605235,160.645303,117.51,-168.55,-11.98,50.0`). Goes with foes in the land (WP-3.22, P-089) and with his idea of a simple shelter and a campfire that speeds recovery.
