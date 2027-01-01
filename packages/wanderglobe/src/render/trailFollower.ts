@@ -57,6 +57,11 @@ const GROUND_PATIENCE = 45_000;
 const GROUND_LINE = 'Laying the ground…';
 /** The cover's line while the fine ground's kernel compiles: the wait has no limit, since it ends. */
 const COMPILING_LINE = 'Preparing the ground for this machine…';
+/**
+ * While the map is drawn the paths' tiles take turns with its frames on the one GPU: after each call
+ * the map gets this many frames, none longer than this (ms).
+ */
+const MAP_FRAMES = { between: 2, light: 45 } as const;
 /** Frames the cover stays after a takeover, while its uploads and the first tiles are done. */
 const SETTLE = 3;
 
@@ -154,6 +159,9 @@ export class TrailFollower {
   private oldHeld = false;
   private readonly now: () => number;
   private wasLaying = false;
+  /** When the map last drew a frame, and its light ones since the last tiles; −1 off the map. */
+  private mapAt = -1;
+  private light = 0;
   private over = false;
 
   constructor(
@@ -165,7 +173,10 @@ export class TrailFollower {
     this.radius = o.radius;
     this.paths = o.paths ?? null;
     this.trailsAt = this.paths?.done ?? 0;
-    if (this.paths) this.paths.hold = () => view.groundMissing ?? false;
+    if (this.paths) {
+      this.paths.hold = () => view.groundMissing ?? false;
+      this.paths.spare = () => this.mapSpares();
+    }
     this.now = o.now ?? (() => performance.now());
     if (trails) {
       const onMap = () => map.setTrails(trails.laid().filter(trailDrawn));
@@ -255,7 +266,18 @@ export class TrailFollower {
     }
   }
 
+  /** Whether the map has had its frames since it last said so; anywhere but on the map always. */
+  private mapSpares(): boolean {
+    if (this.mapAt < 0) return true;
+    if (this.light < MAP_FRAMES.between) return false;
+    this.light = 0;
+    return true;
+  }
+
   private mapFrame(): void {
+    const now = this.now();
+    this.light = this.mapAt >= 0 && now - this.mapAt <= MAP_FRAMES.light ? this.light + 1 : 0;
+    this.mapAt = now;
     this.eye = null;
     this.endArrival();
     if (this.trails) this.trails.pace = 1;
@@ -304,6 +326,7 @@ export class TrailFollower {
 
   private viewFrame(eye: Readonly<Vec3d>): void {
     const { paths, trails } = this;
+    this.mapAt = -1;
     const cut = !this.eye || this.eye.distanceTo(eye) > JUMP;
     (this.eye ??= new Vec3d()).copy(eye);
     const laying = paths?.busy ?? false;

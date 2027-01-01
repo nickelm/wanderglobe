@@ -111,6 +111,50 @@ describe('ground cover chunks', () => {
     expect(placeCoverChunk(t, { i: 3, j: 4 }, data(k7, 0.9), opts, 7, ctx).lists.size).toBe(0);
   });
 
+  it('lays a log along its slope, its ends on the ground', () => {
+    // The edge of a wood on a hillside that rises some 20 m in 100.
+    const hill = data(k7, 0.42);
+    for (let sy = 0; sy < TILE_STRIDE; sy++)
+      for (let sx = 0; sx < TILE_STRIDE; sx++)
+        hill.height[sy * TILE_STRIDE + sx] = 4000 + 14 * sx + 9 * sy;
+    let logs = 0;
+    let steepest = 0;
+    for (let i = 0; i < COVER_SPLIT; i++) {
+      const chunk = placeCoverChunk(t, { i, j: 4 }, hill, opts, 7, { ...ctx, understory: 1 });
+      const list = chunk.lists.get('cover-log-6') ?? [];
+      const grounds: { d: Vec3d; h: number }[] = [];
+      for (const other of chunk.lists.values())
+        for (let o = 0; o < other.length; o += COVER_FLOATS) {
+          const d = new Vec3d(other[o + 6]!, other[o + 7]!, other[o + 8]!);
+          grounds.push({ d, h: new Vec3d(other[o + 3]!, other[o + 4]!, other[o + 5]!).length() });
+        }
+      for (let o = 0; o < list.length; o += COVER_FLOATS) {
+        logs++;
+        const up = new Vec3d(list[o + 6]!, list[o + 7]!, list[o + 8]!).normalize();
+        const h = new Vec3d(list[o + 3]!, list[o + 4]!, list[o + 5]!).length();
+        const t0 = up
+          .clone()
+          .cross(new Vec3d(0.0001, 1, 0.0002))
+          .normalize();
+        const along = new Vec3d()
+          .addScaled(t0, Math.cos(list[o + 10]!))
+          .addScaled(up.clone().cross(t0), Math.sin(list[o + 10]!));
+        const lean = list[o + 17]!;
+        steepest = Math.max(steepest, Math.abs(lean));
+        // What stands near says how high the ground is there: the log's line meets it.
+        for (const g of grounds) {
+          const off = g.d.clone().sub(up).scale(PLANET_RADIUS);
+          const u = off.dot(along);
+          const across = off.clone().addScaled(along, -u).addScaled(up, -off.dot(up)).length();
+          if (Math.abs(u) > 3 * list[o + 9]! || across > 0.4) continue;
+          expect(Math.abs(h + lean * u - g.h)).toBeLessThan(0.35);
+        }
+      }
+    }
+    expect(logs).toBeGreaterThan(5);
+    expect(steepest).toBeGreaterThan(0.1);
+  });
+
   it("carries the settlement's dust on the stones a plan sets, told by its sign", () => {
     const plain = placeCoverChunk(t, { i: 3, j: 4 }, d7, opts, 7, ctx);
     const d = feet(plain, 1)[0]!.normalize();

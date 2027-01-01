@@ -4116,6 +4116,18 @@ The numbers are not those of WP-2.158 (81, then 46), whose view was another; tod
 
 **Signed off** 2027-01-01 (Niklas: "I sign off on WP-2.159 and agree with your recos. Merge to main, please."); the three questions hold as recommended (D-971).
 
+### WP-2.160a Ferns that grow, and grown bushes in open land
+
+World track, on `claude/vigilant-bohr-26kl2c` (Niklas, 2027-01-01: "Flowers with the ferns"). The ferns of the forest floor and of the wood's edge come from the tree kit's grower, as the saplings and bushes of WP-2.159 do; the bushes of open land, the older faceted ones, give way to the grown ones. Files: `tools/treeKit/grow/`, `assets/kits/trees.glb`, `src/workers/sprayKit.ts`, `src/render/world/ground/undergrowth.ts`, `groundCoverLayer.ts`, `coverKit.ts`. Nothing that the world places changes.
+
+**Done when:** ferns read as ferns from standing height, smooth and arching, with two or three shapes and a green of their own in each season; no bush in open land is faceted; a far form takes over without a flash; the floor costs no more than today within a tenth; `?trees=simple` keeps the older ones; the frames by day, in the fall and in snow are shown.
+
+### WP-2.160b Flower meadows
+
+World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01-01: "I could see some meadows being virtually filled with flowers (maybe depending on time of year and climate for different sorts and colors)", "Other areas maybe not (no flowers)", "overgrown ruins with [...] daisies everywhere"). Flower heads on the grass carpet, drawn by the GPU from the same field as the blades, and their color on the ground farther out, so a flowering hillside reads from afar. Files: `src/render/world/ground/` (`grassLayer.ts`, a module of its own for the flowers), `src/render/world/terrain/paintedGround.ts`, `src/profiles/ground.ts`.
+
+**Done when:** some meadows are nearly full of flowers and most land has few or none, by climate, moisture, height and the patterns of the ground; the sorts and colors follow the climate and the season, and none bloom in winter; old ruins and the edges of their courts carry daisies; what is near and the color far off agree; the flowers are a named layer that can be switched off; they cost at most 0.5 ms a frame on the G14, to be measured there, and their draws and triangles are counted here; the frames of a full meadow near and far, of each climate and season, and of a meadow without, are shown.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
