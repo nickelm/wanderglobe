@@ -1179,6 +1179,63 @@
       },
       "settled": "given",
       "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160a",
+      "date": "2027-01-01",
+      "name": "tall ferns in a hollow of a leafy wood",
+      "look": "Each frond arches as one smooth strip with painted leaflets, in three shapes: tall ones here, shuttlecocks and low loose ones farther on. Walk round and through them: nothing flashes, and nothing jumps at 22 m.",
+      "eye": {
+        "lat": 29.078377,
+        "lon": -96.969829,
+        "height": 1.7,
+        "heading": 20.0,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160a",
+      "date": "2027-01-01",
+      "name": "bushes on an open hillside by a river",
+      "look": "No bush shows a flat face, near or far. Walk toward one from 80 m: its simpler forms change at 60 m and 22 m. Press the free camera up to some 7 m to see them from above.",
+      "eye": {
+        "lat": -13.918622,
+        "lon": 146.549057,
+        "height": 1.7,
+        "heading": 291.13,
+        "pitch": -5.0
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160a",
+      "date": "2027-01-01",
+      "name": "gray-green bushes in dry land",
+      "look": "Lower, more open bushes with small leaves, gray green against the pale grass, out to the edge of the wood.",
+      "eye": {
+        "lat": 42.964298,
+        "lon": 89.415712,
+        "height": 1.7,
+        "heading": 40.0,
+        "pitch": -5.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "any"
     }
   ]
 }

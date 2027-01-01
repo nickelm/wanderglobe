@@ -78,6 +78,10 @@ export const MODEL_COLORS: Record<string, string> = {
   'leaf-dry-dark': '#585832',
   'leaf-dry': '#6B6A3A',
   'leaf-dry-light': '#7E7B46',
+  // Dry country's gray bushes (WP-2.160a).
+  'leaf-gray-dark': '#4C5838',
+  'leaf-gray': '#68784E',
+  'leaf-gray-light': '#87986A',
   bark: '#4A3A2C',
   'bark-dark': '#3A2E24',
   'bark-pale': '#BDB8AA',
@@ -99,6 +103,7 @@ export const MODEL_COLORS: Record<string, string> = {
   'fern-dark': '#4F6A2E',
   fern: '#62823A',
   'fern-light': '#769846',
+  'fern-dead': '#7A5230',
   wood: '#A8875C',
   'wood-gray': '#8C8475',
   'cap-brown': '#7A5638',

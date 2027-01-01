@@ -141,7 +141,7 @@ import type { FactsTile, RootInput } from './groundRoots';
 import { castShadows } from '../lighting/objectShadow';
 import type { GrownTree } from '../../common/models/treeKit';
 import { treeWind } from '../forest/grownTree';
-import { paintSprays, Undergrowth } from './undergrowth';
+import { GROWN_UNDER, grownKinds, paintSprays, Undergrowth } from './undergrowth';
 import type { PlantRange, PlantStand } from './undergrowth';
 
 export * from '../../../world/placement/cover';
@@ -495,7 +495,7 @@ export class GroundCoverLayer {
   enabled = true;
   /** Scales every kind's range (quality tiers; 1 = laptop). */
   rangeScale = 1;
-  /** Where the kinds with a simpler model change to it (m; null: the kit's own). */
+  /** Where the kinds with a simpler form change to the first (m), the next moving with it; null: their own. */
   simpleFrom: number | null = null;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
@@ -521,7 +521,7 @@ export class GroundCoverLayer {
   private readonly geometries = new Map<string, ReturnType<typeof coverGeometry>>();
   /** What is drawn: each kind's items between two distances (m) under a model. */
   private drawn: readonly PlantRange[];
-  /** The saplings and bushes as grown plants (`grow`, WP-2.159); null with the kit's own models. */
+  /** The saplings, bushes and ferns as grown plants (`grow`, WP-2.159); null with the kit's own models. */
   undergrowth: Undergrowth | null = null;
   private readonly plantWind = treeWind();
   /** The kit's rules for the world on screen. */
@@ -622,7 +622,7 @@ export class GroundCoverLayer {
   }
 
   /**
-   * Draws the saplings and bushes of a tree kit in place of the kit's own (WP-2.159). To call before a
+   * Draws the saplings, bushes and ferns of a tree kit in place of the kit's own (WP-2.159, WP-2.160a). To call before a
    * world is shown: until they are read and painted nothing stands in their places; without a kit
    * they stay as they were. What is placed, and where, does not change.
    */
@@ -630,8 +630,9 @@ export class GroundCoverLayer {
     if (this.asked) return;
     this.asked = true;
     const own = this.drawn;
-    this.redraw(own.filter((d) => !this.kit.bushes.has(d.kind)));
-    Promise.all([kit, paintSprays()])
+    const kinds = grownKinds(this.kit.kinds);
+    this.redraw(own.filter((d) => !kinds.has(d.kind)));
+    Promise.all([kit, paintSprays(kinds)])
       .then(([plants]) => {
         if (!plants) return this.redraw(own);
         const grown = new Undergrowth(plants, {
@@ -642,6 +643,7 @@ export class GroundCoverLayer {
           wind: this.plantWind,
           multisampled: renderer.samples > 1,
           stand: this.plantStand(),
+          kinds,
         });
         this.undergrowth = grown;
         this.redraw([...own.filter((d) => !grown.kinds.has(d.kind)), ...grown.drawn]);
@@ -1498,7 +1500,9 @@ export class GroundCoverLayer {
     const rl = rootArray('landform');
     const rs = rootArray('slope');
     const rw = rootArray('wrapped');
-    const simple = (d: number) => (d > 0 && d < Infinity ? (this.simpleFrom ?? d) : d);
+    // `simpleFrom` is where the first simpler form begins; what comes after moves with it.
+    const sooner = (this.simpleFrom ?? GROWN_UNDER.from) / GROWN_UNDER.from;
+    const simple = (d: number) => (d < Infinity ? d * sooner : d);
     for (const [ki, what] of this.drawn.entries()) {
       const { kind, model, takes } = what;
       const plant = this.undergrowth?.form(model);
@@ -1800,7 +1804,7 @@ export class GroundCoverLayer {
       mesh.frustumCulled = false;
       mesh.userData.form = plant;
       mesh.userData.triangles = plant.triangles;
-      castShadows(mesh, 'cover');
+      if (plant.shadow) castShadows(mesh, 'cover');
       this.group.add(mesh);
       this.meshes.set(model, mesh);
     } else {
