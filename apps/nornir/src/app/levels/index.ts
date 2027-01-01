@@ -56,7 +56,7 @@ export class WorldLevels {
     index: AreaIndex;
     cells: Uint16Array | null;
     /** Each way's. */
-    starts: readonly Start[];
+    starts: readonly (Start & { readonly settlement: number })[];
   } | null = null;
   /** Counts the worlds, so that an answer for one that is gone finds nobody. */
   private world = 0;
@@ -116,6 +116,7 @@ export class WorldLevels {
           realm: remains.homes.homes[way.home]!.base,
           dir: new Vec3d(...pointAt(way, 0)),
           village: names[way.start]!,
+          settlement: way.start,
         })),
       };
       this.now = now;
