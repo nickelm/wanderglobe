@@ -4182,6 +4182,42 @@ World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01
 
 **Done when:** some meadows are nearly full of flowers and most land has few or none, by climate, moisture, height and the patterns of the ground; the sorts and colors follow the climate and the season, and none bloom in winter; old ruins and the edges of their courts carry daisies; what is near and the color far off agree; the flowers are a named layer that can be switched off; they cost at most 0.5 ms a frame on the G14, to be measured there, and their draws and triangles are counted here; the frames of a full meadow near and far, of each climate and season, and of a meadow without, are shown.
 
+### WP-2.293 The map's names and marks
+
+World track, on `claude/vigilant-bohr-26kl2c` (Niklas, 2027-01-01: "I think overall there are too many labels shown; it gets too cluttered", "We should do a better job of marking the important towns and villages"). Fewer names and larger, a yellow dot for each city, town and village, and shields that a game sets on places of its own (`setGamePlaces`). Files: `src/render/map/labels/`, `src/render/map/overlays/`, `mapScene.ts`.
+
+**Built** 2027-01-01. Round Freksolm on seed 1983 a view that named 518 places names some 40, in type a quarter to a half larger; hamlets have no name. Dots shrink toward the horizon, and the night leaves marks their color. `visual-style.md` (Labels, and Places in Part II) has the figures; `tools/labelSheet.preview.ts` draws the names without a GPU. Niklas on its frames: "The new map looks good, the shields and place names too."
+
+### WP-2.296 Roads that keep out of rivers
+
+World track (Niklas, 2027-01-01: a road under the river at 51.377386, 113.883107 on seed 1983). The router keeps clear of the channel, and `simplify` then cuts the bend straight through it. Files: `networks/pieces.ts`, `networks/link.ts`, the profile of `networks/`, `tools/roadsInRivers.preview.ts`.
+
+- A chord may run no farther through water than the path it stands for.
+- A road beside a river keeps half its bed and some meters off the bank, and a bridge's deck reaches until the bed is clear.
+- Beside a river the road's design keeps a margin over the water.
+
+**Done when:** on seeds 1983 and 4 no road runs in a channel but on a bridge or a ford, or each one left is named with its reason; the road at the reported place is dry and looks laid along the bank; generation takes no more than a tenth longer; `ALIGNMENT_VERSION` is raised.
+
+### WP-2.294 The grown trees in the villages
+
+World track, with the settlements session (Niklas, 2027-01-01: "The norse village kit still does not appear to have the new trees inside the village"). The trees that a settlement's plan places are drawn by the grown trees of the forest in place of the older kit's, and crowns that are no whole tree (the living temple, WP-2.280; the guardian tree; the green's great tree) can have the same leaves.
+
+- The list is the plan's props with a part `tree:<species>`; species without a grown form keep the older model. Spacing does not change: a tree is scaled to the crown that `life.ts` planned for.
+- Leaf masses: a settlement may hand over a list of `{ x, y, z, radius, half, kind, seed }`, each drawn as leaf cards on that form, with a middle and a far form.
+- Points on a crown for lanterns and festoons, a function of species and seed, for trees and for masses.
+- Seasons, snow and wind as in the forest.
+
+**Done when:** no older tree of a species that has a grown form stands in a village, near or far; nothing pops or stands twice where the forest meets the houses; a village's frame costs no more than a tenth above today's; `?trees=simple` and the phones keep the older ones; lanterns hang on the crowns.
+
+### WP-2.295 A parchment map round the hero
+
+World track draws it, the class and interface session shows it while the ground settles (WP-2.292). Niklas, 2027-01-01: "make it look like parchment? If not too costly. And maybe 5 km square or so, so fairly detailed."
+
+- One function: a center, a side in meters (5 km by default), a size in pixels (at most 2048) and the paper's color give a canvas, its meters per pixel and north up. Roads, tracks, paths, rivers, water, woods, relief, houses and names, in ink. The hero's place is the caller's to draw.
+- Drawn once, from what an opened world has at hand; in two steps with a callback each if the second takes long.
+
+**Done when:** it reads as a drawn map at a village, in the hills and at a coast; it holds the page for no more than 50 ms at a time and adds nothing to a frame once drawn.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
