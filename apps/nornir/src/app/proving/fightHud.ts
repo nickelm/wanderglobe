@@ -127,6 +127,8 @@ export class FightHud {
   }[] = [];
   /** What a fighter's host says of its mood, for the target's line; null for nothing to say. */
   moodOf: ((id: string) => string | null) | null = null;
+  /** How tall one is drawn (m), where that is not what the rules have. */
+  tallOf: (id: string) => number | undefined = () => undefined;
   /** Whether the player's hands are empty: they strike as the plain weapon does. */
   bare = false;
   private readonly playerHealth: Bar;
@@ -446,7 +448,8 @@ export class FightHud {
         this.floats.splice(i, 1);
         continue;
       }
-      const head = who.feet.clone().addScaled(who.up, who.spec.height + 0.35);
+      const tall = this.tallOf(f.id) ?? who.spec.height;
+      const head = who.feet.clone().addScaled(who.up, tall + 0.35);
       const at = project(head);
       if (!at) {
         f.el.style.visibility = 'hidden';

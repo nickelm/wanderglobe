@@ -8,7 +8,16 @@
  */
 import { button, el, Slot, textOf } from './dom';
 import { iconPicture } from './icons';
-import { boxOf, fitOf, placedAt, SIZES, WINDOW_IDS, WINDOW_NAMES, withWindow } from './layout';
+import {
+  boxOf,
+  fitOf,
+  placedAt,
+  SIZES,
+  WINDOW_IDS,
+  WINDOW_NAMES,
+  withShown,
+  withWindow,
+} from './layout';
 import type { Place, WindowId } from './layout';
 import { outlined } from './skin';
 import type { Skin } from './skin';
@@ -117,7 +126,8 @@ export class Windows {
     const cover = el('ni-cover', 'div', el('ni-cover-name', 'span', WINDOW_NAMES[id]));
     const eye = button('ni-cover-eye', 'Show or hide this window', () => {
       const { shown } = this.store.layout.windows[id];
-      this.change(id, { shown: !shown });
+      this.store.layout = withShown(this.store.layout, id, !shown);
+      this.refresh();
     });
     cover.append(eye);
     cover.addEventListener('pointerdown', (e) => {
@@ -230,11 +240,6 @@ export class Windows {
       pane.eye.dataset.shown = String(p.shown);
       pane.eye.textContent = p.shown ? 'Hide' : 'Show';
     }
-  }
-
-  private change(id: WindowId, to: Partial<Place>): void {
-    this.store.layout = withWindow(this.store.layout, id, to);
-    this.refresh();
   }
 
   /** Changes the chosen window, or all. */

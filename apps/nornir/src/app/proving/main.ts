@@ -336,10 +336,11 @@ async function start(): Promise<void> {
   // The traces of the styles in the air (WP-2.166), told of a blow before the figures strike it.
   const traces = new FightTraces(fight.combat);
   hero.trace = traces.actor(PLAYER);
-  traces.drawn.push((id) => (id === PLAYER && hero.player.figure ? hero.feet : undefined));
-  traces.sized.push((id) =>
-    id === PLAYER && hero.player.figure ? hero.player.capsule : undefined,
-  );
+  const mine = (id: string) => id === PLAYER && hero.player.figure !== null;
+  const tallOf = (id: string) => (mine(id) ? hero.player.capsule.height : undefined);
+  traces.drawn.push((id) => (mine(id) ? hero.feet : undefined));
+  traces.sized.push((id) => (mine(id) ? hero.player.capsule : undefined));
+  fight.hud.tallOf = tallOf;
   fight.hunters.push(traces);
   scene.scene.add(traces.traces.group);
   const fitBody = (b: PlayerBody) => {
@@ -394,7 +395,8 @@ async function start(): Promise<void> {
   ui?.open(
     fight,
     {
-      feetOf: (id) => foes.feetOf(id) ?? wolves.feetOf(id),
+      feetOf: (id) => (mine(id) ? hero.feet : (foes.feetOf(id) ?? wolves.feetOf(id))),
+      tallOf,
       hides: (id) => foes.hides(id),
       leads: (id) => wolves.rules.all.some((w) => w.leader && w.id === id),
     },
@@ -882,7 +884,6 @@ async function start(): Promise<void> {
   let fps = 60;
   const frame = (now: number) => {
     const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
-    const dt = real * timeScale;
     last = now;
     if (real > 0) fps += (1 / real - fps) * Math.min(1, real * 2);
     const c = player.controller;
@@ -904,8 +905,9 @@ async function start(): Promise<void> {
     const rpp = chase.fov / Math.max(1, window.innerHeight);
     if (ui) ui.shown = !cameras.detached;
     if (!cameras.detached) ui?.act(intent.pressed);
-    // Nobody walks or fights while the main window is read.
+    // The game waits while the main window is read.
     const reads = ui?.reading === true;
+    const dt = reads ? 0 : real * timeScale;
     if (reads) {
       input.halt();
       pursuing.end();

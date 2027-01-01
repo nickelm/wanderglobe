@@ -63,7 +63,7 @@ export interface MemberView extends UnitView {
 export interface PlateView {
   readonly id: string;
   readonly name: string;
-  readonly side: 'enemy' | 'friend';
+  readonly side: 'enemy' | 'friend' | 'self';
   /** Larger: one that leads others. */
   readonly chief: boolean;
   /** How an enemy compares with the player; null for a friend. */
@@ -94,6 +94,14 @@ export interface MarkView {
   readonly label?: string;
 }
 
+export interface MessageView {
+  readonly text: string;
+  /** Seconds since it was said. */
+  readonly age: number;
+  /** It tells of health that one lost, or of a critical hit that took it. */
+  readonly taken?: 'hit' | 'critical';
+}
+
 export interface MapView {
   /** The ground from above, north up, `across` m from edge to edge. */
   readonly picture: CanvasImageSource;
@@ -108,6 +116,7 @@ export interface MapView {
 /** What moves on every frame, between two whole views (`Interface.show`, `Interface.move`). */
 export interface Motion {
   readonly heading: number;
+  readonly facing: number;
   readonly cast: CastView | null;
   /** How far it is to the next blow, 0 to 1. */
   readonly swing: number;
@@ -123,8 +132,9 @@ export interface GameView {
   /** Up to eight, oneself among them. */
   readonly group: readonly MemberView[];
   readonly plates: readonly PlateView[];
-  /** Where the camera looks, clockwise from north (rad). */
+  /** Where the camera looks, and where the character does, clockwise from north (rad). */
   readonly heading: number;
+  readonly facing: number;
   readonly zone: string;
   /** A few words under it: the smaller place in it, and its levels. */
   readonly place: string;
@@ -132,8 +142,8 @@ export interface GameView {
   readonly quests: readonly QuestView[];
   /** Whether the quests stand for some that the game has not yet. */
   readonly sample: boolean;
-  /** The newest last; the seconds since each was said. */
-  readonly messages: readonly { readonly text: string; readonly age: number }[];
+  /** The newest last. */
+  readonly messages: readonly MessageView[];
   readonly map: MapView | null;
 }
 

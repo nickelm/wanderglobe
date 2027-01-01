@@ -51,7 +51,7 @@ export interface Skin extends Readonly<Record<Color, string>> {
   readonly name: string;
   /** The tile that stands for it on its card, beside its background and accent. */
   readonly swatch: Tile;
-  readonly names: Readonly<Record<'enemy' | 'chief' | 'friend', string>>;
+  readonly names: Readonly<Record<'enemy' | 'chief' | 'friend' | 'taken', string>>;
   readonly tiles: Readonly<Record<Tile, string>>;
   /** Corners in px. */
   readonly corner: {

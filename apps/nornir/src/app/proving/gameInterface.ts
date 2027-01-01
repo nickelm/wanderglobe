@@ -31,16 +31,20 @@ import type {
 import { PLAYER } from './fight';
 import type { Fight } from './fight';
 import { castOf } from './fightHud';
+import { currentCharacter } from '../character/current';
 import { signsOn } from './icons';
 import type { Sign, SignId } from './icons';
 import { classWords, PlayerInterface } from './playerInterface';
 import type { Raised } from './playerInterface';
 import { swingLook } from './styleText';
+import { takenWords } from './takenText';
 
 /** The page's other hosts, as far as the interface asks them. */
 export interface Company {
   /** Where one's feet are drawn, planet-centered (m), as of the last frame. */
   feetOf(id: string): Readonly<Vec3d> | undefined;
+  /** How tall one is drawn (m), where that is not what the rules have. */
+  tallOf(id: string): number | undefined;
   /** Whether one that is there is not to be seen: a draug in its ground. */
   hides(id: string): boolean;
   /** Whether one leads others. */
@@ -120,6 +124,8 @@ export abstract class GameInterface extends PlayerInterface {
     const { combat } = this.fight;
     const { group } = this.fight.hud.deeds;
     const name = (id: string) => combat.fighters.get(id)?.name ?? '';
+    const taken = takenWords(e, PLAYER, name);
+    if (taken) return this.sayTaken(taken);
     const ours = (id: string) => id === PLAYER || group?.has(id) === true;
     switch (e.type) {
       case 'death':
@@ -238,6 +244,20 @@ export abstract class GameInterface extends PlayerInterface {
       });
     }
 
+    if (!me.dead)
+      plates.push({
+        id: PLAYER,
+        name: currentCharacter().appearance.name,
+        side: 'self',
+        chief: false,
+        con: null,
+        health: unit(me).health,
+        away: 0,
+        target: false,
+        holds: [],
+        at: this.head(PLAYER),
+      });
+
     const here = this.here();
     return {
       ...here,
@@ -256,6 +276,7 @@ export abstract class GameInterface extends PlayerInterface {
       group: members,
       plates,
       heading: this.heading(forward),
+      facing: me.heading,
       marks: [...here.marks, ...marks],
       messages: this.messages,
     };
@@ -265,7 +286,8 @@ export abstract class GameInterface extends PlayerInterface {
   private readonly head = (id: string): PlateView['at'] => {
     const f = this.fight.combat.fighters.get(id);
     if (!f) return null;
-    this.spot.copy(this.company.feetOf(id) ?? f.feet).addScaled(f.up, f.spec.height + OVER);
+    const tall = this.company.tallOf(id) ?? f.spec.height;
+    this.spot.copy(this.company.feetOf(id) ?? f.feet).addScaled(f.up, tall + OVER);
     return this.fight.project(this.spot);
   };
 
@@ -284,6 +306,7 @@ export abstract class GameInterface extends PlayerInterface {
     const { combat } = this.fight;
     return {
       heading: this.heading(forward),
+      facing: combat.get(PLAYER).heading,
       cast: castOf(combat, combat.get(PLAYER)),
       swing: combat.swingShare(PLAYER),
       head: this.head,
