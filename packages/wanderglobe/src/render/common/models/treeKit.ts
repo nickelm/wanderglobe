@@ -3,7 +3,8 @@
  * script (`tools/treeKit/`), loaded as the settlements' kits are (`kit/kitFiles.ts`). Each tree has a
  * near and a middle form, `<kind>-<shape>_lod0` and `_lod1` (young, grown, broad, old), grown from one skeleton. The reader is
  * without three.js, so that the tests and the tools share it. The forest floor's saplings and bushes
- * are in the same file (WP-2.159, `TreeAbout.plant`): near to some 22 m, and a far form.
+ * are in the same file (WP-2.159, `TreeAbout.plant`): near to some 22 m, and a
+ * far form; the ferns and the open land's bushes (WP-2.160a) have a third, still simpler.
  */
 import { assetUrl } from '../../../core/assets';
 import { openGlb, readAccessor } from '../kit/kitGlb';
@@ -26,7 +27,10 @@ export interface TreeMesh {
   color: Uint8Array;
   /** On wood the turns round the limb and the meters along it; on a card the leaf atlas. */
   uv: Float32Array;
-  /** A card's own plane, as signed bytes; w tells the corner: its sign u's, its size v's. Zero on wood. */
+  /**
+   * A card's own plane, as signed bytes; w tells the corner: its sign u's, its size v's (0.2: of a
+   * fern's strip, whose corners lie left and right of its midrib). Zero on wood.
+   */
   card: Int8Array;
   /** From the card's middle to the corner, 127 being `CARD_REACH`; w 127 on a card, 0 on wood. */
   offset: Int8Array;
@@ -61,6 +65,8 @@ export interface GrownTree {
   id: string;
   /** Near (to about 40 m) and middle (to 200 m). */
   forms: [TreeMesh, TreeMesh];
+  /** A fern's and an open land's bush's farthest form. */
+  last?: TreeMesh;
   about: TreeAbout;
 }
 
@@ -79,7 +85,7 @@ export function parseTrees(glb: ArrayBuffer): Map<string, GrownTree> {
     ?.extras?.trees;
   const forms = new Map<string, TreeMesh[]>();
   for (const node of json.nodes ?? []) {
-    const name = /^(.+)_lod([01])$/.exec(node.name ?? '');
+    const name = /^(.+)_lod([012])$/.exec(node.name ?? '');
     if (!name || node.mesh === undefined) throw new Error(`trees: node "${node.name}" is no form`);
     const p = json.meshes?.[node.mesh]?.primitives[0];
     if (!p || p.indices === undefined) throw new Error(`trees: ${node.name} is empty`);
@@ -105,10 +111,10 @@ export function parseTrees(glb: ArrayBuffer): Map<string, GrownTree> {
   }
   const out = new Map<string, GrownTree>();
   for (const [id, list] of forms) {
-    const [near, middle] = list;
+    const [near, middle, last] = list;
     const a = about?.[id];
     if (!near || !middle || !a) throw new Error(`trees: ${id} lacks a form or its description`);
-    out.set(id, { id, forms: [near, middle], about: a });
+    out.set(id, { id, forms: [near, middle], last, about: a });
   }
   if (out.size === 0) throw new Error('trees: the GLB holds no tree');
   return out;
