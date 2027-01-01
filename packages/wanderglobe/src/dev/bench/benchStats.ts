@@ -2,7 +2,8 @@
  * What the terrain benchmark (P-017, WP-1.11) measures in a frame of the world view, shared
  * by its two runners: headless (tools/terrainBench.preview.ts) and in the browser
  * (browserBench.ts). The sections of `WorldScene` it times, the counters it reads from the
- * scene after a frame, and the statistics it summarizes them with.
+ * scene after a frame, the draw calls it counts by pass and material with three's own path by
+ * part, and the statistics it summarizes them with.
  */
 import type { WorldScene } from '../../render/world/worldScene';
 import type { LayerName } from '../../profiles/layers';
@@ -29,16 +30,24 @@ export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = 
   ['draw', (s) => s, 'draw'],
 ];
 
-/** Wraps `obj[name]` so each call adds its wall time (ms) to `acc[label]`. */
+/**
+ * Wraps `obj[name]` so each call adds its wall time (ms) to `acc[label]`, and one to
+ * `calls[label]` where that is given. With a `gate`, only while its `timing` is true: the call
+ * goes through untimed otherwise.
+ */
 export function timeMethod(
   obj: object,
   name: string,
   label: string,
   acc: Record<string, number>,
+  calls?: Record<string, number>,
+  gate?: { timing: boolean },
 ): void {
   const o = obj as Record<string, (...args: unknown[]) => unknown>;
   const f = o[name]!.bind(obj);
   o[name] = (...args: unknown[]) => {
+    if (gate && !gate.timing) return f(...args);
+    if (calls) calls[label] = (calls[label] ?? 0) + 1;
     const t0 = performance.now();
     try {
       return f(...args);
@@ -182,6 +191,367 @@ export function countQueueWrites(renderer: object): QueueWrites | null {
   return out;
 }
 
+/** What a render call of three draws and into what: the name the benchmark gives a pass. */
+export function passLabel(renderer: object, scene: object, camera: object): string {
+  const target = (
+    renderer as {
+      getRenderTarget(): { texture?: { name?: string }; width: number; height: number } | null;
+    }
+  ).getRenderTarget();
+  const { name, type } = scene as { name?: string; type?: string };
+  const into = target
+    ? target.texture?.name || `target ${target.width}×${target.height}`
+    : 'canvas';
+  const by = (camera as { type?: string }).type === 'OrthographicCamera' ? ' (ortho)' : '';
+  return `${name || type || 'scene'}${by} → ${into}`;
+}
+
+/**
+ * three's path for each drawn object (r187, `Renderer._renderObjectDirect`), timed by part
+ * (2027-01-01): a label, the object, its method, and whether the method is three's own, which
+ * nothing but this watch wraps. `object` is the whole of the path for an object, from the render
+ * list's hand-over to its draw; `geometries`, `nodes`, `bindings` and `pipelines` are its
+ * `updateForRender` steps, `bindings.shared` the bindings' step for an object whose refresh is
+ * of the shared uniforms alone (`updateSharedForRender`, which then stands in for `geometries`
+ * and `bindings`), and `backend.draw` the draw's own WebGPU calls; what `object` has beyond them
+ * is the render object's lookup, the refresh test and the nodes' updates before and after.
+ * `queue.writeBuffer` and `device.createBindGroup` are the browser's own calls, which lie inside
+ * the bindings' steps and `geometries` (the first outside the path too, for the layers' own
+ * writes). `matrices`, which `watchDraws` adds, is the scene's `updateMatrixWorld` at the head of
+ * a render call, before any object. They are inner parts of three: one that is missing is left
+ * out.
+ *
+ * A call takes microseconds and a browser's clock steps by 0.1 ms, so only the means over a run
+ * say anything, and each holds its share of the clock's own time: two readings a call. That is
+ * a dozen readings and more a drawn object, which the frame's own times would show, so a runner
+ * times the path in one frame of several (`DrawWatch.timing`). In the other frames three's own
+ * methods are back in their places without a timer and the draw goes round its own; the
+ * browser's calls and `matrices` keep theirs, which lets a call through on a test of the flag.
+ */
+export const RENDERER_PARTS: readonly [
+  label: string,
+  of: (r: RendererInner) => unknown,
+  method: string,
+  own?: true,
+][] = [
+  ['object', (r) => r, '_renderObjectDirect', true],
+  ['geometries', (r) => r._geometries, 'updateForRender', true],
+  ['nodes', (r) => r._nodes, 'updateForRender', true],
+  ['bindings', (r) => r._bindings, 'updateForRender', true],
+  ['bindings.shared', (r) => r._bindings, 'updateSharedForRender', true],
+  ['pipelines', (r) => r._pipelines, 'updateForRender', true],
+  ['backend.draw', (r) => r.backend, 'draw'],
+  ['queue.writeBuffer', (r) => r.backend?.device?.queue, 'writeBuffer'],
+  ['device.createBindGroup', (r) => r.backend?.device, 'createBindGroup'],
+];
+
+/**
+ * three's path for each drawn object is timed by part in one frame of so many, unless a run
+ * says otherwise: its timers would add to every frame's time, and seven has no share in the
+ * periods of what the layers do every second or fourth frame. The timed frames are slower by
+ * what the timers take, so a run's times over the others are given apart (`summarizeUntimed`).
+ */
+export const SPLIT_EVERY = 7;
+
+/** The inner parts of three's renderer that the benchmark reads (r187); it types none of them. */
+interface RendererInner {
+  backend?: { device?: { queue?: object } };
+  _geometries?: object;
+  _nodes?: object;
+  _bindings?: object;
+  _pipelines?: object;
+}
+
+/** A render pass's draws since `reset`. */
+export interface PassDraws {
+  /** The render calls under this name. */
+  renders: number;
+  /** Draw calls, and the objects that came to the draw with nothing to draw. */
+  draws: number;
+  empty: number;
+  /** The page's time in the render calls (ms), and of it in three's path for each object. */
+  ms: number;
+  objectMs: number;
+  /** The draw calls by the drawn object's material. */
+  materials: Map<string, number>;
+}
+
+/** What three drew since `reset`, by render pass and material, and its path's time by part. */
+export interface DrawWatch {
+  /** The passes by name (`passLabel`). */
+  readonly passes: Map<string, PassDraws>;
+  /** The time (ms) and the calls of `RENDERER_PARTS`; empty where the path is not split. */
+  readonly ms: Record<string, number>;
+  readonly calls: Record<string, number>;
+  /** Whether three's path can be timed by part at all. */
+  readonly split: boolean;
+  /**
+   * Whether it is timed now: a runner sets it before a frame is drawn and clears it after;
+   * always false without `split`. Setting it puts the timers on three's own methods, clearing it
+   * takes them off again.
+   */
+  timing: boolean;
+  reset(): void;
+}
+
+/**
+ * Counts the draw calls of a three renderer by render pass and by the drawn object's material
+ * (2027-01-01), by wrapping the backend's draw as `countQueueWrites` wraps the queue: a draw
+ * costs a map's increment more, and nothing where no benchmark runs. A material is known by its
+ * name, by its type where it has none. It is the object's own material: a pass that draws with
+ * materials of its own, as the objects' shadow pass does, still says whose draws they are.
+ * Each render call is timed whole, and with `split` three's path for each object by part
+ * (`RENDERER_PARTS`) while `timing` is set. While it is not, a drawn object costs what it did
+ * before the watch but for the count: three's own methods (`own`) are back in their places, the
+ * draw goes round its timer, and only the queue's writes, which the count of the writes wraps
+ * after this, pass a timer that lets them through. One watch a renderer times by part: a second
+ * counts as the first does, but may find its timers taken off with the first's. Null where the
+ * renderer has no backend to wrap.
+ */
+export function watchDraws(renderer: object, split = true): DrawWatch | null {
+  type Named = { name?: string; type?: string };
+  type Drawn = { material: Named; object?: { material?: Named | Named[] } };
+  type Info = { render: { drawCalls: number } };
+  type Render = (scene: object, camera: object) => unknown;
+  const r = renderer as RendererInner & { render?: Render };
+  const backend = r.backend as { draw?: (object: Drawn, info: Info) => void } | undefined;
+  if (typeof backend?.draw !== 'function' || typeof r.render !== 'function') return null;
+  const passes = new Map<string, PassDraws>();
+  const ms: Record<string, number> = {};
+  const calls: Record<string, number> = {};
+  /** The timers' own flag: they let a call through while it is false. */
+  const gate = { timing: split };
+  /** three's own methods as they were (`plain`) and with their timers (`timed`). */
+  const swaps: { of: Record<string, unknown>; method: string; plain: unknown; timed: unknown }[] =
+    [];
+  const watch: DrawWatch = {
+    passes,
+    ms,
+    calls,
+    split,
+    get timing() {
+      return gate.timing;
+    },
+    set timing(on: boolean) {
+      const timing = on && split;
+      if (timing === gate.timing) return;
+      gate.timing = timing;
+      // One that something else has wrapped since stays as it is, behind its timer's flag.
+      for (const m of swaps)
+        if (m.of[m.method] === (timing ? m.plain : m.timed))
+          m.of[m.method] = timing ? m.timed : m.plain;
+    },
+    reset() {
+      for (const p of passes.values()) {
+        p.renders = p.draws = p.empty = p.ms = p.objectMs = 0;
+        p.materials.clear();
+      }
+      for (const k of Object.keys(ms)) ms[k] = calls[k] = 0;
+    },
+  };
+  /** Times a part of three's path while the watch is timing; a part never called still shows. */
+  const time = (obj: object, method: string, label: string) => {
+    timeMethod(obj, method, label, ms, calls, gate);
+    ms[label] ??= 0;
+    calls[label] ??= 0;
+  };
+  // The draw as it is, for the frames that are not timed.
+  const plainDraw = backend.draw.bind(backend);
+  if (split)
+    for (const [label, of, method, own] of RENDERER_PARTS) {
+      const obj = maybe(() => of(r)) as Record<string, unknown> | null | undefined;
+      if (typeof obj?.[method] !== 'function') continue;
+      const plain = obj[method];
+      time(obj, method, label);
+      if (own) swaps.push({ of: obj, method, plain, timed: obj[method] });
+    }
+  const passOf = (label: string): PassDraws => {
+    let p = passes.get(label);
+    if (!p) {
+      p = { renders: 0, draws: 0, empty: 0, ms: 0, objectMs: 0, materials: new Map() };
+      passes.set(label, p);
+    }
+    return p;
+  };
+  /** The pass of the render call under way. */
+  let current: PassDraws | null = null;
+  // Over the timed draw, so that the count is not in `backend.draw`'s time.
+  const timedDraw = backend.draw.bind(backend);
+  backend.draw = (object, info) => {
+    const before = info.render.drawCalls;
+    if (gate.timing) timedDraw(object, info);
+    else plainDraw(object, info);
+    const n = info.render.drawCalls - before;
+    const p = current ?? passOf('outside a render call');
+    if (n <= 0) {
+      p.empty++;
+      return;
+    }
+    const own = object.object?.material;
+    const m = own && !Array.isArray(own) ? own : object.material;
+    const key = m.name || m.type || 'material';
+    p.draws += n;
+    p.materials.set(key, (p.materials.get(key) ?? 0) + n);
+  };
+  const render = r.render.bind(r);
+  const timed = new WeakSet<object>();
+  r.render = (scene, camera) => {
+    const p = passOf(passLabel(r, scene, camera));
+    if (split && !timed.has(scene)) {
+      timed.add(scene);
+      if (typeof (scene as Record<string, unknown>).updateMatrixWorld === 'function')
+        time(scene, 'updateMatrixWorld', 'matrices');
+    }
+    // A render call made inside another is in the time of both.
+    const outer = current;
+    current = p;
+    p.renders++;
+    const before = ms.object ?? 0;
+    const t0 = performance.now();
+    try {
+      return render(scene, camera);
+    } finally {
+      p.ms += performance.now() - t0;
+      p.objectMs += (ms.object ?? 0) - before;
+      current = outer;
+    }
+  };
+  return watch;
+}
+
+/** A run's draws: the frames' added up, and each frame's as a row of numbers. */
+export class DrawRun {
+  /**
+   * The pass and the material of each column of a frame's row, in the order they first drew.
+   * A row ends with the last column known when its frame was drawn: the columns past it are 0.
+   */
+  readonly keys: [pass: string, material: string][] = [];
+  private readonly columns = new Map<string, Map<string, number>>();
+  private readonly totals: number[] = [];
+  /** A pass's sums; `timedMs` is its time in the frames whose objects were timed. */
+  private readonly passes = new Map<string, Omit<PassDraws, 'materials'> & { timedMs: number }>();
+  private readonly ms: Record<string, number> = {};
+  private readonly calls: Record<string, number> = {};
+  private frames = 0;
+  /** The frames in which three's path was timed by part. */
+  private timed = 0;
+
+  /** Forgets the run: before a path's first frame. */
+  clear(): void {
+    this.keys.length = this.totals.length = this.frames = this.timed = 0;
+    this.columns.clear();
+    this.passes.clear();
+    for (const k of Object.keys(this.ms)) delete this.ms[k];
+    for (const k of Object.keys(this.calls)) delete this.calls[k];
+  }
+
+  /** Adds a frame's draws; returns them by column (`keys`), for the frame's record. */
+  add(frame: DrawWatch | null): number[] | undefined {
+    if (!frame) return undefined;
+    this.frames++;
+    const timed = frame.split && frame.timing;
+    if (timed) this.timed++;
+    const counts: [column: number, draws: number][] = [];
+    for (const [pass, p] of frame.passes) {
+      if (p.renders === 0 && p.draws === 0 && p.empty === 0) continue;
+      let sum = this.passes.get(pass);
+      if (!sum) {
+        sum = { renders: 0, draws: 0, empty: 0, ms: 0, objectMs: 0, timedMs: 0 };
+        this.passes.set(pass, sum);
+      }
+      sum.renders += p.renders;
+      sum.draws += p.draws;
+      sum.empty += p.empty;
+      sum.ms += p.ms;
+      sum.objectMs += p.objectMs;
+      if (timed) sum.timedMs += p.ms;
+      let columns = this.columns.get(pass);
+      if (!columns) this.columns.set(pass, (columns = new Map()));
+      for (const [material, n] of p.materials) {
+        let column = columns.get(material);
+        if (column === undefined) {
+          column = this.keys.push([pass, material]) - 1;
+          columns.set(material, column);
+          this.totals.push(0);
+        }
+        this.totals[column]! += n;
+        counts.push([column, n]);
+      }
+    }
+    const row = new Array<number>(this.keys.length).fill(0);
+    for (const [column, n] of counts) row[column] = n;
+    for (const [k, v] of Object.entries(frame.ms)) this.ms[k] = (this.ms[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(frame.calls)) this.calls[k] = (this.calls[k] ?? 0) + v;
+    return row;
+  }
+
+  /**
+   * The run's means a frame: the draw calls by material over all passes, the `most` that drew
+   * the most, and what the materials past them drew; each pass with its render calls, its draws,
+   * the objects that came with nothing to draw, the page's time in it (ms) and its own
+   * materials; and, over the `timedFrames` alone, three's path by part (ms and calls a frame),
+   * null where no frame was timed, and for each pass its time in those frames and of that
+   * three's path for each object (`timed`). Null for a run without a frame.
+   */
+  summary(most = 30) {
+    if (this.frames === 0) return null;
+    const per = (x: number, d = 2) => round(x / this.frames, d);
+    const perTimed = (x: number, d = 4) => round(x / Math.max(1, this.timed), d);
+    const parts = ['matrices', ...RENDERER_PARTS.map((p) => p[0])].filter((k) => k in this.ms);
+    const top = (rows: [material: string, draws: number][]) =>
+      rows
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, most)
+        .map(([material, n]) => ({ material, perFrame: per(n) }));
+    const all = new Map<string, number>();
+    this.keys.forEach(([, material], column) =>
+      all.set(material, (all.get(material) ?? 0) + this.totals[column]!),
+    );
+    const ranked = [...all.entries()].sort((a, b) => b[1] - a[1]);
+    return {
+      materials: top(ranked),
+      rest: {
+        materials: Math.max(0, ranked.length - most),
+        perFrame: per(ranked.slice(most).reduce((a, x) => a + x[1], 0)),
+      },
+      passes: [...this.passes.entries()]
+        .sort((a, b) => b[1].draws - a[1].draws || b[1].ms - a[1].ms)
+        .map(([pass, p]) => ({
+          pass,
+          renders: per(p.renders),
+          draws: per(p.draws),
+          empty: per(p.empty),
+          ms: per(p.ms, 4),
+          ...(this.timed
+            ? { timed: { ms: perTimed(p.timedMs), objectMs: perTimed(p.objectMs) } }
+            : {}),
+          materials: top(
+            this.keys.flatMap(([of, material], column) =>
+              of === pass ? [[material, this.totals[column]!] as [string, number]] : [],
+            ),
+          ),
+        })),
+      timedFrames: this.timed,
+      three: this.timed
+        ? Object.fromEntries(
+            parts.map((k) => [
+              k,
+              { ms: perTimed(this.ms[k]!), calls: perTimed(this.calls[k] ?? 0, 1) },
+            ]),
+          )
+        : null,
+    };
+  }
+}
+
+/** The observer's heading and pitch as drawn (rad, to 0.0001), where the scene's camera has them. */
+export function cameraLook(s: WorldScene): { heading?: number; pitch?: number } {
+  const o = maybe(() => s.observer as unknown as { heading?: unknown; pitch?: unknown });
+  return typeof o?.heading === 'number' && typeof o.pitch === 'number'
+    ? { heading: round(o.heading, 4), pitch: round(o.pitch, 4) }
+    : {};
+}
+
 /** The terrain's tile counters after a frame. */
 export interface TerrainCounters {
   drawn: number;
@@ -268,6 +638,20 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
     grassFieldMs: maybe(() => round(s.grass.stats.fieldMs, 3)),
     /** The draws of the objects' shadow pass, which `calls` holds beside the scene's. */
     shadowDraws: maybe(() => s.objectShadows.stats.draws),
+    /**
+     * The layers' own counts of their draws (2027-01-01): the grown trees' meshes (a shape's
+     * band each, for the whole layer), the grown settlements' in view, by level (the merged
+     * cells' levels, then the parts', the plants' and the far trees') and in the shadow pass's
+     * reach, the ground cover's, the forest floor's, the planned settlements' and the fields'.
+     */
+    grownTreeDraws: maybe(() => s.forest.grown!.stats.draws),
+    grownDraws: maybe(() => s.grown.stats.draws),
+    grownDrawsBy: maybe(() => [...s.grown.stats.drawsBy]),
+    grownShadowDraws: maybe(() => s.grown.stats.shadowDraws),
+    coverDraws: maybe(() => s.groundCover.stats.draws),
+    floorDraws: maybe(() => s.forestFloor.stats.draws),
+    cityDraws: maybe(() => s.cities.stats.draws),
+    fieldDraws: maybe(() => s.fieldBoundaries.stats.draws),
     /** The shared budget's time by layer in the frame (ms), for the layers that spent any. */
     buildsBy: maybe(() =>
       Object.fromEntries(
@@ -333,6 +717,78 @@ export const stat = (xs: readonly number[]) => ({
   p99: round(quantile(xs, 0.99)),
   max: round(Math.max(0, ...xs)),
 });
+
+/** The draw counts a frame carries: three's for all passes, and the layers' own. */
+export interface DrawCounters {
+  calls: number;
+  /** The draws of the objects' shadow pass, which `calls` holds beside the scene's. */
+  shadowDraws?: number;
+  /** The layers' own counts of their draws (`sceneCounters`). */
+  grownTreeDraws?: number;
+  grownDraws?: number;
+  grownDrawsBy?: number[];
+  grownShadowDraws?: number;
+  coverDraws?: number;
+  floorDraws?: number;
+  cityDraws?: number;
+  fieldDraws?: number;
+}
+
+/**
+ * The draws over a run's frames by who counted them. `notShadow` is three's count of the frame's
+ * draw calls less the objects' shadow pass's count, which is drawn outside the `draw` section:
+ * what is left is every other render call's, the scene's with the post pipeline's quads, the
+ * bakes and the map's inset, and the shadow pass counts the objects it was handed, not its draw
+ * calls, so it is near the scene pass's draws and not equal to them (`DrawRun` has those). The
+ * rest are the layers' own counts, each left out where no frame has it. `grownBy` is the grown
+ * settlements' mean by level.
+ */
+export function summarizeLayerDraws(frames: readonly DrawCounters[]) {
+  const of = (k: Exclude<keyof DrawCounters, 'grownDrawsBy'>) =>
+    frames.some((f) => f[k] !== undefined) ? stat(frames.map((f) => f[k] ?? 0)) : undefined;
+  const by = frames.flatMap((f) => (f.grownDrawsBy ? [f.grownDrawsBy] : []));
+  return {
+    notShadow: stat(frames.map((f) => f.calls - (f.shadowDraws ?? 0))),
+    shadow: of('shadowDraws'),
+    grownTrees: of('grownTreeDraws'),
+    grown: of('grownDraws'),
+    grownBy: by.length ? by[0]!.map((_, k) => round(mean(by.map((b) => b[k] ?? 0)))) : undefined,
+    grownShadow: of('grownShadowDraws'),
+    cover: of('coverDraws'),
+    floor: of('floorDraws'),
+    cities: of('cityDraws'),
+    fields: of('fieldDraws'),
+  };
+}
+
+/** What a frame's timers say, as both runners record them. */
+export interface FrameTimes {
+  /** True in a frame whose draws went through the timers of three's path (`DrawWatch.timing`). */
+  timed?: boolean;
+  cpu: number;
+  sections: Record<string, number>;
+  parts?: Record<string, number>;
+}
+
+/**
+ * A run's times over the frames in which three's path was not timed by part (2027-01-01): the
+ * page's time, the sections and the parts, as the run's summary has them over all frames. The
+ * timers cost a timed frame microseconds a drawn object, which is in the summary's own figures
+ * for a run that times one frame of several; these are without it, and are the ones to set
+ * beside a run from before the watch or one that timed no frame. Null where no frame was timed
+ * or every frame was: the summary's own figures are of one kind then.
+ */
+export function summarizeUntimed(frames: readonly FrameTimes[]) {
+  const rest = frames.filter((f) => !f.timed);
+  if (rest.length === 0 || rest.length === frames.length) return null;
+  const sections: Record<string, ReturnType<typeof stat>> = {};
+  for (const [label] of SECTIONS) sections[label] = stat(rest.map((f) => f.sections[label] ?? 0));
+  const parts: Record<string, ReturnType<typeof stat>> = {};
+  for (const [label] of PARTS)
+    if (rest.some((f) => f.parts && label in f.parts))
+      parts[label] = stat(rest.map((f) => f.parts?.[label] ?? 0));
+  return { frames: rest.length, cpu: stat(rest.map((f) => f.cpu)), sections, parts };
+}
 
 /** The terrain counters over a run's frames. */
 export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]) {

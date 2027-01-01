@@ -748,6 +748,9 @@
   type BenchPose
   DETAIL_PROBES
   type DetailProbe
+  type DrawCounters
+  DrawRun
+  type DrawWatch
   EDITS_VIEW
   EditsDebugView
   FEATURE_VIEW
@@ -758,6 +761,7 @@
   type FineScaleKind
   type FineScales
   FrameTimeOverlay
+  type FrameTimes
   GOVERNED_DENSITY
   GOVERNOR_STEPS
   GPU_SELF_TESTS
@@ -777,6 +781,7 @@
   PLACE_LABELS
   PLACE_SOURCES
   PORTAL_VIEW
+  type PassDraws
   type Place
   type PlaceClock
   type PlaceKind
@@ -786,6 +791,7 @@
   type PlaceWorld
   QUALITY_ORDER
   type QueueWrites
+  RENDERER_PARTS
   type ReviewEntry
   type ReviewEye
   type ReviewFile
@@ -793,6 +799,7 @@
   SAGA_TRIAL_NAMES
   SECTIONS
   SIGHT_KINDS
+  SPLIT_EVERY
   type SagaTrial
   type SoundSettings
   TOWN_VIEW
@@ -810,6 +817,7 @@
   bearing
   bridgeView
   camOf
+  cameraLook
   classifyAdapter
   clockTime
   comparePackages
@@ -831,6 +839,7 @@
   parseForestPaint
   parseObjectPaint
   parseSoftForms
+  passLabel
   pathDuration
   placeRegistry
   placesOf
@@ -860,7 +869,9 @@
   sceneCounters
   sceneIdle
   stat
+  summarizeLayerDraws
   summarizeTerrain
+  summarizeUntimed
   switchOff
   switchOn
   timeMethod
@@ -870,6 +881,7 @@
   trailPlace
   typedArrayParts
   viewPose
+  watchDraws
   worldPlaces
   writeSizes
 @nickelm/wanderglobe/dev/viewer

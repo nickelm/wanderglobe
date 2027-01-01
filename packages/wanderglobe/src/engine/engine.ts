@@ -78,6 +78,12 @@ export interface EngineOptions {
    * default in one write an object (`writeUniformsOnce`), to compare the two.
    */
   splitUniformWrites?: boolean;
+  /**
+   * False: the scenes are drawn with one sample a pixel in place of four (no MSAA), to measure
+   * what the samples cost. WebGPU has no count between the two. The post pipeline's scene target
+   * and the layers that read the scene's depth take the renderer's samples when they are made.
+   */
+  antialias?: boolean;
 }
 
 /** Why the engine could not start: no WebGPU, or the renderer fell back to WebGL 2. */
@@ -130,7 +136,7 @@ export class Engine {
     const watch = new GpuWatch(device);
     const profile = options.profile ?? GROUND_PROFILE;
     const renderer = new WebGPURenderer({
-      antialias: true,
+      antialias: options.antialias ?? true,
       device,
       reversedDepthBuffer: true,
       trackTimestamp: options.trackTimestamp ?? false,

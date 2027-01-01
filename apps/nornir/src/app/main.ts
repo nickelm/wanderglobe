@@ -11,7 +11,12 @@
  * place of the game's interface over the walk, P-084), ?skin=, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
- * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
+ * timestamp queries, ?renderScale=0.35..1 pins its render scale there in place of 100 %,
+ * ?benchSplit=n times three's own path for each drawn object in one frame of n, 7 without it
+ * and 0 for none; the timed frames are slower by their timers, and the summary's `untimed` is
+ * over the others), ?msaa=0 (one sample a pixel in place of four, to measure what the samples
+ * cost; WebGPU has no count between),
+ * ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
  * (WP-2.11b's terrain changes, each switchable), ?grass=off|g1|g1d|g2|mix (the grass carpet, the mix by default since
  * D-332; ?grassTips= its tip contrast, 0 the study's), ?saga=air,glow (the painted saga's
  * prototypes, WP-2.49's revised scope; `saga` for both), ?vegetation=off (the trees and the forest
@@ -387,6 +392,11 @@ async function main(): Promise<void> {
   const container = document.getElementById('app')!;
   /** Ends the frame loop, once there is one. */
   let stopDrawing = () => {};
+  // `?msaa=0` draws one sample a pixel in place of four, to measure what the samples cost
+  // (2027-01-01). WebGPU has one sample or four, so any other count is refused.
+  const msaa = query.get('msaa');
+  if (msaa !== null && !['0', '1', '4'].includes(msaa))
+    console.warn(`?msaa=${msaa}: WebGPU draws one sample a pixel or four; four are drawn.`);
   // The engine (WP-2.136): the renderer on the probed adapter's device, its canvas in the page,
   // after the backend check (Rule 7); GPU time by pass for the benchmark where the adapter has
   // timestamp queries.
@@ -403,6 +413,7 @@ async function main(): Promise<void> {
     // `?uniforms=split` sends each changed uniform in a write of its own, as three does, to
     // measure what one write an object saves (2027-01-01).
     splitUniformWrites: query.get('uniforms') === 'split',
+    antialias: msaa !== '0' && msaa !== '1',
   });
   if ('problem' in engine) {
     showWebGpuRequired(engine.problem);
@@ -422,6 +433,13 @@ async function main(): Promise<void> {
     renderer.setPixelRatio(engine.pixelRatio * renderScale.scale);
     onResize();
   };
+  // `?renderScale=0.35..1`: the scale the benchmark pins in place of 100 %, to measure what the
+  // pixels cost (2027-01-01); null without it. Once pinned, the view's settings leave it alone.
+  const askedScale = Number(query.get('renderScale') || NaN);
+  const benchScale = Number.isFinite(askedScale)
+    ? Math.min(renderScale.maxScale, Math.max(renderScale.minScale, askedScale))
+    : null;
+  let pinnedScale: number | null = null;
 
   // ---- URL and parameters
   /** A meters switch from the URL, clamped to a range; the fallback when absent or not a number. */
@@ -2303,7 +2321,7 @@ async function main(): Promise<void> {
       globe.settings.softForms = v.softForms;
       globe.structures.lightBrightness.value = v.nightLights;
       renderScale.targetMs = 1000 / v.targetFps;
-      const fixed = RenderScaleController.fixed(v.renderScale);
+      const fixed = pinnedScale ?? RenderScaleController.fixed(v.renderScale);
       applyRenderScale(fixed ?? renderScale.scale, performance.now());
     },
     shapeChanged: (v) => {
@@ -2660,10 +2678,12 @@ async function main(): Promise<void> {
             setTime: (t) => (gameTime = t),
             pin: () => {
               viewParams.renderScale = '100%';
-              applyRenderScale(1, performance.now());
+              pinnedScale = benchScale;
+              applyRenderScale(benchScale ?? 1, performance.now());
               atmosphere.autoQuality = false;
               applyAtmosphereSettings();
             },
+            renderScale: () => renderScale.scale,
             generatorVersion: GENERATOR_VERSION,
             weather: weatherPreset,
             adapter: describeAdapter(probe.adapter),
@@ -2680,6 +2700,7 @@ async function main(): Promise<void> {
             off: query.get('benchOff'),
             trials: query.get('benchTry'),
             interest: query.get('benchInterest') !== '0',
+            split: query.has('benchSplit') ? Number(query.get('benchSplit')) : undefined,
           },
         )
       : null;

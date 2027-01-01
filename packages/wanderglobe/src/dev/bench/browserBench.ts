@@ -11,7 +11,20 @@
  * path started, whatever the frames took, so a slow machine draws fewer frames of the same
  * path. Before each path the view settles at the first pose until nothing has loaded for a
  * second (at most `benchSettle` seconds, 120). The quality is pinned for the run: render scale
- * 100 % and no quality governor, the app's other defaults as they are.
+ * 100 % (or the host's own, the app's `?renderScale=`) and no quality governor, the app's other
+ * defaults as they are; a result says the scale and the samples it was drawn with.
+ *
+ * Each frame's draw calls are counted by render pass and by material (`watchDraws` in
+ * benchStats.ts): a row of numbers in the frame, their means in the summary's `draws`, with the
+ * page's time in each render call. In one frame of seven (`split`, the app's `?benchSplit=`; 0
+ * for none) three's own path for each drawn object is timed by part (`draws.three`): its timers
+ * read the clock a dozen times a drawn object, so those frames are marked `timed` and the
+ * summary's `splitCost` says what they took more than the others. The summary's own figures are
+ * over all frames, the timed ones among them; `untimed` has the page's time, the sections and
+ * the parts over the other frames, in which a drawn object costs the count of its draw more than
+ * without the watch and a write to the queue a test of a flag, and the intervals that follow
+ * such a frame. Those are the figures to set beside a run from before the watch (2027-01-01);
+ * a run with `split` 0 has no timer anywhere and its summary is of that kind throughout.
  *
  * `?benchOff=cover,trees` switches layers off for the run (BENCH_LAYERS in benchStats.ts) and
  * `?benchTry=prepass` switches trials on (BENCH_TRIALS), to
@@ -33,22 +46,30 @@ import {
   BENCH_LAYERS,
   BENCH_TRIALS,
   addWriteSizes,
+  cameraLook,
   countQueueWrites,
+  DrawRun,
+  mean,
   PARTS,
+  passLabel,
   round,
   sceneBusy,
   sceneCounters,
   sceneIdle,
   SECTIONS,
+  SPLIT_EVERY,
   stat,
+  summarizeLayerDraws,
   summarizeTerrain,
+  summarizeUntimed,
   switchOff,
   switchOn,
   timeParts,
   timeSections,
+  watchDraws,
   writeSizes,
 } from './benchStats';
-import type { QueueWrites, TerrainCounters } from './benchStats';
+import type { DrawCounters, DrawWatch, QueueWrites, TerrainCounters } from './benchStats';
 import type { WorldGraph } from '../../world/graph/graph';
 import { benchInterest, INTEREST_TABLE_HEAD, interestRow } from './interestBench';
 import type { BenchInterest } from './interestBench';
@@ -82,8 +103,10 @@ export interface BenchHost {
   enter(dir: Readonly<Vec3d>, heading: number, hours: number): number;
   /** Sets the world time (s). */
   setTime(t: number): void;
-  /** Pins the quality for the run: render scale 100 %, no governor. */
+  /** Pins the quality for the run: render scale 100 % or the host's own, no governor. */
   pin(): void;
+  /** The render scale in force (1: 100 %), for the result; 1 where the host does not say. */
+  renderScale?: () => number;
   generatorVersion: number;
   weather: string;
   adapter: string;
@@ -101,7 +124,7 @@ export interface BenchHost {
 }
 
 /** One frame of a path. Times are milliseconds. */
-export interface BrowserBenchFrame {
+export interface BrowserBenchFrame extends DrawCounters {
   t: number;
   /** Time since the previous animation frame: the frame time the player sees. */
   interval: number;
@@ -117,7 +140,13 @@ export interface BrowserBenchFrame {
   writes?: { buffers: number; bufferBytes: number; textures: number };
   /** GPU time of the frame's render and compute passes, where timestamps exist. */
   gpu?: { render: number; compute: number; passes: Record<string, number> };
-  calls: number;
+  /**
+   * The frame's draw calls by render pass and material: a number for each pair of the result's
+   * `drawKeys`, as far as they were known at the frame; the pairs past its end drew nothing.
+   */
+  draws?: number[];
+  /** True in a frame whose draws went through the timers of three's path (`split`). */
+  timed?: boolean;
   triangles: number;
   terrain: TerrainCounters;
   trees: number;
@@ -133,14 +162,15 @@ export interface BrowserBenchFrame {
   structuresPending?: number;
   grassPending?: number;
   grassFieldMs?: number;
-  /** The draws of the objects' shadow pass, which `calls` holds beside the scene's. */
-  shadowDraws?: number;
   gpuBytes: number;
   heapBytes: number;
   /** three's frame number, to match the timestamps that resolve later. */
   frameId: number;
   /** The observer's eye as drawn (planet-centered m, to 0.1 m), so a run shows the camera moved. */
   eye?: [number, number, number];
+  /** Its heading (clockwise from north) and pitch as drawn (rad), to tie a cost to where it looked. */
+  heading?: number;
+  pitch?: number;
 }
 
 type Phase =
@@ -171,6 +201,11 @@ export class BrowserBench {
   private generated = 0;
   private readonly parts: Record<string, number> = {};
   private readonly writes: QueueWrites | null;
+  /** The frame's draws by pass and material, and the path's. */
+  private readonly draws: DrawWatch | null;
+  private readonly drawRun = new DrawRun();
+  /** three's path for each drawn object is timed by part in one frame of so many; 0: in none. */
+  private readonly split: number;
   /** `busy`: what was still loading at the warm-up's last frame that was not idle. */
   private warmup: { seconds: number; frames: number; settled: boolean; busy?: string[] } = {
     seconds: 0,
@@ -216,9 +251,16 @@ export class BrowserBench {
       trials?: string | null;
       /** False: no interest metric after each path. */
       interest?: boolean;
+      /**
+       * three's path for each drawn object is timed by part (`watchDraws`) in one frame of so
+       * many: 7 by default, 1 for every frame, 0 for none.
+       */
+      split?: number;
     } = {},
   ) {
     this.interest = options.interest ?? true;
+    const split = options.split ?? SPLIT_EVERY;
+    this.split = Number.isFinite(split) && split > 0 ? Math.round(split) : 0;
     this.settleMax = (options.settleSeconds ?? 120) * 1000;
     this.off = options.off ?? '';
     this.trials = options.trials ?? '';
@@ -236,6 +278,9 @@ export class BrowserBench {
     this.timestamps = backend.trackTimestamp === true;
     timeSections(host.globe, this.acc);
     timeParts(host.globe, this.parts);
+    // Before the queue's count, so that the count is not in the time of the queue's writes.
+    this.draws = watchDraws(host.renderer, this.split > 0);
+    if (this.draws) this.draws.timing = false;
     this.writes = countQueueWrites(host.renderer);
     this.labelPasses();
     this.panel = document.createElement('div');
@@ -285,10 +330,12 @@ export class BrowserBench {
       this.place(path, t);
       this.host.setTime(p.t0 + t);
       this.pending = { t, interval };
+      if (this.draws?.split) this.draws.timing = this.frames.length % this.split === 0;
     } else return;
     for (const k of Object.keys(this.acc)) this.acc[k] = 0;
     for (const k of Object.keys(this.parts)) this.parts[k] = 0;
     this.writes?.reset();
+    this.draws?.reset();
     this.host.renderer.info.reset();
     this.generated = this.host.globe.terrain.stats.generated;
     this.frameStart = performance.now();
@@ -317,20 +364,24 @@ export class BrowserBench {
         };
         this.frames = [];
         this.writeSizes.clear();
+        this.drawRun.clear();
         this.phase = { kind: 'fly', path: p.path, start: now, t0: p.t0 };
       }
       this.show();
       return;
     }
     if (p.kind !== 'fly' || !this.pending) return;
+    // The page's time first: what follows is the benchmark's own.
+    const cpu = round(performance.now() - this.frameStart, 3);
     const s = this.host.globe;
     const r = this.host.renderer;
     const info = r.info;
     const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    const draws = this.drawRun.add(this.draws);
     this.frames.push({
       t: round(this.pending.t, 3),
       interval: round(this.pending.interval, 3),
-      cpu: round(performance.now() - this.frameStart, 3),
+      cpu,
       sections: Object.fromEntries(Object.entries(this.acc).map(([k, v]) => [k, round(v, 3)])),
       parts: Object.fromEntries(Object.entries(this.parts).map(([k, v]) => [k, round(v, 3)])),
       ...(this.writes
@@ -343,14 +394,18 @@ export class BrowserBench {
           }
         : {}),
       calls: info.render.drawCalls,
+      ...(draws ? { draws } : {}),
+      ...(this.draws?.timing ? { timed: true } : {}),
       triangles: info.render.triangles,
       ...sceneCounters(s, this.generated),
       gpuBytes: info.memory.total ?? 0,
       heapBytes: mem?.usedJSHeapSize ?? 0,
       frameId: info.frame,
       eye: [round(s.observer.eye.x, 1), round(s.observer.eye.y, 1), round(s.observer.eye.z, 1)],
+      ...cameraLook(s),
     });
     addWriteSizes(this.writeSizes, this.writes);
+    if (this.draws) this.draws.timing = false;
     if (this.timestamps) this.resolveTimestamps();
     const path = this.paths[p.path]!;
     const done = this.pending.t >= pathDuration(path);
@@ -418,6 +473,12 @@ export class BrowserBench {
       globalResolution: path.globalResolution,
       size: [canvas.width, canvas.height],
       devicePixelRatio: window.devicePixelRatio,
+      // What it was drawn with: the render scale of the pin and the scene's samples a pixel
+      // (three's count: 4 with MSAA, 0 without), and in one frame of how many three's path was
+      // timed by part (0: in none).
+      renderScale: this.host.renderScale?.() ?? 1,
+      samples: (this.host.renderer as { samples?: number }).samples ?? null,
+      split: this.draws?.split ? this.split : 0,
       weather: this.host.weather,
       hour: this.hourOf(path),
       off: this.off.split(',').filter(Boolean),
@@ -433,6 +494,8 @@ export class BrowserBench {
       warmup: this.warmup,
       summary: this.summarize(frames),
       interest,
+      // The pass and the material of each number of a frame's `draws`.
+      drawKeys: [...this.drawRun.keys],
       frames,
     });
     if (index + 1 < this.paths.length) this.beginPath(index + 1, now);
@@ -447,23 +510,12 @@ export class BrowserBench {
   /** Wraps the renderer's `render` to name each render call of a frame by what it draws. */
   private labelPasses(): void {
     const r = this.host.renderer as unknown as {
-      render: (scene: unknown, camera: unknown) => unknown;
-      getRenderTarget(): { texture?: { name?: string }; width: number; height: number } | null;
+      render: (scene: object, camera: object) => unknown;
       info: { render: { frameCalls: number } };
     };
     const render = r.render.bind(r);
     r.render = (scene, camera) => {
-      const index = r.info.render.frameCalls + 1;
-      const target = r.getRenderTarget();
-      const what =
-        (scene as { name?: string; type?: string }).name ||
-        (scene as { type?: string }).type ||
-        'scene';
-      const into = target
-        ? target.texture?.name || `target ${target.width}×${target.height}`
-        : 'canvas';
-      const by = (camera as { type?: string }).type === 'OrthographicCamera' ? ' (ortho)' : '';
-      this.passLabels.set(index, `${what}${by} → ${into}`);
+      this.passLabels.set(r.info.render.frameCalls + 1, passLabel(r, scene, camera));
       return render(scene, camera);
     };
   }
@@ -520,6 +572,18 @@ export class BrowserBench {
           ),
         )
       : null;
+    // What the timers of three's path took in a frame they ran in (ms), by the frames themselves:
+    // the page's time in the draw and the shadow pass on the timed frames, less on the others.
+    const drawing = (f: BrowserBenchFrame) =>
+      (f.sections.draw ?? 0) + (f.parts?.objectShadows ?? 0);
+    const split = frames.filter((f) => f.timed);
+    const splitCost =
+      split.length > 0 && split.length < frames.length
+        ? round(mean(split.map(drawing)) - mean(frames.filter((f) => !f.timed).map(drawing)), 3)
+        : null;
+    // The times over the frames that were not timed so, and the intervals after such a frame:
+    // an interval is the time from the frame before, so it holds that frame's timers.
+    const untimed = summarizeUntimed(frames);
     const timed = frames.filter((f) => f.gpu);
     const passes: Record<string, number[]> = {};
     for (const f of timed)
@@ -556,6 +620,14 @@ export class BrowserBench {
           }
         : null,
       calls: stat(frames.map((f) => f.calls)),
+      // The draws by pass and material with three's own path, and the layers' own counts.
+      draws: this.drawRun.summary(),
+      splitCost,
+      untimed: untimed && {
+        ...untimed,
+        interval: stat(interval.filter((_, k) => !frames[k - 1]?.timed)),
+      },
+      layerDraws: summarizeLayerDraws(frames),
       triangles: stat(frames.map((f) => f.triangles)),
       terrain: summarizeTerrain(frames),
       treesMax: Math.max(0, ...frames.map((f) => f.trees)),
