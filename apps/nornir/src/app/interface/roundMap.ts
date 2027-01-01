@@ -39,7 +39,7 @@ export class RoundMap {
     const { ctx, colors } = this;
     if (!ctx || now - this.last < EVERY) return;
     this.last = now;
-    const px = SIDE / ACROSS;
+    const px = SIDE / (map?.shows ?? ACROSS);
     const c = SIDE / 2;
     ctx.clearRect(0, 0, SIDE, SIDE);
     ctx.fillStyle = colors['--shade'];
@@ -51,6 +51,8 @@ export class RoundMap {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = colors['--shade'];
     for (const { kind, bearing, away } of marks) {
+      // The picture has the settlements already.
+      if (kind === 'place') continue;
       const r = Math.min(away * px, c - 7);
       const x = c + r * Math.sin(bearing);
       const y = c - r * Math.cos(bearing);

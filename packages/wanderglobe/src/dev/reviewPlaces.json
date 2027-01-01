@@ -1074,6 +1074,86 @@
       },
       "settled": "given",
       "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.273",
+      "date": "2027-01-01",
+      "name": "the guardian of Kaepparv",
+      "look": "A heap of boulders with turf and two pines on it, a beard of moss, eyes shut, a maul in the grass. Walk round him: from behind he is a mound.",
+      "eye": {
+        "lat": 55.125036,
+        "lon": 112.811669,
+        "height": 1.8,
+        "heading": 311.84,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.273",
+      "date": "2027-01-01",
+      "name": "the guardian at a gate of Karveg",
+      "look": "He sits outside the town gate and leaves the road free.",
+      "eye": {
+        "lat": 41.803813,
+        "lon": 169.976665,
+        "height": 1.8,
+        "heading": 41.65,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.274",
+      "date": "2027-01-01",
+      "name": "the guardian of Platholt",
+      "look": "A worn carving of a great hound on a rough slab: hanging ears, a long muzzle, locks along its back. Summer here.",
+      "eye": {
+        "lat": -45.869579,
+        "lon": 115.801936,
+        "height": 1.8,
+        "heading": 268.39,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 352,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.274",
+      "date": "2027-01-01",
+      "name": "the guardian at a gate of Laral Woda",
+      "look": "The hound by the road outside the West Gate, beside the inn: houses line the road at the gate itself, so it stands past them, where one sees it coming.",
+      "eye": {
+        "lat": -47.243687,
+        "lon": 123.485598,
+        "height": 1.8,
+        "heading": 128.46,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
     }
   ]
 }

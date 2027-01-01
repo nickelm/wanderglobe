@@ -9,6 +9,8 @@ import type { MarkView } from './view';
 const PX = 3.25;
 /** Half of what the ribbon shows (degrees). */
 const HALF = 67;
+/** So near the middle is what one looks at (degrees). */
+const AHEAD = 7;
 const NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 /** An angle as degrees in [0, 360). */
@@ -17,11 +19,25 @@ export const degrees = (rad: number): number => (((rad / DEG) % 360) + 360) % 36
 export const offOf = (bearing: number, heading: number): number =>
   ((degrees(bearing - heading) + 180) % 360) - 180;
 
+/** The words of the mark one looks at: the nearest to the middle of the ribbon, if it is near it. */
+export function aheadOf(heading: number, marks: readonly MarkView[]): string {
+  let words = '';
+  let least = AHEAD;
+  for (const { label, bearing } of marks) {
+    const off = Math.abs(offOf(bearing, heading));
+    if (!label || off >= least) continue;
+    words = label;
+    least = off;
+  }
+  return words;
+}
+
 export class Compass {
   readonly el = el('ni-compass');
   private readonly ribbon = el('ni-back ni-ribbon');
   private readonly tape = el('ni-tape');
   private readonly zone: Slot<string>;
+  private readonly ahead: Slot<string>;
   private readonly slide = new Slot<number>(
     (tenths) => (this.tape.style.transform = `translateX(${(-tenths / 10) * PX}px)`),
   );
@@ -41,7 +57,9 @@ export class Compass {
     this.ribbon.append(this.tape, el('ni-caret'));
     const zone = el('ni-zone');
     this.zone = textOf(zone);
-    this.el.append(this.ribbon, zone);
+    const ahead = el('ni-ahead');
+    this.ahead = textOf(ahead);
+    this.el.append(this.ribbon, zone, ahead);
   }
 
   show(heading: number, zone: string, marks: readonly MarkView[]): void {
@@ -67,5 +85,6 @@ export class Compass {
       // What lies beyond the ribbon waits at its end.
       m.at.set(Math.round(Math.max(-HALF + 2, Math.min(HALF - 2, off)) * PX));
     });
+    this.ahead.set(aheadOf(heading, marks));
   }
 }

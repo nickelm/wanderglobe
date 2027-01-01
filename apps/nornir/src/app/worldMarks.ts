@@ -19,7 +19,7 @@ import { tellHistory } from './worldHistory';
 /** The marks' object store in the world database. */
 export const MARK_STORE: GameStoreSpec = { name: 'marks', keyPath: 'key' };
 /** Bump when a mark's shape or what the history leaves on the same land changes: older ones are told anew. */
-export const MARK_FORMAT = 8;
+export const MARK_FORMAT = 9;
 
 /** What the history left on the land for the world view to lay, and what the levels are laid from (P-089). */
 export interface Remains {

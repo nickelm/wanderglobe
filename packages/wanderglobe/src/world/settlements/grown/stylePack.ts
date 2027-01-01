@@ -313,6 +313,11 @@ export interface GreensRule {
 /** What guards its villages and towns (P-090): the part that stands for it while it rests. */
 export interface GuardianRule {
   part: string;
+  /** Half the ground it takes, and its reach over it, a crown's (m). */
+  foot: number;
+  crown: number;
+  /** The most the ground may fall under it (m): about a third of that lies open on the low side. */
+  tilt: number;
 }
 
 export interface StylePack {

@@ -32,6 +32,8 @@ export interface ChallengeHost extends PlayHost {
   after: WorldTime;
   /** The drawn ground's height at a place where its finest tile is in, else null. */
   ground(at: ReturnType<typeof spotOf>): number | null;
+  /** Whether the goal and the health show in another place: the game's interface has them. */
+  lineElsewhere?: boolean;
   /** Begins, or goes on with the saved one: the shell loads the slot or calls `begin`. */
   start(): void;
 }
@@ -50,6 +52,8 @@ export class ChallengeGame {
   private readonly offerLine = document.createElement('div');
   private readonly offerButton = document.createElement('button');
   private busy = false;
+  /** The goal of the attempt under way, null for none: its words, its bearing (rad) and distance (m). */
+  goal: { name: string; line: string; bearing: number; away: number } | null = null;
 
   constructor(private readonly host: ChallengeHost) {
     this.play = new ChallengePlay(host, host.radius);
@@ -159,6 +163,16 @@ export class ChallengeGame {
             night: nightText(attempt.record.nightfall - t),
           }
         : null;
+    this.goal =
+      line && to
+        ? {
+            name: line.name,
+            line: [line.way, line.night].filter(Boolean).join(' · '),
+            bearing: to.bearing,
+            away: to.across,
+          }
+        : null;
+    if (this.host.lineElsewhere) return;
     const hurt = player.health < player.spec.health;
     this.screen.setLine(
       line,

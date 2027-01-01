@@ -5,7 +5,7 @@ Date: 2026-12-31
 Origin: Niklas, 2026-12-31, on the pictures of the Celtic village: "I also love how WoW villages have these ancient guardians (Night Elves); the huge tree like guardians that protect the village from incursions."
 Phase: 2 for the guardian at rest, 5 for the one that walks
 
-Code paths are under `packages/wanderglobe/src/`. The Celtic guardian at rest is built (WP-2.272, signed off 2027-01-01). Sketches of the Norse and the English one, at rest and awake, went to Niklas on 2026-12-31.
+Code paths are under `packages/wanderglobe/src/`. The Celtic guardian at rest is built (WP-2.272), and so are the Norse and the English one (WP-2.273, WP-2.274); all three are signed off, 2027-01-01. Sketches of the Norse and the English one, at rest and awake, went to Niklas on 2026-12-31.
 
 ## Question
 
@@ -98,4 +98,6 @@ The first is useful alone: until the second comes, a player sees a strange old t
 
 ## Decision
 
-Accepted. On 2026-12-31 (D-1528) Niklas wrote: "I like the look." and "The other realms also need a guardian." Questions 1 and 3 are yes. On 2027-01-01 (D-1529), signing off WP-2.272, he agreed with the recommendations: questions 2 and 4 are yes too. The Norse and the English guardian at rest are built next after their sketches (WP-2.273, WP-2.274), and he judges their looks from pictures in the world.
+Accepted. On 2026-12-31 (D-1528) Niklas wrote: "I like the look." and "The other realms also need a guardian." Questions 1 and 3 are yes. On 2027-01-01 (D-1529), signing off WP-2.272, he agreed with the recommendations: questions 2 and 4 are yes too. The Norse and the English guardian at rest are built next after their sketches (WP-2.273, WP-2.274), and he judges their looks from pictures in the world. He approved both the same day.
+
+Later they also walk rounds and defend their town, at a level of 70 to 80, and ordinary guards stand beside them (D-1531). Both wait for the monsters' spawning, patrols and camps.

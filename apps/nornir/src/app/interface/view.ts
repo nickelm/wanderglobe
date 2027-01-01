@@ -80,17 +80,21 @@ export interface QuestView {
 
 /** Something on the ribbon or the round map: where it lies, clockwise from north (rad), and how far (m). */
 export interface MarkView {
-  readonly kind: 'goal' | 'enemy' | 'friend';
+  readonly kind: 'goal' | 'place' | 'enemy' | 'friend';
   readonly bearing: number;
   readonly away: number;
   /** One of the two targets: on the ribbon too, where the others are on the map alone. */
   readonly target?: boolean;
+  /** Its words under the ribbon while one looks its way. */
+  readonly label?: string;
 }
 
 export interface MapView {
   /** The ground from above, north up, `across` m from edge to edge. */
   readonly picture: CanvasImageSource;
   readonly across: number;
+  /** How much of it the round map shows, 120 m unless it says so. */
+  readonly shows?: number;
   /** Where the player is on it, 0 to 1 from the west and from the north. */
   readonly x: number;
   readonly y: number;
