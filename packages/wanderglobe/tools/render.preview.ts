@@ -183,7 +183,7 @@
  * (gitignored).
  */
 import { carryBefore } from './carried';
-import { readKit } from './grownKit.scene';
+import { readKitFile } from './kitDisk';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/dev/bench/benchStats';
@@ -3734,7 +3734,7 @@ it('renders preview views', { timeout }, async () => {
   // Settlements from their plans; CITIES=0 draws the old town scatter.
   scene.citiesOn = process.env.CITIES !== '0';
   // The kit from the disk: Node does not fetch a file.
-  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
+  scene.grown.readKit = async (file) => readKitFile(file);
   // EARTHEN=0 leaves the earthen and the raised-timber packs out (WP-2.210, D-1438).
   if (process.env.EARTHEN === '0') scene.cities.earthen = false;
   scene.cities.setWorld({

@@ -23,6 +23,21 @@ KITS = {
     "raised-timber": ["raised.walls", "raised.frame", "raised.roofs", "raised.openings", "raised.trade", "raised.goods", "raised.village"],
 }
 
+# The parts that only one people uses, by the file they go to beside the kit's own, so that a
+# village of another people does not fetch them. Every other part is in the kit's own file.
+FILES = {
+    "medieval-north": {
+        "english": ["guardian-hound", "temple-crown", "temple-crown-room"],
+        "norse": ["barge-board", "barge-horn", "entry-carved", "entry-gabled", "fire-basket", "fire-ring",
+                  "gable-wave-board", "guardian-mason", "log-seat", "post-raking", "smoke-hood",
+                  "temple-long", "temple-long-room"],
+        "celtic": ["bank-bay", "bank-end", "bank-gate", "bank-tower", "end-stone", "end-wattle",
+                   "guardian-tree", "ivy-wall", "lamp-bough", "lamp-bracket", "lamp-hung", "lamp-ridge",
+                   "pavilion-long", "pavilion-round", "post-carved", "spire-tower", "stone-broad",
+                   "stone-low", "stone-tall", "temple-grove", "temple-grove-room", "wall-wattle-bay"],
+    },
+}
+
 
 def load(only=None, strict=True):
     """Import the families. Not strict, a module that fails is reported and left out, so that one

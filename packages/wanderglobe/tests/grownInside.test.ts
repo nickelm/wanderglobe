@@ -3,14 +3,12 @@
  * or falls in a room or an earthen house's niche, every hearth has a fire's place, every room its
  * windows, and what closes the guild hall's stair stands where a body stops.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import earthJson from '../src/data/settlements/earthen-courts.kit.json';
 import northJson from '../src/data/settlements/medieval-north.kit.json';
 import { along, CellWriter, PANE, planBasis, planPoint } from '../src/render/common/kit/cellMesh';
-import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { parseKit, SLOT_INDEX } from '../src/render/common/kit/kitGlb';
+import { SLOT_INDEX } from '../src/render/common/kit/kitGlb';
+import { readKit } from '../tools/kitDisk';
 import {
   flicker,
   lightAt,
@@ -42,10 +40,7 @@ const build = (pack: Pack, type: HouseType, seed: number): HouseBuild => {
   const p = PACKS[pack]!;
   return composeHouse(sampleHouse(p, type, seed, { slope: 0 }), p, kits[pack], RockKind.Granite);
 };
-const glb = readFileSync(fileURLToPath(kitUrl('earthen-courts')!));
-const earth = parseKit(
-  glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer,
-);
+const earth = readKit('earthen-courts')!.kit;
 /** Every part as the plain box the grammar laid it out by. */
 const boxes = () => undefined;
 const SEEDS = [0, 1, 2, 3, 4, 5, 6, 7];

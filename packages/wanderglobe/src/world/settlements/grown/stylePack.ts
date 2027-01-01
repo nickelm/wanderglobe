@@ -356,8 +356,10 @@ export interface GuardianRule {
 export interface StylePack {
   id: string;
   title: string;
-  /** The kit's id (`assets/kits/<id>.glb`), or null: every part is a gray box. */
+  /** The kit's id (`assets/kits/<id>.kit`), or null: every part is a gray box. */
   kit: string | null;
+  /** The kit's files the pack needs beside its first (`assets/kits/<kit>.<name>.kit`). */
+  kitFiles?: string[];
   /** The living traditions its kit draws on, what it takes and what it leaves out (P-069). */
   sources?: { drawsOn: string[]; takes: string[]; leavesOut: string[] };
   layout: {

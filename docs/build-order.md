@@ -5446,6 +5446,8 @@ World track (D-1471). The wheel of a working mill turns with the water under it.
 
 World track (D-1470), before WP-2.239. _Done when_ a walk in an English village fetches no Norse or Celtic file, a kit that no settlement near needs gives its memory back, and the files together are smaller than the one is today, with no difference in the pictures.
 
+Built (2027-01-01). The northern kit was one GLB of 10.1 MB. It is now a shared file of 0.63 MB and one for each people: English 0.25 MB, Norse 0.36 MB, Celtic 0.77 MB. An English village fetches 0.88 MB, a Norse one 0.99 MB and a Celtic one 1.40 MB. The earthen kit goes from 1.50 to 0.22 MB and the raised-timber kit from 1.57 to 0.20 MB. The packed numbers are those of the GLBs to the last bit, so the pictures cannot differ. A file that no planned settlement has needed for a minute is given back, with its packed parts and its pools on the GPU, and is fetched again when a settlement needs it.
+
 ### WP-2.239 Temples: earthen courts and raised timber
 
 World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.

@@ -89,7 +89,7 @@ import { believe } from '../../../world/settlements/grown/composeWhole';
 import { groundContext, groundOperators } from '../../../world/settlements/grown/groundOps';
 import { DRESS_KINDS, PLANT_FIELDS } from '../../../world/settlements/grown/dressing';
 import type { PlantedCover } from '../../../world/placement/cover';
-import { kitOf, packFor, PACKS } from '../../../world/settlements/grown/packs';
+import { kitOf, packFiles, packFor, PACKS } from '../../../world/settlements/grown/packs';
 import { regionPacks } from '../../../world/settlements/regionPacks';
 import { withoutWood } from '../../../world/settlements/treeless';
 import { EARTHEN_BY_DEFAULT } from '../../../world/settlements/grown/dryLands';
@@ -642,7 +642,7 @@ export class CityLayer {
       // A kit is loaded with the first settlement that needs it.
       const guests = input.guests && PACKS[input.guests.pack];
       for (const p of guests ? [pack, guests] : [pack])
-        if (p.kit) void this.grown!.useKit(p.kit, kitOf(p));
+        if (p.kit) void this.grown!.useKit(p.kit, kitOf(p), packFiles(p));
       patch = this.patches.sample(input, budgetMs, priority, this.world!.highWater?.(i));
       if (!patch) return false;
     } else {

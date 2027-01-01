@@ -1,7 +1,12 @@
 {
   "kit": "medieval-north",
   "blender": "5.3.1",
-  "sha256": "721cec4865e9f8bb6b8c4b61861fe3ce24c076445317730132b7a6644ecbfb53",
+  "files": {
+    "medieval-north.celtic": "25bc5f6e98d8bc209b7c10d345b760e5ddaa3d56fb856bf74940a2291a212611",
+    "medieval-north.english": "822ef319984f2ed2b42ce68d1ddc5e33547f3065ff7c98469de7a76a823cc689",
+    "medieval-north.norse": "cbe0f7dbb0ca02aaffb6231710fa1739513965b9d061da2f88e20a836bc97e8d",
+    "medieval-north": "e2bd7cf883d0a7e68f5cb90f90ac6ed56feb3ddcb69c42647b7ffa5dd9a7abda"
+  },
   "bay": 2.4,
   "parts": {
     "anvil": {
@@ -57,7 +62,8 @@
           "half": [3.6, 1, 0.5],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "bank-end": {
       "class": "prop",
@@ -78,7 +84,8 @@
           "half": [0.9, 0.9, 1.1],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "bank-gate": {
       "class": "prop",
@@ -124,7 +131,8 @@
           "half": [0.08, 1.4, 0.95],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "bank-tower": {
       "class": "prop",
@@ -153,7 +161,8 @@
           "half": [1.1, 2, 2.05],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "barge-board": {
       "class": "shell",
@@ -162,7 +171,8 @@
       "max": [0.037, 0.27, 0.02],
       "triangles": [20, 8, 8],
       "slots": ["post"],
-      "anchors": {}
+      "anchors": {},
+      "file": "medieval-north.norse"
     },
     "barge-horn": {
       "class": "shell",
@@ -171,7 +181,8 @@
       "max": [0.037, 0.27, 0.02],
       "triangles": [44, 16, 8],
       "slots": ["post"],
-      "anchors": {}
+      "anchors": {},
+      "file": "medieval-north.norse"
     },
     "barrels": {
       "class": "prop",
@@ -455,7 +466,8 @@
           "half": [2.4, 1.25, 0.7],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "end-wattle": {
       "class": "shell",
@@ -476,7 +488,8 @@
           "half": [2.4, 1.25, 0.7],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "entry-carved": {
       "class": "shell",
@@ -506,7 +519,8 @@
           "half": [0.16, 1.6, 0.16],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "entry-gabled": {
       "class": "shell",
@@ -525,7 +539,8 @@
           "half": [1.1, 1.3, 1.1],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "fence-board": {
       "class": "prop",
@@ -591,7 +606,8 @@
           "half": [0.17, 1.1, 0.17],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "fire-ring": {
       "class": "prop",
@@ -615,7 +631,8 @@
           "half": [1.2, 0.3, 1.2],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "forge-hood": {
       "class": "shell",
@@ -657,7 +674,8 @@
       "max": [0.054, 0.1, 0],
       "triangles": [70, 18, 6],
       "slots": ["board"],
-      "anchors": {}
+      "anchors": {},
+      "file": "medieval-north.norse"
     },
     "garden-bed": {
       "class": "prop",
@@ -743,7 +761,8 @@
           "half": [0.6, 0.95, 1.2],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.english"
     },
     "guardian-mason": {
       "class": "prop",
@@ -769,7 +788,8 @@
           "half": [0.75, 0.8, 1],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "guardian-tree": {
       "class": "prop",
@@ -802,7 +822,8 @@
           "half": [0.6, 0.9, 0.6],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "guild-banner": {
       "class": "prop",
@@ -878,7 +899,8 @@
       "max": [1.111, 2.461, 0.174],
       "triangles": [186, 55, 8],
       "slots": ["leaf", "post"],
-      "anchors": {}
+      "anchors": {},
+      "file": "medieval-north.celtic"
     },
     "jetty-beam-bay": {
       "class": "shell",
@@ -905,7 +927,8 @@
           "half": [0.12, 1.1, 0.12],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "lamp-bracket": {
       "class": "detail",
@@ -916,7 +939,8 @@
       "slots": ["iron", "pane", "post"],
       "anchors": {
         "lamp": [0, 0.22, 0.34]
-      }
+      },
+      "file": "medieval-north.celtic"
     },
     "lamp-hung": {
       "class": "prop",
@@ -927,7 +951,8 @@
       "slots": ["iron", "pane", "post"],
       "anchors": {
         "lamp": [0, -1.1, 0]
-      }
+      },
+      "file": "medieval-north.celtic"
     },
     "lamp-ridge": {
       "class": "detail",
@@ -938,7 +963,8 @@
       "slots": ["board", "pane", "post", "shingle"],
       "anchors": {
         "lamp": [0, 0.68, 0]
-      }
+      },
+      "file": "medieval-north.celtic"
     },
     "lantern-bracket": {
       "class": "detail",
@@ -1025,7 +1051,8 @@
           "half": [1.1, 0.22, 0.24],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "market-stall": {
       "class": "prop",
@@ -1230,7 +1257,8 @@
           "half": [2.4, 0.3, 0.28],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "pavilion-round": {
       "class": "prop",
@@ -1298,7 +1326,8 @@
           "half": [1.15, 0.3, 0.28],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "pier-bay": {
       "class": "prop",
@@ -1475,7 +1504,8 @@
           "half": [0.2, 1.6, 0.2],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "post-raking": {
       "class": "shell",
@@ -1491,7 +1521,8 @@
           "half": [0.1, 0.6, 0.4],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "practice-post": {
       "class": "prop",
@@ -2051,7 +2082,8 @@
       "slots": ["board", "post", "shingle"],
       "anchors": {
         "smoke": [0, 0.78, 0]
-      }
+      },
+      "file": "medieval-north.norse"
     },
     "spire-tower": {
       "class": "prop",
@@ -2080,7 +2112,8 @@
           "half": [0.9, 2, 1.75],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "stair-outside": {
       "class": "shell",
@@ -2213,7 +2246,8 @@
           "half": [0.6, 0.95, 0.3],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "stone-low": {
       "class": "prop",
@@ -2229,7 +2263,8 @@
           "half": [0.5, 0.5, 0.3],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "stone-tall": {
       "class": "prop",
@@ -2245,7 +2280,8 @@
           "half": [0.45, 1.3, 0.3],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "stoop-steps": {
       "class": "shell",
@@ -2897,7 +2933,8 @@
           "fall": 1,
           "thick": 0.35
         }
-      ]
+      ],
+      "file": "medieval-north.english"
     },
     "temple-crown-room": {
       "class": "prop",
@@ -3085,7 +3122,8 @@
           "kind": "block",
           "turn": 5.498
         }
-      ]
+      ],
+      "file": "medieval-north.english"
     },
     "temple-grove": {
       "class": "prop",
@@ -3746,7 +3784,8 @@
           "fall": 0.281,
           "thick": 0.35
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "temple-grove-room": {
       "class": "prop",
@@ -3754,7 +3793,19 @@
       "min": [-8.102, 0.034, -8.102],
       "max": [8.102, 9.548, 8.102],
       "triangles": [7102, 2984, 442],
-      "slots": ["board", "canvas", "cloth", "earth", "leaf", "pane", "plaster", "post", "stone", "thatch", "turf"],
+      "slots": [
+        "board",
+        "canvas",
+        "cloth",
+        "earth",
+        "leaf",
+        "pane",
+        "plaster",
+        "post",
+        "stone",
+        "thatch",
+        "turf"
+      ],
       "anchors": {
         "healer-0": [0, 0.4, -5],
         "healer-0-to": [0, 0.4, -3],
@@ -3998,7 +4049,8 @@
           "kind": "block",
           "turn": 2.286
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "temple-long": {
       "class": "prop",
@@ -4703,7 +4755,8 @@
           "fall": 0.667,
           "thick": 0.35
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "temple-long-room": {
       "class": "prop",
@@ -4969,7 +5022,8 @@
           "half": [4.144, 4.2, 0.18],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.norse"
     },
     "thatch-eave": {
       "class": "shell",
@@ -5383,7 +5437,8 @@
           "half": [1.2, 1.25, 0.11],
           "kind": "block"
         }
-      ]
+      ],
+      "file": "medieval-north.celtic"
     },
     "weapon-rack": {
       "class": "prop",

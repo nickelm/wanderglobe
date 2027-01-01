@@ -2,6 +2,7 @@
   "id": "celtic-greens",
   "title": "Celtic greens",
   "kit": "medieval-north",
+  "kitFiles": ["celtic"],
   "houses": {
     "cottage": {
       "length": [8.4, 10.8],
