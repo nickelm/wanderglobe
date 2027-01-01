@@ -17,7 +17,7 @@ export const BANK_TUNING = {
   ease: 60,
   bend: 250,
   /** Where it moves, its corners are rounded by a running mean over this far to either side (m). */
-  round: 40,
+  round: 25,
   /** The most it moves in a round (m), the rounds, and the least that is worth one (m). */
   most: 90,
   rounds: 4,
@@ -30,7 +30,7 @@ export const BANK_TUNING = {
   crossing: [2, 120, 100] as const,
   /** A bridge's deck runs on past its span, each way at most this far (m), until the bed is on the bank. */
   deck: 220,
-  /** Within this of the water's edge (m) a road's design stands `over` m above the water, on at most `rise` m of fill. */
+  /** Within this of the water's edge (m) a road's design stands `over` m above the water, on at most `rise` m of fill (`fillOver`). */
   beside: 40,
   over: 0.8,
   rise: 3,
@@ -190,6 +190,16 @@ function mean(v: Float64Array, k: number): Float64Array {
     sum += at(i + k + 1) - at(i - k);
   }
   return out;
+}
+
+/**
+ * How far over the ground (m) a road's design stands beside water `deep` m over that ground: clear of
+ * it up to `BANK_TUNING.rise`, and less the deeper it is past that, down to none. Water on dry land
+ * so deep is the river index's surface standing over the drawn valley (D-660), and no water there.
+ */
+export function fillOver(deep: number): number {
+  const fill = deep + BANK_TUNING.over;
+  return Math.min(fill, Math.max(0, 2 * BANK_TUNING.rise - fill));
 }
 
 /** The level of the water within `BANK_TUNING.beside` m of each point's edge (m), −Infinity where there is none. */

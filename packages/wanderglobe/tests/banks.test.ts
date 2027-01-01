@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { simplify, STRUCTURE } from '../src/world/networks/alignment';
-import { BANK_TUNING, Banks, keepOffBanks } from '../src/world/networks/banks';
+import { BANK_TUNING, Banks, fillOver, keepOffBanks } from '../src/world/networks/banks';
 import { alignLink, CROSSING_FIELDS, NETWORK, planLink } from '../src/world/networks/link';
 import type { LinkTask } from '../src/world/networks/link';
 import { FORMATION_HALF_WIDTH, gnomonic } from '../src/world/networks/pieces';
@@ -204,7 +204,11 @@ describe('a profile beside water', () => {
   it('keeps to the ground where the river index has its water far over it', () => {
     const rivers = river(bend(-50, -900, 900), 60, 190);
     const link = alignLink(road(), { height: () => 89.5, rivers }, R);
-    expect(Math.max(...link.design)).toBeLessThan(89.5 + BANK_TUNING.rise + 0.1);
+    expect(Math.max(...link.design)).toBeCloseTo(89.5, 3);
+    // Water some meters over the ground is banked against, in full up to `rise`.
+    expect([-5, 1, 2, 4, 9].map(fillOver).map((x) => Number(x.toFixed(6)))).toEqual([
+      -4.2, 1.8, 2.8, 1.2, 0,
+    ]);
   });
 });
 

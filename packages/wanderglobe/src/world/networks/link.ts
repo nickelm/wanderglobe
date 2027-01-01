@@ -66,7 +66,7 @@ import type { WorldSeed } from '../../core/rng';
 import { crossingCost, CROSSING_TUNING, PlaneRivers, riverSurface, spanOf } from './riverCrossings';
 import { TASK_RIVER_FIELDS } from './riverCrossings';
 import type { TaskRivers } from './riverCrossings';
-import { BANK_TUNING, Banks, keepOffBanks, waterBeside } from './banks';
+import { BANK_TUNING, Banks, fillOver, keepOffBanks, waterBeside } from './banks';
 import { COVER_WATER, coverForest } from './tileHeights';
 import { channelDepth } from '../riverIndex';
 import { ROAD_KINDS, ROUTE_CLASSES } from './router';
@@ -1008,9 +1008,7 @@ export function profileLink(
       }),
       tunnelCut: cut,
       crown: cls.map((c) => crownHeight(boreHalfWidth(c === main))),
-      floor: plan.water?.map((level, i) =>
-        Math.min(level + BANK_TUNING.over, ground[i]! + BANK_TUNING.rise),
-      ),
+      floor: plan.water?.map((level, i) => ground[i]! + fillOver(level - ground[i]!)),
       ...ends,
     });
     ({ design, grade, tunnel } = lp);
