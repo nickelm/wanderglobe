@@ -1,5 +1,5 @@
 /** The heroes on the start screen (WP-3.37, P-097): who there is, going on, making another, files and copies. */
-import { CLASSES, LEVELS } from '../../game/classes';
+import { callingOf, LEVELS } from '../../game/classes';
 import { peopleById } from '../../game/character/peoples';
 import { pagesOf, placeWords } from '../../game/hero';
 import type { HeroRead, HeroRecord } from '../../game/hero';
@@ -28,7 +28,7 @@ const CONFIRM = 3000;
 export function heroWords(h: HeroRecord): { who: string; where: string } {
   const { name, people } = h.character.appearance;
   const t = h.training;
-  const of = t ? `${CLASSES[t.class].name.one} of level ${t.level}` : 'new to the world';
+  const of = t ? `${callingOf(t.class, t.level)} of level ${t.level}` : 'new to the world';
   return {
     who: `${name} · ${peopleById(people)?.name ?? people} · ${of}`,
     where: h.place ? `${placeWords(h.place)} · ${playedWords(h.played)}` : 'Choose a realm above.',
@@ -112,9 +112,9 @@ export class HeroBox {
       if (chosen)
         go.append(
           button(
-            level < LEVELS.classAt ? 'Edit' : 'Appearance',
+            level < LEVELS.classAt ? 'Edit' : level === LEVELS.classAt ? 'Class' : 'Appearance',
             () => this.on.looks(),
-            level < LEVELS.classAt ? 'Name, class and appearance' : 'Name and appearance',
+            level > LEVELS.classAt ? 'Name and appearance' : 'Name, class and appearance',
           ),
         );
       go.append(

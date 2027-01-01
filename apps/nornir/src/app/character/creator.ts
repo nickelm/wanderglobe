@@ -13,7 +13,7 @@ import { FACE_SHAPES } from '../../game/character/face';
 import { PEOPLES, SLIDERS } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
-import { CLASS_IDS, CLASSES, LEVELS } from '../../game/classes';
+import { BASE_IDS, BASES, CLASSES, classesOf, LEVELS } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
 import { DYE_MATERIALS, NOTHING, startingMaterials } from '../../game/items';
 import type { StartingDye } from '../../game/items';
@@ -54,6 +54,8 @@ export interface CreatorOptions {
   accept: string;
   /** Its class where the player may still choose one; without it the creator does not ask. */
   class?: ClassId;
+  /** Its level: before `LEVELS.classAt` the page asks for a base, at it for one of its classes. */
+  level?: number;
   /** A new character: it gets its class's arms. */
   fresh?: boolean;
   /** Told the class once the character is taken. */
@@ -101,6 +103,7 @@ class Creator {
   private readonly weapon: Control;
   private weaponOut = false;
   private chose: CreatorOptions['chose'];
+  private level = 1;
   private finish: ((c: PlayerCharacter | null) => void) | null = null;
   private quieted: HTMLElement[] = [];
   /** What had the focus before it opened. */
@@ -242,8 +245,10 @@ class Creator {
     );
     this.accept.textContent = o.accept;
     this.chose = o.chose;
+    this.level = o.level ?? 1;
     this.bar.offer('class', this.state.class !== null);
     this.builtFor = '';
+    delete this.controls.class;
     this.weaponOut = false;
     this.stage?.setWeaponOut(false);
     for (const c of document.body.children)
@@ -433,19 +438,28 @@ class Creator {
   }
 
   private classPage(): Control[] {
+    const big = (word: string) => word[0].toUpperCase() + word.slice(1);
+    const { base } = CLASSES[this.state.class ?? 'tank'];
+    const first = this.level < LEVELS.classAt;
     return [
       choice({
-        label: `Class (you may change it until level ${LEVELS.classAt})`,
+        label: first ? `Base class (at level ${LEVELS.classAt} you choose its class)` : 'Class',
         kind: 'list',
-        options: CLASS_IDS.map((id) => {
-          const { name, thing, role } = CLASSES[id];
-          return {
-            value: id,
-            label: name.one[0].toUpperCase() + name.one.slice(1),
-            aside: ROLE_WORDS[role],
-            note: `${thing}.`,
-          };
-        }),
+        // A base stands as the first of its classes until one is chosen.
+        options: first
+          ? BASE_IDS.map((id) => ({
+              value: classesOf(id)[0]!,
+              label: big(BASES[id].name.one),
+              note: `Becomes a ${classesOf(id)
+                .map((c) => big(CLASSES[c].name.one))
+                .join(' or a ')}.`,
+            }))
+          : classesOf(base).map((id) => ({
+              value: id,
+              label: big(CLASSES[id].name.one),
+              aside: ROLE_WORDS[CLASSES[id].role],
+              note: `${CLASSES[id].thing}.`,
+            })),
         get: () => this.state.class ?? '',
         set: (id) => this.act(() => this.state.setClass(id as ClassId)),
       }),

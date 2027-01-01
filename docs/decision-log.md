@@ -9897,11 +9897,13 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 
 **Decision** (Niklas, 2027-01-01: "graveyards should also exist in living towns _with_ a temple (not just ruins)"). Until now only ruins have them (WP-3.19). The graveyard belongs to the temple's ground in the town's plan, so that no house, street or wall stands on it, and the game can ask for its middle as it does in a ruin. A living town tends its graves: the stones stand, the grass is short, and no tree lies dead. A place without a temple has none, and its people wake at the stone. The plan is the engine's, so the world track builds the graveyard and WP-3.40 uses it.
 
-### D-1657 · 2027-01-01 · holds · A new hero chooses its class as it is made
+### D-1657 · 2027-01-01 · holds · A base as the hero is made, the class at level 5
 
-**Question** (Niklas, 2027-01-01, on the live site: "I actually can't make a warrior. It is berserker by default and I can't change this."). P-097 has a viking choose its class at level 5, and that choice is not built. The walk took whatever class the proving ground had last, or the berserker.
+**Question** (Niklas, 2027-01-01, on the live site: "I actually can't make a warrior. It is berserker by default and I can't change this."). P-097 has a viking choose its class at level 5, and neither choice was built. The walk took whatever class the proving ground had last, or the berserker.
 
-**Decision** (the historian's, to let him play; his eye is open on it). The creator's first page is the class, all eight of them, the warrior first. Below level 5 the page comes back with _Edit_, so a class is settled at 5, as P-097 has it (and his "Class is fixed"). A new hero carries its class's arms: sword and shield for a warrior, two axes for a berserker; one that is there already keeps what it carries unless that was its old class's. The choice at level 5 itself may take the page's place later.
+**Decision** (Niklas, later that evening: "I should be a Viking first, and then I go to my Warrior trainer at L5 and choose that path"). A new hero is a viking, a mystic, a seer or a rogue: the creator's first page. It is called so, and fights by the sheet of its base's first class. At level 5 a message says that it may choose, and the page offers the two classes of its base. A hero made before this, below level 5, is of its base again. A new hero carries its base's arms, sword and shield for a viking; one that is there already keeps what it carries unless those were its old class's.
+
+**Left open.** The trainers are people of the village, and the villagers come with WP-3.28 and WP-3.29. Until then one chooses at the start screen, and may still change it while at level 5, where the first chapter ends.
 
 ### D-1658 · 2027-01-01 · holds · Plain labels for the heroes' list
 
@@ -9914,3 +9916,11 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 ### D-1660 · 2027-01-01 · holds · Enter copies a note
 
 **Decision** (the historian's, after Niklas's "it said 'Noted.' and nothing happened"). Enter used to keep a note in the browser and only Ctrl Enter copied it. Enter does both now, and the line says that the note is not sent by itself: one pastes it into the chat.
+
+### D-1661 · 2027-01-01 · holds · More animals near the start
+
+**Decision** (Niklas, 2027-01-01, after his first fox: "Probably need to increase the mob density; there are not enough foxes here"). Ten foxes in place of seven on a ground a third wider, and five bjäror in place of three. Twelve would have had sixteen groups awake at once, over the fourteen the world allows (`WAKE.most`). Numbers to be tuned as he plays. He also says that "we are going to need lots of mob camps" and that he did not know where to go: the next package answers both, with more camps on Freksolm's sheet and their grounds shown on the map (WP-3.41).
+
+### D-1662 · 2027-01-01 · holds · A quest's ground is shown on the map
+
+**Decision** (Niklas, 2027-01-01: "if you get a quest, there should be a highlighted region on your map to show where to find mobs to kill etc. Similar to WoW"). An errand that asks for a kind of animal or for goods marks the grounds of the sheet where they are found, on the world's map and on the round one. The sheet has each ground's middle and width already. For the errands of WP-3.31.

@@ -30,6 +30,8 @@ import type { WorldClocks } from './worldClock';
 /** The class the creator begins with, and who hears which it became. */
 export interface ClassAsked {
   class: ClassId;
+  /** Before the class is chosen it is asked for a base alone. */
+  level: number;
   /** A hero that is being made. */
   fresh?: boolean;
   chose(id: ClassId): void;
@@ -177,6 +179,7 @@ export class Heroes {
     let id = FIRST_CLASS;
     const r = await this.host.creator(accept, {
       class: id,
+      level: 1,
       fresh: true,
       chose: (c) => (id = c),
     });
@@ -197,7 +200,7 @@ export class Heroes {
     const { class: was, level } = hero?.training ?? { class: FIRST_CLASS, level: 1 };
     let id = was;
     const may =
-      level < LEVELS.classAt ? { class: was, chose: (c: ClassId) => (id = c) } : undefined;
+      level <= LEVELS.classAt ? { class: was, level, chose: (c: ClassId) => (id = c) } : undefined;
     if ((await this.host.creator('Save', may)) !== 'taken' || id === was) return;
     await this.keeper.become(this.trained(id, level));
     // Who stands in the world already is of it at once.

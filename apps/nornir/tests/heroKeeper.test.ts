@@ -275,7 +275,7 @@ describe('the class of a hero', () => {
     const { keeper, stored } = page();
     await keeper.make(looks('Sigurd'), { training: trainingOf({ class: 'tank', level: 1 }) });
     expect((await stored()).training).toMatchObject({ class: 'tank', level: 1 });
-    await keeper.become(trainingOf({ class: 'lightTank', level: 3 }));
-    expect((await stored()).training).toMatchObject({ class: 'lightTank', level: 3 });
+    await keeper.become(trainingOf({ class: 'lightTank', level: 5 }));
+    expect((await stored()).training).toMatchObject({ class: 'lightTank', level: 5 });
   });
 });

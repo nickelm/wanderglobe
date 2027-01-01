@@ -12,7 +12,7 @@ import { rng } from '@nickelm/wanderglobe/core';
 import { GENERATOR_VERSION, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/world';
 import { colorWord, FACE_WORDS, PEOPLE_WORDS, placeWord } from '../src/app/character/creatorWords';
 import { CLASS_ARMS, CreatorState } from '../src/app/character/creatorState';
-import { CLASS_IDS } from '../src/game/classes';
+import { BASE_IDS, callingOf, CLASS_IDS, classesOf, classFor, LEVELS } from '../src/game/classes';
 import { DEFAULT_PROFILE, migrateSave, SAVE_FORMAT, SaveStore } from '../src/app/saves';
 import type { SaveRecord } from '../src/app/saves';
 import {
@@ -509,6 +509,14 @@ describe('the character in the store', () => {
 });
 
 describe('the class a new hero chooses', () => {
+  it('is its base alone until the level of the choice', () => {
+    expect(BASE_IDS.map((b) => classesOf(b).length)).toEqual([2, 2, 2, 2]);
+    expect(callingOf('lightTank', LEVELS.classAt - 1)).toBe('viking');
+    expect(callingOf('lightTank', LEVELS.classAt)).toBe('berserker');
+    expect(classFor('lightTank', 1)).toBe('tank');
+    expect(classFor('lightTank', LEVELS.classAt)).toBe('lightTank');
+  });
+
   it('has arms there are, and leaves alone what the player picked', () => {
     const ids = STARTING_ARMS.map((a) => a.id);
     for (const id of CLASS_IDS) expect(ids).toContain(CLASS_ARMS[id]);
