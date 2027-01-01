@@ -217,7 +217,8 @@ function view(now: number): GameView {
       {
         ...foes[0],
         id: 'self',
-        name: 'Sigrun',
+        name: 'Sigrun Laeknir',
+        under: ['Battle Enforcer', '<Guild of the Ford>'],
         side: 'self' as const,
         con: null,
         away: 0,
@@ -257,7 +258,7 @@ const setGround = (id: string): void => void (ground.dataset.ground = id);
 setGround(query.get('ground') ?? 'grass');
 document.body.append(ground);
 
-const input = new InputManager({ window, element: ground, document });
+const input = new InputManager({ window, element: ground, document, screen: window.screen });
 const keys = new KeyStore(browserStorage, withInterface(input.bindings));
 input.bindings = keys.map;
 void loadFonts();

@@ -1,6 +1,6 @@
 # P-094: Worlds and heroes, the first screens
 
-Status: open
+Status: in build order
 Date: 2027-01-01
 Origin: Niklas's walk on the G14, 2027-01-01; D-047 (profiles hold worlds, worlds hold characters)
 Phase: 3, before experience (WP-3.23)
@@ -70,3 +70,5 @@ Three steps, each one screen: **worlds, heroes, walk**.
 5. Eight heroes in a world? _Recommended: yes._
 
 ## Decision
+
+Accepted on 2027-01-01, with two changes to the recommendation (D-1636): there is no limit on the number of heroes in a world, and a hero may change its people later, while its class stays. The screen of heroes may have a tab for each world. WP-2.292 builds it.

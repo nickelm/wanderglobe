@@ -64,8 +64,9 @@ export class WaterSource {
   }
 
   /**
-   * The streams' and washes' pieces within `reach` m of `p`, seven values each: the ends'
-   * directions and the width (m). For what keeps out of them, as houses do.
+   * The streams' and washes' pieces within `reach` m of `p`, `BROOK_FIELDS` values each: the
+   * ends' directions, the width (m) and the water's level at each end (m; `NO_SURFACE` in a dry
+   * wash). For what keeps out of them, as houses do, or stands in them, as a mill's wheel does.
    */
   brooks(p: Readonly<Vec3d>, reach: number, radius: number): Float64Array {
     const out: number[] = [];
@@ -79,7 +80,7 @@ export class WaterSource {
         if ((this.extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned) !== 0) continue;
         if (segmentDistance(data, s, p, radius) > reach) continue;
         for (let q = 0; q < 6; q++) out.push(data[o + q]!);
-        out.push(Math.max(data[o + 6]!, data[o + 7]!));
+        out.push(Math.max(data[o + 6]!, data[o + 7]!), data[o + 10]!, data[o + 11]!);
       }
     }
     return Float64Array.from(out);

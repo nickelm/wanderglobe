@@ -433,7 +433,9 @@ function bases(d: Draft, pieces: WallPiece[]): DoorAnchor[] {
           { width: b.width, height: rest / rows },
           r,
         );
-      if (!d.pack.massive && p === low && i !== at && drop > 1.9 && b.width > 1.7 && r.chance(0.55))
+      const lit = !d.pack.massive && p === low && i !== at && drop > 1.9 && b.width > 1.7;
+      // No window looks into a mill's stream.
+      if (lit && r.chance(0.55) && d.house.water === undefined)
         d.onWall(
           'window-small',
           run,

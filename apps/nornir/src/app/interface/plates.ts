@@ -37,6 +37,7 @@ export function platesOf(all: readonly PlateView[], names: Named): PlateView[] {
 class Plate {
   readonly el = el('ni-plate');
   private readonly name: Slot<string>;
+  private readonly under: Slot<string>;
   private readonly health: (share: number) => void;
   private readonly kind = new Slot<string>((k) => (this.el.dataset.kind = k));
   private readonly target = flagOf(this.el, 'ni-picked');
@@ -50,11 +51,14 @@ class Plate {
   constructor() {
     const name = el('ni-plate-name', 'span');
     this.name = textOf(name);
+    const under = el('ni-plate-under');
+    this.under = textOf(under);
     const fill = el('ni-fill');
     this.health = fillOf(fill);
     this.el.append(
       this.holds.el,
       el('ni-plate-head', 'div', el('ni-side', 'span'), name, this.con.el),
+      under,
       el('ni-bar', 'div', fill),
     );
   }
@@ -62,6 +66,7 @@ class Plate {
   show(p: PlateView, bare: boolean, scale: number): void {
     this.bare.set(bare);
     this.name.set(p.name);
+    this.under.set(p.under?.join('\n') ?? '');
     this.health(p.health);
     this.kind.set(p.side === 'enemy' && p.chief ? 'chief' : p.side);
     this.con.set(p.con);

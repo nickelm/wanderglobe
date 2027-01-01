@@ -5143,11 +5143,27 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 ### WP-2.291 The main window tells more, and the messages sort themselves
 
-**Status 2027-01-01: a built, waits for sign-off; b and c planned**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
+**Status 2027-01-01: a signed off 2027-01-01; b next, then c**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
 
 - **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
 - **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
 - **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+
+### WP-2.299 Falls, the cursor and one's own name
+
+**Status 2027-01-01: signed off** (D-1633 to D-1635). Three points from Niklas's play that are felt at every step, before WP-2.291b.
+
+- **Falls.** A cliff is one fall to its foot, slid, hopped or dropped, and a slope at the foot no longer softens it (`game/character/fall.ts`).
+- **The cursor.** A drag hides it; the browser's lock, and with it the browser's words, comes at the screen's edge alone.
+- **One's own name** is larger, with room for a last name, a title and a guild.
+
+**Done when** a fall from 25 m kills on any ground, the cliff of Niklas's report kills straight down, a run and a jump down any slope one can climb cost nothing, and a drag in the middle of the screen brings no words.
+
+### WP-2.292 Worlds and heroes, the first screens
+
+**Status 2027-01-01: planned**, after WP-2.291 (P-094, D-1636). In parts, each with its own sign-off: the worlds, with a small globe each; the heroes of a world, without a limit to their number, as they stand in the record (D-1611); entering a world, in full screen, with the map round the hero while the ground settles (the picture is WP-2.295's, world track); the creator, which shows the starting attributes and gives out the free points. It takes the place of today's list (`app/hero/heroBox.ts`).
+
+**Done when** a player opens the page, chooses or makes a world and a hero, and walks, without seeing the explorer's screen of today.
 
 ### WP-2.190 Grown settlements
 
@@ -5399,6 +5415,30 @@ World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done
 **Built** 2027-01-01, for Niklas to judge from pictures. A round house under thatch whose posts are six living trees (`temple_grove.py`); their boughs carry the roof, and their crowns leaf in a ring round the sky. Measured on all 19 Celtic places of seed 1983 with 1,000 people and more, as its history of today settles them (`tools/temples.preview.ts`): each has its temple, 17 to 101 m from its market, with a door a body can walk to; no other door is lost; houses are 0.3% fewer over all. A man of 1.8 m and a troll of 3.2 m walk in and to both healers under every faith (`tests/temple.test.ts`). The lights in its leaves hang at points that the kit gives (`spark-*`, `houseLights`). On a slope a temple's floor may stand 2 m over the ground before its door, half a meter more than another house's: at Meiga and Linar Paenar Baech the hill behind came in over the floor by 7 and 26 cm. Plans of these towns change, the stored world does not, so the world version stays. The ancient Celts held groves sacred, so a ring of trees comes nearer to a historical place of worship than the other temples do.
 
 **Signed off** 2027-01-01, from pictures (Niklas: "Okay with the sacred groves", "I approve of the Celtic temple: looks great. Merge to main please."). Its leaves are to come from the new trees (WP-2.294).
+
+### WP-2.298 Mills with the wheel in the stream
+
+World track (D-1538; Niklas, 2027-01-01, on the mill of Denog Erthin: "really cool! Not in the water, though"). A mill goes down to the bank of its stream and its wheel stands in the water. _Done when_ no mill of the measured places stands off its water, and every wheel's foot is under the water's level.
+
+**Built** 2027-01-01 and signed off by Niklas the same day. Measured on 83 places of seed 1983: before, 17 mills in 15 of them stood 2 to 13 m from water, at least two with the wheel on the wrong side; now 26 mills in 22 places stand in it. Three ports on broad, still water lose theirs (Pehkal Nokku, Erencov, Riesolen): they have no stream that would turn a wheel. A mill's floor stands 0.7 m and more over the water, its stone foot goes down to the bed, and no window of the lower story looks into the stream (`tests/mill.test.ts`). Plans of these places change, the stored world does not, so the world version stays.
+
+Two repairs go with it. **The stone town gate** (Niklas, 2027-01-01, in Rosmaet: "the gate still has an arch, but the doors cannot then open inside the vaulted ceiling. Now they clip inside the wall"): behind its outer arch the passage is now a broader room, 4.4 m wide and 4.5 m high under a boarded ceiling, in which the leaves, cut to the arch that they close against, stand back against the walls. The way through keeps its width and height. **The floors of rooms:** a neighbor's higher terrace ran in over a corner of the guild hall at Thaechor (by 2.6 m), the inn at Tortant (by 1.2 m) and the temple at Avantihe (by 0.8 m); under a house that a body can enter its own ground now wins (`Bench.over`, `grownPlan.test.ts`).
+
+### WP-2.297 Night light by people
+
+World track (P-098, D-1539). Lamps close together along the English streets and a pair at each way in; a great fire in the middle of each Norse village, every night, and a basket of fire at each way in. _Done when_ a picture from a hill at night tells an English, a Norse and a Celtic village apart, and no fire stands within 6.5 m of a house.
+
+### WP-2.306 Houses of the stuff at hand
+
+World track (P-099, D-1540). Earthen houses among the people's own in warm, dry, treeless land, stone and turf in cold treeless land, and low walls in place of fences in both. _Done when_ Satholow, Dedond and Crauveig show no fence of wood and three ordinary houses of earth in four, and a place with forest round it is built as before.
+
+### WP-2.304 Mill wheels that turn
+
+World track (D-1471). The wheel of a working mill turns with the water under it. _Done when_ the paddles in the water move as fast as the stream, and the wheel of an abandoned mill stands still.
+
+### WP-2.305 Building files that load and unload
+
+World track (D-1470), before WP-2.239. _Done when_ a walk in an English village fetches no Norse or Celtic file, a kit that no settlement near needs gives its memory back, and the files together are smaller than the one is today, with no difference in the pictures.
 
 ### WP-2.239 Temples: earthen courts and raised timber
 

@@ -9116,7 +9116,7 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Question.** Niklas wants less harm from running downhill. D-701 counts the speed straight down, so a jump at a run down a 39° slope cost most of one's health. **Recommended**, and so in the code (WP-2.260): the speed square into the ground counts, by D-701's figures. That jump costs nothing on any slope one can climb. Uphill a landing never costs more than on flat ground. On a deck, a roof or a stone the whole speed counts, as before.
 
-**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended. (In part superseded 2027-01-01: a slope takes no more off a fall from a cliff than off a jump on the slope itself, and a cliff is one fall to its foot, D-1633.)
 
 ### D-1486 · 2026-12-31 · holds · Every people moves alike
 
@@ -9448,6 +9448,44 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **As built** (WP-2.281): `grown/desert.ts`, `SettlementInput.desert`, `driedPack`.
 
+### D-1537 · 2027-01-01 · holds · A wall the sun skims takes no shadow from the map
+
+**Question.** Niklas, 2027-01-01, on a picture of an oval house: "What are the gray triangle patterns near the door?" They are the shadow of the house's own eave and posts. Where the sun only skims a wall, one texel of the shadow map (12 cm) is drawn out to some 70 cm, and each triangle of the slightly uneven wall has its own bias, so the shadow's edge comes in spikes. With the buildings' shadows switched off, the wall is clean. What should such a wall do?
+
+**Recommendation.** An upright face takes the map's shadow in full from a cosine of 0.35 to the sun (about 20° off the wall) and less and less below it, where the painted ramp shades it alone (`ObjectShadow.wallTerminator`); the ground keeps its limit of 0.05, so shadows on streets and greens stay as they were. A finer map would cost memory and time in every frame and only make the spikes smaller. The cost of the recommendation: under a skimming sun an eave's shadow on the wall fades out.
+
+**Decision** (Niklas, 2027-01-01): yes, as recommended and built. The wattle walls are also laid flat and behind their corner posts, so that neither rods nor plaster show through (`greens.py`).
+
+### D-1538 · 2027-01-01 · holds · A mill's wheel stands in its stream
+
+**Question.** Niklas, 2027-01-01, in Denog Erthin: the mill is "really cool!", but "not in the water, though (it is some 5m from the stream)". The plan sought a spot near water and never moved the house up to it: mills stood 1 to 13 m from it, and the wheel hung on the side where the ground is lowest, which need not be the water's.
+
+**Recommendation.** A mill goes down to the bank of a stream at least 2.4 m wide, by the stream's own line, width and water level, and the wall with the wheel stands up to 1.4 m out in it, so that half a meter of the wheel is under water. Where no path fits, the next best spots are tried. A mill that only broad, still water could serve is not built: no current would turn it.
+
+**Decision** (Niklas, 2027-01-01): yes, as recommended and built (`berth` in `grown/services.ts`, `House.water`; the small streams now tell the plan their water's level). Plans of places with mills change; the stored world does not. That the wheels should in time turn with the current is D-1471.
+
+### D-1539 · 2027-01-01 · holds · Each people lights its ways in its own manner
+
+**Decision** (P-098; Niklas, 2027-01-01: "Good about the night lightng"). The English light their ways with lamps, one about every 30 m of a main street and 45 m of the others, a pair at each way in and one at the door of every house that all come to. The Norse light fires: a great one in the open middle of a village, every night, and a basket of fire on a post at each way in. The Celts keep their pale green lamps and colored lights.
+
+**Rationale.** A player who looks down on a village at night should know whose it is. More lanterns everywhere would have lit the ways and left the realms alike; colored lights in all three would have taken from the Celtic village what makes it known. A fire takes one of the 16 lights that fall on the ground at once, so the ground costs no more than before.
+
+### D-1540 · 2027-01-01 · holds · Where no wood grows, people build of what does not
+
+**Decision** (P-099; Niklas, 2027-01-01). What an ordinary house is made of follows the forest within 8 km of the place, as far as a cart hauls a beam in a day. In warm, dry land with under 5% forest, three of four ordinary houses are earthen, and the inn, the hall, the temple and each trade's own house stay in the people's style. In cold land with as little forest the people build their own houses, with walls of stone and roofs of turf. Between 5 and 15% forest it is half of either. Fences there are low walls, and no woodpiles stand about.
+
+**Rationale.** Niklas asked in Satholow, in a red rock desert: "how do these people get all this wood?" They could not. About one place in eight is touched on seed 1983. Timber that was hauled from afar for the great houses shows who is rich.
+
+### D-1470 · 2027-01-01 · holds · Building files load when a town needs them, and go when none does
+
+**Decision** (Niklas, 2027-01-01, who asked whether assets can be loaded on demand and unloaded when not needed). The northern kit, one file of 9.9 MB for three peoples, is split by what each pack uses; a file that no settlement near the eye needs leaves the memory again; and the shapes are stored more compactly. It comes before the temples of the earthen and the raised-timber kits (WP-2.239), which add to the files.
+
+**Rationale.** A walk in an English village loads the Celtic and the Norse houses too, and a phone pays for it in both download and memory.
+
+### D-1471 · 2027-01-01 · holds · A mill's wheel turns with its stream
+
+**Decision** (Niklas, 2027-01-01: "Mills should eventually spin with the current"). The wheel turns as fast as the water under it runs, and stands still where the mill is abandoned or ruined or its stream is dry or frozen.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
@@ -9669,13 +9707,13 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.
 
-### D-1605 · 2027-01-01 · open · Styles and spells stand by line, and the line in hand is open
+### D-1605 · 2027-01-01 · holds · Styles and spells stand by line, and the line in hand is open
 
-**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Styles and Magic pages have a section for each line of the class, which opens and closes by its heading. The lines of what is in the hands stand first and open; the others are closed at first, and their learned styles can still be put in a slot, for a player who changes weapons. Spells that come with the level and no line stand under _By level_. What a player opened stays so until the page is loaded again. Recommended: as built.
+**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Styles and Magic pages have a section for each line of the class, which opens and closes by its heading. The lines of what is in the hands stand first and open; the others are closed at first, and their learned styles can still be put in a slot, for a player who changes weapons. Spells that come with the level and no line stand under _By level_. What a player opened stays so until the page is loaded again. Recommended: as built; signed off so with WP-2.291a, 2027-01-01.
 
-### D-1606 · 2027-01-01 · open · What the main window says of an attribute
+### D-1606 · 2027-01-01 · holds · What the main window says of an attribute
 
-**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Character page shows an attribute as it is now, with spells, curses and disease counted; before, it left them out. The details name each source with its share, what all the points do, and what ten more would give. A share of damage is told against one with no points at all, a time against the points from which quickness or dexterity begins to count. Every figure comes from the functions the fight uses. Recommended: as built.
+**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Character page shows an attribute as it is now, with spells, curses and disease counted; before, it left them out. The details name each source with its share, what all the points do, and what ten more would give. A share of damage is told against one with no points at all, a time against the points from which quickness or dexterity begins to count. Every figure comes from the functions the fight uses. Recommended: as built; signed off so with WP-2.291a, 2027-01-01.
 
 ### D-1611 · 2027-01-01 · holds · A hero is kept apart from the world
 
@@ -9782,3 +9820,37 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1562 · 2027-01-01 · holds · What one tries on is not the hero's, and no find is lost to the creator
 
 **Decision** (WP-3.39). On a visit the bag has its samples, and wearing one of them changed the hero for good. Since finds count, that would have given a level 50 sword to a hero of level 1 and taken its own away: now whatever is put on during a visit stays there. The other way about, a find that the creator takes off goes into the hero's bag. The record has three new parts, each with its version and a file in `tests/data/heroes/`: `pack`, `log`, and `names` for a last name and a title, which nothing sets yet.
+
+### D-1633 · 2027-01-01 · holds · A cliff is one fall, to its foot
+
+**Question.** Niklas fell over 100 m and lost some 20%, and another time nothing. D-1485 was too kind twice. A slope took as much off a fall from a cliff as off a jump at a run down the slope itself: 25 m onto a 39° slope cost 0.7 of one's health. And each touch of the cliff began the count anew, so a face slid or hopped down cost nothing at any height. **Recommended**, and so in the code (WP-2.299, `game/character/fall.ts`):
+
+- The height over the ground counts beside the speed into it. Onto any slope a cliff costs nearly what it costs on flat ground: nothing to 5 m, half at 13.5 m, all at 22 m (D-701's figures). A jump at a run down any slope one can climb stays free.
+- A fall ends where one stands or swims. Ground too steep to stand on only hands it on, and each meter is counted once.
+- A slide adds to the fall, less than the air does: nothing at 43°, where a slide ends, and the more the steeper. This world's cliffs are faces of 55 to 65°, and one slides down most of them. Niklas's cliff on seed 1983 (68 m at up to 61°) kills straight down; aslant it costs 0.7 to 0.9 of one's health, and along its gentle end 0.2 or less. A bank stays free: 20 m at 50°, or 12 m at 55°; 40 m at 55° cost half.
+
+Running downhill costs nothing and is no slower, as before. Every figure is in `CHARACTER_TUNING` (`fallSafe`, `fallLethal`, `fallBrake`). Supersedes D-1485 in part. Niklas: "We may need to iterate on fall damage."
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1634 · 2027-01-01 · holds · A drag hides the cursor, and locks it at the screen's edge alone
+
+**Question.** Each time the camera turns, the browser says over the picture that Esc gives the cursor back. A page cannot turn these words off; they come with the pointer lock (P-019). **Recommended**, and so in the code (WP-2.299): a drag hides the cursor and does without the lock, and takes it only within 48 px of the screen's edge, where the drag would end. The cursor then reappears where the drag ended, not where it began. The lock no longer asks for raw movement, so that the speed of turning does not change in the middle of a drag; the system's pointer acceleration applies throughout. Turning far to one side still brings the words.
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1635 · 2027-01-01 · holds · What stands over one's own head
+
+**Decision** (Niklas, 2027-01-01; the sizes are ours). One's own name is 18 px where others' are 13, in bold. Under it, smaller, is room for a title and a guild in angle brackets, a line each, and a last name follows the first. They show once the hero's record has them (WP-3.39). Recommended: as built.
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1636 · 2027-01-01 · holds · Worlds and their heroes
+
+**Decision** (P-094; Niklas, 2027-01-01). His answers to its five questions:
+
+1. _One save for each hero._ "Heros have one save."
+2. _Heroes of different realms in one world._ "Yes. Maybe you have tabs per world." So the screen of heroes may have a tab for each world.
+3. _One clock for all heroes of a world._ "Yes, one clock."
+4. _What is fixed._ "Class is fixed (people respec is possible)." Read so: a class stays once it is chosen at level 5 (P-097); a hero may change its people later, as well as spend its points anew. How, and at what price, is open.
+5. _How many heroes._ "No. Let's not put a cap on anything now." No limit on heroes or worlds; the lists scroll. Departs from the recommended eight.
