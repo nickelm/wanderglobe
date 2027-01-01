@@ -242,7 +242,9 @@ export function setFloors(t: Town, l: Levels, drafts: readonly Draft[]): void {
   for (const d of drafts)
     if (!d.yard) {
       const { up, down } = postsOf(t, d) ?? { up: LEVEL.dig, down: LEVEL.story };
-      l.benches.push(...dugGround(d, cutGround, up), ...madeGround(d, cutGround, down));
+      l.benches.push(...dugGround(d, cutGround, up));
+      // Nothing is heaped up in a mill's stream.
+      if (d.house.water === undefined) l.benches.push(...madeGround(d, cutGround, down));
     }
   const ground = shaped(l.base, l.benches, l.strips);
   floors(t, drafts, ground);
@@ -472,16 +474,19 @@ function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
     }
     // A temple's wide floor may stand higher: the hill behind it must not come in over the floor.
     const most = door + plinth + (whole ? 1.6 : 1.1);
-    const floor = Math.max(door + plinth, Math.min(hi + 0.12, most));
+    // A mill's floor keeps clear of its stream.
+    const dry = h.water === undefined ? -Infinity : h.water + 0.7;
+    const floor = Math.max(door + plinth, Math.min(hi + 0.12, most), dry);
     d.buried = hi - floor > 0.3;
     h.floorZ = floor;
-    h.lowZ = Math.min(lo, floor);
+    // A mill's wall goes down to the bed of its stream.
+    h.lowZ = Math.min(lo, floor, (h.water ?? Infinity) - 0.9);
     h.frontZ = door;
     if (postsOf(t, d) && hi - door > 0.3) h.rise = hi - door;
     let low: NonNullable<typeof h.lowSide> = 'back';
     for (const s of ['front', 'right', 'back', 'left'] as const)
       if (side[s] < side[low] - 0.15) low = s;
-    h.lowSide = low;
+    h.lowSide = h.water === undefined ? low : 'back';
   }
 }
 

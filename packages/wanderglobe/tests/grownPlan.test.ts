@@ -98,7 +98,8 @@ describe.each(sites.map((s) => [s[0]]))('%s', (name) => {
     const ground = finishedGround(plan, site.patch);
     for (const h of plan.grown.houses) {
       expect(h.lowZ).toBeLessThanOrEqual(h.floorZ);
-      expect(h.floorZ - h.lowZ).toBeLessThan(3.6);
+      // A mill's wall goes down to the bed of its stream.
+      expect(h.floorZ - h.lowZ).toBeLessThan(h.water === undefined ? 3.6 : 4.6);
       const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
       // Before the door, or before the temple's stoop.
       const before = NORTH.houses[h.type]?.whole?.before ?? 0;

@@ -769,69 +769,6 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.280",
-      "date": "2027-01-01",
-      "name": "the temple of Paelchy",
-      "look": "The Celtic temple, a round house that six living trees hold up. Come back after dark for the small lights in its leaves.",
-      "town": "temple door",
-      "eye": {
-        "lat": -24.82105,
-        "lon": -55.89897,
-        "height": 1.7,
-        "heading": 48.71,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.280",
-      "date": "2027-01-01",
-      "name": "inside the temple of Paelchy",
-      "look": "Look up along the trees: they go out by the open roof and leaf round the sky.",
-      "town": "temple room",
-      "eye": {
-        "lat": -24.81998,
-        "lon": -55.8975,
-        "height": 1.7,
-        "heading": 88.82,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.280",
-      "date": "2027-01-01",
-      "name": "the temple of Meiga",
-      "look": "The same house by the market of a town of 8,600.",
-      "town": "temple door",
-      "eye": {
-        "lat": 21.68515,
-        "lon": -70.66395,
-        "height": 1.7,
-        "heading": 94.06,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
       "package": "WP-3.21",
       "date": "2026-12-31",
       "name": "Freksolm: where Taureem begins",
@@ -1006,6 +943,46 @@
       "clock": {
         "day": 200,
         "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.298",
+      "date": "2027-01-01",
+      "name": "the mill of Denog Erthin",
+      "look": "The wheel stands half a meter deep in the stream, and the wall behind it at the bank.",
+      "eye": {
+        "lat": 35.9546,
+        "lon": -74.84864,
+        "height": 1.7,
+        "heading": 289.64,
+        "pitch": -3
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.298",
+      "date": "2027-01-01",
+      "name": "the mill of Garon Tonnin",
+      "look": "The same on a broad river, at a town.",
+      "eye": {
+        "lat": -11.25262,
+        "lon": -42.52954,
+        "height": 1.7,
+        "heading": 341.2,
+        "pitch": -3
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
       },
       "settled": "given",
       "history": "nornir-17"

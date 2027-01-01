@@ -9454,6 +9454,14 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **As built:** as recommended, and waiting for Niklas's look. The wattle walls are also laid flat and behind their corner posts, so that neither rods nor plaster show through (`greens.py`).
 
+### D-1538 · 2027-01-01 · open · A mill's wheel stands in its stream
+
+**Question.** Niklas, 2027-01-01, in Denog Erthin: the mill is "really cool!", but "not in the water, though (it is some 5m from the stream)". The plan sought a spot near water and never moved the house up to it: mills stood 1 to 13 m from it, and the wheel hung on the side where the ground is lowest, which need not be the water's.
+
+**Recommendation.** A mill goes down to the bank of a stream at least 2.4 m wide, by the stream's own line, width and water level, and the wall with the wheel stands up to 1.4 m out in it, so that half a meter of the wheel is under water. Where no path fits, the next best spots are tried. A mill that only broad, still water could serve is not built: no current would turn it.
+
+**As built:** as recommended (`berth` in `grown/services.ts`, `House.water`; the small streams now tell the plan their water's level), and waiting for Niklas's look. Plans of places with mills change; the stored world does not.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.

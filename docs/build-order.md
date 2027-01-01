@@ -5400,6 +5400,12 @@ World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done
 
 **Signed off** 2027-01-01, from pictures (Niklas: "Okay with the sacred groves", "I approve of the Celtic temple: looks great. Merge to main please."). Its leaves are to come from the new trees (WP-2.294).
 
+### WP-2.298 Mills with the wheel in the stream
+
+World track (D-1538; Niklas, 2027-01-01, on the mill of Denog Erthin: "really cool! Not in the water, though"). A mill goes down to the bank of its stream and its wheel stands in the water. _Done when_ no mill of the measured places stands off its water, and every wheel's foot is under the water's level.
+
+**Built** 2027-01-01, for Niklas to judge from pictures. Measured on 83 places of seed 1983: before, 17 mills in 15 of them stood 2 to 13 m from water, at least two with the wheel on the wrong side; now 26 mills in 22 places stand in it. Three ports on broad, still water lose theirs (Pehkal Nokku, Erencov, Riesolen): they have no stream that would turn a wheel. A mill's floor stands 0.7 m and more over the water, its stone foot goes down to the bed, and no window of the lower story looks into the stream (`tests/mill.test.ts`). Plans of these places change, the stored world does not, so the world version stays.
+
 ### WP-2.239 Temples: earthen courts and raised timber
 
 World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.

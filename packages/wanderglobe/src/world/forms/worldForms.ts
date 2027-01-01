@@ -9,7 +9,7 @@ import type { TileSynthesizer } from '../gpu/tileSynth';
 import type { WorldGraph } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { PlanetParams } from '../params';
-import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
+import { BROOK_FIELDS, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverIndex } from '../riverIndex';
 import { WaterIndex } from '../water/waterIndex';
 import { BigForms, placeBigForms } from './bigForms';
@@ -26,8 +26,11 @@ function channelsNear(index: RiverIndex, radius: number) {
       for (let q = 0; q < 6; q++) out.push(data[o + q]!);
       out.push(Math.max(data[o + 6]!, data[o + 7]!));
     }
-    if (index instanceof WaterIndex)
-      for (const v of index.source.brooks(at, reach, radius)) out.push(v);
+    if (index instanceof WaterIndex) {
+      const brooks = index.source.brooks(at, reach, radius);
+      for (let o = 0; o < brooks.length; o += BROOK_FIELDS)
+        for (let q = 0; q < 7; q++) out.push(brooks[o + q]!);
+    }
     return out;
   };
 }
