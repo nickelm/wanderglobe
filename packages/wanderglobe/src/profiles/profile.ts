@@ -98,7 +98,7 @@ export interface MemoryBudget {
    */
   readonly pipelinesBeside: boolean;
   /**
-   * Whether the grown trees may be drawn where a host asks for them (`?trees=grown`, WP-2.248c): their
+   * Whether the grown trees are drawn unless a host asks for the simple ones (`?trees=simple`, WP-2.248c): their
    * impostors, leaves and forms take some 100 MB with every kind and shape.
    */
   readonly grownTrees: boolean;

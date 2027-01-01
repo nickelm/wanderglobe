@@ -7,7 +7,8 @@
  * URL: ?seed=, ?gres=512|1024|2048, ?mode=map|walk|fly, ?lat=&lon= (degrees), ?tod= (hours),
  * ?weather=<preset>, ?history=0 (the engine's own towns, roads and names in place of those the
  * world's history left, P-059), ?hud=off|data|on (the orientation HUD, WP-2.100: on by default, `data`
- * without the moving map inset, `off` — and off under ?bench unless it says otherwise), ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
+ * without the moving map inset, `off` — and off under ?bench unless it says otherwise), ?ui=interim (that HUD in
+ * place of the game's interface over the walk, P-084), ?skin=, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
  * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
@@ -183,7 +184,7 @@ import type {
   WorldGuiParams,
 } from './debugGui';
 import { FixedStep } from './input/fixedStep';
-import { InputManager } from './input/inputManager';
+import { InputManager, stillOf } from './input/inputManager';
 import { FreeCamera, parseCam, viewQuery } from './freeCamera';
 import { ChaseControls } from './input/chaseControls';
 import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
@@ -216,6 +217,9 @@ import { hasTouch, TouchControls } from './touchControls';
 import { PlayerLight } from './playerLight';
 import { TouchMenu } from './touchMenu';
 import { WalkGround } from './walkGround';
+import { RoundMapView } from './world/roundMapView';
+import { WorldInterface } from './world/worldInterface';
+import { browserStorage } from './interface/stores';
 import { weatherLine } from './weatherLine';
 import { deviceBudget, drawsWaterSurface, showMemory, thisDevice } from './deviceBudget';
 import { showDeviceLost } from './deviceLost';
@@ -269,6 +273,11 @@ function storeFollow(v: ViewGuiParams['cameraFollow']): void {
   }
 }
 
+/** The keys of the walk where the game's interface is on; its own are on its buttons. */
+const UI_KEYS =
+  '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · left drag orbits · right drag looks · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback<br>' +
+  '<kbd>P I K L B N G</kbd> the main window · <kbd>M</kbd> world map · <kbd>Alt M</kbd> round map · <kbd>Alt I</kbd> skin and size · <kbd>Alt K</kbd> move the windows · <kbd>Alt B</kbd> quickbinds<br>' +
+  '<kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>F9</kbd> fly · <kbd>Alt O</kbd> places · <kbd>H</kbd> coordinates · <kbd>Alt P</kbd> copy the view · <kbd>Ctrl S</kbd> save · <kbd>F1</kbd> hides this';
 /** The map camera's altitude over a spot when the map opens. */
 const MAP_ALTITUDE = 350 * KM * PLANET_SCALE;
 
@@ -726,6 +735,7 @@ async function main(): Promise<void> {
   /** A short line above the help for a moment (a toggle's new state). */
   let noticeTimer = 0;
   const notice = (text: string) => {
+    if (ui && viewParams.mode === 'walk') return ui.say(text);
     freeLine.textContent = text;
     freeLine.hidden = false;
     window.clearTimeout(noticeTimer);
@@ -770,6 +780,30 @@ async function main(): Promise<void> {
   /** The free camera's stick and height slider on a touch screen. */
   const flyStick = { forward: 0, right: 0, climb: 0, boost: 0 };
   const flyTouch = touch ? new TouchControls(flyStick) : null;
+  /**
+   * The game's interface over the walk (P-084, WP-2.275): not by touch, nor in a benchmark, and
+   * `?ui=interim` has the explorer's own lines in its place.
+   */
+  const ui =
+    touch || benchPaths || query.get('ui') === 'interim'
+      ? null
+      : new WorldInterface(
+          input,
+          browserStorage,
+          query.get('skin'),
+          new RoundMapView(renderer, map, radius),
+          {
+            KeyC: 'your character',
+            BracketLeft: 'the clock',
+            BracketRight: 'the clock',
+            Comma: 'the clock',
+            Period: 'the clock',
+            F1: 'the list of keys',
+          },
+        );
+  document.body.classList.toggle('wg-ui', ui !== null);
+  /** Whether F1 has the list of keys shown over the interface. */
+  let keysListed = false;
   /** The character's controls in the chase view, the proving page's too (WP-2.121). */
   const controls = new ChaseControls();
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
@@ -819,7 +853,7 @@ async function main(): Promise<void> {
       }
       map.inputEnabled = false;
       start.visible = false;
-      help.hidden = touch !== null;
+      help.hidden = touch !== null || (ui !== null && mode === 'walk' && !keysListed);
       if (mode === 'walk') {
         // Back from the free camera the character has not moved, and its camera is where it
         // was left (returnToCharacter starts it afresh after a T).
@@ -837,6 +871,7 @@ async function main(): Promise<void> {
         loadHero();
         helpKeys.innerHTML =
           '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
+        if (ui) helpKeys.innerHTML = UI_KEYS;
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
         // the character when the walk has not drawn yet.
@@ -863,6 +898,10 @@ async function main(): Promise<void> {
         freeLine.hidden = false;
         helpKeys.innerHTML =
           '<kbd>W A S D</kbd> move · <kbd>Space X</kbd> up, down · <kbd>Q E</kbd> turn · right drag looks · wheel speed · <kbd>Shift</kbd> ×10 · <kbd>T</kbd> bring the character · <kbd>G</kbd> collision · <kbd>P</kbd> copy view · <kbd>H</kbd> HUD · <kbd>1–9</kbd> bookmarks, <kbd>Shift</kbd> stores · <kbd>L</kbd> places · <kbd>F9</kbd> back';
+        if (ui)
+          helpKeys.innerHTML = helpKeys.innerHTML
+            .replace('<kbd>P</kbd>', '<kbd>Alt P</kbd>')
+            .replace('<kbd>L</kbd>', '<kbd>Alt O</kbd>');
       }
     }
     writeUrl();
@@ -1325,6 +1364,7 @@ async function main(): Promise<void> {
     },
     save: () => void saveGame(undefined, true),
     start: startChallenge,
+    lineElsewhere: ui !== null,
   });
   const acts = new CombatDrive({ id: PLAYER });
   challenge.play.onEvent = (e) => acts.take(e, hero.actor);
@@ -1384,6 +1424,13 @@ async function main(): Promise<void> {
     }
     if (!typing(e) && (e.code === 'Comma' || e.code === 'Period') && !e.ctrlKey && !e.metaKey) {
       if (!fair()) stepRate(e.code === 'Period' ? 1 : -1);
+      return;
+    }
+    if (ui && e.code === 'F1' && viewParams.mode === 'walk') {
+      e.preventDefault();
+      keysListed = !keysListed;
+      help.hidden = !keysListed;
+      if (keysListed) showClock();
       return;
     }
     if (!typing(e) && e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.repeat) {
@@ -1707,6 +1754,7 @@ async function main(): Promise<void> {
         },
         (d) => (heights ? heights.height(d) * globe.terrain.exaggerationUniform.value : null),
       );
+      ui?.open(w.graphWorld.graph);
       trouble = null;
       if (dev) {
         trouble = new TroubleLog(troubleGround(walk.query!, walker.body));
@@ -2383,7 +2431,11 @@ async function main(): Promise<void> {
     renderer,
     map,
     seed: worldParams.seed,
-    modes: hudModes(query.get('hud'), bench !== null),
+    // The interface has a compass and a map: the coordinates alone come on H.
+    modes: ui
+      ? { data: query.has('hud') && query.get('hud') !== 'off', map: false }
+      : hudModes(query.get('hud'), bench !== null),
+    copyKey: ui ? 'Alt P' : 'P',
   });
   /**
    * The HUD's frame of the active camera. `withUrl` adds the copy block's view link —
@@ -2430,7 +2482,10 @@ async function main(): Promise<void> {
     const frameMs = now - last;
     last = now;
     // Nothing to draw before the first world: the map without one loses the device on lavapipe.
-    if (creatorOpen || buildScreen.active || !worldShown) return;
+    if (creatorOpen || buildScreen.active || !worldShown) {
+      if (ui) ui.shown = false;
+      return;
+    }
     overlay.record(frameMs, now);
     if (viewParams.renderScale === 'auto') {
       const scale = renderScale.record(frameMs, now);
@@ -2497,7 +2552,12 @@ async function main(): Promise<void> {
       } else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
     } else if (intent.pressed.has('map')) setMode('map');
     if (intent.pressed.has('places') && !fair()) panel.toggle();
-    if (viewParams.mode !== 'walk') actionMenu.open = false;
+    if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding;
+    if (viewParams.mode === 'walk') ui?.act(intent.pressed);
+    // Nobody walks while the main window is read.
+    const reads = ui?.reading === true;
+    if (reads) input.halt();
+    if (viewParams.mode !== 'walk' || reads) actionMenu.open = false;
     else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
     else if (intent.pressed.has('drawWeapon')) hero.toggleWeapon();
     if (intent.pressed.has('playerLight')) playerLight.toggle();
@@ -2529,7 +2589,7 @@ async function main(): Promise<void> {
       // The camera's follow is the debug panel's and F8's (D-097), kept in the browser.
       controls.follow = viewParams.cameraFollow;
       const steer = controls.frame(
-        intent,
+        reads ? stillOf(intent) : intent,
         {
           dt,
           radPerPixel: radPerPixel(),
@@ -2650,6 +2710,20 @@ async function main(): Promise<void> {
     // The orientation HUD over the world view: the compass, the readouts and the moving
     // map inset (WP-2.100); it hides itself while the whole map shows (the snapshot's mode).
     if (hud.visible) hud.update(now, dt, hudState());
+    if (ui && viewParams.mode === 'walk') {
+      const { player } = challenge.play;
+      ui.frame(
+        {
+          eye: globe.chase.eye,
+          spot: walker.spot,
+          wet: walker.body.swimming,
+          health: player.health / player.spec.health,
+          goal: challenge.goal,
+        },
+        globe.chase.forward,
+        now,
+      );
+    }
     visit.frame();
     drawn?.();
     bench?.afterFrame(now);

@@ -229,9 +229,9 @@ describe('the shapes of the grown trees', () => {
     expect(older[0]!.radius / list[7]!).toBeCloseTo(1, 1);
   });
 
-  it('are drawn only where a page asks for them, and never on a phone’s profile', () => {
+  it('are drawn unless a page asks for the simple ones, and never on a phone’s profile', () => {
     const asked = (v: string | null) => worldSwitches((k) => (k === 'trees' ? v : null)).grownTrees;
-    expect([asked(null), asked('0'), asked('grown')]).toEqual([false, false, true]);
+    expect([asked(null), asked('grown'), asked('simple')]).toEqual([true, true, false]);
     expect(GROUND_PROFILE.budgets.memory.grownTrees).toBe(true);
     expect(DEVICE_PROFILE.budgets.memory.grownTrees).toBe(false);
   });

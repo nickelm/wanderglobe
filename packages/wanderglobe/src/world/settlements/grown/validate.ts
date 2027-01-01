@@ -202,7 +202,13 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
       if (kit && !kit.parts[id]) say('greens', `the kit has no part ${id}`);
   }
 
-  if (pack.guardian) part('guardian', pack.guardian.part);
+  if (pack.guardian) {
+    const { part: id, foot, crown, tilt } = pack.guardian;
+    part('guardian', id);
+    number('guardian.foot', foot, 0.5, 6);
+    number('guardian.crown', crown, foot, 8);
+    number('guardian.tilt', tilt, 0.6, 2.2);
+  }
 
   if (pack.festoon) {
     const { colors, posts, trees, lights } = pack.festoon;

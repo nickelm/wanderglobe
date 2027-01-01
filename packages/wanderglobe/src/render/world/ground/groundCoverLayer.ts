@@ -38,7 +38,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
 } from 'three/webgpu';
-import type { ComputeNode, Node, StorageBufferNode } from 'three/webgpu';
+import type { ComputeNode, Node, StorageBufferNode, WebGPURenderer } from 'three/webgpu';
 import {
   abs,
   attribute,
@@ -139,6 +139,10 @@ import type { CoverKit, ItemKind, ItemPut } from './coverKit';
 import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import type { FactsTile, RootInput } from './groundRoots';
 import { castShadows } from '../lighting/objectShadow';
+import type { GrownTree } from '../../common/models/treeKit';
+import { treeWind } from '../forest/grownTree';
+import { paintSprays, Undergrowth } from './undergrowth';
+import type { PlantRange, PlantStand } from './undergrowth';
 
 export * from '../../../world/placement/cover';
 export { COVER_RANGE } from './coverKit';
@@ -170,8 +174,10 @@ const ROOT_EVERY = 0.5;
  * its own x and z (m/m, 0 upright).
  */
 export const COVER_FLOATS = 19;
-/** Where an item's scale is among them. */
+/** Where an item's scale is among them, its turn and its yearly mean. */
 const SCALE = 9;
+const TURN = 10;
+const MEAN_T = 11;
 
 /** Tip lean (fraction of the plant's height) per m/s of wind across it, and its most. */
 const LEAN_PER_SPEED = 0.05;
@@ -514,7 +520,10 @@ export class GroundCoverLayer {
   private readonly meshes = new Map<string, Mesh>();
   private readonly geometries = new Map<string, ReturnType<typeof coverGeometry>>();
   /** What is drawn: each kind's items between two distances (m) under a model. */
-  private readonly drawn: readonly { kind: ItemKind; model: string; from: number; to: number }[];
+  private drawn: readonly PlantRange[];
+  /** The saplings and bushes as grown plants (`grow`, WP-2.159); null with the kit's own models. */
+  undergrowth: Undergrowth | null = null;
+  private readonly plantWind = treeWind();
   /** The kit's rules for the world on screen. */
   private plant: Planter | null = null;
   private readonly material: MeshBasicNodeMaterial;
@@ -612,6 +621,98 @@ export class GroundCoverLayer {
     this.material = this.buildMaterial(lighting);
   }
 
+  /**
+   * Draws the saplings and bushes of a tree kit in place of the kit's own (WP-2.159). To call before a
+   * world is shown: until they are read and painted nothing stands in their places; without a kit
+   * they stay as they were. What is placed, and where, does not change.
+   */
+  grow(kit: Promise<ReadonlyMap<string, GrownTree> | null>, renderer: WebGPURenderer): void {
+    if (this.asked) return;
+    this.asked = true;
+    const own = this.drawn;
+    this.redraw(own.filter((d) => !this.kit.bushes.has(d.kind)));
+    Promise.all([kit, paintSprays()])
+      .then(([plants]) => {
+        if (!plants) return this.redraw(own);
+        const grown = new Undergrowth(plants, {
+          lighting: this.lighting,
+          climate: this.climate,
+          land: this.land,
+          exaggeration: this.terrain.exaggerationUniform as unknown as F,
+          wind: this.plantWind,
+          multisampled: renderer.samples > 1,
+          stand: this.plantStand(),
+        });
+        this.undergrowth = grown;
+        this.redraw([...own.filter((d) => !grown.kinds.has(d.kind)), ...grown.drawn]);
+      })
+      .catch((e: unknown) => {
+        this.redraw(own);
+        console.warn('The grown undergrowth could not be made; the floor keeps its own.', e);
+      });
+  }
+  private asked = false;
+
+  /** Changes what is drawn: the meshes that are not drawn any more go, and the rest is filled anew. */
+  private redraw(drawn: readonly PlantRange[]): void {
+    this.drawn = drawn;
+    for (const [model, mesh] of this.meshes) {
+      if (drawn.some((d) => d.model === model)) continue;
+      dropMesh(mesh);
+      this.meshes.delete(model);
+      this.spare.delete(model);
+    }
+    this.filling = null;
+    this.dirty = true;
+  }
+
+  /** A thing's foot in the mesh's frame: at low tide the painted sea sinks to its bed, and it does. */
+  private footNode(base: V3, disp: V3, up: V3, depth: F): V3 {
+    const mean = base.add(disp.mul(this.terrain.exaggerationUniform));
+    const shown = dot(disp, up) as F;
+    return mean.sub(
+      up.mul(
+        max(
+          this.terrain.water.low.sink(
+            shown,
+            shown.sub(depth) as F,
+            length(modelWorldMatrix.mul(vec4(mean, 1)).xyz) as F,
+          ),
+          0,
+        ),
+      ),
+    ) as V3;
+  }
+
+  /** An item as `grownTreeMaterial` stands it, shrunk over the last of its range as the others are. */
+  private plantStand(): PlantStand {
+    const disp = attribute('iDisp', 'vec3') as V3;
+    const up = normalize(attribute('iUp', 'vec3')) as V3;
+    const params = attribute('iParams', 'vec4');
+    const ground = this.footNode(
+      attribute('iBase', 'vec3') as V3,
+      disp,
+      up,
+      attribute('iLying', 'vec3').x as F,
+    );
+    const range = uniform(200).onObjectUpdate(
+      ({ object }) => ((object as Mesh | null)?.userData.range as number | undefined) ?? 200,
+    );
+    const k = clamp(
+      range.sub(length(modelWorldMatrix.mul(vec4(ground, 1)).xyz)).div(max(range.mul(0.3), 1)),
+      0,
+      1,
+    );
+    return {
+      ground,
+      up,
+      raw: dot(disp, up) as F,
+      size: params.x.mul(k.mul(k).mul(k.mul(-2).add(3))) as F,
+      full: params.x as F,
+      turn: params.y as F,
+    };
+  }
+
   private buildMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({ side: FrontSide });
     m.name = this.kit.lease === 'cover' ? 'ground cover' : `ground cover (${this.kit.lease})`;
@@ -625,8 +726,6 @@ export class GroundCoverLayer {
     const dusted = carried.x.lessThan(0);
     const lying = attribute('iLying', 'vec3'); // the water's depth, the lean along x and z
     const depth = lying.x;
-    const ex = this.terrain.exaggerationUniform;
-    const { low } = this.terrain.water;
     const perMesh = (key: string, fallback: number) =>
       uniform(fallback).onObjectUpdate(
         ({ object }) =>
@@ -679,20 +778,7 @@ export class GroundCoverLayer {
     const local = attribute('position', 'vec3');
     // At low tide the painted sea sinks to its bed (`LowSea`), and what stands on it with it. At
     // high tide the sea closes over it.
-    const mean = base.add(disp.mul(ex));
-    const shown = dot(disp, up) as F;
-    const foot = mean.sub(
-      up.mul(
-        max(
-          low.sink(
-            shown,
-            shown.sub(depth) as F,
-            length(modelWorldMatrix.mul(vec4(mean, 1)).xyz) as F,
-          ),
-          0,
-        ),
-      ),
-    );
+    const foot = this.footNode(base as V3, disp as V3, up as V3, depth as F);
     const bend = varyingProperty('float', 'vCoverBend');
     const apInscatter = varyingProperty('vec3', 'vCoverInscatter');
     const apTransmittance = varyingProperty('vec3', 'vCoverTransmittance');
@@ -1312,6 +1398,8 @@ export class GroundCoverLayer {
     };
     const w0 = at(0, 0, this.wscratch[4]!);
     u.at.value.set(w0.x, w0.y, w0.z);
+    this.plantWind.velocity.value.set(w0.x, w0.y, w0.z);
+    this.plantWind.time.value += a?.dt ?? 0;
     this.advanceSway(w0, up, a?.dt ?? 0);
     const STEP = 50;
     const e1 = at(STEP, 0, new Vec3d());
@@ -1412,12 +1500,13 @@ export class GroundCoverLayer {
     const rw = rootArray('wrapped');
     const simple = (d: number) => (d > 0 && d < Infinity ? (this.simpleFrom ?? d) : d);
     for (const [ki, what] of this.drawn.entries()) {
-      const { kind, model } = what;
+      const { kind, model, takes } = what;
+      const plant = this.undergrowth?.form(model);
       const from = simple(what.from);
       const range = Math.min(simple(what.to), ranges[ki]! + REFILL_STEP);
       const r2 = range * range;
       const near2 = from * from;
-      const { size } = this.geometries.get(model)!;
+      const { size } = plant ?? this.geometries.get(model)!;
       const lists: { chunk: Chunk; data: Float32Array; roots?: Float32Array; of: number[] }[] = [];
       let capacity = 0;
       for (const c of this.chunks.values()) {
@@ -1460,7 +1549,7 @@ export class GroundCoverLayer {
       let count = 0;
       // This kind's roots from `slots` on, one for each item drawn while there is room. All of a
       // kind or none, by the items near and unseen too, turned its color over between two fills.
-      const rooted = rooting && rootedKind(kind) && slots < this.kit.rootCap;
+      const rooted = rooting && !plant && rootedKind(kind) && slots < this.kit.rootCap;
       for (const { chunk, data, roots: facts, of } of lists) {
         const ox = chunk.origin.x - eye.x;
         const oy = chunk.origin.y - eye.y;
@@ -1478,6 +1567,7 @@ export class GroundCoverLayer {
           const pz = oz + data[o + 2]! + data[o + 5]! * ex;
           const dist2 = px * px + py * py + pz * pz;
           if (dist2 > r2 || dist2 < near2) continue;
+          if (takes && !takes(data[o + TURN]!, data[o + MEAN_T]!)) continue;
           if (forward && dist2 > 100) {
             const wide = size * data[o + SCALE]!;
             const reach = wide > LARGE ? wide + REFILL_STEP : 0;
@@ -1666,10 +1756,15 @@ export class GroundCoverLayer {
     kernelReady(renderer, (this.rootPass ??= this.rootKernel(this.lighting)));
     const idle = this.drawn.find((k) => !this.meshes.has(k.model));
     if (!idle) return [];
-    const mesh = this.meshFor(idle.model, new Float32Array(256 * COVER_FLOATS), idle.kind)!;
-    this.meshes.delete(idle.model);
-    mesh.removeFromParent();
-    return [mesh];
+    // And one of each grown plant's material, near and far alike.
+    const grown = this.undergrowth?.drawn.filter((k) => k.from === 0) ?? [];
+    return [idle, ...grown].flatMap(({ model, kind }) => {
+      if (this.meshes.has(model)) return [];
+      const mesh = this.meshFor(model, new Float32Array(256 * COVER_FLOATS), kind)!;
+      this.meshes.delete(model);
+      mesh.removeFromParent();
+      return [mesh];
+    });
   }
 
   /** A model's mesh for an array of items of `kind`, as long as the array (null for an empty one). */
@@ -1682,17 +1777,12 @@ export class GroundCoverLayer {
     const cap = items.length / COVER_FLOATS;
     if (mesh && (mesh.userData.capacity as number) === cap) return mesh;
     // Another length takes a new geometry (attributes cannot be resized in place).
-    const geo = this.geometries.get(model)!;
+    const plant = this.undergrowth?.form(model);
     const g = new InstancedBufferGeometry();
-    g.setAttribute('position', new BufferAttribute(geo.position, 3));
-    g.setAttribute('normal', new BufferAttribute(geo.normal, 3));
-    g.setAttribute('color', new BufferAttribute(geo.color, 3));
-    // The soft forms (WP-2.55b) in one buffer (WebGPU allows eight vertex buffers).
-    const soft = new InterleavedBuffer(geo.soft, SOFT_COVER_FLOATS);
-    g.setAttribute('softNormal', new InterleavedBufferAttribute(soft, 3, 0));
-    g.setAttribute('softColor', new InterleavedBufferAttribute(soft, 3, 3));
-    g.setAttribute('tint', new BufferAttribute(geo.tint, 1));
-    g.setAttribute('part', new BufferAttribute(geo.part, 1));
+    if (plant) {
+      g.setIndex(plant.index);
+      g.setAttribute('position', plant.position);
+    } else this.cornersOf(model, g);
     // One interleaved buffer for the items (WebGPU allows only eight vertex buffers).
     const buffer = new InstancedInterleavedBuffer(items, COVER_FLOATS);
     g.setAttribute('iBase', new InterleavedBufferAttribute(buffer, 3, 0));
@@ -1705,7 +1795,16 @@ export class GroundCoverLayer {
     if (mesh) {
       mesh.geometry.dispose();
       mesh.geometry = g;
+    } else if (plant) {
+      mesh = new Mesh(g, this.undergrowth!.material(model));
+      mesh.frustumCulled = false;
+      mesh.userData.form = plant;
+      mesh.userData.triangles = plant.triangles;
+      castShadows(mesh, 'cover');
+      this.group.add(mesh);
+      this.meshes.set(model, mesh);
     } else {
+      const geo = this.geometries.get(model)!;
       mesh = new Mesh(g, this.material);
       mesh.frustumCulled = false;
       const { kit } = this;
@@ -1730,6 +1829,20 @@ export class GroundCoverLayer {
     mesh.userData.capacity = cap;
     mesh.userData.buffer = buffer;
     return mesh;
+  }
+
+  /** A kit model's corners as vertex buffers; a grown plant's are read from its species' buffer. */
+  private cornersOf(model: string, g: InstancedBufferGeometry): void {
+    const geo = this.geometries.get(model)!;
+    g.setAttribute('position', new BufferAttribute(geo.position, 3));
+    g.setAttribute('normal', new BufferAttribute(geo.normal, 3));
+    g.setAttribute('color', new BufferAttribute(geo.color, 3));
+    // The soft forms (WP-2.55b) in one buffer (WebGPU allows eight vertex buffers).
+    const soft = new InterleavedBuffer(geo.soft, SOFT_COVER_FLOATS);
+    g.setAttribute('softNormal', new InterleavedBufferAttribute(soft, 3, 0));
+    g.setAttribute('softColor', new InterleavedBufferAttribute(soft, 3, 3));
+    g.setAttribute('tint', new BufferAttribute(geo.tint, 1));
+    g.setAttribute('part', new BufferAttribute(geo.part, 1));
   }
 
   /** Drops every chunk (world or infrastructure change). */
@@ -1778,5 +1891,6 @@ export class GroundCoverLayer {
     this.meshes.clear();
     this.chunks.clear();
     this.material.dispose();
+    this.undergrowth?.dispose();
   }
 }

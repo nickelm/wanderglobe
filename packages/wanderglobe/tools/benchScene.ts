@@ -115,9 +115,9 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     input: false,
     profile: o.profile,
   });
-  // TREES=grown (or standins, or a kit's file): the grown trees, as `?trees=grown` (WP-2.248c).
-  if (process.env.TREES)
-    scene.forest.grow(Promise.resolve(readTrees(process.env.TREES)), head.renderer);
+  // The grown trees, as in the app (WP-2.248c); TREES=simple without them, `standins` or a kit's file.
+  const trees = process.env.TREES ?? 'grown';
+  if (trees !== 'simple') scene.forest.grow(Promise.resolve(readTrees(trees)), head.renderer);
   scene.resize(o.width, o.height);
   scene.globe.setWorld(world);
   scene.climate.setWorld(world);

@@ -85,7 +85,7 @@
       "package": "WP-2.158",
       "date": "2026-12-31",
       "name": "saplings and bushes on a bank",
-      "look": "With ?trees=grown, in wind and sun: stand still, then walk and turn. The leaves should no longer flash.",
+      "look": "In wind and sun: stand still, then walk and turn. The leaves should no longer flash.",
       "eye": {
         "lat": 29.090313,
         "lon": -96.97777,
@@ -95,6 +95,63 @@
       },
       "clock": {
         "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "young trees and bushes across a pool",
+      "look": "Young broadleaves with few branches and bushes of several stems. Walk round the pool and among them; no leaf should flash, and nothing should jump as you come within 22 m.",
+      "eye": {
+        "lat": 29.080805,
+        "lon": -96.963819,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "two bushes at a great tree's foot",
+      "look": "Look at the leaves from a meter away, then turn the clock to winter; the bushes are bare rods that stand in the snow.",
+      "eye": {
+        "lat": 29.095422,
+        "lon": -96.978975,
+        "height": 1.7,
+        "heading": 220,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "young firs at the edge of a fir wood",
+      "look": "Young firs with a whorl of boughs for each year, in the greens of the firs behind them. With ?trees=simple they are smooth cones.",
+      "eye": {
+        "lat": 53.719404,
+        "lon": -132.118001,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 150,
         "hour": 11
       },
       "settled": "any"
@@ -1014,6 +1071,86 @@
       "clock": {
         "day": 172,
         "hour": 21.6
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.273",
+      "date": "2027-01-01",
+      "name": "the guardian of Kaepparv",
+      "look": "A heap of boulders with turf and two pines on it, a beard of moss, eyes shut, a maul in the grass. Walk round him: from behind he is a mound.",
+      "eye": {
+        "lat": 55.125036,
+        "lon": 112.811669,
+        "height": 1.8,
+        "heading": 311.84,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.273",
+      "date": "2027-01-01",
+      "name": "the guardian at a gate of Karveg",
+      "look": "He sits outside the town gate and leaves the road free.",
+      "eye": {
+        "lat": 41.803813,
+        "lon": 169.976665,
+        "height": 1.8,
+        "heading": 41.65,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.274",
+      "date": "2027-01-01",
+      "name": "the guardian of Platholt",
+      "look": "A worn carving of a great hound on a rough slab: hanging ears, a long muzzle, locks along its back. Summer here.",
+      "eye": {
+        "lat": -45.869579,
+        "lon": 115.801936,
+        "height": 1.8,
+        "heading": 268.39,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 352,
+        "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.274",
+      "date": "2027-01-01",
+      "name": "the guardian at a gate of Laral Woda",
+      "look": "The hound by the road outside the West Gate, beside the inn: houses line the road at the gate itself, so it stands past them, where one sees it coming.",
+      "eye": {
+        "lat": -47.243687,
+        "lon": 123.485598,
+        "height": 1.8,
+        "heading": 128.46,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
       },
       "settled": "given",
       "history": "nornir-16"

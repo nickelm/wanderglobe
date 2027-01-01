@@ -59,9 +59,9 @@ export interface LeafAtlas {
 
 const steps = 64;
 /** A leaf's half width (of its length) at `t` along it, 0 the stalk, 1 the tip. */
-const profile = (f: (t: number) => number) =>
+export const profile = (f: (t: number) => number) =>
   Float32Array.from({ length: steps + 1 }, (_, i) => f(i / steps));
-const PROFILE = {
+export const PROFILE = {
   // Round lobes, widest past the middle.
   oak: profile((t) => {
     const body = 0.33 * pow(Math.max(0, sin(Math.PI * pow(t, 1.3))), 0.6);
@@ -96,8 +96,8 @@ function stream(seed: number): () => number {
 const PAD = 5;
 const RIM = 3;
 
-/** One tile while it is painted; lengths are shares of its side, y up the card. */
-class Tile {
+/** One tile of an atlas (`paintSheet`) while it is painted; lengths are shares of its side, y up the card. */
+export class Tile {
   constructor(
     readonly level: Level,
     readonly ox: number,
@@ -408,6 +408,20 @@ const PAINT: Record<LeafKind | 'twig', (t: Tile, r: () => number) => void> = {
  * a texture. `tile` below `LEAF_TILE` is for tests.
  */
 export function leafAtlas(_kind: LeafKind = 'oak', tile = LEAF_TILE): LeafAtlas {
+  return paintSheet(
+    LEAF_SHEET.map((kind) => PAINT[kind]),
+    tile,
+  );
+}
+
+/**
+ * An atlas of `LEAF_GRID` tiles a side, each painted by its own function with a stream of its own; also
+ * the undergrowth's (`sprayKit.ts`).
+ */
+export function paintSheet(
+  sheet: readonly ((t: Tile, r: () => number) => void)[],
+  tile: number,
+): LeafAtlas {
   const t0 = performance.now();
   const size = tile * LEAF_GRID;
   // While it is painted, `a` is the distance to the nearest leaf's edge in texels, positive inside.
@@ -418,14 +432,14 @@ export function leafAtlas(_kind: LeafKind = 'oak', tile = LEAF_TILE): LeafAtlas 
     ly: new Float32Array(size * size),
     a: new Float32Array(size * size).fill(-1e3),
   };
-  LEAF_SHEET.forEach((kind, k) =>
-    PAINT[kind](
+  sheet.forEach((paint, k) =>
+    paint(
       new Tile(level, (k % LEAF_GRID) * tile, Math.floor(k / LEAF_GRID) * tile, tile),
       stream(7919 * (k + 1)),
     ),
   );
   for (let i = 0; i < level.a.length; i++) level.a[i] = clamp01(0.5 + level.a[i]! / 6);
-  const want = LEAF_SHEET.map((_, k) => covers(level, tile, k));
+  const want = sheet.map((_, k) => covers(level, tile, k));
   const mips = [encode(level)];
   const last = Math.max(8, tile / 64);
   for (let t = tile / 2; t >= last; t /= 2) {
