@@ -114,12 +114,15 @@ interface Piece {
   b: Vec3d;
 }
 
-/** Every 3 m stretch the built chunks hold, whether it is up or not. */
-function stretches(layer: FieldBoundaryLayer): Piece[] {
+/** Every 3 m stretch the built chunks hold, or every far block, whether it is up or not. */
+function stretches(
+  layer: FieldBoundaryLayer,
+  form: (typeof BOUNDARY_MODELS)[number] = 'field-hedge',
+): Piece[] {
   const { chunks } = layer as unknown as {
     chunks: Map<string, { chunk: { origin: Vec3d; data: Float32Array[]; counts: number[] } }>;
   };
-  const hedge = BOUNDARY_MODELS.indexOf('field-hedge');
+  const hedge = BOUNDARY_MODELS.indexOf(form);
   return [...chunks.values()].flatMap(({ chunk: c }) =>
     Array.from({ length: c.counts[hedge]! }, (_, i) => {
       const p = (k: number) =>
@@ -179,6 +182,17 @@ describe('the hedges on the way to them', () => {
       expect(looked).toBeGreaterThan(50_000);
       layer.dispose();
     });
+
+  it('have the same gaps in the far strip as near', () => {
+    const { layer, frames } = layerAt(50);
+    frames(0, 0);
+    const length = (l: Piece[]) => l.reduce((sum, p) => sum + p.a.distanceTo(p.b), 0);
+    const near = length(stretches(layer));
+    expect(near).toBeGreaterThan(20_000);
+    // A hedge runs straight along a field's edge: the blocks are as long as what they stand for.
+    expect(length(stretches(layer, 'field-hedge-far')) / near).toBeCloseTo(1, 3);
+    layer.dispose();
+  });
 
   it('have the far strip for what is not up yet, and the new pieces at once in place of old', () => {
     const { layer, frames, kept } = layerAt(50);

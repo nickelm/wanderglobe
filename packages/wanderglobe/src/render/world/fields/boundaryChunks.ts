@@ -11,9 +11,10 @@
  *   stretch, the mean of the two stretches that meet there, so neighbors join without a step; the
  *   line's length at both ends (`s0`, `s1`, from an offset of its own) lets the shader lay its
  *   stones and swell its crest continuously along the whole line.
- * - **Far** (to 1.5 km): one plain block per four stretches (12 m), its foot sunk by
- *   the deepest fall under it plus `SINK.far`, deep enough to stay under the coarser meshes drawn
- *   out there (the overlap that hides the join, as the bridges' footings do, D-639).
+ * - **Far** (to 1.5 km): one plain block per four stretches (12 m), or as many as stand up to the
+ *   next gap, its foot sunk by the deepest fall under it plus `SINK.far`, deep enough to stay under
+ *   the coarser meshes drawn out there (the overlap that hides the join, as the bridges' footings
+ *   do, D-639).
  * - **Marks**: a gate or stile (a stone one in a wall, a timber one in a hedge) across the path's
  *   gap, a cairn in a corner, level on the ground at their middle and sunk to the lowest ground
  *   under their ends.
@@ -324,22 +325,16 @@ export function* boundaryChunkSteps(
           joint(k + 1),
         );
       }
-      // Far: a block per four stretches where any of them shows.
-      for (let k = 0; k + 1 < n; k += 4) {
-        const e = Math.min(n - 1, k + 4);
-        let any = false;
-        let sum = 0;
-        let shownCount = 0;
-        for (let q = k; q < e; q++) {
-          any ||= shown[q]!;
-          if (shown[q]) {
-            sum += crest[q]!;
-            shownCount++;
-          }
-        }
+      // Far: a block per four stretches, begun anew after each gap, so that the line has the same
+      // gaps in both forms and none opens where the near kit takes over.
+      for (let k = 0, e = 0; k + 1 < n; k = e) {
+        e = k + 1;
+        if (!shown[k]) continue;
+        let sum = crest[k]!;
+        while (e < k + 4 && e + 1 < n && shown[e]) sum += crest[e++]!;
         const ga = gs[k];
         const gb = gs[e];
-        if (!any || ga === null || gb === null || ga === undefined || gb === undefined) continue;
+        if (ga === null || gb === null || ga === undefined || gb === undefined) continue;
         let dip = 0;
         for (let q = k; q <= e; q++) {
           const g = gs[q];
@@ -348,7 +343,7 @@ export function* boundaryChunkSteps(
           dip = Math.max(dip, line0 - g);
         }
         for (let q = k; q < e; q++) dip = Math.max(dip, dips[q]!);
-        const c = sum / Math.max(1, shownCount);
+        const c = sum / (e - k);
         push(
           wall ? M['field-wall-far'] : M['field-hedge-far'],
           pts[k]!,
