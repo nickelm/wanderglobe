@@ -23,6 +23,8 @@
   color: var(--ink);
   --lit: 0 0 1px var(--shade), 0 1px 2px var(--shade), 0 0 3px var(--shade), 0 0 4px var(--shade);
   --glyph-halo: transparent;
+  /* The player's own size of all of it. */
+  --scale: 1;
 }
 
 .ni [hidden] {
@@ -55,7 +57,6 @@
   top: 0;
   width: max-content;
   transform-origin: 0 0;
-  contain: layout style;
 }
 
 .ni-window.ni-off {
@@ -173,7 +174,8 @@
   gap: 8px 12px;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(760px, calc(100vw - 24px));
+  max-width: min(760px, calc(100vw / var(--scale) - 24px));
+  zoom: var(--scale);
   padding: 12px 16px;
   transform: translateX(-50%);
   background: var(--back);
@@ -246,15 +248,16 @@
 .ni-fill {
   position: absolute;
   inset: 0;
-  transform-origin: 0 50%;
-  background: var(--fill);
+  background: linear-gradient(var(--fill), var(--fill)) 0 0 / 100% 100% no-repeat;
+  border-radius: inherit;
 }
 
 .ni-bar {
   position: relative;
   height: 11px;
-  overflow: hidden;
   background: var(--trough);
+  /* How long the whole of it is, whatever lies behind. */
+  outline: 1px solid color-mix(in srgb, var(--edge) 80%, var(--ink));
   border-radius: 3px;
 }
 
@@ -474,7 +477,6 @@
   position: relative;
   height: 20px;
   margin-bottom: 5px;
-  overflow: hidden;
   --fill: color-mix(in srgb, var(--dye) 62%, var(--shade));
   color: var(--words);
   background: color-mix(in srgb, var(--shade) 80%, transparent);
@@ -501,23 +503,18 @@
   right: 8px;
   bottom: -7px;
   height: 4px;
-  overflow: hidden;
   background: color-mix(in srgb, var(--shade) 70%, transparent);
   border-radius: 2px;
-  --fill: repeating-linear-gradient(90deg, var(--words) 0 4px, transparent 4px 8px);
+  --fill: var(--words);
 }
 
-.ni-swing.ni-goes {
-  --fill: var(--words);
+.ni-swing:not(.ni-goes) .ni-fill {
+  background-image: repeating-linear-gradient(90deg, var(--fill) 0 4px, transparent 4px 8px);
 }
 
 .ni-swing.ni-style {
   height: 6px;
   bottom: -8px;
-  --fill: repeating-linear-gradient(90deg, var(--dye) 0 4px, transparent 4px 8px);
-}
-
-.ni-swing.ni-style.ni-goes {
   --fill: var(--dye);
 }
 
@@ -566,7 +563,6 @@
   position: relative;
   box-sizing: border-box;
   height: 36px;
-  overflow: hidden;
   color: var(--cellInk);
   text-shadow: var(--lit);
   background: color-mix(in srgb, var(--cell) var(--dense), transparent);
@@ -579,6 +575,7 @@
 
 .ni-cell-health {
   bottom: 4px;
+  border-radius: calc(var(--corner) - 2px) calc(var(--corner) - 2px) 0 0;
   --fill: var(--health);
 }
 
@@ -664,6 +661,7 @@
   bottom: 0;
   height: 4px;
   background: var(--shade);
+  border-radius: 0 0 calc(var(--corner) - 2px) calc(var(--corner) - 2px);
   --fill: var(--thinMana);
 }
 
@@ -740,6 +738,14 @@
   transform: rotate(45deg) scale(0.86);
 }
 
+/* A goal is a hollow diamond, an enemy a full one, a friend a dot. */
+.ni-mark[data-kind='goal']::before {
+  inset: -1px;
+  box-sizing: border-box;
+  background: var(--back);
+  border: 3px solid var(--accent);
+}
+
 .ni-mark[data-kind='enemy']::before {
   background: var(--enemy);
 }
@@ -798,13 +804,17 @@
  * ---- Names above heads ----
  *
  * No layer of its own for each (`will-change`): with thirty the browser took 2.5 ms a frame to sort
- * the layers, and half a millisecond to draw them all into one.
+ * the layers, and half a millisecond to draw them all into one. Each element with a transform or
+ * containment of its own, or a clip, is one more piece to sort in every frame, too; so a bar's fill is a
+ * background of some width with the bar's own corners, a diamond is a square with its corners cut where the browser can do that, and only the
+ * whole layer is contained.
  */
 
 .ni-plates {
   position: absolute;
   inset: 0;
   contain: strict;
+  zoom: var(--scale);
 }
 
 .ni-plate {
@@ -815,7 +825,6 @@
   color: var(--name-friend);
   font-size: 13px;
   text-align: center;
-  contain: layout style;
   --fill: color-mix(in srgb, var(--friend) 72%, white);
   --side: var(--friend);
 }
@@ -863,8 +872,7 @@
   background: color-mix(in srgb, var(--shade) 80%, transparent);
   border: 1px solid var(--shade);
   border-radius: 4px;
-  /* Not clipped: thirty clips are a fifth of the interface's cost. */
-  overflow: visible;
+  outline: none;
 }
 
 .ni-plate .ni-fill {
@@ -1071,6 +1079,8 @@
   border-radius: var(--corner);
   corner-shape: var(--corner-shape);
   --tile: var(--tile-plain);
+  /* What its words stand on. */
+  --under: var(--tile);
 }
 
 /* An empty place shows as well, though the bars' own sheet hides one. */
@@ -1106,6 +1116,7 @@
   color: var(--ink) !important;
   background: color-mix(in srgb, var(--back) var(--dense), transparent);
   border: var(--strong) solid var(--tile);
+  --under: var(--back);
 }
 
 .ni-slot-icon {
@@ -1141,12 +1152,13 @@
 }
 
 .ni-outlined .ni-slot {
-  --glyph-halo: var(--tile);
+  --glyph-halo: var(--under);
   text-shadow:
-    0 0 2px var(--tile),
-    0 0 2px var(--tile),
-    0 0 3px var(--tile),
-    0 0 4px var(--tile);
+    0 0 1px var(--under),
+    0 0 2px var(--under),
+    0 0 2px var(--under),
+    0 0 3px var(--under),
+    0 0 4px var(--under);
 }
 
 /* An empty slot's number stands on the world. */
@@ -1214,7 +1226,8 @@
   bottom: 0;
   padding-left: 12px;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 800;
   line-height: 14px;
   text-align: center;
   white-space: nowrap;
@@ -1225,7 +1238,7 @@
   padding-left: 0;
   font-size: 10.5px;
   line-height: 11px;
-  background: var(--tile);
+  background: var(--under);
 }
 
 .ni-row:not(.ni-bar-group-0 *) .ni-slot-aim {
@@ -1242,6 +1255,10 @@
 }
 
 /* What waits shows its seconds alone. */
+.ni-waits .ni-slot-icon {
+  opacity: 0.4;
+}
+
 .ni-waits .ni-slot-badge {
   display: none;
 }
@@ -1312,19 +1329,17 @@
 
 /* ---- The quickbinds ---- */
 
-.ni-quickbinds {
+.ni-panel {
   position: absolute;
   top: 92px;
-  right: 22px;
   z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 9px;
   box-sizing: border-box;
   width: 400px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 330px);
-  min-height: 260px;
+  max-width: calc(50vw / var(--scale) - 28px);
+  zoom: var(--scale);
   padding: 14px 16px;
   background: var(--back);
   border: var(--thin) solid var(--edge);
@@ -1333,8 +1348,102 @@
   pointer-events: auto;
 }
 
-.ni-quickbinds[hidden] {
-  display: none;
+.ni-quickbinds {
+  right: 22px;
+  max-height: calc(100vh / var(--scale) - 330px);
+  min-height: 260px;
+}
+
+/* ---- The skins and the size ---- */
+
+.ni-look {
+  top: 22px;
+  left: 22px;
+  max-height: calc(100vh / var(--scale) - 44px);
+  overflow-y: auto;
+}
+
+.ni-look-skins {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.ni-look-skin {
+  padding: 6px;
+  text-align: left;
+  background: var(--panel);
+  border: 2px solid var(--edge);
+  border-radius: var(--corner);
+}
+
+.ni-look-skin[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ni-look-strip {
+  height: 26px;
+  border-radius: var(--corner-small);
+}
+
+.ni-look-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 14px;
+}
+
+.ni-look-skin[aria-pressed='false'] .ni-icon {
+  visibility: hidden;
+}
+
+/* Grass, snow and a night behind the same window. */
+.ni-look-sample {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 18px 16px 14px;
+  background: linear-gradient(90deg, #a6cf4a 0 34%, #fbfdff 34% 67%, #04060a 67%);
+  border-radius: var(--corner);
+}
+
+.ni-look-unit {
+  padding: 7px 10px 9px;
+}
+
+.ni-look-unit .ni-mana {
+  height: 6px;
+  margin-top: 4px;
+}
+
+.ni-look-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.ni-look-tile {
+  height: 44px;
+}
+
+.ni-look-sizes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.ni-look-over {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ni-look-sizes .ni-button {
+  justify-content: center;
+  padding: 2px 0;
 }
 
 .ni-quick-head {
@@ -1431,7 +1540,8 @@
   gap: 10px;
   box-sizing: border-box;
   width: 420px;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw / var(--scale) - 24px);
+  zoom: var(--scale);
   padding: 14px 16px;
   transform: translateX(-50%);
   background: var(--back);
@@ -1441,6 +1551,10 @@
 }
 
 /* ---- What the fight's own interface still draws: refusals, a fall, the numbers ---- */
+
+.ni :is(.pg-refusal, .pg-fallen) {
+  zoom: var(--scale);
+}
 
 .ni .pg-refusal {
   padding: 0;
@@ -1471,10 +1585,27 @@
   font-variant-numeric: lining-nums;
 }
 
+.ni-floats .pg-float {
+  font-size: calc(17px * var(--scale));
+}
+
+.ni-floats .pg-critical {
+  font-size: calc(30px * var(--scale));
+}
+
+.ni-floats .pg-part {
+  font-size: calc(13px * var(--scale));
+}
+
 /* ---- The main window: the design's measures at 1456 x 819, drawn smaller by `--fit` ---- */
 
 /* It lies over a page's own panels, but not over its lists that open from it. */
 .ni.ni-main-open {
+  z-index: 21;
+}
+
+/* So do the skins, over a page's own panels. */
+.ni:has(> .ni-look:not([hidden])) {
   z-index: 21;
 }
 
@@ -1882,5 +2013,26 @@
 @media (prefers-reduced-motion: no-preference) {
   .ni-message {
     transition: opacity 120ms linear;
+  }
+}
+
+/* ---- Diamonds without a transform, where corners can be cut (see the names above heads) ---- */
+
+@supports (corner-shape: bevel) {
+  .ni :is(.ni-side-enemy, .ni-plate:not([data-kind='friend']) .ni-side),
+  .ni .ni-slot[data-aim='enemy'] .ni-slot-aim {
+    width: 11px;
+    height: 11px;
+    margin: -1px;
+    border-radius: 50%;
+    corner-shape: bevel;
+    transform: none;
+  }
+
+  .ni .ni-mark:not([data-kind='friend'])::before {
+    inset: -1px;
+    border-radius: 50%;
+    corner-shape: bevel;
+    transform: none;
   }
 }

@@ -19,7 +19,11 @@ import type { Lot, Town } from './town';
 import type { HouseType, SettlementPast } from './types';
 
 /** The front and depth (m) a building's lot needs, from the pack's sizes. */
-function needs(pack: StylePack, type: HouseType, spare: number): { front: number; depth: number } {
+export function roomFor(
+  pack: StylePack,
+  type: HouseType,
+  spare: number,
+): { front: number; depth: number } {
   const rule = pack.houses[type];
   if (!rule) return { front: 8, depth: 12 };
   const gable = rule.ridge === 'across';
@@ -160,7 +164,7 @@ export function claimServices(t: Town, past: SettlementPast): void {
       placeMill(t, s.trade);
       continue;
     }
-    const need = needs(t.pack, s.type, isSolid(t) ? 0.6 : 3);
+    const need = roomFor(t.pack, s.type, isSolid(t) ? 0.6 : 3);
     const key = `${s.type}/${s.trade ?? ''}${s.known ? '/known' : ''}${s.quay ? '/quay' : ''}`;
     const others = placed.get(key) ?? [];
     const ranked = t.lots

@@ -59,6 +59,7 @@ export type { WalkedWorld } from './open/walkHost';
 /** The trails up the peaks laid on demand (`OpenedWorld.trails` is one), over a world a tool opened. */
 export { trailLayerOf } from './open/worldTrails';
 export { WalkWorkers } from '../workers/walkPool';
+export { groundSlopes } from './gpu/groundSlopes';
 export type { Alignments } from './networks/alignments';
 export type { OrganicSwitches } from './networks/organicRoads';
 export { CITY_POPULATION } from './settlements/tiers';

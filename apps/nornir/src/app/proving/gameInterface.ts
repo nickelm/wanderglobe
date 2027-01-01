@@ -30,7 +30,7 @@ import type { SkinId } from '../interface/skin';
 import { SlotButton } from '../interface/slot';
 import type { SlotLook } from '../interface/slot';
 import { tileOf } from '../interface/mainWindow';
-import { KeyStore, LayoutStore, SkinStore } from '../interface/stores';
+import { KeyStore, LayoutStore, ScaleStore, SkinStore } from '../interface/stores';
 import type { Keeper } from '../interface/stores';
 import type {
   EffectView,
@@ -108,6 +108,7 @@ const effectOf = ({ id, text }: Sign): EffectView => ({
 export class GameInterface implements BarsHost {
   private readonly skins: SkinStore;
   private readonly layouts: LayoutStore;
+  private readonly scales: ScaleStore;
   private readonly keysKept: KeyStore;
   private readonly buttons: SlotButton[] = [];
   private quick: Quickbinds | null = null;
@@ -138,6 +139,7 @@ export class GameInterface implements BarsHost {
     this.skins = new SkinStore(keep);
     if (isSkin(skin)) this.skins.skin = skin;
     this.layouts = new LayoutStore(keep);
+    this.scales = new ScaleStore(keep);
     this.keysKept = new KeyStore(keep, withInterface(input.bindings));
     input.bindings = this.keysKept.map;
     void loadFonts();
@@ -243,6 +245,7 @@ export class GameInterface implements BarsHost {
       },
       this.skins,
       this.layouts,
+      this.scales,
     );
     const { bars, refusal, fallen, floatLayer, deeds } = fight.hud;
     this.quick = new Quickbinds({

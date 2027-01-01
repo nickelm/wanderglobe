@@ -9,6 +9,8 @@
  * entry exports) and the values (the digests for seeds 1983, 4 and 7 at `GENERATOR_VERSION`).
  * The mesas, buttes and fins with their countries (`WorldGraph.forms`, D-969) are there in an opened
  * world alone: `buildWorld` leaves them out, as it does the trails to the peaks.
+ * The zones (`Zones`, D-1550, approved by Niklas on 2026-12-31) are read-only: the finish stage cuts
+ * them, and the game's director plans on them.
  * What the game answers the land with (`WorldGiven`, P-059) enters through `buildWorld`'s `given`
  * here and `openWorld`'s `history` in the app; a world to which nothing is given keeps its digests.
  * A change to any of the three needs Niklas's approval, named in the commit.
@@ -40,3 +42,5 @@ export type { BuiltWorld } from '../world/worldBuild';
 export { DEFAULT_PLANET_PARAMS } from '../world/params';
 export type { PlanetParams } from '../world/params';
 export { GENERATOR_VERSION } from '../world/worldStore';
+export { NO_ZONE } from '../world/zones';
+export type { ZoneRecord, Zones } from '../world/zones';

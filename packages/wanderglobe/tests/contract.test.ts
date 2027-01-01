@@ -31,6 +31,7 @@ import {
   HeightService,
   LayeredGround,
   NO_INTERIORS,
+  NO_ZONE,
   RockKind,
   Vec3d,
   buildWorld,
@@ -48,9 +49,23 @@ import type {
   WorldForms,
   WorldGraph,
   WorldGraphInput,
+  ZoneRecord,
+  Zones,
 } from '@nickelm/wanderglobe/contract';
 import { graphFingerprint } from './helpers/syntheticWorld';
 import { surfaceListing } from './surface/listing';
+
+/** A zone as the game's director reads it (D-1550). */
+interface FrozenZone {
+  id: number;
+  name: string;
+  cells: number;
+  area: number;
+  diameter: number;
+  anchor: [number, number, number];
+  biome: number;
+  province: number;
+}
 
 /** A settlement's past as the historian writes it (D-1176). */
 interface FrozenPast {
@@ -317,6 +332,7 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
       'HeightService',
       'LayeredGround',
       'NO_INTERIORS',
+      'NO_ZONE',
       'RockKind',
       'Vec3d',
       'buildWorld',
@@ -355,6 +371,14 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
     expect([kinds, country, fields, graph]).toEqual([true, true, true, true]);
     expect(forms({ countries: [], forms: [], water: 0 }).forms).toEqual([]);
     expect(worlds.get(1983)!.graph.forms).toBeUndefined();
+  });
+
+  it('freezes the zones (D-1550, approved by Niklas on 2026-12-31)', () => {
+    // What the game plans on; `edge` and a record's `recipe` are the renderer's and may change.
+    const field: Same<Zones['zone'], Uint16Array> = true;
+    const list: Same<Zones['records'], ZoneRecord[]> = true;
+    const record: Same<Omit<ZoneRecord, 'recipe'>, FrozenZone> = true;
+    expect([field, list, record, NO_ZONE]).toEqual([true, true, true, 0xffff]);
   });
 
   it('reads the input through the frozen fields', () => {

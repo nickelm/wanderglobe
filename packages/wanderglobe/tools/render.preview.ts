@@ -175,6 +175,7 @@
  *          OVERLAY=1 adds the graph debug overlay, TINT=x sets the territory tint opacity;
  *          MAP_HERE=lat,lon,heading (degrees) puts the view's mark there and centers each view
  *          on it (WP-2.88), MAP_AT=lat,lon (degrees) centers each view there without the mark,
+ *          GAME=<file> lays a game's wash and lines over it (node:v8 of { wash, lines }, P-089),
  *          OUT a directory for the images
  *
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
@@ -240,6 +241,8 @@ import { buildFontAtlas, FONT_IDS } from '../src/render/map/labels/fontAtlas';
 import type { FontId } from '../src/render/map/labels/fontAtlas';
 import { labelFontUrls } from '../src/render/map/labels/fontFiles';
 import { WorldMapScene } from '../src/render/map/mapScene';
+import type { MapWash } from '../src/render/map/mapWash';
+import type { GameLine } from '../src/render/map/overlays/gameLines';
 import { CloudLayer } from '../src/render/world/clouds/cloudLayer';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
@@ -7041,6 +7044,14 @@ async function renderMap(
     scene.setWorld(displayWorld);
     scene.setValleyFloor(global.finish.display.valleyFloor ?? null);
     scene.setGraph(built.graph);
+    if (process.env.GAME) {
+      const { wash, lines } = deserialize(readFileSync(process.env.GAME)) as {
+        wash: MapWash;
+        lines: GameLine[];
+      };
+      scene.setWash(wash);
+      scene.setGameLines(lines);
+    }
     // The paths on the map from the same record the world view draws (WP-2.6 part E).
     if (o.alignments) scene.setAlignments(o.alignments);
     if (o.late) {

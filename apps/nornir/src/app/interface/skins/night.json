@@ -1,5 +1,6 @@
 {
   "name": "Night",
+  "swatch": "red",
   "back": "#262a2b",
   "panel": "#343a3b",
   "ink": "#f0e7d3",
@@ -13,7 +14,7 @@
   "shade": "#14171a",
   "cell": "#1c2022",
   "cellInk": "#ffffff",
-  "trough": "#4b5253",
+  "trough": "#14181a",
   "health": "#3b7a40",
   "hurt": "#8d6114",
   "low": "#a63a26",

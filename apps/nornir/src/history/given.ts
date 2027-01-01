@@ -5,7 +5,7 @@
  */
 import type { StyleName, WorldGiven } from '@nickelm/wanderglobe/contract';
 import { settlementPlan } from './plan';
-import type { PlannedSettlement } from './plan';
+import type { PlannedSettlement, SettlementPlan } from './plan';
 import type { Base, HistoryRecord } from './record/types';
 import { stockEntity } from './sim/gazetteer';
 import type { HistorySnapshot } from './snapshot/format';
@@ -33,13 +33,25 @@ const LEAST_ABOVE = 12;
 export const peopleAbove = (s: Pick<PlannedSettlement, 'people' | 'under' | 'above'>): number =>
   s.under ? s.above : s.people;
 
+/** The settlements the engine builds, in the order it is given them, with the whole plan. */
+export function settledOf(
+  record: HistoryRecord,
+  snapshot: Readonly<HistorySnapshot>,
+): SettlementPlan {
+  const plan = settlementPlan(record, snapshot);
+  // Of a hall in the mountain the engine builds what stands over it: the gate village.
+  // Of a village whose last people are leaving nothing is built.
+  return {
+    ...plan,
+    settlements: plan.settlements.filter((s) => peopleAbove(s) >= (s.under ? LEAST_ABOVE : 1)),
+  };
+}
+
 export function worldGiven(
   record: HistoryRecord,
   snapshot: Readonly<HistorySnapshot>,
 ): Required<WorldGiven> {
-  const { settlements: all, roads } = settlementPlan(record, snapshot);
-  // Of a hall in the mountain the engine builds what stands over it: the gate village.
-  const settlements = all.filter((s) => !s.under || s.above >= LEAST_ABOVE);
+  const { settlements, roads } = settledOf(record, snapshot);
   const byEntity = new Map(record.names.map((n) => [n.entity, n.text]));
   const stock = (what: 'hamlet' | 'country', culture: number): string[] => {
     const out: string[] = [];

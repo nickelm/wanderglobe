@@ -12,6 +12,7 @@ import { GroupWindow } from './group';
 import './interface.css';
 import type { Layout } from './layout';
 import { withWindow } from './layout';
+import { Look } from './look';
 import { MainWindow } from './mainWindow';
 import type { MainHost } from './mainWindow';
 import { Messages, Quests } from './notes';
@@ -20,7 +21,7 @@ import { RoundMap } from './roundMap';
 import { SKINS, skinVars } from './skin';
 import { slotsWindow } from './slots';
 import type { SkinId } from './skin';
-import type { LayoutStore, SkinStore } from './stores';
+import type { LayoutStore, ScaleStore, SkinStore } from './stores';
 import { Targets } from './targets';
 import type { GameView, MarkView, Motion } from './view';
 import { Windows } from './windows';
@@ -58,12 +59,14 @@ export class Interface {
   private readonly bank: Bank;
   private readonly slots: ReturnType<typeof slotsWindow>;
   private readonly main: MainWindow;
+  private readonly look = new Look(this);
 
   constructor(
     root: HTMLElement,
     private readonly host: InterfaceHost,
     private readonly skins: SkinStore,
     private readonly layouts: LayoutStore,
+    private readonly scales: ScaleStore,
   ) {
     const ask = (a: Action) => host.ask(a);
     this.targets = new Targets(ask);
@@ -86,17 +89,20 @@ export class Interface {
     w.add('bank', this.bank.el);
     w.toolbar.append(
       button('ni-button', 'Which keys press the slots', () => ask('quickbinds'), 'Quickbinds'),
+      button('ni-button', 'The skin and the size of the interface', () => ask('look'), 'Skin'),
     );
     this.main = new MainWindow(host.main, host.rows, {
       keyOf: (a) => host.keyOf(a),
       ask,
       quickbinds: () => ask('quickbinds'),
+      look: () => ask('look'),
       toggleBar: (bar) => this.toggleBar(bar === 1 ? 'ctrl' : 'alt'),
       close: () => (this.tab = null),
     });
-    this.el.append(this.plates.el, w.el, w.toolbar, this.main.el);
+    this.el.append(this.plates.el, w.el, w.toolbar, this.main.el, this.look.el);
     root.append(this.el);
     this.wear();
+    this.size();
   }
 
   /** The last whole view, and its marks on the ribbon. */
@@ -128,6 +134,38 @@ export class Interface {
     this.el.dataset.tile = skin.icons.tile;
     this.map.dress(skin);
     this.windows.dress(skin);
+    this.look.show();
+  }
+
+  /** How large all of it is, over what the screen gives it. */
+  get scale(): number {
+    return this.scales.scale;
+  }
+
+  set scale(k: number) {
+    this.scales.scale = k;
+    this.size();
+  }
+
+  private size(): void {
+    const { scale } = this;
+    this.el.style.setProperty('--scale', String(scale));
+    this.windows.scale = this.main.scale = this.plates.scale = scale;
+    this.look.show();
+  }
+
+  get overlap(): boolean {
+    return this.windows.overlap;
+  }
+
+  unlock(): void {
+    this.tab = null;
+    this.windows.locked = false;
+  }
+
+  /** How dense one's own window is. */
+  get dense(): number {
+    return this.layout.windows.targets.back;
   }
 
   private relayout(l: Layout): void {
@@ -156,6 +194,7 @@ export class Interface {
       return;
     }
     if (tab !== null && !main.open) this.windows.locked = true;
+    this.look.open = false;
     main.open = tab;
     this.el.classList.toggle('ni-main-open', tab !== null);
     if (tab === null) this.slots.back();
@@ -178,6 +217,7 @@ export class Interface {
   /** Does what the interface itself is asked for, by key or click. */
   act(pressed: ReadonlySet<Action>): void {
     const { layout: l } = this;
+    if (pressed.has('look')) this.look.open = !this.look.open;
     for (const t of TAB_ACTIONS) if (pressed.has(t)) this.tab = this.tab === t ? null : t;
     if (this.tab) {
       // Escape lets go of what is in the hand first, and then shuts the window.

@@ -9052,6 +9052,24 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-31 (Niklas: "Agree and sign off. Please proceed."). Holds as recommended.
 
+### D-1563 · 2026-12-31 · holds · Skins are chosen in a panel over the game, and are on at once
+
+**Question.** The design has quickbinds and skins side by side on a page of their own. **Recommended**, and so in the code: two panels at the edges of the screen, quickbinds at the right (as in WP-2.263) and skins at the left (Alt with I), so that the slots stay in reach and the game behind them shows the skin. The design's picture of a landscape is a strip of grass, snow and night behind the same window.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
+
+### D-1564 · 2026-12-31 · holds · The size of the interface is neither the skin's nor a layout's
+
+**Question.** The brief asks for a scale setting, and a layout has a size for each window already. **Recommended**, and so in the code: one size for all of it, 80, 90, 100, 110, 125 or 150%, on top of what the screen gives and of each window's own; it goes for every layout and skin. Above 110% the first layout's windows overlap on a screen of 1456 × 819. The panel says so and offers to unlock them, instead of moving windows that the player has placed.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
+
+### D-1565 · 2026-12-31 · holds · A bar's full part is told by its brightness as well
+
+**Question.** In _Vellum_ endurance and its empty part were equally bright (1.1 to 1), and health in _Night_ nearly so; somebody who sees no colors could not read them. **Recommended**, and so in the code: at least 2.4 to 1 between the full and the empty part in every skin, held by a test. The empty part is light in _Vellum_, as in the design, and dark in the others, with a thin border; _Vellum_'s endurance and mana are a little darker than in the design.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
+
 ### D-1521 · 2026-12-31 · holds · No phone, tablet or controller for now
 
 **Decision** (Niklas, 2026-12-31: "We can maybe forget the phone and tablet. Not sure this will even run on them", and "forget the phone for now (and also the controller) support. It is too complex"). Nornir is made for a computer with a keyboard and a mouse. What works by touch today stays where it is, and nobody extends, tests or designs for it. New parts may leave it out.
@@ -9314,6 +9332,56 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question** (WP-2.155, after D-967). The forms were merged switched off, until the sluggishness in play was solved (WP-2.175). **Decided** 2026-12-31 (Niklas: "I thought we had decided mesas/buttes were fine? If so, can we bring them in?", then "Now proceed to mesas."). The next step of WP-2.155 turns them on in every new world, with a new generator version and the contract's types. The contract's digests are shown before and after, and move only once he has approved them.
 
+### D-970 · 2027-01-01 · holds · WP-2.155 signed off: mesa country is on `main` at generator 46, and the contract names its forms
+
+**Question** (WP-2.155, stage 5 (a) and (b)). May the contract gain `WorldForms`, `FormCountry`, `BigForm` and `BigFormKind`, and does `?bigForms=0` stay? **Recommendation.** Yes to the types: the director and the historian will need to name a mesa. The nine digests are the same at 46 as at 45, since the graph of the coarse pass has no forms. Keep the switch until the package has run on the G14. **Decided** 2027-01-01 (Niklas: "I will try mesa country tomorrow. Signing off so I can try on main.", asked for the merge with the four types). Holds as recommended. The package is signed off on headless evidence; his run on the G14 is owed.
+
 ### D-1549 · 2026-12-31 · holds · Peoples with Celtic roots build with the greens
 
 **Decision** (P-087, D-1527). The history names the pack `celtic-greens` for every culture on a Celtic base, wherever it lives, as it names `norse-longhouses` for the Norse (D-1469). `HISTORY_VERSION` rises to 15, so that a world kept from before is settled anew; its towns, names and past stay the same, and only the Celtic ones are built differently.
+
+### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
+
+**Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
+
+**Rationale.** D-044 foresaw this for the time when the director begins. Until now only the renderer and the map read zones, and nothing that plans did.
+
+### D-1551 · 2026-12-31 · holds · Levels rise along a way, and the country beside it by how peopled it is
+
+**Decision** (P-089, option B; Niklas, 2026-12-31). Each realm has a way of about 150 km by road from its start, along which the levels rise from 1 to 50 (level 5 at 2.5 km, 10 at 8, 20 at 25, 30 at 55, 40 at 95), meant for about 40 hours of play. The land is cut into named areas, 3 km wide at level 1 and 17 km at level 50, each with a band of three to seven levels. Beside the ways a place has its level from how peopled the country is for 45 km around, ranked over the homelands: the most peopled tenth is for levels up to 20 and the emptiest eighth for 46 and up. Round a shard it is always near 50, and near a start never higher than the way at that distance.
+
+**Rationale.** The proposal asked for the distance to towns and roads. On seed 1983 that gave a homeland that was nearly all level 50 (it has 67 towns in the whole world), and with villages counted it gave a speckled map where neighbors differed by twenty levels. The peopled country varies slowly, so a player can read it, and the ranking gives every world land for all levels.
+
+### D-1552 · 2026-12-31 · holds · How a start and its way are chosen
+
+**Decision** (WP-3.20). Of the three villages the history offers a realm, the director takes one with a whole way before it and a mean slope of at most 15% within 500 m, and among those the best by the history's judgment, its slope and the land round it. The host measures the slope, since the graph does not know it (Rule 9). The way is the road, of some hundreds, that passes the most sights and zones, goes farthest and ends in wild land; it is marked down for foreign land, for the sea and for coming back near itself. It passes through the capital where that costs little.
+
+### D-1553 · 2026-12-31 · holds · A settlement that nobody lives in is not handed to the engine
+
+**Decision** (WP-3.20). `worldGiven` leaves out a settlement with nobody in it above the ground; one under the ground needs its least number of people above, as before. No `HISTORY_VERSION` changes, since a world with such a settlement could not be built.
+
+**Rationale.** The engine refuses a settlement of no people, and seed 99 has one: the whole world failed to build because of a single empty village.
+
+### D-1554 · 2026-12-31 · holds · Every village a hero can begin in has a hundred people over the ground, and with them an inn
+
+**Decision** (Niklas, 2026-12-31: small starts are fine "if there are the basic amenities"). A dwelling under the ground that the history names as a start sends at least 100 people up (`START_TUNING.least`), whatever its other mouths would hold. `HISTORY_VERSION` 16. The level map's check fails for a start with fewer than 90.
+
+**Rationale.** The engine builds a smithy from 60 people on, a shrine from 70 and an inn from 90, so the starts at the mouth of a hall, with 34 to 51 people, had none of the three. Test villages of 40 people never had one; of 100 people, English and Celtic villages had all three on every ground tried, but Norse, earthen and stilt villages lacked one of them in 2 to 6 cases of 20. The engine had chosen a lot each time and given the service up where the building did not fit on it; now the only inn, smithy or shrine of a place moves to the next lot with the room (`buildElsewhere`, `grown/houses.ts`), and `tests/villageServices.test.ts` holds five building styles to it on four grounds. From 100 on a place is also a village on the map rather than a hamlet. Two to seven settlements of a world change, and no realm lost a start.
+
+### D-1555 · 2026-12-31 · holds · A walk begins with a realm, and an area's name shows as one enters it
+
+**Decision** (WP-3.21, P-089). The start screen offers the three realms above all else; choosing one asks for a character if there is none and puts the hero in the middle of the start's village, turned toward its way. "Walk here" and the places stay under _Walk elsewhere_. An area's name and levels stand over the world for five seconds: after three seconds in the area, no sooner than 20 seconds after the last title, and not again within three minutes. The challenge shows none.
+
+**Rationale.** Borders wave by some hundred meters, so a title at every crossing would repeat itself for whoever walks along one. The realm is not yet written into the save: nothing asks for it before the foes (WP-3.22) and the experience (WP-3.23).
+
+### D-1556 · 2026-12-31 · holds · The levels are colors on the world map, through a hook that knows nothing of levels
+
+**Decision** (WP-3.21). The map takes a wash of color by region and lines from a game (`setWash`, `setGameLines`); Nornir lays its levels with them, from green to violet over 41% of the land's own color, and the three ways as dashed lines. While they show, the map's night falls at 30% of its strength, since a level that cannot be read at night is no use to who begins there. Pointing at a realm on the start screen turns the map to its way. All areas show, with a switch on the start screen that the browser remembers. They show from the first visit (Niklas, 2027-01-01). When the hero's knowledge of the world exists (WP-3.16), only the areas it knows will show.
+
+**Rationale.** Another game on the same world would show its own regions, so the engine gets the drawing and the game keeps the meaning (Rule 16).
+
+### D-1557 · 2026-12-31 · holds · The level map is made once in a worker, from slopes of the exact ground
+
+**Decision** (WP-3.21). The page measures the nine starts' slopes, where the villages stand once those at sea are moved to dry land, on the level-6 tiles of the bare ground (`groundSlopes`, `TileSynthesizer.bare`). A worker then makes the map and after it the area of each cell, 1,024 to a face edge. Both are kept with the ruins under the world's key with `DIRECTOR_VERSION`. The offline tool measures the same ground of the same world.
+
+**Rationale.** The height function without tiles knows the ground only every 1.5 km, too coarse for a village. The tiles as they are drawn differ in their last digits from GPU to GPU, and they carry streams and big forms that arrive while the world opens, so a start could have hung on the moment of asking. The kernel of the bare ground is exact (D-1010). Before this, the tool used villages not yet moved ashore and a ground without the valley floors: it measured 3% at Luanenaeth, where the game measures 19%, and named another start for Meigaruan than the game did.

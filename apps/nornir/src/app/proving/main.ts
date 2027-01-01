@@ -122,6 +122,7 @@ import { PlayerLight } from '../playerLight';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
 import { PLAYER, ProvingFight, READY } from './fight';
+import type { Trained } from './fight';
 import { FightTraces } from './fightTraces';
 import { GameInterface } from './gameInterface';
 import { ProvingHero, provingFloor, sharedSurface } from './hero';
@@ -181,7 +182,7 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
 const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock or Mouse 4 autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · Alt P copy place · R reset · Tab target, click select, Esc clear`;
 /** What the interface adds (P-084). */
 const HELP_UI =
-  ' · P the main window, I K L B N G its tabs · Alt N names of enemies · Alt F of friends · Alt M map · Alt B quickbinds · Alt Enter full screen · Alt K unlock the windows · Alt L next layout';
+  ' · P the main window, I K L B N G its tabs · Alt N names of enemies · Alt F of friends · Alt M map · Alt B quickbinds · Alt I skin and size · Alt Enter full screen · Alt K unlock the windows · Alt L next layout';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
@@ -376,6 +377,12 @@ async function start(): Promise<void> {
       ({ catalog }) => bag.fill(catalog),
       (e: unknown) => console.warn('An empty bag:', e),
     );
+  // The panel's row of the class shows what the main window trains.
+  let classes: ReturnType<typeof classRow> | null = null;
+  const train = (of: Trained) => {
+    fight?.train(of);
+    classes?.show();
+  };
   ui?.open(
     fight,
     {
@@ -385,7 +392,7 @@ async function start(): Promise<void> {
     },
     ground,
     course ? 'The Proving Course' : 'The Proving Ground',
-    { bag, train: (of) => fight?.train(of), script: () => script.toggle() },
+    { bag, train, script: () => script.toggle() },
     { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
   );
   const pursuing = new Pursuing(fight, player, input, controls, chase, (text) =>
@@ -612,18 +619,17 @@ async function start(): Promise<void> {
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
   // When a style strikes (WP-2.173): both rules, until one is settled.
   const trainer = fight;
-  panel.addRow(
-    classRow({
-      get playerClass() {
-        return trainer.playerClass;
-      },
-      train(of) {
-        const other = of.class !== trainer.playerClass.class;
-        trainer.train(of);
-        if (other) take(ARMS_OF[of.class]);
-      },
-    }),
-  );
+  classes = classRow({
+    get playerClass() {
+      return trainer.playerClass;
+    },
+    train(of) {
+      const other = of.class !== trainer.playerClass.class;
+      trainer.train(of);
+      if (other) take(ARMS_OF[of.class]);
+    },
+  });
+  panel.addRow(classes.el);
   panel.addRow(styleRow(fight.combat));
   // The best gear and all that strengthens, the gear, or neither (D-1441), for the whole group.
   foes.ready = ready;

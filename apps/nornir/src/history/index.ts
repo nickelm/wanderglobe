@@ -15,6 +15,8 @@
 export * from './chronicle/chronicle';
 export * from './chronicle/prose';
 export { worldGiven } from './given';
+export { homesOf, NO_HOME } from './homes';
+export type { Home, Homes, HomeStart } from './homes';
 export { HISTORY_VERSION, historyKey } from './version';
 export { settlementPlan } from './plan';
 export type {

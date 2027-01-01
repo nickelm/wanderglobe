@@ -15,6 +15,7 @@ import { createNaming } from '../src/naming';
 import { Land } from '../src/history/sim/land';
 import { findHome, foundPeoples, settleHomelands } from '../src/history/sim/peoples';
 import { Sim } from '../src/history/sim/state';
+import { START_TUNING } from '../src/history/sim/starts';
 import { DWELLS, outside, roomsOf } from '../src/history/sim/under';
 
 const snapshot = decodeSnapshot(
@@ -154,11 +155,14 @@ describe('peoples under the ground in a history of seed 1983', () => {
   it('hands its halls and rooms to the world’s builder', () => {
     const { settlements } = settlementPlan(record, snapshot);
     const under = settlements.filter((s) => s.under);
+    const starts = new Set(record.factions.flatMap((f) => f.starts.map((s) => s.settlement)));
     expect(under.length).toBeGreaterThan(50);
     for (const s of settlements) {
       expect(s.under).toBe(['mountain hall', 'low hill', 'cave'].includes(s.kind));
       expect(s.levels > 0).toBe(s.under);
-      expect(s.above).toBeLessThanOrEqual(s.under ? 0.5 * s.people : 0);
+      // Over a hall where heroes set out live enough for an inn (D-1554).
+      const most = starts.has(s.id) ? Math.max(START_TUNING.least, 0.5 * s.people) : 0.5 * s.people;
+      expect(s.above).toBeLessThanOrEqual(s.under ? most : 0);
     }
     const halls = under.filter((s) => s.kind === 'mountain hall');
     expect(Math.max(...halls.map((s) => s.levels))).toBeGreaterThan(5);
