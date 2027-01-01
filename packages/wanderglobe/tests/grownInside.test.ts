@@ -90,6 +90,11 @@ describe('what is inside a house', () => {
     for (const type of Object.keys(p.houses) as HouseType[])
       for (const seed of SEEDS) {
         const b = build('earthen-courts', type, seed);
+        // The temple has a room, and no niche (temple.test.ts).
+        if (b.interior) {
+          expect(b.niches?.length ?? 0).toBe(0);
+          continue;
+        }
         const mesh = meshHouse(b, (part, lod) => earth.get(part)?.lods[lod] ?? null, 0);
         const niches = b.niches?.length ?? 0;
         expect(sheltersOf(b)).toHaveLength(niches);
