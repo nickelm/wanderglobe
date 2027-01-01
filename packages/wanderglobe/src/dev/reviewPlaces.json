@@ -3,6 +3,26 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-3.38",
+      "date": "2027-01-01",
+      "name": "Freksolm: the well, where a fallen hero wakes",
+      "look": "This is a visit and teaches nothing. To climb, make a hero on the start screen (M) and choose Taureem: it begins at level 1 here. Strike a fox on the road northwest; the message says what it taught. Fall, and you wake facing this well with all you had.",
+      "eye": {
+        "lat": 51.323315,
+        "lon": 113.841673,
+        "height": 1.8,
+        "heading": 32.4,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 46,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.158",
       "date": "2026-12-31",
       "name": "a wood that rolls: a mossy knoll",

@@ -32,6 +32,15 @@ export interface PlayHost {
   put(spot: Readonly<Vec3d>, heading: number, time?: WorldTime): void;
   /** Writes the challenge's slot. */
   save(): void;
+  /** Where a hero that fell wakes; null where it rises where the walk began. */
+  wakes?(): Waking | null;
+}
+
+export interface Waking {
+  spot: Readonly<Vec3d>;
+  heading: number;
+  /** In words: `by the well of Freksolm`. */
+  where: string;
 }
 
 /** The rules the player lives in, where somebody else steps them. */
@@ -144,8 +153,9 @@ export class ChallengePlay {
     if (card === 'start' || other) return;
     if (card !== 'fallen') this.again();
     else {
+      const to = this.host.wakes?.() ?? this.begun;
       this.fresh();
-      if (this.begun) this.host.put(this.begun.spot, this.begun.heading);
+      if (to) this.host.put(to.spot, to.heading);
     }
   }
 

@@ -56,7 +56,7 @@ export class WorldLevels {
     index: AreaIndex;
     cells: Uint16Array | null;
     /** Each way's. */
-    starts: readonly Start[];
+    starts: readonly (Start & { readonly settlement: number })[];
   } | null = null;
   /** Counts the worlds, so that an answer for one that is gone finds nobody. */
   private world = 0;
@@ -116,6 +116,7 @@ export class WorldLevels {
           realm: remains.homes.homes[way.home]!.base,
           dir: new Vec3d(...pointAt(way, 0)),
           village: names[way.start]!,
+          settlement: way.start,
         })),
       };
       this.now = now;
@@ -149,6 +150,12 @@ export class WorldLevels {
     this.title.hide();
     this.screen.say('The realms of a world stand here once it is ready.');
     this.draw();
+  }
+
+  /** The village whose sheet's area this is in; null where nobody lives yet. */
+  villageAt(spot: Readonly<Vec3d>): { name: string; dir: Vec3d } | null {
+    const { sheet } = this;
+    return sheet?.covers(spot) ? { name: sheet.sheet.village, dir: sheet.at([0, 0]) } : null;
   }
 
   /** The level one begins at who begins to walk at `spot` (D-1588), or null where nobody lives yet. */

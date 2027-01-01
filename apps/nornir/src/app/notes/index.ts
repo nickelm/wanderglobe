@@ -1,5 +1,9 @@
-/** Leaving a note while one plays (WP-3.37): F2 takes the picture and opens one line to write in. */
+/**
+ * Leaving a note while one plays (WP-3.37): F2 takes the picture and opens one line to write in. Ctrl Enter
+ * keeps it and copies it as one picture, to paste into a chat.
+ */
 import { newSaveId } from '../saves';
+import { noteCard } from './card';
 import { NOTE_VERSION, notesPage, NoteStore } from './notes';
 import type { Note } from './notes';
 import { framePicture } from './picture';
@@ -42,7 +46,8 @@ export class Notes {
     this.text.setAttribute('aria-label', 'A note about what you see');
     const words = document.createElement('div');
     words.className = 'wg-note';
-    words.textContent = 'Enter keeps it with a picture and the place; Esc leaves it.';
+    words.textContent =
+      'Enter keeps it with a picture and the place; Ctrl Enter also copies it, to paste into a chat; Esc leaves it.';
     this.line.append(this.text, words);
     this.line.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -52,6 +57,10 @@ export class Notes {
       // Nothing typed here is a key of the game's.
       e.stopPropagation();
       if (e.key === 'Escape') this.close();
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        void this.keep(true);
+      }
     });
     document.body.append(this.line);
 
@@ -121,7 +130,7 @@ export class Notes {
     this.host.listen(false);
   }
 
-  private async keep(): Promise<void> {
+  private async keep(copy = false): Promise<void> {
     const { draft } = this;
     if (!draft) return;
     const text = this.text.value.trim();
@@ -130,14 +139,33 @@ export class Notes {
     this.close();
     this.wanted = wanted;
     const { taking, ...rest } = draft;
+    const note = taking.then((picture): Note => ({ ...rest, text, picture }));
+    // The browser lets a page write to the clipboard only within the key's own task: the card comes later.
+    const copied = copy ? this.copy(note.then(noteCard)) : null;
     try {
-      await this.store.put({ ...rest, text, picture: await taking });
-      this.host.say('Noted.');
+      await this.store.put(await note);
+      this.host.say(
+        !copied
+          ? 'Noted.'
+          : (await copied)
+            ? 'Noted, and copied: paste it into the chat.'
+            : 'Noted. The clipboard refused the picture.',
+      );
     } catch (e) {
       console.warn('The note could not be kept', e);
       this.host.say('The note could not be kept (see the console).');
     }
     await this.tell();
+  }
+
+  private async copy(card: Promise<Blob>): Promise<boolean> {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': card })]);
+      return true;
+    } catch (e) {
+      console.warn('The note was not copied', e);
+      return false;
+    }
   }
 
   /** At the end of a frame, while the canvas still holds what was drawn. */

@@ -1,6 +1,6 @@
 # P-097: A hero of your own, and saves that last
 
-Status: in build order (WP-3.37 to WP-3.39)
+Status: in build order (WP-3.37 signed off, WP-3.38 under way, WP-3.39)
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01 (below); continues P-093 (one starting area first) and P-089 (experience)
 Phase: 3
@@ -221,3 +221,13 @@ Unless you object, I also take these as settled: no loss at a fall below level 6
 ## Decision
 
 Accepted (Niklas, 2027-01-01: "Yes to all four, start with the lasting save. But remember that, maybe around L10 or so, we should likely start to group up with AI group members that we can track/recruit and maybe eventually switch to (not 100% sure about this anymore)."). D-1611 to D-1616. WP-3.37 is built first.
+
+### What Niklas added on reading it (2027-01-01)
+
+- **Chapters as Warhammer Online had them.** Its road led through numbered chapters, each with a place, a few tasks and a reward. He liked it and found it "maybe a little too theme parky". We keep the chapter as what one sees of the plan: its name, what is left in it and what ends it. The land stays open, and nothing forbids walking off the road.
+- **A log book** after its Tome of Knowledge and Darktide's counts: places found, kills by kind, the hardest foe, falls, deeds, later quests. The page after an evening (WP-3.39) becomes the book's first page and stays in the hero's record, so a book begun in chapter 1 is whole at level 50. What the hero learns of history (P-082) belongs in the same book. A proposal of its own comes before the quests.
+- **The Warrior**: points, mail, shout and the free change of weapons, D-1629 to D-1631. Part 2 above is right but for its plate, its stag, its 2,548 points and its three plans.
+- **Groups** grow with the level: D-1632, open, for the talk about chapter 3.
+- **Robbers drop things made by chance**: D-1610.
+- **Feedback into this chat.** He asked for a window on the session, or "just a way to copy the view". F2 opens the note as before; Ctrl Enter keeps it and copies it as one picture, with the words, the place, the hour and the link written under it, to paste into the chat.
+- **Saves may break** if they must: "in the worst case, even fully broken, in which case we create a new save manually at the right level; the goal is to playtest". The promise of Part 3 stands; a day's work to keep an old save is not owed.

@@ -8,6 +8,7 @@ import type { GameStoreSpec } from '@nickelm/wanderglobe/world';
 import { CHARACTER_READERS } from '../../game/character/player';
 import { readHero, writeHero } from '../../game/hero';
 import type { HeroRead, HeroRecord } from '../../game/hero';
+import type { LastWord } from './lastWord';
 
 /** Their object stores; the names and key paths never change. */
 export const HERO_STORE: GameStoreSpec = { name: 'heroes', keyPath: 'id' };
@@ -64,6 +65,16 @@ export class HeroStore {
     if (typeof there?.savedAt === 'number' && there.savedAt > known) return false;
     await this.heroes.put(writeHero(hero));
     return true;
+  }
+
+  /**
+   * Takes in what a page left of a hero as it closed. Null, and nothing written, where the hero has been let
+   * go, cannot be read, or stands newer.
+   */
+  async hear({ hero, known }: LastWord): Promise<HeroRecord | null> {
+    const read = readHero(hero, CHARACTER_READERS);
+    if (!read.ok || !(await this.heroes.get(read.hero.id))) return null;
+    return (await this.put(read.hero, known)) ? read.hero : null;
   }
 
   /** Puts a copy of what is stored of a hero by, and lets the oldest ones go. */

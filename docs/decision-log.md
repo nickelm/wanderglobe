@@ -7808,6 +7808,8 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 
 **Accepted as recommended** (Niklas, 2026-12-28).
 
+**Changed** 2027-01-01 by D-1632: three from level 10, five from 15, eight from 25.
+
 ### D-1351 · 2026-12-28 · holds · Whom one may recruit, and whom one may control
 
 **Question** (P-070). Niklas: only people of the same or a lower level; and following someone "means you can control them". **Recommendation.** Whoever is at or below the level of the hero one plays may be asked. One who outgrows the player while in the group stays until it breaks up. Any member takes orders; only a followed one may be taken over. The second narrows D-163 and D-198, by which any hero within reach and any member may be taken over.
@@ -9598,7 +9600,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question.** A class in the walk is at level 50 unless the address says another (`?level=`), and the zones near a start hold levels 1 to 10: every foe there would be gray, and leave one alone. **Recommended**: until WP-3.23 a walk gives one the middle of its first zone's levels. Not built; it belongs with WP-3.22c, which brings the foes.
 
-**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Built in WP-3.22c; since WP-3.38 a hero begins at level 1 (D-1628), and this holds for no walk any more.
 
 ### D-1589 · 2027-01-01 · holds · What a difference in level does to a blow
 
@@ -9725,6 +9727,8 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (WP-3.37). The record is written once a minute, on opening the map, on leaving the page and on Ctrl S, never in a fight or after a fall. The last ten states stay beside it: one for each level, one for each time the hero sets out, one before a changed world. Any of them can be taken up again. A hero let go leaves its copies, so it can be brought back. A hero goes out to a file and comes in from one. When two windows play the same hero, the one that wrote last goes on and the other stops writing.
 
+**Addition** 2027-01-01 (WP-3.38). Closing or reloading the page kept nothing: the database answers later than a closing page waits, so up to a minute was lost. The page now writes the hero at once into the browser's local storage, and the next page takes it into the database unless a newer state stands there.
+
 ### D-1614 · 2027-01-01 · holds · A hero wakes in a changed world
 
 **Decision** (P-097; WP-3.37). A record names the generator and the history it stood in. When either has changed, its three numbers count for nothing. The hero wakes in the settlement it was nearest to, by name; if that is gone, in the starting village of its realm; in a world without realms, in the settlement nearest to where it stood. One line says what happened.
@@ -9744,6 +9748,56 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1608 · 2027-01-01 · holds · When the old places get their names
 
 **Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.
+
+### D-1625 · 2027-01-01 · holds · One clock for each world
+
+**Decision** (Niklas, 2027-01-01: "I think there is one clock, yes... But when you log back in, you will not be back at the time you logged out, but at the time the world is in", and "we will have a global time as soon as you start the game (one clock shared between all)"). A world has one time for everybody in it. A hero taken up again finds the hour the world has come to, by whichever hero was played there last. An older copy of a hero comes back at the world's hour too. The first hero to begin in a world sets its clock.
+
+**In the code.** `app/hero/worldClock.ts` keeps the time by the seed, so a world made anew by a later build keeps it; it is written each time a hero is kept. A hero's own record still says when it was left, which serves where the world has no clock yet. Visits, tests and the challenge keep hours of their own and leave the clock alone. A hero nobody plays is out of the world for now; whether it lives on where it was left belongs to the simulation of adventurers (P-027).
+
+**Since.** We spend no time on the best hour for a first evening: after the first hero nobody begins at it.
+
+### D-1626 · 2027-01-01 · holds · Whether the clock runs on while nobody plays
+
+**Question.** D-164 says that the world stops when the game closes. Niklas's words of 2027-01-01 ("at the time the world is in") fit that, and also a clock that runs on by the wall. **Today:** it stops (D-164). **Recommended:** that it stays so until there are adventurers and villagers whose lives would fill the hours; a world that moved on by itself would change nothing yet but the light.
+
+**Decided** 2027-01-01 (Niklas: "Yes."). As recommended.
+
+### D-1627 · 2027-01-01 · holds · What a hero learns from
+
+**Decision** (P-097, accepted by Niklas 2027-01-01; the numbers are first guesses). A yellow kill is worth 100 points, and the other colors 0, 40, 70, 130 and 170 (D-1581). Levels 2, 3, 4 and 5 take 10, 20, 30 and 40 such kills; P-097 had 35 for the last, and the simulated hero came out just under its 90 minutes. Each place of the area counts as two kills at its first sight, and the robbers' leader as ten at his first fall. Who shared a kill learns its share. Level 5 is the last until the next chapter is built (`CLIMB.last`).
+
+**What is kept** is what was learned since the level, never a sum from the beginning: when we change these numbers the next level moves and none is taken away. It is a part of the hero's record of its own, `learned`, with what has counted once (`tests/data/heroes/2027-01b-v1.json`).
+
+### D-1628 · 2027-01-01 · holds · A hero begins at level 1, and wakes by the well
+
+**Decision** (P-097). A new hero begins at level 1 at Freksolm; D-1588's level 3 was for the time without experience. One that falls wakes by the well of the village whose area it fell in, or of the nearest settlement, with all it has and all it has learned. At a new level it is whole again at once. A walk that is no hero's journey rises where it began, as before.
+
+### D-1629 · 2027-01-01 · holds · Half levels from 40, and what a Warrior can afford
+
+**Decision** (Niklas, 2027-01-01, on P-097: "A common spec is 50 weapon, 50 shield, and 28 parry (or similar). DAoC gives you "half-dings" at every half level from 40(?) or 45"). Halfway through each level from 40 to 49 a hero gets half a level's points again. OpenDAoC does so (`OnLevelSecondStage`: figure × level / 2). Our rules lack it: a Warrior of level 50 has 2,548 points, and the ten half levels bring 445 more, 2,993 in all. Two lines at 50 cost 2,548; what remains buys parry 29, where the original's 2,979 buy 28. P-097's three plans were reckoned without this and are replaced by 50, 50 and 28. **To build** by the class track, before anybody nears level 40.
+
+### D-1630 · 2027-01-01 · holds · The Warrior wears mail to the last, and has no thrown weapon
+
+**Decision** (Niklas, 2027-01-01: "No plate for warrior, only chain"; "not use thrown weapon or something"). Mail from level 5 to 50; the plate at 15 goes. It takes back the plate of D-1147's sheet; plate stays with the Armsman. The stag is "probably left for Heroes only; we'll see": until he decides, the Norse Warrior's sheet keeps it at 15 and P-097 promises nothing of it. This would reverse D-1205. **Recommendation:** the Hero's alone, since each realm's tank then has one thing of its own: the Hero the stag, the Warrior the shout and the free change of weapons (D-1631), the Armsman plate.
+
+### D-1631 · 2027-01-01 · holds · The Warrior's shout, and the free change of weapons
+
+**Decision** (Niklas, 2027-01-01: "The warrior should be given a taunt shout (insta, 1500 range, whatever that is in our units, 15 sec reuse, does not interrupt in RvR)"; "Warriors can switch between s/s and 2h weapons with no cost, btw (one of the strengths of the class)"). The shout is instant, reaches 30 m, which is what the original's 1,500 units are here (`CASTING.range`), and can be used every 15 s. It draws a monster's anger and does not break another player's casting. One key changes between shield and large weapon, and the change costs the Warrior nothing: no time, no lost blow. **As I read it:** the shout comes with the class at level 5. **To build** by the class track.
+
+### D-1632 · 2027-01-01 · holds · How large a group is, by level
+
+**Question** (Niklas, 2027-01-01: "I think there might be a max size of groups for 10-15, maybe increase later, and then full 8 from 25? or 30?"). D-1350 has five at every level. **Recommendation:** three from level 10, five from 15, eight from 25. Each step adds roles rather than numbers: first somebody who heals and somebody who strikes, then room for a second of each and for control, then the original's full group. 25 rather than 30, because chapter 4 begins at 20 and needs something new to look forward to. What eight costs is seven companions to command; that belongs to chapter 3's proposal, which we discuss before it is built.
+
+**Decided** 2027-01-01 (Niklas: "Sounds good (for now)."). As recommended; it changes D-1350, whose five now begin at level 15.
+
+### D-1609 · 2027-01-01 · holds · Every viking trains the shield until level 5
+
+**Question** (Niklas, 2027-01-01: "do all vikings get shield spec? I guess even a Thane gets that"). In OpenDAoC's data the Viking trains axe, hammer, sword and parry; the shield comes at level 5, to the Warrior and the Thane, and never to the Berserker, the Skald or the Savage. Ours departs from it on purpose (D-1615): a viking trains it from level 1, because the stun at level 3 and the blow from behind at level 4 are the first combination one learns. Whoever becomes a Berserker gets those points back at 5. **Confirmed** 2027-01-01 (Niklas: "Yes.").
+
+### D-1610 · 2027-01-01 · holds · Robbers drop what chance makes
+
+**Decision** (Niklas, 2027-01-01: "Robbers might drop RoG (random object generator) items and weapons"). Beasts give what they are made of: hides, antlers, meat. Robbers carry coins and, now and then, a thing from the generator (`game/items/`), of their own level. The three sure finds stay beside it, so that luck decides what is extra and never whether a hero is dressed. WP-3.39.
 
 ### D-1633 · 2027-01-01 · holds · A cliff is one fall, to its foot
 
