@@ -1,15 +1,17 @@
 /**
- * The forest floor's saplings and bushes on a stage, as the specs draw them and as grown plants
- * (WP-2.159), drawn by the floor's own layer (`GroundCoverLayer`): to PNGs, with their triangles and
- * draws, and how much they blink as the eye walks.
+ * The forest floor's saplings, bushes and ferns on a stage, as the specs draw them and as grown plants
+ * (WP-2.159, WP-2.160a), and with LAND=open the open land's bushes and ferns; drawn by the floor's own
+ * layer (`GroundCoverLayer`): to PNGs, with their triangles and draws, and how much they blink as the
+ * eye walks.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/undergrowth.preview.ts
  *   env: KIT=<file.glb> another build of the tree kit, W, H, OUT (default tools/out/undergrowth),
- *        LOOK=today,grown, SHOTS (below; `all`), IDS=sapling-fir-slim,… for the shot `each`,
- *        AT=x,y,z,x,y,z[,fov] the shot `at`, WIND (m/s), TIME (s), FAR=1 the far forms everywhere,
- *        BLINK=40 frames of a walk through the thicket at a time of BLINK_STEP m (0.03) a frame, in a
- *        wind of 9 m/s, BESIDE=1 compiles pipelines beside the page as the app does, ATLAS=1 the
- *        painted sprays alone.
+ *        LOOK=today,grown, KINDS=fern,… for the rows and BLINK, SHOTS (below; `all`), IDS=sapling-fir-slim,…
+ *        for the shot `each`, AT=x,y,z,x,y,z[,fov] the shot `at`, WIND (m/s), TIME (s), FAR=1 the
+ *        far forms everywhere, BLINK=40 frames of a walk through the thicket (or SPOTS=ferns, open)
+ *        at a time of BLINK_STEP m (0.03) a frame, in a wind of 9 m/s, near and far forms changing
+ *        as it goes, BESIDE=1 compiles pipelines beside the page as the app does, ATLAS=1 the painted
+ *        sprays alone, ATLAS=open the ferns' fronds and the open land's sprays.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,13 +22,14 @@ import { hash01 } from '../src/render/common/kit/cellMesh';
 import type { GrownTree } from '../src/render/common/models/treeKit';
 import { DrawingPipelines } from '../src/render/common/drawingPipelines';
 import { WARMEST_PHASE } from '../src/render/common/seasons';
-import { FLOOR_KIT } from '../src/render/world/ground/coverKit';
+import { FLOOR_KIT, GROUND_KIT } from '../src/render/world/ground/coverKit';
 import { PAINT_COVER } from '../src/render/world/ground/coverPaint';
 import type { ItemKind } from '../src/render/world/ground/coverKit';
 import { GroundCoverLayer, runsOf } from '../src/render/world/ground/groundCoverLayer';
 import { isBirch, spraysAtlas } from '../src/render/world/ground/undergrowth';
 import { TerrainRenderer } from '../src/render/world/terrain/terrainRenderer';
 import type { LeafAtlas } from '../src/workers/leafKit';
+import { openAtlas } from '../src/workers/openKit';
 import { sprayAtlas } from '../src/workers/sprayKit';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -49,7 +52,9 @@ interface Shot {
   /** °C; the plants' yearly mean is 12. */
   warm?: number;
   sun?: [number, number];
-  spots: 'row' | 'thicket' | 'firs';
+  /** In the middle of the spring instead of the summer. */
+  spring?: boolean;
+  spots: 'row' | 'thicket' | 'firs' | 'ferns' | 'open';
 }
 const NOON: [number, number] = [50, 215];
 const THICKET: Shot = { from: [0, -9, 1.7], to: [0, 6, 0.5], fov: 55, spots: 'thicket' };
@@ -67,6 +72,15 @@ const SHOTS: Record<string, Shot> = {
   thicketfall: { ...THICKET, warm: 8.4 },
   thicketwinter: { ...THICKET, warm: -5 },
   firs: { ...THICKET, spots: 'firs' },
+  ferns: { from: [0, -7, 1.7], to: [0, 3, 0.2], fov: 55, spots: 'ferns' },
+  fernsabove: { from: [0, -6, 4], to: [0, 2, 0], fov: 55, spots: 'ferns' },
+  fernsspring: { from: [0, -7, 1.7], to: [0, 3, 0.2], fov: 55, spring: true, spots: 'ferns' },
+  fernsfall: { from: [0, -7, 1.7], to: [0, 3, 0.2], fov: 55, warm: 7, spots: 'ferns' },
+  fernslate: { from: [0, -7, 1.7], to: [0, 3, 0.2], fov: 55, warm: 2.5, spots: 'ferns' },
+  fernswinter: { from: [0, -7, 1.7], to: [0, 3, 0.2], fov: 55, warm: -0.8, spots: 'ferns' },
+  open: { from: [0, -12, 1.7], to: [0, 6, 0.6], fov: 55, spots: 'open' },
+  openabove: { from: [0, -14, 7], to: [0, 4, 0], fov: 50, spots: 'open' },
+  openfall: { from: [0, -12, 1.7], to: [0, 6, 0.6], fov: 55, warm: 8.4, spots: 'open' },
 };
 
 /** The atlas as it is cut: leaves in a plain green on white. */
@@ -91,7 +105,16 @@ const FLOOR_OF: Record<string, ItemKind> = {
   'sapling-broad': 'floor-sapling-leaf',
   'sapling-birch': 'floor-sapling-leaf',
   bush: 'floor-bush',
+  fern: 'floor-fern',
 };
+const OPEN_OF: Record<string, ItemKind> = {
+  shrub: 'cover-bush',
+  'shrub-dry': 'cover-bush-dry',
+  fern: 'cover-fern-tall',
+};
+const OPEN = env.LAND === 'open';
+const KIT = OPEN ? GROUND_KIT : FLOOR_KIT;
+const KIND_OF = OPEN ? OPEN_OF : FLOOR_OF;
 const MEAN = 12;
 
 /** A turn (rad) that draws shape `k` of `n` of a species, the `m`th of them. */
@@ -109,8 +132,12 @@ function turnOf(species: string, k: number, n: number, m = 0): number {
 function rowOf(plants: readonly GrownTree[]): Spot[] {
   return plants.map((p, i) => {
     const all = plants.filter((q) => q.about.kind === p.about.kind);
-    const turn = turnOf(p.about.kind, all.indexOf(p), all.length);
-    return [FLOOR_OF[p.about.kind]!, (i - (plants.length - 1) / 2) * 1.55, 0, 1, turn];
+    // A large fern is the tall shape, and the other two go by the turn.
+    const fern = p.about.kind === 'fern';
+    const [k, n] = [all.indexOf(p), fern ? 2 : all.length];
+    const kind = fern && OPEN && k < 2 ? 'cover-fern' : KIND_OF[p.about.kind]!;
+    const x = (i - (plants.length - 1) / 2) * (OPEN ? 2.4 : fern ? 2 : 1.55);
+    return [kind, x, 0, fern && k === 2 && !OPEN ? 1.7 : 1, turnOf(p.about.kind, k % n, n)];
   });
 }
 
@@ -132,6 +159,40 @@ function thicket(firs: boolean): Spot[] {
   return out;
 }
 
+/** A bed of ferns as the floor's rules place them, the tall ones of a hollow in the middle. */
+function ferns(): Spot[] {
+  const out: Spot[] = [];
+  for (let i = 0; i < 560; i++) {
+    const [x, y] = [(hash01(i, 1) - 0.5) * 40, hash01(i, 2) * 50 - 8];
+    if (Math.abs(x) < 0.7 && y < 1) continue;
+    const near = Math.hypot(x - 4, y - 5);
+    const big = near < 5 ? 1.9 - 0.14 * near : 1;
+    out.push(['floor-fern', x, y, big * (0.6 + 0.75 * hash01(i, 4)), hash01(i, 5) * 2 * Math.PI]);
+  }
+  return out;
+}
+
+/** Bushes over open land in thickets, with a few ferns; the dry ones to the right. */
+function openLand(): Spot[] {
+  const out: Spot[] = [];
+  for (let i = 0; i < 700; i++) {
+    const [x, y] = [(hash01(i, 1) - 0.5) * 130, hash01(i, 2) * 150 - 12];
+    if (Math.hypot(x, y + 12) < 3.4) continue;
+    if (Math.sin(x * 0.16 + 1) + Math.sin(y * 0.13) + hash01(i, 3) * 1.6 < 0.7) continue;
+    const kind: ItemKind =
+      hash01(i, 6) < 0.2 ? 'cover-fern' : x > 0 ? 'cover-bush-dry' : 'cover-bush';
+    out.push([kind, x, y, 0.7 + 0.7 * hash01(i, 4), hash01(i, 5) * 2 * Math.PI]);
+  }
+  return out;
+}
+
+const SPOTS: Record<Exclude<Shot['spots'], 'row'>, () => Spot[]> = {
+  thicket: () => thicket(false),
+  firs: () => thicket(true),
+  ferns,
+  open: openLand,
+};
+
 /** What the tool reaches of the layer: the floor's rules are not asked where things stand. */
 interface Inside {
   chunks: Map<string, object>;
@@ -148,7 +209,7 @@ interface Inside {
 
 it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
   mkdirSync(OUT, { recursive: true });
-  if (env.ATLAS) return atlasPicture(sprayAtlas());
+  if (env.ATLAS) return atlasPicture(env.ATLAS === 'open' ? openAtlas() : sprayAtlas());
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const head = await headlessRenderer(gpu.device, W, H, 4);
@@ -156,7 +217,10 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
   const stage = new KitStage(head.renderer, env.POST !== '0');
   stage.camera.aspect = W / H;
   const kit = readTrees(env.KIT ?? 'grown');
-  const plants = [...kit.values()].filter((t) => t.about.plant);
+  const only = env.KINDS?.split(',');
+  const plants = [...kit.values()].filter(
+    ({ about }) => about.plant && KIND_OF[about.kind] && (!only || only.includes(about.kind)),
+  );
   const terrain = new TerrainRenderer(stage.lighting, stage.climate);
   // No ground to ask on the stage for the roots' color.
   PAINT_COVER.roots.value = 0;
@@ -164,13 +228,7 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
   const origin = stage.point(0, 0, roll(0, 0));
   const layers = new Map<string, GroundCoverLayer>();
   for (const look of (env.LOOK ?? 'today,grown').split(',')) {
-    const layer = new GroundCoverLayer(
-      terrain,
-      stage.lighting,
-      stage.climate,
-      stage.land,
-      FLOOR_KIT,
-    );
+    const layer = new GroundCoverLayer(terrain, stage.lighting, stage.climate, stage.land, KIT);
     if (look === 'grown') {
       layer.grow(Promise.resolve(kit), head.renderer);
       while (!layer.undergrowth) await new Promise((r) => setTimeout(r, 5));
@@ -212,7 +270,7 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
     const l = inside(layer);
     for (const _ of l.fill(
       stage.eye.clone(),
-      l.drawn.map((d) => FLOOR_KIT.range[d.kind] ?? 0),
+      l.drawn.map((d) => KIT.range[d.kind] ?? 0),
     ));
   };
   const wind = (layer: GroundCoverLayer, speed: number, time: number) => {
@@ -252,8 +310,8 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
       spots: (env.SPOTS as Shot['spots']) ?? 'thicket',
     };
   }
-  const season = (warm = 18) => {
-    stage.land.seasonPhase.value = WARMEST_PHASE + 0.25;
+  const season = (warm = 18, spring = false) => {
+    stage.land.seasonPhase.value = WARMEST_PHASE + (spring ? -0.25 : 0.25);
     stage.land.temperatureOffset.value = warm - 12;
   };
   const names = env.SHOTS === 'all' ? Object.keys(SHOTS) : (env.SHOTS ?? 'row').split(',');
@@ -261,7 +319,7 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
   for (const name of names.filter((n) => n && n !== 'each')) {
     const shot = SHOTS[name];
     if (!shot) throw new Error(`no shot "${name}"; known: each, ${Object.keys(SHOTS)}`);
-    jobs.push([name, shot, shot.spots === 'row' ? rowOf(plants) : thicket(shot.spots === 'firs')]);
+    jobs.push([name, shot, shot.spots === 'row' ? rowOf(plants) : SPOTS[shot.spots]()]);
   }
   // Each shape by itself, as seen by someone who stands 3 m off.
   if (names.includes('each'))
@@ -270,13 +328,13 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
       if (env.IDS && !env.IDS.split(',').includes(id)) return;
       const to: P3 = [0, 0, about.height * 0.48];
       const shot: Shot = { from: [0, -3, 1.7], to, fov: 46, spots: 'row' };
-      jobs.push([id, shot, [[s[0], 0, 0, 1, s[4]]]]);
+      jobs.push([id, shot, [[s[0], 0, 0, s[3], s[4]]]]);
     });
   for (const [name, shot, spots] of jobs)
     for (const [look, layer] of layers) {
       stage.look(shot.from, shot.to, shot.fov);
       stage.setSun(...(shot.sun ?? NOON));
-      season(Number(env.WARM ?? shot.warm ?? 18));
+      season(Number(env.WARM ?? shot.warm ?? 18), shot.spring);
       plant(layer, spots);
       fill(layer);
       wind(layer, Number(env.WIND ?? 0), Number(env.TIME ?? 0));
@@ -313,9 +371,12 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
           const near = Math.min(1, Math.max(0, k));
           return Math.hypot(x - from[0] - near * dx, y - from[1] - near * dy) > 2.2;
         };
+        const spots = SPOTS[(env.SPOTS as 'thicket') ?? 'thicket']();
         plant(
           layer,
-          thicket(false).filter(([, x, y]) => clear(x, y)),
+          spots.filter(
+            ([kind, x, y]) => clear(x, y) && (!only || only.some((k) => KIND_OF[k] === kind)),
+          ),
         );
         const last: Float32Array[] = [];
         const way = [to[0] - from[0], to[1] - from[1]] as const;
@@ -324,7 +385,7 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
           const go = [(way[0] / l) * step * i, (way[1] / l) * step * i] as const;
           const at: P3 = [from[0] + go[0], from[1] + go[1], from[2]];
           stage.look(at, [to[0] + go[0], to[1] + go[1], to[2]], 55);
-          if (i === 0) fill(layer);
+          fill(layer);
           wind(layer, Number(env.WIND ?? 9), 5 + i / 60);
           if (i === 0) await show(layer);
           await draw(layer);
@@ -347,10 +408,11 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
           `255, ${per(still.turns)} that jump back the next frame (${W} × ${H}, ${step} m a frame)`,
       );
     }
-  if (layers.get('grown')?.undergrowth) {
-    const { ms, bytes } = spraysAtlas();
-    console.log(`sprays painted in ${ms.toFixed(0)} ms, ${(bytes / 1e6).toFixed(1)} MB`);
-  }
+  if (layers.get('grown')?.undergrowth)
+    for (const sheet of OPEN ? (['open'] as const) : (['sprays', 'open'] as const)) {
+      const { ms, bytes } = spraysAtlas(sheet);
+      console.log(`${sheet} painted in ${ms.toFixed(0)} ms, ${(bytes / 1e6).toFixed(1)} MB`);
+    }
   for (const l of layers.values()) l.dispose();
   stage.dispose();
   head.dispose();

@@ -213,10 +213,20 @@ import { parseBodyGoto, bodyGoto, troubleGround, TroubleLog } from '../game/char
 import { downloadJson, downloadText, troubleReview } from './troubleReport';
 import { ChallengeGame, PLAYER, slotOf } from './challenge';
 import { Heroes } from './hero';
+import { byTheWell } from './hero/byTheWell';
+import { CLOCK_STORE, WorldClocks } from './hero/worldClock';
 import { COPY_STORE, HERO_STORE, HeroStore } from './hero/store';
 import { heroWords } from './hero/heroBox';
 import { NOTE_STORE, Notes } from './notes';
-import { nearest, placeWords, trainingOf } from '../game/hero';
+import {
+  LEARNED_VERSION,
+  nearest,
+  pagesOf,
+  townsNear,
+  placeWords,
+  townNear,
+  trainingOf,
+} from '../game/hero';
 import type { HeroRecord, Realm } from '../game/hero';
 import { classOf, levelOf } from './proving/classRow';
 import { ClassStore } from './proving/classStore';
@@ -254,6 +264,9 @@ interface SavedPlace {
   /** The hero's own way (WP-3.37): its beginning in a realm, or on from where it was. */
   journey?: { realm?: Realm; anew?: boolean };
 }
+
+/** How many towns a find may be called after. */
+const TOWNS_ROUND = 12;
 
 /** Where the walk starts once the terrain is ready: a URL's spot, or a save's place. */
 interface PendingWalk {
@@ -737,6 +750,7 @@ async function main(): Promise<void> {
     window,
     element: renderer.domElement,
     document,
+    screen: window.screen,
   });
   input.enabled = false;
   /** The free camera (WP-2.22) on the observer; bookmarks live in the browser, per world. */
@@ -832,6 +846,17 @@ async function main(): Promise<void> {
   if (ui) {
     const classes = new ClassStore(browserStorage);
     fight = new WorldFight({
+      onJourney: () => heroes.keeper.onJourney,
+      rose: (level) => {
+        notify(`Level ${level}`);
+        heroes.keeper.soon();
+      },
+      tries: (c) => heroes.tries(c),
+      found: (gear) => {
+        for (const { name } of gear) notify(`${name}: in your bag`);
+        heroes.keeper.soon();
+      },
+      towns: () => townsRound(),
       globe,
       renderer,
       radius,
@@ -853,6 +878,11 @@ async function main(): Promise<void> {
     };
     ui.join(fight);
   }
+  /** The towns nearest to the hero, by name: what is called after a town is called after one of these. */
+  const townsRound = (): string[] => {
+    const at = currentPlace()?.dir;
+    return at && benchWorld ? townsNear(benchWorld.graph.settlements, at, TOWNS_ROUND) : [];
+  };
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
   let picked: Vec3d | null = null;
 
@@ -1034,10 +1064,10 @@ async function main(): Promise<void> {
     if (journey) heroes.arm();
     else heroes.visit();
     startWalk(dir, at, heading, feet);
-    // Until there is experience, one who begins is of the middle of the first levels (D-1588).
-    const known = at?.game || (journey && heroes.hero?.training) || query.has('level');
+    const known = at?.game || heroes.hero?.training || query.has('level');
     const begins = known ? null : levels.beginsAt(dir);
     if (fight && begins !== null) fight.train({ ...fight.playerClass, level: begins });
+    if (shown) fight?.sets(journey ? heroes.hero : null, String(shown.params.seed));
     const { challenge: saved } = at?.game ?? {};
     const vitals = journey ? vitalsOf(heroes.hero?.place) : at?.game?.vitals;
     if (saved && walk.events) challenge.play.resume(saved, walk.events, vitals);
@@ -1410,11 +1440,12 @@ async function main(): Promise<void> {
     map,
     offer: start.realms,
     radius,
-    begin: (spot, ahead, realm) =>
-      void withCharacter(() => {
+    begin: (spot, ahead, realm) => {
+      const enter = async () => {
+        // One clock for all who play in a world; the first to come sets it.
+        const time = (await clocks.at(worldParams.seed).catch(() => null)) ?? chosenTime(spot);
         if (!globe.terrainReady) return;
         trip.cancel();
-        const time = chosenTime(spot);
         enterWalk(spot, {
           heading: headingOf(spot, ahead.clone().sub(spot)),
           time,
@@ -1422,12 +1453,17 @@ async function main(): Promise<void> {
           clear: true,
           journey: { realm },
         });
-      }),
+      };
+      void withCharacter(() => void enter());
+    },
     populate: (haunts) => fight?.populate(haunts),
   });
+  /** The time each world has come to (WP-3.38). */
+  const clocks = new WorldClocks();
   /** The player's heroes (P-097): the one that walks is kept as it goes, apart from any world. */
-  const heroes = new Heroes(
+  const heroes: Heroes = new Heroes(
     new HeroStore(),
+    clocks,
     {
       box: start.heroes,
       look: () => {
@@ -1442,6 +1478,9 @@ async function main(): Promise<void> {
           ...(fight
             ? {
                 training: trainingOf(fight.playerClass),
+                learned: { v: LEARNED_VERSION, ...fight.learning.learned },
+                ...(fight.finds.carried ? { pack: fight.finds.carried } : {}),
+                log: fight.log.part,
                 bars: { v: 1, ...fight.hud.bars.store.all },
               }
             : {}),
@@ -1464,6 +1503,8 @@ async function main(): Promise<void> {
           },
         };
       },
+      pack: () => fight?.finds.carried,
+      visits: () => fight?.sets(null, ''),
       train: (training, bars) => {
         if (!fight) return;
         fight.hud.bars.store.all = bars ?? { sets: {}, hidden: [] };
@@ -1537,6 +1578,12 @@ async function main(): Promise<void> {
       writeUrl();
     },
     save: () => void saveGame(undefined, true),
+    wakes: () => {
+      if (!heroes.keeper.onJourney || !benchWorld) return null;
+      const { spot } = walker;
+      const village = levels.villageAt(spot) ?? townNear(benchWorld.graph.settlements, spot);
+      return village && byTheWell(village, globe.cities.townsNear(village.dir, 500), radius);
+    },
     start: startChallenge,
     body: fight,
     lineElsewhere: ui !== null,
@@ -1807,6 +1854,7 @@ async function main(): Promise<void> {
     HERO_STORE,
     COPY_STORE,
     NOTE_STORE,
+    CLOCK_STORE,
   ]);
   /** The ruins and mounds of the worlds' histories (P-079). */
   const marks = new WorldMarks();
@@ -2434,13 +2482,14 @@ async function main(): Promise<void> {
   };
   document.addEventListener('visibilitychange', () => {
     // A browser may end a hidden page without another word.
-    if (document.hidden) void heroes.keeper.keep();
+    if (document.hidden) heroes.leaving();
     holdAudio();
     governor.hold(performance.now());
   });
   // The page closing (D-642): let go of everything at once and wait for nothing — the frame
   // loop, the build in progress and its workers, the audio, the world cache.
   onPageClose(window, [
+    ['hero', () => heroes.leaving()],
     ['frame loop', () => renderer.setAnimationLoop(null)],
     [
       'build',
@@ -2693,6 +2742,7 @@ async function main(): Promise<void> {
         hero: hero ? `${heroWords(hero).who}${heroes.keeper.onJourney ? '' : ' (on a visit)'}` : '',
       };
     },
+    log: () => (heroes.hero?.log ? pagesOf(heroes.hero.log) : []),
     listen: (on) => {
       if (on) {
         heard = input.enabled;

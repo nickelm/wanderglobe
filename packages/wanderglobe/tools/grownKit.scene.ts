@@ -25,7 +25,7 @@ import { ALWAYS, shellMaterial } from '../src/render/world/city/kitMaterial';
 import { setPacked, slotColors } from '../src/render/world/city/kitProps';
 import { LanternLights } from '../src/render/world/city/lanternLights';
 import { CarriedGlow, CarriedLight } from '../src/render/world/lighting/carriedLight';
-import { ObjectShadow } from '../src/render/world/lighting/objectShadow';
+import { ObjectShadow, setObjectShadows } from '../src/render/world/lighting/objectShadow';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { PostPipeline } from '../src/render/world/post/postPipeline';
 import { LandShading } from '../src/render/world/terrain/landShading';
@@ -434,6 +434,7 @@ export class KitStage {
     this.lighting.localLight = (relative) => this.lanterns.at(relative);
     this.lighting.carried = this.carried;
     this.scene.add(this.glow.mesh);
+    setObjectShadows(this.shadow, process.env.SHADOWS);
     this.lighting.objectShadow = (p, n, r, o) => this.shadow.visibility(p, n, r, o);
     this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
     // The place has weather of its own only for the impostors: no snow on the stage.

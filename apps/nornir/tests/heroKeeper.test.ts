@@ -6,13 +6,20 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { GameStore, WorldStore } from '@nickelm/wanderglobe/world';
 import { defaultPlayer, recordOf } from '../src/game/character/player';
+import { EMPTY_PACK } from '../src/game/finds';
 import { trainingOf } from '../src/game/hero';
 import type { HeroRecord, PlacePart } from '../src/game/hero';
 import { HeroKeeper, KEEP_EVERY, worldIsNew } from '../src/app/hero/keeper';
+import { LastWords } from '../src/app/hero/lastWord';
 import { COPIES, COPY_STORE, HERO_STORE, HeroStore } from '../src/app/hero/store';
 import { SAVE_STORE, SaveStore } from '../src/app/saves';
 
 const FILE = readFileSync(join(import.meta.dirname, 'data', 'heroes', '2027-01-v1.json'), 'utf8');
+const FOUND = (
+  JSON.parse(
+    readFileSync(join(import.meta.dirname, 'data', 'heroes', '2027-01c-v1.json'), 'utf8'),
+  ) as { hero: { character: { equipment: { items: Record<string, unknown> } } } }
+).hero;
 const place = (JSON.parse(FILE) as { hero: { place: PlacePart } }).hero.place;
 const looks = (name: string) => {
   const c = recordOf(defaultPlayer());
@@ -24,6 +31,7 @@ function page(factory = new IDBFactory()) {
   const store = new HeroStore(factory);
   const at = { level: 1, busy: false, clock: 1000 };
   const said: string[] = [];
+  const clock: number[] = [];
   const keeper = new HeroKeeper(
     store,
     () =>
@@ -35,14 +43,63 @@ function page(factory = new IDBFactory()) {
           },
     (t) => said.push(t),
     () => (at.clock += 1),
+    ({ time }) => clock.push(time),
   );
   const stored = async (): Promise<HeroRecord> => {
     const r = await store.get(keeper.hero!.id);
     if (!r?.ok) throw new Error('not there');
     return r.hero;
   };
-  return { factory, store, at, said, keeper, stored };
+  return { factory, store, at, said, clock, keeper, stored };
 }
+
+describe('a page that closes', () => {
+  const small = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
+  };
+
+  it('leaves its hero as it is, and the next page takes it up', async () => {
+    const { keeper, at, store, stored } = page();
+    const words = new LastWords(small());
+    await keeper.make(looks('Ylva'));
+    expect(keeper.asItIs()).toBeNull();
+    keeper.set('norse');
+    at.level = 3;
+    const last = keeper.asItIs()!;
+    words.set(last.hero, last.known);
+    expect((await stored()).training).toBeUndefined();
+    const [word] = words.take();
+    expect((await store.hear(word!))?.place?.time).toBe(last.hero.place!.time);
+    expect(await stored()).toMatchObject({ realm: 'norse', training: { level: 3 } });
+    expect(words.take()).toEqual([]);
+  });
+
+  it('gives way to what stands newer, and brings nobody back who was let go', async () => {
+    const { keeper, at, store, stored } = page();
+    await keeper.make(looks('Ylva'));
+    keeper.set('norse');
+    const { hero, known } = keeper.asItIs()!;
+    at.level = 2;
+    await keeper.keep();
+    expect(await store.hear({ hero, known })).toBeNull();
+    expect((await stored()).training?.level).toBe(2);
+    await store.remove(hero.id);
+    expect(await store.hear({ hero, known: 1e9 })).toBeNull();
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('lives with a small store that holds nonsense, or with none', () => {
+    const s = small();
+    s.setItem('nornir.lastWord', '[oops');
+    expect(new LastWords(s).take()).toEqual([]);
+    expect(new LastWords(null).take()).toEqual([]);
+  });
+});
 
 describe('the keeper of a hero', () => {
   it('makes one and keeps it, and what is played of it every minute', async () => {
@@ -71,6 +128,19 @@ describe('the keeper of a hero', () => {
     await vi.waitFor(async () => expect((await stored()).place).toBeDefined());
   });
 
+  it('keeps a hero at the next quiet moment when something has happened, and tells the time of it', async () => {
+    const { keeper, at, clock } = page();
+    await keeper.make(looks('Ylva'));
+    expect(clock).toEqual([]);
+    keeper.set();
+    at.busy = true;
+    keeper.soon();
+    keeper.play(0.1);
+    at.busy = false;
+    keeper.play(0.1);
+    await vi.waitFor(() => expect(clock).toHaveLength(1));
+  });
+
   it('leaves the hero alone on a visit, but for its looks', async () => {
     const { keeper, at, stored } = page();
     await keeper.make(looks('Ylva'));
@@ -83,6 +153,26 @@ describe('the keeper of a hero', () => {
     const h = await stored();
     expect(h.training?.level).toBe(1);
     expect(h.character.appearance.name).toBe('Ylva the Red');
+  });
+
+  it('loses no find when it is dressed anew: what it took off is in its bag', async () => {
+    const { keeper, stored } = page();
+    const { cloak } = FOUND.character.equipment.items;
+    const dressed = { ...looks('Ylva'), equipment: FOUND.character.equipment };
+    await keeper.make(dressed);
+    // In the creator, which knows of no bag.
+    await keeper.dress(looks('Ylva'));
+    expect((await stored()).pack?.items).toEqual([cloak]);
+    // Nor are its starting clothes kept, which cost nothing there.
+    expect((await stored()).pack?.items).toHaveLength(1);
+    // In the world the bag says itself what is in it.
+    keeper.set('norse');
+    await keeper.dress(dressed, { ...EMPTY_PACK, coins: 7 });
+    expect((await stored()).pack).toEqual({ ...EMPTY_PACK, coins: 7 });
+    // And on a visit what lies in a bag there is not the hero's.
+    await keeper.leave();
+    await keeper.dress(looks('Ylva'), { ...EMPTY_PACK, coins: 999 });
+    expect((await stored()).pack).toMatchObject({ coins: 7, items: [cloak] });
   });
 
   it('stops where another window plays the same hero', async () => {

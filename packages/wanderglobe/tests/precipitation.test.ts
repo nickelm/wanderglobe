@@ -21,6 +21,7 @@ import {
   particleLight,
   particleLook,
   Precipitation,
+  shownShare,
   SPEED_STEPS,
   WINDOW_FLAT,
   wrap,
@@ -439,5 +440,13 @@ describe('Precipitation', () => {
     // Far away it adds little.
     night.lighting.flashPosition.value.set(eye.x + 60_000, eye.y, eye.z);
     expect(particleLight(night.lighting, 1).ambient[2]).toBeLessThan(dark.ambient[2]! + 0.05);
+  });
+
+  it('falls steeply past a runner and streaks past a flier', () => {
+    const lean = (speed: number, fall: number) => Math.atan((speed * shownShare(speed)) / fall);
+    expect(lean(9, 6)).toBeLessThan(0.35);
+    expect(shownShare(250)).toBe(1);
+    for (let v = 0; v < 80; v++)
+      expect((v + 1) * shownShare(v + 1)).toBeGreaterThan(v * shownShare(v));
   });
 });

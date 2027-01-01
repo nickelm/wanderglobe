@@ -25,6 +25,20 @@ export function nearest(towns: Towns, at: Readonly<Vec3d>, radius: number): Near
   };
 }
 
+/** The settlement nearest to a place, null in a world without any. */
+export function townNear(towns: Towns, at: Readonly<Vec3d>): { name: string; dir: Vec3d } | null {
+  const k = nearestOf(towns, at);
+  return k < 0 ? null : { name: towns.names[k], dir: townAt(towns, k) };
+}
+
+/** The names of the `n` settlements nearest to a place. */
+export const townsNear = (towns: Towns, at: Readonly<Vec3d>, n: number): string[] =>
+  towns.names
+    .map((name, k) => ({ name, away: townAt(towns, k).distanceTo(at) }))
+    .sort((a, b) => a.away - b.away)
+    .slice(0, n)
+    .map((t) => t.name);
+
 const townAt = ({ points: p }: Towns, k: number) => new Vec3d(p[3 * k], p[3 * k + 1], p[3 * k + 2]);
 
 function nearestOf({ names, points: p }: Towns, at: Readonly<Vec3d>): number {

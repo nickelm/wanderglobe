@@ -2,6 +2,8 @@
 export {
   BARS_VERSION,
   HERO_VERSION,
+  LEARNED_VERSION,
+  NAMES_VERSION,
   PLACE_VERSION,
   readHero,
   REALMS,
@@ -13,10 +15,20 @@ export type {
   BarsPart,
   HeroRead,
   HeroRecord,
+  LearnedPart,
+  NamesPart,
   Near,
   PlacePart,
   Realm,
   TrainingPart,
 } from './record';
-export { nearest, placeWords, wakesAt } from './whereNow';
+export { CLIMB, killWorth, learn, needAt, wayOn } from './climb';
+export type { Learned } from './climb';
+export { altogether, DOINGS, LogBook, LOG_VERSION, PAUSE, readLog } from './log';
+export type { Doing, Evening, Foe, LogPart } from './log';
+export { pageOf, pagesOf } from './page';
+export type { LogPage } from './page';
+export { Learning } from './learning';
+export type { Lesson, LearningHost } from './learning';
+export { nearest, placeWords, townNear, townsNear, wakesAt } from './whereNow';
 export type { Start, Towns, Woken } from './whereNow';

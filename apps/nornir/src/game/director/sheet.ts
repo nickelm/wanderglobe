@@ -11,6 +11,7 @@ import { latLonToDirection, rng, Vec3d } from '@nickelm/wanderglobe/core';
 import type { WorldSeed } from '@nickelm/wanderglobe/core';
 import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import type { Triple } from '../../history/homes';
+import type { SureId } from '../finds';
 import type { Temper } from '../wolves';
 import type { Haunt, Haunts, HauntBy } from './haunts';
 import { span } from './near';
@@ -36,6 +37,10 @@ export interface SheetPlace {
   range?: number;
   /** A fire burns in the middle. */
   fire?: boolean;
+  /** The place it leads, by its id: its first fall counts for more (WP-3.38). */
+  leads?: string;
+  /** What the first of them to fall surely leaves, once to each hero (WP-3.39). */
+  find?: SureId;
   /** One that roams goes round these in place of staying `at`. */
   round?: readonly Spot[];
 }
@@ -59,6 +64,8 @@ export const SHEET = {
   /** One that was killed is back after this (s), an animal and a person, while the hero is this far off (m). */
   again: { animal: 240, person: 480 },
   unseen: 70,
+  /** One has found a place this near its edge (m). */
+  found: 30,
   /** How fast one that roams goes round (m/s): slower than it walks, for it grazes on the way. */
   pace: 0.6,
 };
@@ -68,7 +75,7 @@ export const FREKSOLM: Sheet = {
   village: 'Freksolm',
   lat: 51.3231,
   lon: 113.8415,
-  begins: 3,
+  begins: 1,
   places: [
     {
       id: 'rav',
@@ -115,6 +122,7 @@ export const FREKSOLM: Sheet = {
       over: 20,
       at: [150, 690],
       levels: [3, 3],
+      find: 'cloak',
       range: 35,
     },
     {
@@ -151,6 +159,7 @@ export const FREKSOLM: Sheet = {
       over: 10,
       at: [-380, -335],
       levels: [5, 5],
+      find: 'arms',
       range: 15,
     },
     {
@@ -177,6 +186,8 @@ export const FREKSOLM: Sheet = {
       over: 8,
       at: [1751, 397],
       levels: [6, 6],
+      find: 'chest',
+      leads: 'lager',
     },
     {
       id: 'roams-hjort',
@@ -188,6 +199,7 @@ export const FREKSOLM: Sheet = {
       over: 0,
       at: [-430, 760],
       levels: [3, 3],
+      find: 'cloak',
       range: 14,
       round: [
         [-430, 760],
@@ -301,6 +313,27 @@ export class SheetHaunts implements Pick<Haunts, 'near'> {
   /** So far east and north (m) of the village's middle. */
   at([east, north]: Spot): Vec3d {
     return offsetPoint(this.middle, 0, north, east, this.radius);
+  }
+
+  /** The place of the sheet whose haunt this is, if it is one of them. */
+  placeOf(haunt: string): SheetPlace | null {
+    return this.sheet.places.find((p) => haunt.startsWith(`s.${p.id}.`)) ?? null;
+  }
+
+  /** The places one can find: those that stay, each ground once. */
+  private get finds(): readonly SheetPlace[] {
+    const { places } = this.sheet;
+    const within = ({ at: p }: SheetPlace, { at: q, over }: SheetPlace) => {
+      const [e, n] = [p[0] - q[0], p[1] - q[1]];
+      return e * e + n * n < over * over;
+    };
+    return places.filter((p, i) => !p.round && !places.slice(0, i).some((q) => within(p, q)));
+  }
+
+  /** The place one has come to, if any. */
+  foundAt(spot: Readonly<Vec3d>): SheetPlace | null {
+    const away = (p: SheetPlace) => this.at(p.at).distanceTo(spot) * this.radius;
+    return this.finds.find((p) => away(p) < p.over + SHEET.found) ?? null;
   }
 
   /** Whether a place is in the sheet's area. */

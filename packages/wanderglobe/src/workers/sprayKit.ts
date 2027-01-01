@@ -54,7 +54,7 @@ interface Twig {
 }
 
 /** A twig and its leaves, each seen: left and right by turns, larger below, the last at its tip. */
-function twig(o: Twig): (t: Tile, r: () => number) => void {
+export function twig(o: Twig): (t: Tile, r: () => number) => void {
   return (t, r) => {
     const lean = (r() - 0.5) * 2 * (o.sway ?? 0.04);
     const x = (y: number) => 0.5 + lean * sin(y * 3.3) + 0.25 * lean * y;
@@ -74,7 +74,7 @@ function twig(o: Twig): (t: Tile, r: () => number) => void {
 }
 
 /** A leaf from its foot, shortened where it would leave the tile. */
-function leaf(
+export function leaf(
   t: Tile,
   x: number,
   y: number,
@@ -96,7 +96,13 @@ function leaf(
 }
 
 /** A stem up the tile from its foot, along `x`, thinner as it goes. */
-function stem(t: Tile, x: (y: number) => number, to: number, wide: number, tone: number): void {
+export function stem(
+  t: Tile,
+  x: (y: number) => number,
+  to: number,
+  wide: number,
+  tone: number,
+): void {
   const parts = 9;
   for (let i = 0; i < parts; i++) {
     const [y0, y1] = [(to * i) / parts, (to * (i + 1)) / parts];
@@ -206,7 +212,7 @@ function branch(t: Tile, r: () => number): void {
 }
 
 /** The same twig in winter: a stem, its side twigs and their buds. */
-function bare(t: Tile, r: () => number): void {
+export function bare(t: Tile, r: () => number): void {
   const x = (y: number) => 0.5 + 0.03 * sin(y * 4.1);
   stem(t, x, 0.94, 0.02, 0.95);
   const thin = (px: number, py: number, turn: number, len: number, deep: number) => {

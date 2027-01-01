@@ -247,16 +247,9 @@ def town_gate(b):
     for s in (-1, 1):
         q = [(s * W, zf(y), y) for y in ys]
         b.grid([[(x, y, z * (1 if s > 0 else -1)), (x, y, -z * (1 if s > 0 else -1))] for x, z, y in q], "stone", lambda i, j, p: (p[2] + 3, p[1]), foot_shade)
-    # The passage.
-    pts = [(-half, DEEP), *arch, (half, DEEP)]
-    zs = b.pick((D + 0.16, 0.0, -D - 0.16), (D, -D), (D, -D))
-    run = [0.0]
-    for p, q in zip(pts, pts[1:]):
-        run.append(run[-1] + math.dist(p, q))
-    b.grid([[(x, y, z if 0 < i < len(pts) - 1 and y > 1.2 or abs(z) < 1 else math.copysign(D, z)) for i, (x, y) in enumerate(pts)] for z in zs[::-1]], "stone",
-           lambda i, j, p: (p[2] + 3, run[j]), 0.82, 60, flip=True)
+    passage(b, arch, half, D)
     if b.lod < 2:
-        leaves(b)
+        leaves(b, arch)
     if b.lod == 0:
         voussoirs(b, arch, D)
         for f, count in ((1, 0), (-1, 1)):
@@ -297,27 +290,71 @@ def town_gate(b):
             side_door(b, s, W)
 
 
-def leaves(b):
-    """The gate's two leaves, turned back against the passage, their heads cut to the arch."""
+# Behind its outer arch the passage is a broader room with a flat ceiling, where the leaves turn.
+TURN = (1.45, -1.65)  # from and to (z)
+ROOM = (2.2, 4.5)  # half its width, and its height
+
+
+def passage(b, arch, half, D):
+    """The way through: an arch to the field and one to the town, and between them the leaves' room."""
+    pts = [(-half, DEEP), *arch, (half, DEEP)]
+    run = [0.0]
+    for p, q in zip(pts, pts[1:]):
+        run.append(run[-1] + math.dist(p, q))
+
+    def sweep(z0, z1):
+        # The jambs bulge with the batter of the wall's foot.
+        out = lambda y, z: z if y <= 1.2 or abs(z) < D else math.copysign(D, z)
+        b.grid([[(x, y, out(y, z)) for x, y in pts] for z in (z0, z1)], "stone", lambda i, j, p: (p[2] + 3, run[j]), 0.82, 60)
+
+    if b.lod == 2:
+        sweep(-D, D)
+        return
+    (front, back), (w, h) = TURN, ROOM
+    sweep(-D - 0.16, back)
+    sweep(front, D + 0.16)
+    # Round each arch the wall ends in the room's own square shape.
+    top = len(arch) - 1
+    def square(k, x, y):
+        if k in (0, top):
+            return (math.copysign(w, x), y)
+        return (math.copysign(w, x), h) if k in (1, top - 1) else (x, h)
+    outer = [(-w, DEEP), *(square(k, x, y) for k, (x, y) in enumerate(arch)), (w, DEEP)]
+    for z, f in ((front, -1), (back, 1)):
+        b.grid([[(x, y, z) for x, y in pts][::f], [(x, y, z) for x, y in outer][::f]], "stone", lambda i, j, p: (p[0] + 4.8, p[1]), 0.72)
     for s in (-1, 1):
-        x = s * 1.72
-        L, z0 = 1.66, 0.75
-        head = lambda t: 2.75 + 0.62 * t ** 0.6
-        if b.lod == 1:
-            pts = [(x, 0.05, z0), (x, 0.05, z0 - L), (x, head(1), z0 - L), (x, head(0), z0)]
-            plate(b, pts if s < 0 else pts[::-1], "board", f"leaf{s}", 0.9)
-            continue
-        m = 4
+        zs = (back, front)[:: -s]
+        b.grid([[(s * w, y, z) for z in zs] for y in (DEEP, h)], "stone", lambda i, j, p: (p[2] + 3, p[1]), foot_shade)
+    b.grid([[(x, h, z) for x in (-w, w)] for z in (back, front)], "board", lambda i, j, p: (p[2], p[0]), 0.7)
+    if b.lod == 0:
+        for k in range(3):
+            b.box((0, h - 0.07, back + (k + 0.5) * (front - back) / 3), (2 * w, 0.14, 0.2), "post", 0.85, drop=("+y", "-x", "+x"))
+
+
+def leaves(b, arch):
+    """The gate's two leaves, their heads cut to the outer arch that they close against. They stand
+    turned back along the walls of the passage's room, clear of the arches."""
+    X, L, z0 = 2.02, 1.98, TURN[0] - 0.03
+    xs, ys = zip(*arch)
+    head = lambda u: min(ROOM[1] - 0.2, float(np.interp(X - u, xs, ys)) + 0.1)
+    for s in (-1, 1):
+        face = lambda out, pts, key, tone: plate(b, pts if (s < 0) != out else pts[::-1], "board", key, tone)
+        near, far = s * (ROOM[0] - 0.14), s * (ROOM[0] - 0.05)
+        m = 5 if b.lod == 0 else 2
         for k in range(m):
-            r = b.rng(f"leaf{s}{k}")
-            w = L / m
-            z = z0 - (k + 0.5) * w
-            stick(b, [(x, 0.06, z), (x, head((k + 0.5) / m), z)], 0.09, w - 0.01, "board", caps=(False, True), tone=r.uniform(0.86, 1.1), key=f"leaf{s}{k}", up=(0, 0, 1))
-        for y in (0.6, 1.6, 2.5):
-            q = x - s * 0.055
-            pts = [(q, y - 0.07, z0 + 0.03), (q, y - 0.04, z0 - 1.35), (q, y + 0.04, z0 - 1.35), (q, y + 0.07, z0 + 0.03)]
-            b.poly(pts if s < 0 else pts[::-1], "iron", None, 1.0)
-            b.poly([(q - s * 0.0, y, z0)] * 3, "iron") if False else None
+            tone = b.rng(f"leaf{s}{k}").uniform(0.86, 1.1)
+            u, v = k * L / m, (k + 1) * L / m - (0.012 if b.lod == 0 else 0)
+            a, c = z0 - u, z0 - v
+            for x, out in ((near, False), (far, True)):
+                face(out, [(x, 0.06, a), (x, 0.06, c), (x, head(v), c), (x, head(u), a)], f"leaf{s}{k}", tone)
+            if b.lod == 0:
+                face(False, [(near, head(u), a), (near, head(v), c), (far, head(v), c), (far, head(u), a)], f"top{s}{k}", tone)
+        face(False, [(near, 0.06, z0 - L), (far, 0.06, z0 - L), (far, head(L), z0 - L), (near, head(L), z0 - L)], f"edge{s}", 0.9)
+        if b.lod == 0:
+            for y in (0.6, 1.6, 2.5):
+                q = near - s * 0.012
+                pts = [(q, y - 0.07, z0), (q, y - 0.04, z0 - 1.6), (q, y + 0.04, z0 - 1.6), (q, y + 0.07, z0)]
+                b.poly(pts if s < 0 else pts[::-1], "iron", None, 1.0)
 
 
 def voussoirs(b, arch, D):

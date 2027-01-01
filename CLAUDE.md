@@ -178,7 +178,7 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
                freeCamera.ts, touchMenu.ts (a phone's buttons for the places, the free camera and the clock), placesPanel.ts, saves.ts (the saves, in the world database's `saves` store), input/ (the
                input layer: actions, the intent, the fixed step), character/ (the drawn character, its worker, the player's figure
                and the creator, P-051), hero/ (the heroes' store,
-               copies and list, P-097), notes/ (F2's notes), proving/ (the proving ground's page, and the fight's parts that any ground can have), levels/ (the realms to begin in,
+               copies and list, P-097; the worlds' clocks and where the fallen wake), notes/ (F2's notes), proving/ (the proving ground's page, and the fight's parts that any ground can have), levels/ (the realms to begin in,
                the areas' titles and the levels on the map, P-089), world/ (the fight and the interface over the walk: the
                groups of foes, the place's name, the round map's picture, WP-2.275, WP-3.22b), interface/ (the game's interface, P-084: it reads a
                `GameView` and never the rules; skins, layouts and the bars are kept apart)
@@ -192,7 +192,7 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
   src/app/history/, src/workers/history.worker.ts  the history viewer's page (history.html)
   src/game/    the game (phases 4–9): the director, characters, combat, quests. So far character/ (the character
                controller on the engine's kinematic body, the character's record, peoples and faces), hero/ (the hero's record,
-               every old form of which stays readable, D-1611), animation/ (the pose core
+               every old form of which stays readable, D-1611, and what it learns, WP-3.38), animation/ (the pose core
                and the state machine), items/ (equipment and generated gear), classes/ (the seven classes as data, P-066), rules/, combat/, population/ (the adventurers
                as counts and the people picked out of them, headless; WP-3.3), director/ (the level map: starts, ways, areas; WP-3.20), wolves/ and proving/ (the proving
                ground's layout and ground).

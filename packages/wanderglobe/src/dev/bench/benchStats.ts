@@ -512,6 +512,7 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   forestFloor: layerOff('forestFloor'),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: layerOff('grass'),
+  flowers: layerOff('flowers'),
   buildings: layerOff('buildings'),
   bridges: layerOff('bridges'),
   sites: layerOff('sites'),

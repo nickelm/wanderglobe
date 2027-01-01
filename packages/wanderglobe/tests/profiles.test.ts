@@ -156,8 +156,9 @@ describe('the memory budget (WP-2.153)', () => {
     expect([occlusionRange, groundOcclusion]).toEqual([0, 150]);
     expect(rest).toEqual(groundRest);
     // The one layer a phone draws less of (WP-2.231a): what is whole at 60 m on the ground is there.
-    const { forestFloor, ...layers } = DEVICE_PROFILE.layers;
-    const { forestFloor: floor, ...groundLayers } = GROUND_PROFILE.layers;
+    const { forestFloor, flowers, ...layers } = DEVICE_PROFILE.layers;
+    const { forestFloor: floor, flowers: _, ...groundLayers } = GROUND_PROFILE.layers;
+    expect(flowers.enabled).toBe(false);
     expect(layers).toEqual(groundLayers);
     expect(forestFloor.enabled).toBe(true);
     expect(forestFloor.range[1]).toBeLessThan(floor.range[1]);
@@ -211,10 +212,17 @@ function fakeHost() {
   const released: string[] = [];
   const mark = (name: string) => () => void released.push(name);
   const host = {
-    grass: { enabled: true, rangeScale: 1, maxAltitude: 60, release: mark('grass') },
+    grass: {
+      enabled: true,
+      rangeScale: 1,
+      maxAltitude: 60,
+      release: mark('grass'),
+      flowers: { enabled: true, range: 58, release: mark('flowers') },
+    },
     groundCover: {
       enabled: true,
       rangeScale: 1,
+      hide: () => undefined,
       release: mark('cover'),
       clear: mark('cover-clear'),
     },
@@ -237,6 +245,7 @@ function fakeHost() {
     terrain: {
       canopy: { enabled: u(), near: u(2000), range: u(12_000) },
       roadStyle: { enabled: u(), paths: u() },
+      land: { bloom: { strength: u() } },
       paint: { strength: u() },
       drawFineRelief: true,
     },
@@ -293,6 +302,7 @@ describe("the scene's layers", () => {
     expect(released.sort()).toEqual(
       [
         'grass',
+        'flowers',
         'cover',
         'floor',
         'buildings',

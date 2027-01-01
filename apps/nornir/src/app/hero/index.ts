@@ -6,6 +6,8 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { GENERATOR_VERSION } from '@nickelm/wanderglobe/world';
 import { defaultPlayer, playerOf, recordOf } from '../../game/character/player';
+import type { PlayerCharacter } from '../../game/character/player';
+import type { Pack } from '../../game/finds';
 import { wakesAt } from '../../game/hero';
 import type { BarsPart, HeroRecord, Realm, Start, Towns, TrainingPart } from '../../game/hero';
 import { historyKey } from '../../history/version';
@@ -18,13 +20,19 @@ import {
 import { HeroBox } from './heroBox';
 import { HeroKeeper, worldIsNew } from './keeper';
 import type { Look } from './keeper';
+import { LastWords } from './lastWord';
 import type { HeroStore } from './store';
+import type { WorldClocks } from './worldClock';
 
 export interface HeroesHost {
   /** The start screen's box for them. */
   box: HTMLElement;
   /** How the hero and its place are now, null where that is not to be kept. */
   look: Look;
+  /** What the hero carries besides what it wears, a fight or not; none on a page without one. */
+  pack(): Pack | undefined;
+  /** The walk is a visit from here on. */
+  visits(): void;
   /** Gives the page's fighter a hero's class, level and bars. */
   train(training: TrainingPart | null, bars: BarsPart | null): void;
   /** What the browser had of a class and bars before there were heroes. */
@@ -44,6 +52,7 @@ const clone = (x: unknown) => JSON.stringify(x);
 export class Heroes {
   readonly keeper: HeroKeeper;
   private readonly screen: HeroBox;
+  private readonly words = new LastWords();
   /** Somebody else has the body now: a saved walk's character, or one being made. */
   private guest = false;
   /** A hero whose world is made anew, until it is known where it wakes. */
@@ -53,10 +62,20 @@ export class Heroes {
 
   constructor(
     private readonly store: HeroStore,
+    private readonly clocks: WorldClocks,
     private readonly host: HeroesHost,
     recalled: Promise<unknown>,
   ) {
-    this.keeper = new HeroKeeper(store, host.look, (t) => host.say(t));
+    this.keeper = new HeroKeeper(
+      store,
+      host.look,
+      (t) => host.say(t),
+      undefined,
+      ({ world, time }) =>
+        void clocks
+          .set(world.params.seed, time)
+          .catch((e: unknown) => console.warn('The world’s clock was not kept', e)),
+    );
     this.screen = new HeroBox(host.box, {
       goOn: (id) => void this.goOn(id).catch(this.failed),
       make: () => void this.make('Make this hero').catch(this.failed),
@@ -76,7 +95,7 @@ export class Heroes {
       const { hero } = this.keeper;
       const now = recordOf(c);
       if (this.guest || !hero || clone(now) === clone(hero.character)) return;
-      void this.keeper.dress(now).then(() => this.list());
+      void this.keeper.dress(now, this.host.pack()).then(() => this.list());
     });
     this.ready = this.begin(recalled).catch(this.failed);
   }
@@ -88,6 +107,10 @@ export class Heroes {
 
   /** Takes up the hero played last; where there never was one, whoever the player had before. */
   private async begin(recalled: Promise<unknown>): Promise<void> {
+    for (const word of this.words.take()) {
+      const place = (await this.store.hear(word))?.place;
+      if (place) await this.clocks.set(place.world.params.seed, place.time);
+    }
     const all = await this.store.all();
     await recalled;
     const last = all.find((h) => h.ok);
@@ -160,11 +183,15 @@ export class Heroes {
     if (!read?.ok) return this.host.say(read ? read.reason : 'That hero is not here any more.');
     if (read.notes.length) console.info(`The hero: ${read.notes.join('; ')}.`);
     await this.choose(read.hero);
-    const { place } = read.hero;
-    if (!place) return;
+    const { place: left } = read.hero;
+    if (!left) return;
+    // The world has gone on with whoever played in it since.
+    const time = (await this.clocks.at(left.world.params.seed)) ?? left.time;
+    const place = { ...left, time };
+    const hero = { ...read.hero, place };
     const anew = worldIsNew(place, { generator: GENERATOR_VERSION, history: historyKey() });
-    this.waking = anew ? read.hero : null;
-    this.host.enter(read.hero, anew);
+    this.waking = anew ? hero : null;
+    this.host.enter(hero, anew);
   }
 
   /**
@@ -204,12 +231,27 @@ export class Heroes {
     this.waking = null;
     if (guest) this.guest = true;
     void this.keeper.leave().then(() => this.list());
+    this.host.visits();
+  }
+
+  /** Wears something on a visit, which the hero does not keep. */
+  tries(c: PlayerCharacter): void {
+    this.guest = true;
+    setCurrentCharacter(c);
   }
 
   /** The class and bars the hero's walk begins with. */
   arm(): void {
     const { hero } = this;
     if (hero) this.host.train(hero.training ?? null, hero.bars ?? null);
+  }
+
+  /** The page is hidden or closes: the hero as it is, at once, and into the database if there is time. */
+  leaving(): void {
+    const last = this.keeper.asItIs();
+    if (!last) return;
+    this.words.set(last.hero, last.known);
+    void this.keeper.keep();
   }
 
   /** Keeps the hero now, and says so. */

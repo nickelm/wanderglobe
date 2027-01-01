@@ -101,7 +101,7 @@ import type {
 import { canopySeed } from '../../../world/canopy';
 import { FallenGiants } from '../../../world/placement/giants';
 import { riverStretches } from '../../../world/placement/rivers';
-import { grownShapes, treeShaper } from '../../../world/placement/treeShapes';
+import { grownShapes, treeFoot, treeShaper } from '../../../world/placement/treeShapes';
 import type { GrownTree } from '../../common/models/treeKit';
 import type { PlacedTrees } from '../../../world/obstacles';
 import { WARMEST_PHASE } from '../../common/seasons';
@@ -1053,6 +1053,7 @@ export class ForestLayer {
       hedgeShare: this.hedgeShareOverride ?? undefined,
       rivers: world.rivers ? (k) => riverStretches(world.rivers!, k, R) : undefined,
       shape: this.grown ? treeShaper(this.grown.shapes, canopySeed(world.seed)) : undefined,
+      foot: this.grown ? treeFoot(this.grown.shapes) : undefined,
       giants: this.giants ?? undefined,
     };
     for (const [s, { tile: k, part }] of missing) {

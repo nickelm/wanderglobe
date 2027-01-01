@@ -92,6 +92,9 @@ export interface PagesOf {
 const big = (s: string): string => s[0].toUpperCase() + s.slice(1);
 const percent = (x: number): string => `${Math.round(100 * x)}%`;
 
+/** What stands for each sort of goods. */
+const GOODS_ICONS = { hide: 'armor', meat: 'drop', trophy: 'horn', coins: 'ring' } as const;
+
 /** What each role is called. */
 const ROLES = { tank: 'Tank', damage: 'Damage', healer: 'Healer' } as const;
 
@@ -491,6 +494,7 @@ export class MainPages {
   private inventory(): Page[] {
     const { bag, character, refuse } = this.host;
     const { items } = character().equipment;
+    const counted = bag.counted();
     const act = (id: string, name: string, does: () => string | null) => ({
       id,
       name,
@@ -538,7 +542,7 @@ export class MainPages {
       },
       {
         name: 'Bag',
-        sample: true,
+        sample: bag.isSample,
         cards: bag.items.map((item) =>
           card(item, '', `bag:${item.id}`, [
             act('on', item.slot === 'mainHand' ? 'Take in hand' : 'Put on', () =>
@@ -550,6 +554,24 @@ export class MainPages {
           ]),
         ),
       },
+      ...(counted.length
+        ? [
+            {
+              name: 'Goods and coins',
+              cards: counted.map(({ id, name, sort }): Entry => ({
+                id: `goods:${id}`,
+                icon: GOODS_ICONS[sort],
+                tile: 'plain',
+                aim: 'none',
+                name: big(name),
+                line: '',
+                side: '',
+                button: null,
+                more: { lead: big(name), facts: [], acts: [] },
+              })),
+            },
+          ]
+        : []),
     ];
   }
 

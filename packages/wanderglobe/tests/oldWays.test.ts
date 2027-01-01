@@ -11,6 +11,7 @@ import { dressOldWays } from '../src/render/oldWays';
 import { alignedPoint, packAlignments } from '../src/world/networks/alignments';
 import type { AlignedLink } from '../src/world/networks/link';
 import { NETWORK } from '../src/world/networks/link';
+import { joinToday } from '../src/world/networks/oldJoins';
 import { findOldWays, OLD_WAYS, oldWayPieces, placedPiece } from '../src/world/networks/oldWays';
 import type { OldWay, OldWayPiece } from '../src/world/networks/oldWays';
 
@@ -182,5 +183,97 @@ describe('the old ways the view takes', () => {
     );
     expect(lines).toHaveLength(1);
     expect(seen).toEqual([site]);
+  });
+});
+
+describe('an old way beside a road of today', () => {
+  /** Meters east and north of a place. */
+  const o = new Vec3d(...at(10, 30));
+  const east = new Vec3d(0, 1, 0).cross(o).normalize();
+  const north = o.clone().cross(east);
+  const p = (x: number, y: number) =>
+    o
+      .clone()
+      .addScaled(east, x / R)
+      .addScaled(north, y / R)
+      .normalize();
+  const xy = (d: Readonly<Vec3d>) => [d.dot(east) * R, d.dot(north) * R] as const;
+  const road = (network: number, line: Vec3d[], structure = 0) =>
+    packAlignments(
+      [
+        {
+          id: 0,
+          line: 0,
+          network,
+          points: Float64Array.from(line.flatMap((d) => [d.x * R, d.y * R, d.z * R])),
+          ground: new Float32Array(line.length),
+          design: new Float32Array(line.length),
+          structure: new Uint8Array(line.length).fill(structure),
+          cls: new Uint8Array(line.length),
+          length: 1000,
+          crossings: new Float64Array(0),
+        } as unknown as AlignedLink,
+      ],
+      R,
+      { ms: 0, tiles: 0 },
+    );
+  /** Due east, 25 m north of the old way from 300 to 700 m, and off to the north at both ends. */
+  const track = road(NETWORK.Track, [p(0, 400), p(300, 25), p(700, 25), p(1000, 400)]);
+  const old = Array.from({ length: 11 }, (_, i) => p(i * 100, 0));
+
+  it('bends onto it, is gone along it, and bends off again', () => {
+    const way = joinToday(old, [track], R)!;
+    const places = way.points.map(xy);
+    const along = places.filter(([x]) => x > 320 && x < 680);
+    for (const [, y] of along) expect(y).toBeCloseTo(25, 1);
+    way.gone.forEach((g, i) => {
+      const [x] = places[i]!;
+      if (x > 320 && x < 680) expect(g).toBe(true);
+      if (x < 250 || x > 750) expect(g).toBe(false);
+    });
+    // It keeps to itself farther off, and nowhere turns by more than 45 degrees.
+    for (const [x, y] of places) if (x < 180 || x > 820) expect(Math.abs(y)).toBeLessThan(0.1);
+    for (let i = 1; i < places.length; i++) {
+      const [dx, dy] = [places[i]![0] - places[i - 1]![0], places[i]![1] - places[i - 1]![1]];
+      expect(dx).toBeGreaterThan(0);
+      expect(Math.abs(dy)).toBeLessThan(dx);
+    }
+    // The first and the last place of what is left lie on the road.
+    const first = way.gone.indexOf(true);
+    expect(places[first - 1]![1]).toBeGreaterThan(20);
+  });
+
+  it('keeps its own line over a road that crosses it, by a bridge, a footpath, or far off', () => {
+    const across = road(NETWORK.Road, [p(500, -400), p(500, 400)]);
+    const line = [p(0, 25), p(1000, 25)];
+    expect(joinToday(old, [across], R)).toBeNull();
+    expect(joinToday(old, [road(NETWORK.Road, line, 3)], R)).toBeNull();
+    expect(joinToday(old, [road(NETWORK.Path, line)], R)).toBeNull();
+    expect(joinToday(old, [road(NETWORK.Road, [p(0, 90), p(1000, 90)])], R)).toBeNull();
+    expect(joinToday(old, [], R)).toBeNull();
+  });
+
+  it('leads the last of the way to what stands at its end', () => {
+    const line = road(NETWORK.Road, [p(-100, 25), p(1100, 25)]);
+    const open = joinToday(old, [line], R)!;
+    expect(open.gone.every(Boolean)).toBe(true);
+    const way = joinToday(old, [line], R, [false, true])!;
+    expect(way.gone[0]).toBe(true);
+    expect(way.gone.at(-1)).toBe(false);
+    expect(xy(way.points.at(-1)!)[1]).toBeCloseTo(0, 1);
+  });
+
+  it('leaves nothing of the host’s line there', () => {
+    const part = road(NETWORK.Old, old);
+    const points = Float64Array.from(
+      [p(50, 0), p(500, 25), p(950, 0)].flatMap((d) => [d.x, d.y, d.z]),
+    );
+    const host = {
+      endAt: () => Promise.resolve(null),
+      dress: () => ({ line: { points, left: Float32Array.of(1, 0.8, 0.5) } }),
+    };
+    const piece = { ...pieces[0]!, ends: [null, null] as const };
+    const [line] = dressOldWays(part, [piece], host, () => {}, [track]);
+    expect([...line!.left]).toEqual([1, 0, 0.5]);
   });
 });

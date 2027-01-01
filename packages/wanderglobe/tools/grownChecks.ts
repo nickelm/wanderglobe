@@ -13,6 +13,7 @@ export interface PlanChecks {
   /** Pairs of houses whose walls cross by more than 10 cm. */
   overlaps: number;
   onStreet: number;
+  /** Houses in the water, a mill only where its front half is. */
   wet: number;
   /** Houses whose plot's street does not hang together with the first street. */
   unreached: number;
@@ -62,7 +63,11 @@ export function checkPlan(plan: GrownPlan, patch: GroundPatch): PlanChecks {
   });
   let onStreet = 0;
   let wet = 0;
-  for (const list of boxes) {
+  for (const [n, list] of boxes.entries()) {
+    const h = houses[n]!;
+    /** Toward the water behind a mill (m from its middle). */
+    const back = (x: number, y: number) =>
+      -(x - h.x) * Math.sin(h.angle) + (y - h.y) * Math.cos(h.angle);
     let hit = false;
     let drowned = false;
     for (const c of list)
@@ -71,7 +76,7 @@ export function checkPlan(plan: GrownPlan, patch: GroundPatch): PlanChecks {
         for (const f of [0, 0.25, 0.5, 0.75]) {
           const x = c[i]! + (c[j]! - c[i]!) * f;
           const y = c[i + 1]! + (c[j + 1]! - c[i + 1]!) * f;
-          if (patchWater(patch, x, y)) drowned = true;
+          if (patchWater(patch, x, y) && (h.water === undefined || back(x, y) < 0)) drowned = true;
           plan.streets.forEach((s, q) => {
             for (let k = 0; k + 3 < s.points.length; k += 2) {
               const p = s.points;

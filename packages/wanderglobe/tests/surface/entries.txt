@@ -639,6 +639,7 @@
   EntitySkeleton
   type ForestPaintPart
   type GameLine
+  type GamePlace
   type GrassMode
   IndoorLight
   type InfraLayer
@@ -654,6 +655,7 @@
   type ObserverStation
   OrbitCamera
   type PathLayer
+  type PlaceShield
   PlanetLighting
   QualityGovernor
   RAMP

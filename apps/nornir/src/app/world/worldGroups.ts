@@ -16,6 +16,8 @@ import type { WolfHost } from '../proving/wolfHost';
 
 export type WorldGroup = { pack: WolfPack } | { foes: FoeGroup };
 const bodies = (g: WorldGroup) => ('pack' in g ? g.pack.wolves : g.foes.foes);
+/** Whether a fighter is of a group. */
+export const holds = (g: WorldGroup, id: string): boolean => bodies(g).some((f) => f.id === id);
 
 /** What a group is made of. */
 type Lodging = Pick<

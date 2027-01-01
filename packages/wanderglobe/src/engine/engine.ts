@@ -421,7 +421,13 @@ export class Engine {
     follower.setOldWays({
       paths: laid.paths,
       lines: (part) =>
-        dressOldWays(part, laid.pieces, host, (sites) => this.view.sites.addSites(sites)),
+        dressOldWays(
+          part,
+          laid.pieces,
+          host,
+          (sites) => this.view.sites.addSites(sites),
+          world.paths?.inView ?? (world.alignments ? [world.alignments] : []),
+        ),
     });
   }
 

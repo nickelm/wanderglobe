@@ -95,6 +95,26 @@ import { WARMEST_PHASE } from '../../common/seasons';
 import { snowLineShiftNode } from '../../common/snowLineNode';
 import { SNOW_LINE } from '../../../world/snowLine';
 import { RockPaint, smoothNoise } from './rockPaint';
+import {
+  bloomCoverNode,
+  BLOOM_FAR,
+  BLOOM_NEAR,
+  bloomAt,
+  bloomColorNode,
+  bloomFlecksNode,
+  BloomField,
+  bloomNoiseNode,
+  CLUSTER_CELL,
+  DRIFT_CELL,
+  growingSeason,
+  localHalfNode,
+  localYearNode,
+  MEADOW_CELL,
+  meadowShare,
+  NODE_OPS,
+  packSorts,
+  BLOOM_PATTERN,
+} from '../ground/bloom';
 import { LOOK_SAND } from '../../../world/forms/formShape';
 import { sceneArray } from '../../common/sceneUniforms';
 
@@ -619,6 +639,8 @@ export class LandShading {
   readonly rockColor = uniform(new Color(0.13, 0.12, 0.105));
   /** Rock by the geological record, banded along the beds (WP-2.74). */
   readonly rockPaint = new RockPaint();
+  /** The flowering meadows (WP-2.160b, bloom.ts): their switch and the places that add to them. */
+  readonly bloom = new BloomField();
   /**
    * Per `RockKind` (WP-2.95b, D-591): the bare rock threshold (tan, 0.52 · √talus) and the slope
    * by which its face is whole (0.9 · tan faceDeg, at most 1.2); world/edits/exposure.ts.
@@ -1375,6 +1397,9 @@ export class LandShading {
     heading: F;
     /** The detail noise −1..1 (16 to 256 m, faded under a few pixels): organic edges. */
     detail: F;
+    /** How full the ground is of flowers, 0..1, and which (`packSorts`): off the fragments alone. */
+    flowers: F;
+    sorts: F;
   } {
     // Meters per pixel on the ground: noise finer than a few pixels would only shimmer.
     const footprint = (rooted ? rooted.footprint : length(fwidth(i.wrapped))).toVar();
@@ -1817,6 +1842,19 @@ export class LandShading {
     // Bare ice is its own material, glacier blue (WP-2.44): it shows where the firn will not
     // lie, on the ice sheet's steeper slopes, and never as a grayed snow.
     a = mix(a, this.iceColor.mul(softHollow.mul(softGray)), ice) as V3;
+    // The flowering meadows' color (WP-2.160b), as the heads near the camera give way to it.
+    const bloom = this.flowering(i, {
+      rooted: rooted !== undefined,
+      meters: meters as unknown as F,
+      noise: noise as unknown as F,
+      steep: steep as unknown as F,
+      mean: annualMean as unknown as F,
+      bare: max(max(stone, talus), max(ice, max(fan, bank))) as F,
+      canopy: cover,
+      farmed,
+      crop: crop as unknown as F,
+    });
+    a = mix(a, bloom.color.mul(shadeMul), bloom.cover) as V3;
     // Rain darkens the ground, the rock and the canopy; snow stays as it is.
     a = this.wet(a);
 
@@ -1876,6 +1914,137 @@ export class LandShading {
       crop: crop as unknown as F,
       heading: heading as unknown as F,
       detail: noise as unknown as F,
+      flowers: bloom.density,
+      sorts: bloom.sorts,
     };
+  }
+
+  /**
+   * What flowers at a point of the ground (WP-2.160b): `bloomAt` on the covers found here. A
+   * fragment of the terrain asks for the color alone, and only where open ground or a leafy wood
+   * in season lies near enough: then it pays for the meadows' noise (eight hashes), and inside a
+   * meadow for the drifts' (eight more) and the sorts. The carpet's roots ask for all of it, with
+   * the clusters' noise.
+   */
+  private flowering(
+    i: LandInputs,
+    on: {
+      rooted: boolean;
+      meters: F;
+      noise: F;
+      steep: F;
+      mean: F;
+      /** Rock, scree, ice, rubble and fresh banks, 0..1. */
+      bare: F;
+      canopy: F;
+      farmed: F;
+      crop: F;
+    },
+  ): { color: V3; cover: F; density: F; sorts: F } {
+    const color = vec3(0).toVar();
+    const cover = float(0).toVar();
+    const density = float(0).toVar();
+    const sorts = float(0).toVar();
+    const out = { color, cover, density, sorts } as unknown as {
+      color: V3;
+      cover: F;
+      density: F;
+      sorts: F;
+    };
+    if (!i.distance || !i.landform) return out;
+    const o = NODE_OPS;
+    const one = float(1);
+    const { landform, distance } = i;
+    // Meters to a pixel in its two directions, for the flecks.
+    const across = on.rooted ? null : length(dFdx(i.wrapped)).toVar();
+    const along = on.rooted ? null : length(dFdy(i.wrapped)).toVar();
+    const moisture = i.climate.z as F;
+    // By the distance: the color comes as the heads go, and ends far off.
+    const far = smoothstep(BLOOM_NEAR[0], BLOOM_NEAR[1], distance)
+      .mul(smoothstep(BLOOM_FAR[0], BLOOM_FAR[1], distance))
+      .toVar();
+    // Open ground where plants grow: what the paint calls grass, and in part the soil of a steppe,
+    // a tundra or a moor; no dune and no beach.
+    const green = i.albedo.y.sub(max(i.albedo.x, i.albedo.z)).mul(14).clamp(0, 1);
+    const soil = smoothstep(0.85, 0.6, landform.x)
+      .mul(smoothstep(4, 10, i.height))
+      .mul(0.75);
+    const free = one
+      .sub(on.bare)
+      .max(0)
+      .mul(smoothstep(0.85, 0.4, on.steep));
+    const pasture = smoothstep(2.5, 3, on.crop).mul(0.6);
+    const open = max(green, soil)
+      .mul(free)
+      .mul(one.sub(on.canopy))
+      .mul(mix(one, pasture, on.farmed))
+      .toVar();
+    const leafy = one
+      .sub(smoothstep(CONIFER_T[0], CONIFER_T[1], on.mean))
+      .mul(smoothstep(20, 16, on.mean));
+    const woods = on.canopy.mul(free).mul(leafy).toVar();
+    const climate = {
+      mean: on.mean.add(this.temperatureOffset).toVar() as unknown as F,
+      half: localHalfNode(i.climate.y as F, i.up.y as F),
+      moisture,
+      year: localYearNode(this.seasonPhase as unknown as F, i.up.y as F),
+    };
+    const warm = growingSeason(o, climate).on;
+    const near = this.bloom.strength.mul(on.rooted ? 1 : far);
+    If(near.mul(warm).mul(max(open, woods)).greaterThan(0.01), () => {
+      const point = (i.fieldPoint ?? i.up.mul(this.radius)) as V3;
+      const spot = this.bloom.spotNode(point, on.noise);
+      // An old court's own soil will do for a spot, a field or the rock will not.
+      spot.amount.mulAssign(
+        free.mul(one.sub(on.farmed)).mul(one.sub(on.canopy.mul(0.6))) as unknown as F,
+      );
+      const meadow = bloomNoiseNode(i.wrapped, MEADOW_CELL);
+      const p = BLOOM_PATTERN;
+      const shown = max(
+        max(meadowShare(o, meadow.x as F, on.noise).mul(open), spot.amount),
+        smoothstep(p.woods[0], p.woods[1], meadow.x.add(on.noise.mul(p.wander))).mul(woods),
+      );
+      If(shown.greaterThan(0.01), () => {
+        // A drift smaller than a few pixels takes its mean.
+        const drift = mix(
+          vec2(0.5),
+          bloomNoiseNode(i.wrapped, DRIFT_CELL),
+          smoothstep(2, 6, float(DRIFT_CELL).div(on.meters)),
+        ).toVar();
+        const hollow = i.hollow ?? float(0);
+        const wet = smoothstep(0.5, 0.72, moisture)
+          .mul(smoothstep(0.02, 0.35, hollow))
+          .mul(smoothstep(0.35, 0.12, on.steep));
+        const b = bloomAt(o, {
+          climate,
+          open: open as unknown as F,
+          wet: open.mul(wet).toVar() as unknown as F,
+          woods: woods as unknown as F,
+          meadow: [meadow.x as F, meadow.y as F],
+          drift: [drift.x as unknown as F, drift.y as unknown as F],
+          cluster: on.rooted ? (bloomNoiseNode(i.wrapped, CLUSTER_CELL).x as F) : undefined,
+          detail: on.noise,
+          spot,
+        });
+        density.assign(b.density.mul(this.bloom.strength));
+        if (across && along) {
+          const seen = bloomFlecksNode(
+            i.wrapped,
+            across as unknown as F,
+            along as unknown as F,
+            density as unknown as F,
+            b.shares,
+          );
+          color.assign(seen.color);
+          cover.assign(seen.cover.mul(far));
+        } else {
+          color.assign(bloomColorNode(b.shares));
+          // The blades hold the flowers' tint under the heads, and for a while where those end.
+          cover.assign(bloomCoverNode(density as unknown as F, float(0.65) as F).mul(far));
+          sorts.assign(packSorts(b.sorts));
+        }
+      });
+    });
+    return out;
   }
 }

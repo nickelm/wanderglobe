@@ -133,6 +133,7 @@ describe('the benchmark layer switch', () => {
           fineSnow: u(),
           forestFloor: u(),
           rockPaint: { enabled: u(), banding: u() },
+          bloom: { strength: u() },
         },
         paint: { strength: u() },
         lod: { maxLevel: 12 },
@@ -145,7 +146,13 @@ describe('the benchmark layer switch', () => {
         maxAltitude: 0,
         clear: () => {},
       },
-      groundCover: { enabled: true, rangeScale: 1, clear: () => {}, release: () => {} },
+      groundCover: {
+        enabled: true,
+        rangeScale: 1,
+        clear: () => {},
+        release: () => {},
+        hide: () => {},
+      },
       forestFloor: { enabled: true, rangeScale: 1, clear: () => {}, release: () => {} },
       grass: {
         mode: 'mix',
@@ -154,6 +161,7 @@ describe('the benchmark layer switch', () => {
         rangeScale: 1,
         maxAltitude: 0,
         release: () => {},
+        flowers: { enabled: true, range: 0, release: () => {} },
       },
       structures: { enabled: true, range: u(), maxAltitude: 0, clear: () => {} },
       bridges: { enabled: true, range: 0, maxAltitude: 0, clear: () => {} },
@@ -211,8 +219,10 @@ describe('the benchmark layer switch', () => {
     // WP-2.42c's switches: the ground's and the shell's terms, the deepest level, the volumetrics.
     // And WP-2.45's snow depth and finer patches.
     // And WP-2.54a's forest floor.
-    const { rockPaint: _rock, ...uniforms } = s.terrain.land;
+    const { rockPaint: _rock, bloom, ...uniforms } = s.terrain.land;
     expect(Object.values(uniforms).map((x) => x.value)).toEqual([0, 0, 0, 0, 0, 0]);
+    // WP-2.160b's flowers, near and far.
+    expect([s.grass.flowers.enabled, bloom.strength.value]).toEqual([false, 0]);
     expect(s.terrain.canopy.shading.value).toBe(0);
     // WP-2.50's impostors and the painted canopy.
     expect([s.forest.tiers.enabled.value, s.terrain.canopy.paint.value]).toEqual([0, 0]);
