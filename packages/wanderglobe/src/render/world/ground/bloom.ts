@@ -25,17 +25,20 @@ import type { Node } from 'three/webgpu';
 import {
   abs,
   acos,
+  exp2,
   float,
   floor,
   fract,
   If,
   length,
+  log2,
   Loop,
   max,
   min,
   mix,
   select,
   smoothstep,
+  sqrt,
   step,
   uint,
   uniform,
@@ -83,10 +86,10 @@ export const BLOOM_PATTERN = {
   spread: 0.16,
 } as const;
 
-/** The color's share of the ground where a meadow is full, seen from afar. */
-export const BLOOM_COVER = 0.5;
+/** The color's share of the ground where a meadow is full, as the heads near by cover it. */
+export const BLOOM_COVER = 0.25;
 /** How the color comes in with the distance as the heads go, and where it ends (m). */
-export const BLOOM_NEAR = [12, 42] as const;
+export const BLOOM_NEAR = [14, 44] as const;
 export const BLOOM_FAR = [3000, 1800] as const;
 
 /** What the rule is written in: numbers or shader nodes. */
@@ -454,4 +457,78 @@ export function bloomColorNode(shares: readonly F[]): V3 {
   let c: V3 = vec3(0);
   shares.forEach((s, k) => (c = c.add(vec3(...FLOWER_COLORS[k]!).mul(s)) as V3));
   return c;
+}
+
+/** The color of the sort that `pick` (0..1) falls on in `shares`. */
+function sortColorNode(shares: readonly F[], pick: F): V3 {
+  let c: V3 = vec3(0);
+  let end: F = float(0);
+  for (const [k, s] of shares.entries()) {
+    const begin = end;
+    end = end.add(s).toVar() as unknown as F;
+    const here = step(begin, pick).sub(step(end, pick));
+    c = c.add(vec3(...FLOWER_COLORS[k]!).mul(here)) as V3;
+  }
+  return c;
+}
+
+/** The flecks' cells (m), each twice the one before; a cell is this many pixels at least. */
+const FLECK_CELLS = [1, 8] as const;
+const FLECK_PIXELS = 7;
+const FLECK_COVER = 0.9;
+
+/**
+ * The flowers from afar: soft flecks, each of one sort, over a faint tint of them all. A fleck is a
+ * ball in a cell of the wrapped lattice, wholly inside it, so a fragment asks for one hash a layer;
+ * two layers, each twice as coarse as the last, cross over with the distance, so the flecks keep
+ * their size on the screen and none falls under a few pixels. `across` and `along` are the meters a
+ * pixel covers in its two directions.
+ */
+export function bloomFlecksNode(
+  wrapped: V3,
+  across: F,
+  along: F,
+  density: F,
+  shares: readonly F[],
+): { color: V3; cover: F } {
+  const held = shares.map((s) => s.toVar() as unknown as F);
+  const layer = (cell: F) => {
+    const q = wrapped.div(cell);
+    const c = floor(q).add(vec3(0, 0, cell.mul(8192)));
+    const h = latticeHashBitsNode(c as V3).toVar();
+    const bits = (from: number, n: number) =>
+      float(h.shiftRight(uint(from)).bitAnd(uint(2 ** n - 1))).div(2 ** n - 1) as F;
+    const r = mix(0.3, 0.47, bits(15, 4));
+    const middle = vec3(bits(0, 5), bits(5, 5), bits(10, 5))
+      .sub(0.5)
+      .mul(float(1).sub(r.mul(2)))
+      .add(0.5);
+    const d = length(fract(q).sub(middle)).div(r);
+    const rank = bits(19, 6).mul(0.85);
+    const on = smoothstep(rank, rank.add(0.15), density);
+    const a = smoothstep(1, 0.45, d).mul(on).toVar();
+    return { a, color: sortColorNode(held, bits(25, 7).mul(0.998) as F) };
+  };
+  const size = log2(max(sqrt(across.mul(along)).mul(FLECK_PIXELS), FLECK_CELLS[0]));
+  const level = min(size, Math.log2(FLECK_CELLS[1] / FLECK_CELLS[0])).toVar();
+  const cell = exp2(floor(level)).toVar();
+  const fine = layer(cell as unknown as F);
+  const coarse = layer(cell.mul(2) as F);
+  const t = smoothstep(0.35, 0.95, fract(level));
+  // Seen along the ground a pixel may be longer than a fleck: there its mean.
+  const clear = smoothstep(0.75, 0.3, max(across, along).div(cell)).toVar();
+  const a0 = fine.a.mul(t.oneMinus());
+  const a1 = coarse.a.mul(t);
+  const a = min(a0.add(a1), 1).mul(clear).mul(FLECK_COVER).toVar();
+  const fleck = fine.color
+    .mul(a0)
+    .add(coarse.color.mul(a1))
+    .div(max(a0.add(a1), 1e-3));
+  const tint = density.mul(mix(BLOOM_COVER, BLOOM_COVER * 0.4, clear)).toVar();
+  const cover = a.add(tint.mul(a.oneMinus())).toVar();
+  const color = fleck
+    .mul(a)
+    .add(bloomColorNode(held).mul(tint).mul(a.oneMinus()))
+    .div(max(cover, 1e-3));
+  return { color: color as V3, cover: cover as unknown as F };
 }

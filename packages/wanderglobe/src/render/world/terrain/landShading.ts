@@ -102,6 +102,7 @@ import {
   BLOOM_NEAR,
   bloomAt,
   bloomColorNode,
+  bloomFlecksNode,
   BloomField,
   bloomNoiseNode,
   CLUSTER_CELL,
@@ -1954,6 +1955,9 @@ export class LandShading {
     const o = NODE_OPS;
     const one = float(1);
     const { landform, distance } = i;
+    // Meters to a pixel in its two directions, for the flecks.
+    const across = on.rooted ? null : length(dFdx(i.wrapped)).toVar();
+    const along = on.rooted ? null : length(dFdy(i.wrapped)).toVar();
     const moisture = i.climate.z as F;
     // By the distance: the color comes as the heads go, and ends far off.
     const far = smoothstep(BLOOM_NEAR[0], BLOOM_NEAR[1], distance)
@@ -1968,7 +1972,7 @@ export class LandShading {
     const free = one
       .sub(on.bare)
       .max(0)
-      .mul(smoothstep(0.95, 0.5, on.steep));
+      .mul(smoothstep(0.85, 0.4, on.steep));
     const pasture = smoothstep(2.5, 3, on.crop).mul(0.6);
     const open = max(green, soil)
       .mul(free)
@@ -2023,9 +2027,21 @@ export class LandShading {
           spot,
         });
         density.assign(b.density.mul(this.bloom.strength));
-        color.assign(bloomColorNode(b.shares));
-        cover.assign(density.mul(far).mul(BLOOM_COVER));
-        if (on.rooted) sorts.assign(packSorts(b.sorts));
+        if (across && along) {
+          const seen = bloomFlecksNode(
+            i.wrapped,
+            across as unknown as F,
+            along as unknown as F,
+            density as unknown as F,
+            b.shares,
+          );
+          color.assign(seen.color);
+          cover.assign(seen.cover.mul(far));
+        } else {
+          color.assign(bloomColorNode(b.shares));
+          cover.assign(density.mul(far).mul(BLOOM_COVER));
+          sorts.assign(packSorts(b.sorts));
+        }
       });
     });
     return out;

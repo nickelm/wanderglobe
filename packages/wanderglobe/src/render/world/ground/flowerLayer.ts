@@ -87,13 +87,13 @@ type V4 = Node<'vec4'>;
 type F = Node<'float'>;
 
 /** The bunches' lattice (m), the flowers of one, and how far apart they stand in it (m). */
-const SPACING = 0.5;
+const SPACING = 0.4;
 export const HEADS = 5;
-const BUNCH = 0.3;
+const BUNCH = 0.26;
 /** From where fewer, larger heads stand (m), the share left at the range's end, and their size. */
-const THIN_FROM = 9;
-const THIN_TO = 0.5;
-const FAR_SIZE = 1.45;
+const THIN_FROM = 7;
+const THIN_TO = 0.3;
+const FAR_SIZE = 1.6;
 /** The stems are drawn within (m). */
 const STEMS = 16;
 /** The cells of the widest lattice: the profile's range each way. */
@@ -445,7 +445,7 @@ export class FlowerLayer {
         .toVar();
       const toEye = normalize(modelWorldMatrix.mul(vec4(foot, 1)).xyz.negate()).toVar();
       const dist = length(modelWorldMatrix.mul(vec4(foot, 1)).xyz);
-      const size = A.w.mul(mix(0.78, 1.2, hash(3))).toVar();
+      const size = A.w.mul(mix(0.72, 1.25, hash(3))).toVar();
       const height = fract(B.w)
         .mul(sort.z)
         .mul(mix(0.84, 1.12, hash(4)))

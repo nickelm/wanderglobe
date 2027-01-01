@@ -305,26 +305,30 @@ const PAINT: Record<FlowerShape, () => Tile> = {
       (x, y) => Math.min(0.045 - Math.abs(x), 0.8 - y, y + 0.94),
       () => hex(0x6f8046),
     );
-    // Small open flowers round it, from the tip's buds down, each over those above it.
-    for (let r = 0; r < 16; r++) {
-      const y = 0.84 - r * 0.094;
-      const w = 0.12 + 0.44 * smooth(0, 9, r);
-      const n = r < 2 ? 1 : r < 6 ? 2 : 3;
+    // Small open flowers round it, from the tip's green buds down, each over those above it, no
+    // two rows alike.
+    for (let r = 0; r < 10; r++) {
+      const y = 0.82 - r * 0.15;
+      const open = smooth(1, 6, r);
+      const w = 0.07 + 0.36 * smooth(0, 7, r);
+      const n = r < 2 ? 1 : r < 5 ? 2 : 3;
       for (let i = 0; i < n; i++) {
         const k = wobble(r * 7 + i, 31);
         const v = wobble(r * 7 + i, 77);
-        const x =
-          (n === 1 ? 0 : ((i + 0.5) / n - 0.5) * 2 * w + (r % 2 ? 0.07 : -0.07)) + (k - 0.5) * 0.1;
-        const size = 0.15 + 0.13 * smooth(0, 7, r);
-        const tip = mixRgb(hex(0xf7a6da), hex(0xdc7cc0), k);
-        for (let q = 0; q < 4; q++)
+        const u = n === 1 ? 0 : ((i + 0.5) / n - 0.5) * 2;
+        const x = u * w * 1.25 + (r % 2 ? 0.09 : -0.09) * open + (k - 0.5) * 0.12;
+        const size = (0.15 + 0.15 * open) * (0.85 + 0.3 * v);
+        const bud = hex(0xa9b56a);
+        const tip = mixRgb(bud, mixRgb(hex(0xffc2e6), hex(0xe07cc4), k), 0.25 + 0.75 * open);
+        const base = mixRgb(hex(0x7d8a48), hex(0xb04a92), open);
+        for (let q = 0; q < 3; q++)
           t.petal({
             x,
-            y: y + (v - 0.5) * 0.06,
-            turn: -Math.PI / 2 + (q - 1.5) * 0.85 + x * 0.9,
+            y: y + (v - 0.5) * 0.1,
+            turn: -Math.PI / 2 + (q - 1) * 1.1 + u * 0.7,
             long: size,
-            wide: size * 0.72,
-            base: hex(0x9a3a80),
+            wide: size * 0.95,
+            base,
             tip,
           });
       }
@@ -379,20 +383,20 @@ const PAINT: Record<FlowerShape, () => Tile> = {
       (x, y) => Math.min(0.05 - Math.abs(x - lean(y)), 0.9 - y, y + 0.94),
       () => hex(0x667f4a),
     );
-    for (let r = 0; r < 9; r++) {
-      const y = 0.84 - r * 0.165;
+    for (let r = 0; r < 7; r++) {
+      const y = 0.86 - r * 0.2;
       const side = r % 2 ? 1 : -1;
-      const k = 0.17 + 0.1 * smooth(0, 4, r);
-      const x = lean(y) + side * k * 0.95;
-      const tip = mixRgb(hex(0x9ba5ff), hex(0x7c86f0), wobble(r, 41));
+      const k = 0.15 + 0.09 * smooth(0, 4, r);
+      const x = lean(y) + side * k * (1.05 + 0.35 * wobble(r, 19));
+      const tip = mixRgb(hex(0xa9b2ff), hex(0x7c86f0), wobble(r, 41));
       const bell = { x, y: y + 0.08, base: hex(0x4b50b4), tip, crease: 0.1 };
       for (const q of [-1, 1, 0])
         t.petal({
           ...bell,
-          turn: -Math.PI / 2 + side * 0.25 + q * 0.34,
-          long: k * (q ? 1.95 : 2.05),
-          wide: k * 1.15,
-          belly: 0.5,
+          turn: -Math.PI / 2 + side * 0.3 + q * 0.42,
+          long: k * (q ? 1.8 : 1.95),
+          wide: k * 1.1,
+          belly: 0.55,
         });
     }
     return t;

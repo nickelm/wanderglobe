@@ -50,7 +50,7 @@ export const FLOWER_SORTS: readonly FlowerSort[] = [
   {
     // Moor and cool, wet heath, from the height of summer on.
     name: 'spike',
-    color: 0xb9659f,
+    color: 0xbd77a2,
     size: 0.085,
     tall: 0.24,
     height: 1.05,
@@ -95,7 +95,7 @@ export const FLOWER_SORTS: readonly FlowerSort[] = [
     mean: [4, 27],
     moisture: [0.5, 1],
     weeks: [-0.25, 0.4],
-    share: 3,
+    share: 1.5,
     ground: 'wet',
   },
   {
@@ -138,7 +138,7 @@ export const FLOWER_SORTS: readonly FlowerSort[] = [
   {
     // A leafy wood's floor, before the crowns close.
     name: 'bell',
-    color: 0x6b75cd,
+    color: 0x727dc5,
     size: 0.085,
     tall: 0.2,
     height: 1.15,

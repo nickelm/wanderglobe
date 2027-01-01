@@ -53,7 +53,7 @@ interface Kind {
 }
 const KINDS: Record<string, Kind> = {
   cool: { mean: [6, 10], moisture: [0.5, 0.85], day: 160 },
-  warm: { mean: [12, 17], moisture: [0.3, 0.55], day: 158 },
+  warm: { mean: [14, 19], moisture: [0.25, 0.5], day: 158 },
   high: { mean: [-4, 1.5], moisture: [0.4, 1], day: 200 },
   dry: { mean: [14, 26], moisture: [0.1, 0.3], day: 95 },
   moor: { mean: [2, 6], moisture: [0.5, 1], day: 230 },
@@ -156,7 +156,7 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
           const d = step(step(c, 0, gy * 110), Math.PI / 2, gx * 110);
           const here = at(d, day);
           if (!here || (k.woods ? here.forest < 0.6 : here.open < 0.6)) continue;
-          if (here.steep > 0.45) continue;
+          if (here.steep > 0.3) continue;
           // The mean bloom round it, and the best way to look.
           const ring = (head: number, m: number) => at(step(d, head, m), day);
           let sum = here.b.density;
@@ -177,7 +177,7 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
               bestHead = head;
             }
           }
-          const score = k.none ? 0.5 - (10 * sum) / n : sum / n + most * 0.1 + here.steep * 0.4;
+          const score = k.none ? 0.5 - (10 * sum) / n : sum / n + most * 0.1 + here.steep * 0.3;
           if (!best || score > best.score) {
             // From 150 m off: across the slope, whichever way the ground lies lowest.
             const ways = Array.from({ length: 12 }, (_, q) => (q * Math.PI) / 6)
