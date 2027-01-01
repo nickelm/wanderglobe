@@ -55,12 +55,12 @@ class FakeDocument extends EventTarget {
 }
 
 class FakeElement extends EventTarget {
-  locks: unknown[] = [];
+  locks = 0;
   constructor(private readonly doc: FakeDocument) {
     super();
   }
-  requestPointerLock(options?: { unadjustedMovement?: boolean }): Promise<void> {
-    this.locks.push(options);
+  requestPointerLock(): Promise<void> {
+    this.locks++;
     this.doc.pointerLockElement = this;
     this.doc.dispatchEvent(new Event('pointerlockchange'));
     return Promise.resolve();
@@ -161,8 +161,8 @@ describe('the input layer', () => {
       { dx: 0, dy: 0 },
     ]);
     mouse(el, 'mousedown', { button: 2 });
-    expect(doc.pointerLockElement).toBe(el);
     mouse(win, 'mousemove', { movementX: 7, movementY: -2 });
+    expect(doc.pointerLockElement).toBe(el);
     i = input.sample('freeCamera');
     expect(i.look).toEqual({ dx: 7, dy: -2 });
     mouse(win, 'mouseup', { button: 2 });
@@ -204,12 +204,13 @@ describe('the input layer', () => {
     expect(input.sample('ground').forward).toBe(0);
   });
 
-  it('locks the pointer for a drag, raw where offered, and lets it go with the last button', () => {
+  it('locks the pointer for a drag where no screen is known, and lets it go with the last button', () => {
     mouse(el, 'mousedown', { button: 2 });
-    expect(el.locks).toEqual([{ unadjustedMovement: true }]);
-    expect(doc.pointerLockElement).toBe(el);
     mouse(win, 'mousemove', { movementX: 3, movementY: 0 });
+    expect(el.locks).toBe(0);
     mouse(win, 'mousemove', { movementX: 20, movementY: -10 });
+    expect(el.locks).toBe(1);
+    expect(doc.pointerLockElement).toBe(el);
     mouse(el, 'mousedown', { button: 0 });
     // Both buttons move forward.
     expect(input.sample('ground').forward).toBe(1);
@@ -242,12 +243,14 @@ describe('the input layer', () => {
 
   it('releases the buttons when the browser takes the lock, and stays off when disabled', () => {
     mouse(el, 'mousedown', { button: 2 });
+    mouse(win, 'mousemove', { movementX: 20, movementY: 0 });
     doc.pointerLockElement = null;
     doc.dispatchEvent(new Event('pointerlockchange'));
     expect(input.dragging).toBe(false);
     input.enabled = false;
     mouse(el, 'mousedown', { button: 0 });
-    expect(el.locks.length).toBe(1);
+    mouse(win, 'mousemove', { movementX: 20, movementY: 0 });
+    expect(el.locks).toBe(1);
     const menu = event('contextmenu');
     el.dispatchEvent(menu);
     expect(menu.defaultPrevented).toBe(false);
