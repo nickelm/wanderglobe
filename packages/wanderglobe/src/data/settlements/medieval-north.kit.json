@@ -1,7 +1,7 @@
 {
   "kit": "medieval-north",
   "blender": "5.3.1",
-  "sha256": "b6fd5e2c715839905799a116d22fdc481ee32a8317678f9afa25438359940ae0",
+  "sha256": "f26557b4057ec64b774c00a2a6dd4f3eba44198e81aac5ecc3bb98c9cce638ae",
   "bay": 2.4,
   "parts": {
     "anvil": {
@@ -641,6 +641,58 @@
         {
           "at": [0, 1, -0.3],
           "half": [0.42, 0.55, 0.07],
+          "kind": "block"
+        }
+      ]
+    },
+    "guardian-hound": {
+      "class": "prop",
+      "size": [5, 5.1, 7.8],
+      "min": [-2.527, -1.364, -3.626],
+      "max": [2.392, 3.729, 4.117],
+      "triangles": [3526, 1448, 779],
+      "slots": ["leaf", "stone"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.3, 0.05],
+          "half": [1.75, 0.75, 3.2],
+          "kind": "block"
+        },
+        {
+          "at": [0, 1.7, -0.6],
+          "half": [1.15, 0.85, 2.1],
+          "kind": "block"
+        },
+        {
+          "at": [0, 2.7, 1.9],
+          "half": [0.6, 0.95, 1.2],
+          "kind": "block"
+        }
+      ]
+    },
+    "guardian-mason": {
+      "class": "prop",
+      "size": [7.2, 7.8, 6.6],
+      "min": [-3.713, -1.416, -3.17],
+      "max": [3.482, 6.762, 3.438],
+      "triangles": [3450, 1574, 960],
+      "slots": ["leaf", "post", "stone", "turf"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.9, -1.3],
+          "half": [2.4, 2.6, 1.4],
+          "kind": "block"
+        },
+        {
+          "at": [0, 1.6, 0.9],
+          "half": [2.5, 1.9, 1.3],
+          "kind": "block"
+        },
+        {
+          "at": [-2.2, 0.45, 2.55],
+          "half": [0.75, 0.8, 1],
           "kind": "block"
         }
       ]

@@ -1,5 +1,5 @@
 /**
- * The guardians of the villages, at rest (P-090, WP-2.272): one beside the main way in of a
+ * The guardians of the villages of three realms, at rest (P-090, WP-2.272 to WP-2.274): one beside the main way in of a
  * village, one outside each of up to four gates of a town, none in a hamlet; off the streets,
  * clear of houses and walls, and told to the game.
  */
@@ -13,20 +13,29 @@ import { Tier } from '../src/world/settlements/types';
 import { bay, hillside, place, plain, recorded, valley } from './grownSites';
 import type { Site } from './grownSites';
 
-const pack = PACKS['celtic-greens']!;
-const part = pack.guardian!.part;
-const grow = ({ input, patch }: Site, seed = 5, by = pack): GrownPlan =>
-  growSettlement(input, patch, seed, by);
+const REALMS = ['celtic-greens', 'norse-longhouses', 'medieval-north'] as const;
 const posts = (p: GrownPlan) => p.grown.guardians ?? [];
-const CROWN = 4.2;
 
-const villages: [string, GrownPlan][] = [
-  ['on a bay', grow(place('bay', 220, bay(), { port: true }))],
-  ['in a valley', grow(place('valley', 320, valley()))],
-  ['on a slope', grow(place('slope', 260, hillside()))],
-  ['on streams', grow(recorded(506))],
-];
-const town = grow(recorded(69));
+const realms = REALMS.map((id) => {
+  const pack = PACKS[id]!;
+  const grow = ({ input, patch }: Site, seed = 5): GrownPlan =>
+    growSettlement(input, patch, seed, pack);
+  const villages: [string, GrownPlan][] = [
+    ['on a bay', grow(place('bay', 220, bay(), { port: true }))],
+    ['in a valley', grow(place('valley', 320, valley()))],
+    ['on a slope', grow(place('slope', 260, hillside()))],
+    ['on streams', grow(recorded(506))],
+  ];
+  return { id, pack, rule: pack.guardian!, villages, town: grow(recorded(69)) };
+});
+const all = realms.flatMap(({ id, pack, rule, villages, town }) =>
+  [...villages, ['a walled town', town] as [string, GrownPlan]].map(([at, plan]) => ({
+    name: `${id} ${at}`,
+    plan,
+    pack,
+    rule,
+  })),
+);
 
 /** The least way from a point to a street's edge (m). */
 function toStreet(p: GrownPlan, x: number, y: number): number {
@@ -44,26 +53,25 @@ function toStreet(p: GrownPlan, x: number, y: number): number {
   return least;
 }
 
-describe.each([...villages, ['a walled town', town] as [string, GrownPlan]])('%s', (_, plan) => {
+describe.each(all)('$name', ({ plan, pack, rule }) => {
   it('has its guardian by the street, clear of houses, and as one prop each', () => {
     const at = posts(plan);
     expect(at.length).toBeGreaterThan(0);
-    expect(plan.grown.props.filter((p) => p.part === part).length).toBe(at.length);
+    expect(plan.grown.props.filter((p) => p.part === rule.part).length).toBe(at.length);
     for (const g of at) {
-      expect(plan.grown.props.some((p) => p.part === part && p.x === g.x && p.y === g.y)).toBe(
-        true,
-      );
+      const here = plan.grown.props.find((p) => p.x === g.x && p.y === g.y);
+      expect(here?.part).toBe(rule.part);
       const d = toStreet(plan, g.x, g.y);
-      expect(d).toBeGreaterThan(1.7);
-      expect(d).toBeLessThan(15);
-      // No wall of a house stands within its crown.
+      expect(d).toBeGreaterThan(rule.foot - 0.05);
+      expect(d).toBeLessThan(rule.foot + 13.25);
+      // No wall of a house stands within its reach.
       plan.grown.houses.forEach((h) => {
         const b = buildHouse(h, pack, plan.grown.past.stone);
         const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
         for (const q of b.footprint)
           for (let i = 0; i < q.length; i += 2) {
             const [x, y] = [h.x + c * q[i]! - s * q[i + 1]!, h.y + s * q[i]! + c * q[i + 1]!];
-            expect(Math.hypot(x - g.x, y - g.y)).toBeGreaterThan(CROWN);
+            expect(Math.hypot(x - g.x, y - g.y)).toBeGreaterThan(rule.crown);
           }
       });
     }
@@ -84,15 +92,15 @@ describe.each([...villages, ['a walled town', town] as [string, GrownPlan]])('%s
     const told = settlementGame(plan, 1e6).guardians;
     expect(told.map((g) => g.id)).toEqual(posts(plan).map((g) => g.id));
     told.forEach((g, i) => {
-      expect(g.part).toBe(part);
+      expect(g.part).toBe(rule.part);
       expect(g.height).toBe(posts(plan)[i]!.z);
       expect(Math.hypot(...g.direction)).toBeCloseTo(1, 9);
     });
   });
 });
 
-describe('a village', () => {
-  it('has one, whose hollow looks away from the houses', () => {
+describe.each(realms)('$id', ({ villages, town, pack, rule }) => {
+  it('has one in a village, whose front looks away from the houses', () => {
     for (const [name, plan] of villages) {
       expect(plan.wall, name).toBeNull();
       const [g, more] = posts(plan);
@@ -103,10 +111,8 @@ describe('a village', () => {
       expect(out, name).toBeGreaterThan(0);
     }
   });
-});
 
-describe('a town', () => {
-  it('has at most four, each outside its own gate', () => {
+  it('has at most four in a town, each outside its own gate', () => {
     const at = posts(town);
     const ring = town.wall!.sections.flatMap((s) => Array.from(s.points));
     expect(at.length).toBe(Math.min(4, town.wall!.gates.length));
@@ -117,22 +123,34 @@ describe('a town', () => {
       expect(pointInPoly(g.x, g.y, ring)).toBe(false);
     }
   });
-});
 
-describe('no guardian', () => {
-  it('stands in a hamlet', () => {
-    const plan = grow(place('hamlet', 40, plain()));
+  it('has none in a hamlet', () => {
+    const { input, patch } = place('hamlet', 40, plain());
+    const plan = growSettlement(input, patch, 5, pack);
     expect(plan.tier).toBeGreaterThan(Tier.Village);
     expect(posts(plan)).toEqual([]);
   });
 
-  it('stands where the pack names none', () => {
-    const plan = grow(place('valley', 320, valley()), 5, PACKS['medieval-north']!);
-    expect(plan.grown.guardians).toBeUndefined();
-    expect(settlementGame(plan, 1e6).guardians).toEqual([]);
+  it('builds it of a part whose foot lies on the ground the rule keeps', () => {
+    const { min, max, solids } = kitOf(pack)!.parts[rule.part]!;
+    // What its solids cover, and all but a loose stone, a paw or a root of the rest.
+    for (const s of solids!)
+      for (const k of [0, 2]) expect(Math.abs(s.at[k]!) + s.half[k]!).toBeLessThan(rule.foot + 0.3);
+    // `Life.put` leaves a little over a third of the fall open on the low side.
+    expect(-min[1]).toBeGreaterThan(0.35 * rule.tilt);
+    expect(max[1]).toBeGreaterThan(3.5);
   });
 });
 
-it('is a part of the kit with a light in it', () => {
-  expect(kitOf(pack)!.parts[part]!.anchors?.lamp).toBeDefined();
+it('stands nowhere where the pack names none', () => {
+  const { input, patch } = place('valley', 320, valley());
+  const plan = growSettlement(input, patch, 5, PACKS['raised-timber']!);
+  expect(plan.grown.guardians).toBeUndefined();
+  expect(settlementGame(plan, 1e6).guardians).toEqual([]);
+});
+
+it('has a light in the tree alone', () => {
+  const lamp = ({ pack, rule }: (typeof realms)[number]) =>
+    kitOf(pack)!.parts[rule.part]!.anchors?.lamp !== undefined;
+  expect(realms.map(lamp)).toEqual([true, false, false]);
 });

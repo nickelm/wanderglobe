@@ -16,14 +16,11 @@ import type { Guardian } from './types';
 const POST = {
   /** The most of them. */
   most: 4,
-  /** Half the ground its roots take, and the reach of its crown. */
-  foot: 1.75,
-  crown: 4.2,
   /** Later trees keep this far off it with their crowns, so that one sees it from the way. */
   open: 11,
   /** And off the line from it to the way this far out: how far along it, and to each side. */
   sight: { to: 38, at: [13, 20, 27, 34], half: 6 },
-  /** Kept free of the crown to a house and to a wall; of the roots to a street and the rest. */
+  /** Kept free of the crown to a house and to a wall; of its foot to a street and the rest. */
   house: 3,
   wall: 2.2,
   street: 0.5,
@@ -34,8 +31,8 @@ const POST = {
   step: 0.8,
   /** Past a gate's middle. */
   gate: 7,
-  /** The ground may fall this much under its roots: level first, a slope where there is none. */
-  tilt: [0.6, 1.2],
+  /** The ground may fall this much under it: level first, a slope where there is none. */
+  tilt: [0.6, 1.2, 2.2],
   /** How much of its front it turns from the road's far end to the road itself. */
   turn: 0.8,
 };
@@ -98,36 +95,40 @@ function post(
   for (let a = POST.along[0]!; a <= POST.along[1]!; a += POST.step)
     for (let q = POST.aside[0]!; q <= POST.aside[1]!; q += POST.step)
       for (const side of [first, -first])
-        spots.push([a, side * (w.half + POST.foot + q), a + 1.5 * q]);
+        spots.push([a, side * (w.half + rule.foot + q), a + 1.5 * q]);
   spots.sort((a, b) => a[2] - b[2]);
-  for (const tilt of POST.tilt)
+  for (const tilt of POST.tilt.filter((t) => t <= rule.tilt))
     for (const [a, q] of spots) {
       const [x, y] = [w.x + a * w.ox - q * w.oy, w.y + a * w.oy + q * w.ox];
-      const f = { x, y, ux: w.ox, uy: w.oy, hu: POST.foot, hv: POST.foot };
+      const f = { x, y, ux: w.ox, uy: w.oy, hu: rule.foot, hv: rule.foot };
       if (!l.room.free(f, POST.near)) continue;
       if (l.room.meets(f, POST.street, Taken.Street | Taken.Path)) continue;
-      const over = POST.crown - POST.foot;
+      const over = rule.crown - rule.foot;
       if (l.room.meets(f, over + POST.house, Taken.House)) continue;
       if (l.room.meets(f, over + POST.wall, Taken.Wall)) continue;
-      if (l.trees.some((t) => exact.hypot(t[0] - x, t[1] - y) < t[2] + 0.8 * POST.crown)) continue;
-      // Its hollow looks out along the way and to it: whoever comes sees the light.
+      if (l.trees.some((t) => exact.hypot(t[0] - x, t[1] - y) < t[2] + 0.8 * rule.crown)) continue;
+      // Its front looks out along the way and to it: whoever comes sees the light.
       const s = Math.sign(q);
       const [fx, fy] = [w.ox + POST.turn * s * w.oy, w.oy - POST.turn * s * w.ox];
       const facing = exact.atan2(fy, fx) + r.range(-0.2, 0.2);
       const p = l.put(rule.part, x, y, facing + Math.PI / 2, r, {
         gap: POST.near,
         tilt,
-        half: POST.foot,
+        half: rule.foot,
       });
       if (!p) continue;
       l.trees.push([x, y, POST.open]);
       const [sx, sy] = [w.x + (a + POST.sight.to) * w.ox - x, w.y + (a + POST.sight.to) * w.oy - y];
-      const far = exact.hypot(sx, sy);
+      const sight = exact.hypot(sx, sy);
       for (const d of POST.sight.at)
-        l.trees.push([x + (d * sx) / far, y + (d * sy) / far, POST.sight.half]);
+        l.trees.push([x + (d * sx) / sight, y + (d * sy) / sight, POST.sight.half]);
       // Whoever comes to it finds the grass before it free.
       const [cx, cy] = [exact.cos(facing), exact.sin(facing)];
-      l.room.take(Taken.Soft, between(x + 1.8 * cx, y + 1.8 * cy, x + 3.4 * cx, y + 3.4 * cy, 0.8));
+      const [near, far] = [rule.foot + 0.05, rule.foot + 1.65];
+      l.room.take(
+        Taken.Soft,
+        between(x + near * cx, y + near * cy, x + far * cx, y + far * cy, 0.8),
+      );
       return { part: p.part, x, y, z: p.z, facing };
     }
   return null;
