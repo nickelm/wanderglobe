@@ -102,6 +102,7 @@ import { kernelReady } from '../../common/drawingPipelines';
 import { DEG, KM } from '../../../core/units';
 import { AtmosphereNodes } from './atmosphere';
 import { LUMA, SKY_STEP_LINEAR, SKY_VIEW_HEIGHT, SKY_VIEW_WIDTH, skyViewHorizon } from './model';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -234,39 +235,39 @@ export class SkyView {
   /** The sun's Mie single scattering without its phase function (display units). */
   readonly mie = SkyView.lutTexture();
   /** Radiance of the sun's disk at its center, relative to the sun illuminance. */
-  readonly sunDisk = uniform(60);
+  readonly sunDisk = sceneUniform(60);
   /** Radiance of the moon's sunlit face, display units; 0 (with no earthshine) draws no moon. */
-  readonly moonDisk = uniform(MOON_DISK_DAY);
+  readonly moonDisk = sceneUniform(MOON_DISK_DAY);
   /** Radiance of the moon's dark side (earthshine), display units. */
-  readonly earthshine = uniform(0);
+  readonly earthshine = sceneUniform(0);
   /** Brightness of the stars, 0..1; 0 skips them (day). */
-  readonly stars = uniform(0);
+  readonly stars = sceneUniform(0);
   /** Cosine and sine of the celestial sphere's rotation about the world's +Y (core/moon.ts). */
-  readonly starRotation = uniform(new Vector2(1, 0));
+  readonly starRotation = sceneUniform(new Vector2(1, 0));
   /** How much of `NIGHT_GLOW` the sky carries, 0..1 (how far night has fallen). */
-  readonly nightGlow = uniform(0);
+  readonly nightGlow = sceneUniform(0);
   /** Animation clock for the twinkle (`WeatherState.clock`, s). */
-  readonly clock = uniform(0);
+  readonly clock = sceneUniform(0);
   /** 0 the LUT, 1 the march; set by `update` from the camera's altitude. */
-  readonly marchBlend = uniform(0);
+  readonly marchBlend = sceneUniform(0);
   /** Draw the sky by the march at any altitude: for comparisons and tests. */
   forceMarch = false;
   /** Bakes done so far (statistics and tests). */
   bakes = 0;
 
   // The local frame at the camera, refreshed every frame.
-  private readonly up = uniform(new Vector3(0, 1, 0));
-  private readonly toSun = uniform(new Vector3(1, 0, 0));
-  private readonly side = uniform(new Vector3(0, 0, 1));
+  private readonly up = sceneUniform(new Vector3(0, 1, 0));
+  private readonly toSun = sceneUniform(new Vector3(1, 0, 0));
+  private readonly side = sceneUniform(new Vector3(0, 0, 1));
   /** Zenith angle of the sea-level horizon, and the angle from there to the nadir. */
-  private readonly horizon = uniform(new Vector2(Math.PI / 2, Math.PI / 2));
+  private readonly horizon = sceneUniform(new Vector2(Math.PI / 2, Math.PI / 2));
   /**
    * How far the sea is drawn under its level (m; `LowSea`, at low tide), 0 or more. Its horizon lies
    * lower than the air's ground does then, and the sky reaches down to it.
    */
   seaDrop = 0;
   /** The angle between the two horizons, 0 without a drop. */
-  private readonly horizonDip = uniform(0);
+  private readonly horizonDip = sceneUniform(0);
 
   // What the bake reads: set when a bake is due.
   private readonly bakeRadius = uniform(1);

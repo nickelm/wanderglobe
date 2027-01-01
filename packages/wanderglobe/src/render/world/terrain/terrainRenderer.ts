@@ -234,6 +234,7 @@ import {
 import { cutInputs, FRAME_VEC4S, INSTANCE_VEC4S, meshInputs } from './terrainInputs';
 import type { CutBuffers, SurfaceLift, TerrainInputs } from './terrainInputs';
 import { dropMesh, forgetMesh } from '../../common/dropMesh';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 /** 32-bit words per slot of the shared grid's pool. */
 const SLOT_WORDS = CUT_VERTICES * CUT_VERTEX_WORDS;
@@ -607,7 +608,7 @@ export class TerrainRenderer {
   private world: TerrainWorld | null = null;
   private exaggeration = 1;
   /** Height exaggeration, shared with layers drawn on the terrain (trees). */
-  readonly exaggerationUniform = uniform(1);
+  readonly exaggerationUniform = sceneUniform(1);
   /** 1 while the ground is drawn with the fine relief (`drawFineRelief`), else 0. */
   private readonly bandShade = uniform(0);
   /** Planned towns' built masks for the canopy shell's mesh; set by the scene. */

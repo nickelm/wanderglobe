@@ -55,18 +55,7 @@
  */
 import { Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import {
-  clamp,
-  dot,
-  float,
-  max,
-  mix,
-  normalize,
-  select,
-  smoothstep,
-  uniform,
-  vec3,
-} from 'three/tsl';
+import { clamp, dot, float, max, mix, normalize, select, smoothstep, vec3 } from 'three/tsl';
 import { moonlightFraction } from '../../../core/moon';
 import { DEG, KM, PLANET_RADIUS, PLANET_SCALE } from '../../../core/units';
 import type { Vec3d } from '../../../core/vec3d';
@@ -75,6 +64,7 @@ import { earthLikeAtmosphere, LUMA } from '../atmosphere/model';
 import { MOON_TINT } from '../atmosphere/skyView';
 import { srgbToLinear } from '../../common/palette';
 import type { CarriedLight } from './carriedLight';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 export type Vec3Node = Node<'vec3'>;
 
@@ -332,14 +322,14 @@ export function overcastSky(sky: Vec3Node, overcast: Node<'float'>): Vec3Node {
 
 export class PlanetLighting {
   /** Unit vector toward the sun, world frame. */
-  readonly sunDirection = uniform(new Vector3(1, 0, 0));
+  readonly sunDirection = sceneUniform(new Vector3(1, 0, 0));
   /** Camera eye, planet-centered world frame (float32). */
-  readonly eye = uniform(new Vector3());
+  readonly eye = sceneUniform(new Vector3());
   /**
    * Sunlight on a surface facing the sun, in display units (before exposure):
    * `daylight` times the twilight gain, set by `update`.
    */
-  readonly sunIlluminance = uniform(1.4);
+  readonly sunIlluminance = sceneUniform(1.4);
   /** Sunlight on a surface facing the sun by day, in display units. */
   daylight = 1.4;
   /** Raise the light through twilight (`twilightGain`); off keeps `daylight` at every hour. */
@@ -355,21 +345,21 @@ export class PlanetLighting {
    * tuning of T-001 lifted the fill to 2.5, then 2.6, toward the painted
    * grassland's lighter shadows.
    */
-  readonly skyLight = uniform(2.6);
+  readonly skyLight = sceneUniform(2.6);
   /**
    * The sky's light under a low sun, as a multiple of `skyLight` (`skyFillGain`):
    * with `skyLight` 2 it reaches the consistent amount, π.
    */
   lowSunFill = LOW_SUN_FILL;
   /** `skyLight` times `skyFillGain` at the camera: what surfaces are shaded with. Set by `update`. */
-  readonly skyFill = uniform(2);
+  readonly skyFill = sceneUniform(2);
   /**
    * The exposure of the light on surfaces over the sky's under a low sun (`surfaceExposure`);
    * 1 exposes the ground as the sky.
    */
   lowSunExposure = LOW_SUN_EXPOSURE;
   /** `surfaceExposure` at the camera: multiplies the sun's and the sky's light in `at`. Set by `update`. */
-  readonly surfaceGain = uniform(1);
+  readonly surfaceGain = sceneUniform(1);
   /** Saturation of the sky's light around sunset (`skyVibrance`); 1 leaves the sky as computed. */
   sunsetVibrance = SUNSET_VIBRANCE;
   /**
@@ -378,21 +368,21 @@ export class PlanetLighting {
    * the cosine of the sun's elevation), so by 1 ± skyLean at most (a wall under a setting
    * sun). 0 lights every slope by the sky it sees alone.
    */
-  readonly skyLean = uniform(0.5);
+  readonly skyLean = sceneUniform(0.5);
   /**
    * Starlight and airglow on the night side: under it snow is faintly visible and
    * other ground stays a silhouette, darker than the sky above the horizon. Dark enough
    * that a moonless night needs a night vision system (it was 0.02).
    */
-  readonly nightLight = uniform(0.008);
+  readonly nightLight = sceneUniform(0.008);
   /** Unit vector toward the moon, world frame. */
-  readonly moonDirection = uniform(new Vector3(0, -1, 0));
+  readonly moonDirection = sceneUniform(new Vector3(0, -1, 0));
   /**
    * Moonlight on a surface facing the moon, in display units: `fullMoon` by
    * the moon's phase, faded in through dusk and out with the moon far below
    * the horizon. 0 by day, which skips the moon's terms in every shader.
    */
-  readonly moonIlluminance = uniform(0);
+  readonly moonIlluminance = sceneUniform(0);
   /**
    * The full moon's light on a surface facing it at night, in display units: a 23rd of
    * daylight, as for an eye adapted to the night. Under the tone curve ground lit by less
@@ -404,10 +394,10 @@ export class PlanetLighting {
    * Lightning (weather/lightning.ts): the light of the discharge under way on a surface under
    * it, in display units, and where it is, planet-centered (m). Zero between flashes.
    */
-  readonly flashLight = uniform(new Vector3());
-  readonly flashPosition = uniform(new Vector3());
+  readonly flashLight = sceneUniform(new Vector3());
+  readonly flashPosition = sceneUniform(new Vector3());
   /** Distance at which the flash's light has fallen to half (m). */
-  readonly flashReach = uniform(8 * KM);
+  readonly flashReach = sceneUniform(8 * KM);
   /** The sun's elevation at the camera (rad) and how far night has fallen there (0..1), as of `update`. */
   sunElevation = Math.PI / 2;
   night = 0;
@@ -415,14 +405,14 @@ export class PlanetLighting {
    * The painted ramp on (1, the default) or today's light (0: pure Lambert, no shadow tint),
    * for comparison (WP-2.51). A uniform: switching it needs no new shaders.
    */
-  readonly painted = uniform(1);
+  readonly painted = sceneUniform(1);
   /** The shadow side's tint, linear RGB at a luminance of 1 (`setShadowTint`). */
-  readonly shadowTint = uniform(new Vector3(...tintOfLuminanceOne(SHADOW_TINT)));
+  readonly shadowTint = sceneUniform(new Vector3(...tintOfLuminanceOne(SHADOW_TINT)));
   /**
    * The color script's scale on every class's shadow share (P-037's `shadowDepth`); 1 until the
    * script (WP-2.57) sets it per zone (D-336).
    */
-  readonly shadowDepth = uniform(1);
+  readonly shadowDepth = sceneUniform(1);
   /** The air: transmittance LUT, sky and scattering. */
   readonly atmosphere: AtmosphereNodes;
   /**

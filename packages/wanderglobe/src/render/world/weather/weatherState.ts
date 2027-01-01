@@ -33,11 +33,11 @@
  * them without a GPU.
  */
 import { Vector3 } from 'three/webgpu';
-import { uniform } from 'three/tsl';
 import type { WorldTime, Meters, Seconds } from '../../../core/units';
 import { Vec3d } from '../../../core/vec3d';
 import { Channel, dustVisibility, MM_PER_HOUR } from '../../../world/weather/frame';
 import type { WeatherReport, WeatherView, Wind } from '../../../world/weather/frame';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 /** Precipitation rate of full intensity (m/s of water): 30 mm/h, a skyfall. */
 export const SKYFALL_RATE = 30 * MM_PER_HOUR;
@@ -187,25 +187,25 @@ export const CLOCK_WRAP: Seconds = 3600;
 
 export class WeatherState {
   /** Rain intensity at the camera, 0..1: 0 none, ~0.2 drizzle (0.5 mm/h), ~0.55 rain (4 mm/h), 1 skyfall (≥ 30 mm/h); log scale. */
-  readonly rain = uniform(0);
+  readonly rain = sceneUniform(0);
   /** Snowfall intensity at the camera, 0..1 on the same scale (water equivalent). */
-  readonly snow = uniform(0);
+  readonly snow = sceneUniform(0);
   /** Dust or sand in the air at the camera, 0..1 (1 = sandstorm, visibility 200 m). */
-  readonly dust = uniform(0);
+  readonly dust = sceneUniform(0);
   /** Thunderstorm intensity at the camera, 0..1. */
-  readonly storm = uniform(0);
+  readonly storm = sceneUniform(0);
   /** Fog extinction at the camera near the ground (1/m): 3.912 / visibility, without dust (`fogAt`). */
-  readonly fog = uniform(0);
+  readonly fog = sceneUniform(0);
   /** Wind at the camera (air velocity, world frame, m/s). */
-  readonly wind = uniform(new Vector3());
+  readonly wind = sceneUniform(new Vector3());
   /** Ground wetness 0..1: rises in rain, dries slowly (real seconds). */
-  readonly wetness = uniform(0);
+  readonly wetness = sceneUniform(0);
   /** Lightning: flash intensity now, 0..1 (lights clouds from inside, brightens sky light briefly). */
-  readonly flash = uniform(0);
+  readonly flash = sceneUniform(0);
   /** Planet-centered position of the active discharge (m). */
-  readonly flashPosition = uniform(new Vector3());
+  readonly flashPosition = sceneUniform(new Vector3());
   /** Animation clock (real seconds while not paused, wrapped at 3600 s): swirl, particles, twinkle. */
-  readonly clock = uniform(0);
+  readonly clock = sceneUniform(0);
   /** CPU mirrors for code that needs numbers: report at the camera, or null in clear air. */
   local: WeatherReport | null = null;
   /** False until an update has taken the wetness straight from the weather. */

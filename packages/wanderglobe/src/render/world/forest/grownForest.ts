@@ -56,6 +56,7 @@ import { forestTierShare } from './impostorMaterial';
 import type { GrownImpostorLook, ImpostorLayer, ImpostorStyle } from './impostorMaterial';
 import { IMPOSTOR_CELL, IMPOSTOR_FRAMES, IMPOSTOR_MAX_LOD } from './impostors';
 import type { ImpostorAtlas, ImpostorBounds } from './impostors';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 
@@ -157,8 +158,8 @@ export class GrownForest {
   /** The layers' parameters, for `impostorMaterial`. */
   readonly layers: ImpostorLayer[];
   /** Where the near form ends (m), and how wide the hand-over is. */
-  readonly near = uniform(GROWN_TIERS.near);
-  readonly fade = uniform(GROWN_TIERS.fade);
+  readonly near = sceneUniform(GROWN_TIERS.near);
+  readonly fade = sceneUniform(GROWN_TIERS.fade);
   /** Mesh trees last gathered, their triangles and draws, the last gathering's time and the making's (ms). */
   readonly stats = {
     trees: 0,

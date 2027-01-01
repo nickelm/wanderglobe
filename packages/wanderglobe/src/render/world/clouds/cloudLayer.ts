@@ -76,7 +76,6 @@ import {
   positionWorld,
   sin,
   smoothstep,
-  uniform,
   varyingProperty,
   vec2,
   vec3,
@@ -104,6 +103,7 @@ import type { NoiseVolumes } from './noiseVolume';
 import type { WeatherExtent, WeatherTexture } from './weatherTexture';
 import { buildCubeSphereArrays } from '../../common/cubeSphereGeometry';
 import type { PlanetLighting } from '../lighting/planetLighting';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -194,24 +194,24 @@ function westerlyShare(latitude: number): number {
 export class CloudLayer implements WeatherField {
   readonly group = new Group();
   /** 1 draws clouds and their shadows. */
-  readonly enabled = uniform(1);
+  readonly enabled = sceneUniform(1);
   /** Shifts coverage: positive is cloudier. */
-  readonly coverageBias = uniform(0);
+  readonly coverageBias = sceneUniform(0);
   /** Game time (s): the field moves with it. */
-  readonly time = uniform(0);
+  readonly time = sceneUniform(0);
   /** Multiplies the prevailing winds that carry the clouds. */
-  readonly windScale = uniform(1);
+  readonly windScale = sceneUniform(1);
   /** How much sunlight the thickest cloud blocks. */
-  readonly shadowStrength = uniform(0.94);
+  readonly shadowStrength = sceneUniform(0.94);
   /** 1 while cloud can be near the camera: the shadow reads nothing otherwise. Set by `update`. */
-  readonly cloudy = uniform(0);
+  readonly cloudy = sceneUniform(0);
   /**
    * The level (m above sea level) at which the shadow first looks for cloud:
    * where the cloud around the camera is widest. Set by `update`.
    */
-  readonly shadowAltitude = uniform(CLOUD_ALTITUDE);
+  readonly shadowAltitude = sceneUniform(CLOUD_ALTITUDE);
   /** Opacity of the shell, 0..1: 0 while the volumetric clouds draw the sky. Set by `update`. */
-  readonly shell = uniform(1);
+  readonly shell = sceneUniform(1);
   /**
    * Whether volumetric clouds are being drawn this frame (set by the scene):
    * the shell then shows only above them, from SHELL_FROM up.
@@ -220,10 +220,10 @@ export class CloudLayer implements WeatherField {
   /** Draw the shell at all: off leaves the sky without cloud where the volumetric clouds are not drawn. */
   shellEnabled = true;
   /** The shape noise's turn about the polar axis, as (cosine, sine). Set by `update`. */
-  readonly turn = uniform(new Vector2(1, 0));
+  readonly turn = sceneUniform(new Vector2(1, 0));
   /** Offsets of the shape and the detail noise, in tiles. Set by `update`. */
-  readonly shapeDrift = uniform(new Vector3());
-  readonly detailDrift = uniform(new Vector3());
+  readonly shapeDrift = sceneUniform(new Vector3());
+  readonly detailDrift = sceneUniform(new Vector3());
   /** The most the weather holds within view of the camera, as of `update`. */
   readonly extent: WeatherExtent = newExtent();
   /**
@@ -236,9 +236,9 @@ export class CloudLayer implements WeatherField {
   bottom = 0;
   top = 0;
   /** 1 while the camera is below the cloud shell (undersides darken). */
-  private readonly below = uniform(0);
+  private readonly below = sceneUniform(0);
   /** 1 while the camera is low enough for the shell to evaluate the field itself. */
-  private readonly detailed = uniform(1);
+  private readonly detailed = sceneUniform(1);
   private readonly mesh: Mesh;
   /** Coverage, precipitation, cloud base and development baked into a texture. */
   readonly baked: CoverageBake;

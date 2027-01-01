@@ -107,6 +107,7 @@ import type { TileKey } from '../../../core/tiles';
 import { DEG, PLANET_RADIUS } from '../../../core/units';
 import { Vec3d } from '../../../core/vec3d';
 import { cubeFaceUv } from '../../common/climateTexture';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -619,7 +620,7 @@ export class TerrainShadow {
   /** Multiplies the penumbra's width. */
   readonly softness = uniform(1);
   /** How strongly the field applies now, 0..1: the uniform switch of every lookup. */
-  readonly strength = uniform(0);
+  readonly strength = sceneUniform(0);
   readonly stats: TerrainShadowStats = {
     bakes: 0,
     passes: 0,
@@ -640,7 +641,7 @@ export class TerrainShadow {
   private readonly faceV = uniform(new Vector3(0, 1, 0));
   private face: CubeFace | null = null;
   /** Penumbra angle (rad): the sun's size times the softness, plus the bake's lag. */
-  private readonly penumbra = uniform(SUN_DIAMETER);
+  private readonly penumbra = sceneUniform(SUN_DIAMETER);
   /** The kernels' inputs for the pass being run. */
   private readonly wOrigin = uniform(new Vector2());
   private readonly wSun = uniform(new Vector3(1, 0, 0));
@@ -684,12 +685,12 @@ export class TerrainShadow {
       size: latticeSize(tileLevel),
       spacing: ((Math.PI / 2) * radius) / latticeSize(tileLevel),
       result: fieldTexture(),
-      origin: uniform(new Vector2()),
-      valid: uniform(0),
+      origin: sceneUniform(new Vector2()),
+      valid: sceneUniform(0),
       face: null,
-      faceNormal: uniform(new Vector3(1, 0, 0)),
-      faceU: uniform(new Vector3(0, 0, -1)),
-      faceV: uniform(new Vector3(0, 1, 0)),
+      faceNormal: sceneUniform(new Vector3(1, 0, 0)),
+      faceU: sceneUniform(new Vector3(0, 0, -1)),
+      faceV: sceneUniform(new Vector3(0, 1, 0)),
       source: l < SHADOW_TILE_LEVELS.length - 1 ? sourceTexture() : null,
       kernels: null,
       baked: null,
