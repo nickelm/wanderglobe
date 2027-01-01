@@ -200,9 +200,12 @@ function dryChords(
     }
     return (count / n) * length;
   };
-  const along = [0];
-  for (let i = 1; i < path.length; i++) along.push(along[i - 1]! + wet(i - 1, i));
-  return (a, b) => wet(a, b) <= along[b]! - along[a]! + CHORD_WATER.more;
+  return (a, b) => {
+    // Most chords are dry, and their paths need no reading.
+    let over = wet(a, b) - CHORD_WATER.more;
+    for (let i = a; i < b && over > 0; i++) over -= wet(i, i + 1);
+    return over <= 0;
+  };
 }
 
 /**

@@ -163,6 +163,25 @@ describe('a road along a bank', () => {
     expect(points[300]).toEqual(straight()[300]);
   });
 
+  it('stays on its side of a river it would wander over', () => {
+    // A straight river 100 m south of the line, which a local road's wander would cross.
+    const south = river(
+      [
+        [-6000, -130],
+        [6000, -130],
+      ],
+      60,
+      90,
+    );
+    for (const seed of ['1', '2', '3']) {
+      const plan = planLink(road(), { height: () => 100, rivers: south, seed }, R);
+      expect(plan.crossings).toHaveLength(0);
+      const points = planPoints(plan.points);
+      expect(leastEdge(points, plane(south))).toBeGreaterThan(FORMATION_HALF_WIDTH.local);
+      expect(Math.min(...points.map((p) => frame.toPlane(p)[1]))).toBeGreaterThan(-100);
+    }
+  });
+
   it('is told only to roads', () => {
     const ground = { height: () => 100, rivers };
     expect(planLink(road(), ground, R).water).toBeDefined();
