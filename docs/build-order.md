@@ -5128,6 +5128,27 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 **Done when** the walk of a real world shows its places by name, a town ahead is named on the ribbon, the main window opens and closes over it, and the frame's cost is measured.
 
+### WP-2.290 The interface after the walk
+
+**Status 2027-01-01: signed off** (Niklas: "Sign off on WP-2.290, merge to main and proceed."; P-084; D-1602 to D-1604). The small points of his walk on the G14. Scope:
+
+- **Fewer words**: the lines that explain what a player can see go from the main window; what is left is a figure, a name or a condition.
+- **The round map** in the upper right corner, its arrowhead turned with the character in every frame.
+- **One's own name** over one's head, a choice, on at first.
+- **The game waits** while the main window is open.
+- **Damage one takes** in the messages (`proving/takenText.ts`), and a critical hit marked over one's head.
+- Without, for WP-2.291: more in the details, lines that open, the panel of time and weather, messages in tabs.
+
+**Done when** the map, the name and the messages are seen over a fight, the clock stands still behind the window, and a kept layout moves its map to the corner.
+
+### WP-2.291 The main window tells more, and the messages sort themselves
+
+**Status 2027-01-01: planned**, in three parts, each with its own sign-off (P-084; D-1605, D-1606). The larger points of Niklas's walk on the G14.
+
+- **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
+- **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
+- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

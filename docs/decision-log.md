@@ -9610,3 +9610,15 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1599 · 2027-01-01 · open · Snow for the Norse, and a calendar that moves
 
 **Question** (Niklas, 2027-01-01: "I'd like the Norse player to see snow pretty soon since the realm is Midgard"; "we could randomize time and date (or progress it automatically from when you created the world on a speeded calendar; we discussed 10x)"). **What the code has.** Every world opens in mid-August and its clock runs at one second a second, so nobody sees a winter. Freksolm's coldest month has a mean of −1 °C, and the ground is white from −5 °C: midwinter there gives a dusting. Along the realm's road late January has −4 °C at 26 km, −5 at 38, −6 at 51 and −15 at 155 km. **Recommended**: (1) the calendar runs ten times as fast as the day, counted from the world's making, so that a year takes 36.5 days while a day stays a day; (2) a new world begins on a random day; (3) cold spells, which lower the air by some 4 °C for a few days and turn Freksolm white several times a winter. All three are the engine's (the first is D-159's) and belong to the world track.
+
+### D-1602 · 2027-01-01 · holds · The game waits while the main window is open
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01). While the main window is open, the world's clock, the rules, the foes and the character stand still, in the middle of a jump too, in the world and on the proving ground. Before, only the keys rested and a foe could come meanwhile. The window still does not open in a fight: a pause there would be a way out of every one. A world shared on a server (D-1371) could not wait, so nothing in the rules counts on it.
+
+### D-1603 · 2027-01-01 · holds · Damage one takes is told in the messages
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01: "You take 45 damage from falling."). A fall, a blow, a spell and a wound each give a line of their own, in a color of the skin for it (`names.taken`); a critical hit says so, and its number over one's head is larger and red. Of the five lines at most three tell of damage, so that a fight leaves room for the rest, until combat has a tab of its own (WP-2.291).
+
+### D-1604 · 2027-01-01 · holds · The map in the corner, and one's own name
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.

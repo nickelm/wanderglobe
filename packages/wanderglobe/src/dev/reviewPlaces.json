@@ -1177,6 +1177,26 @@
     },
     {
       "seed": "1983",
+      "package": "WP-2.290",
+      "date": "2027-01-01",
+      "name": "the interface in the woods at Denog Erthin",
+      "look": "Open it with ?foes=rovare:2&class=lightTank&level=30 in the address. Let them hit you: the messages say so in a color of their own. B opens the main window and everything stands still. Alt+Y shows or hides your own name; + and − on the round map zoom it.",
+      "eye": {
+        "lat": 35.9605,
+        "lon": -74.846,
+        "height": 1.8,
+        "heading": 0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
       "package": "WP-3.22c",
       "date": "2027-01-01",
       "name": "Freksolm: the foxes by the road",

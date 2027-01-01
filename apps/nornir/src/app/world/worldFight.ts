@@ -99,7 +99,7 @@ export class WorldFight extends Fight implements PlayBody {
   private readonly body: Led;
   private pressed: ReadonlySet<Action> = new Set();
   private picks: readonly { x: number; y: number }[] = [];
-  /** The world is not walked in: the map lies over it. */
+  /** The world is not walked in: the map lies over it, or the main window. */
   paused = false;
   killer: string | null = null;
   private wake: Wake<WorldGroup> | null = null;
@@ -159,17 +159,19 @@ export class WorldFight extends Fight implements PlayBody {
       first: (animal) => void figures.load(animal),
     });
     const figure = () => page.hero.figure !== null;
-    traces.drawn.push(
-      (id) => (id === PLAYER && figure() ? this.hero.feet : undefined),
-      foes.feetOf,
-      wolves.feetOf,
-    );
-    traces.sized.push((id) => (id === PLAYER && figure() ? page.hero.capsule : undefined));
+    const mine = (id: string) => id === PLAYER && figure();
+    const drawnFeet = (id: string) =>
+      mine(id) ? this.hero.feet : (foes.feetOf(id) ?? wolves.feetOf(id));
+    const drawnTall = (id: string) => (mine(id) ? page.hero.capsule.height : undefined);
+    traces.drawn.push(drawnFeet);
+    traces.sized.push((id) => (mine(id) ? page.hero.capsule : undefined));
+    this.hud.tallOf = drawnTall;
     this.hunters.push(traces, wolves, foes);
     this.hud.moodOf = (id) => foes.moodOf(id);
     globe.actors.add(wolves.group, foes.group, traces.traces.group);
     this.company = {
-      feetOf: (id) => foes.feetOf(id) ?? wolves.feetOf(id),
+      feetOf: drawnFeet,
+      tallOf: drawnTall,
       hides: (id) => foes.hides(id),
       leads: (id) => wolves.rules.all.some((w) => w.leader && w.id === id),
     };
