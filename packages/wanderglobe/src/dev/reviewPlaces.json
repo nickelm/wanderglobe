@@ -1360,6 +1360,66 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.239",
+      "date": "2027-01-01",
+      "name": "Goyeng: the temple on posts",
+      "look": "A round floor without walls under one thatch with an open crown. Go up the stair: bowls of clear water round the hearth, eight beds, two healers’ places.",
+      "eye": {
+        "lat": 1.663666,
+        "lon": 67.850527,
+        "height": 2.2,
+        "heading": 74.9,
+        "pitch": 3.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.239",
+      "date": "2027-01-01",
+      "name": "Goyeng: the temple on posts by night",
+      "look": "The fire and the lamps light the thatch from below; two lanterns hang at the stair.",
+      "eye": {
+        "lat": 1.663666,
+        "lon": 67.850527,
+        "height": 2.2,
+        "heading": 74.9,
+        "pitch": 3.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 21.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.239",
+      "date": "2027-01-01",
+      "name": "Khozong: the temple from above",
+      "look": "The thatch and its crown among the houses of a town in the wet tropics.",
+      "eye": {
+        "lat": 14.75296,
+        "lon": 73.016731,
+        "height": 17,
+        "heading": 307.2,
+        "pitch": -22.9
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }
