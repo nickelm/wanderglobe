@@ -2482,17 +2482,28 @@ async function main(): Promise<void> {
   let last = performance.now();
   let lastClockText = 0;
   const here = new Vec3d();
+  // What holds the page's thread for longer than 50 ms, where the browser tells (Chrome).
+  let heldMs = 0;
+  try {
+    new PerformanceObserver((list) => {
+      for (const task of list.getEntries()) heldMs += task.duration;
+    }).observe({ type: 'longtask' });
+  } catch {
+    heldMs = NaN;
+  }
   const mapPace = new MapPace({
     done: () => engine.gpu.device.queue.onSubmittedWorkDone(),
-    beside: () => {
+    beside: (ms) => {
+      const held = Number.isFinite(heldMs) ? `${Math.round((100 * heldMs) / ms)}%` : 'unknown';
+      heldMs *= 0;
       const size = renderer.getDrawingBufferSize(new Vector2());
       const { pending, drawn: tiles } = map.relief.stats;
       const busy = [
-        laying?.busy && 'footpaths being laid',
+        laying?.busy && `${laying.unlaid().length} footpaths and tracks still to lay`,
         pending > 0 && `${pending} map tiles loading`,
         globe.groundCompiling && 'the ground compiling',
       ].filter(Boolean);
-      return `${size.x}×${size.y} (${Math.round(renderScale.scale * 100)}%), ${tiles} tiles; behind it ${busy.join(', ') || 'nothing'}`;
+      return `${size.x}×${size.y} (${Math.round(renderScale.scale * 100)}%), ${tiles} tiles; long tasks of the page ${held}; behind it ${busy.join(', ') || 'nothing'}`;
     },
     say: (line) => console.info(line),
   });

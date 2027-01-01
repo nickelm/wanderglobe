@@ -4,7 +4,7 @@
  * been up for a while, and again, some times a visit, while it is slow or when it has recovered.
  */
 export const MAP_PACE = {
-  /** Time of the map between two lines (ms), and the most lines a visit. */
+  /** Time of the map before the first line (ms); twice as long before each line after it. */
   window: 15_000,
   lines: 6,
   /** A longer frame than this, in the middle of them, is slow (ms). */
@@ -16,8 +16,8 @@ export const MAP_PACE = {
 export interface MapPaceHost {
   /** Resolves when the graphics card is done with all it was given. */
   done(): Promise<unknown>;
-  /** What the frames are drawn at and what goes on beside them, in words. */
-  beside(): string;
+  /** What the frames are drawn at and what goes on beside them, in words, `ms` after the last time. */
+  beside(ms: number): string;
   say(line: string): void;
   now?(): number;
 }
@@ -32,6 +32,7 @@ export class MapPace {
   private card: number[] = [];
   private time = 0;
   private said = 0;
+  private window: number = MAP_PACE.window;
   private wasSlow = true;
   private asking = false;
   private askedAt = -Infinity;
@@ -59,7 +60,7 @@ export class MapPace {
         .catch(() => undefined)
         .finally(() => (this.asking = false));
     }
-    if (this.time >= MAP_PACE.window) this.tell();
+    if (this.time >= this.window) this.tell();
   }
 
   private tell(): void {
@@ -67,10 +68,11 @@ export class MapPace {
     const slow = mid > MAP_PACE.slow;
     if (slow || this.wasSlow) {
       this.said++;
+      this.window *= 2;
       this.host.say(
         `[map] ${((1000 * this.frames.length) / this.time).toFixed(0)} frames a second: a frame ` +
           `${ms(mid)}, the longest ${ms(Math.max(...this.frames))}; script ${ms(middle(this.script))}, ` +
-          `the graphics card done after ${ms(middle(this.card))}; ${this.host.beside()}`,
+          `the graphics card done after ${ms(middle(this.card))}; ${this.host.beside(this.time)}`,
       );
     }
     this.wasSlow = slow;

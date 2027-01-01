@@ -98,6 +98,11 @@ function bandMask(bands: readonly ZoomBand[]): [number, number, number] {
   ];
 }
 
+/** The bands that one of `items` is drawn in. */
+function bandsOf(items: readonly { bands: readonly ZoomBand[] }[]): Set<ZoomBand> {
+  return new Set(items.flatMap((i) => i.bands));
+}
+
 /** Per-instance data of one layer's segments (four floats per attribute). */
 const SEGMENT_ATTRS = [
   'iA',
@@ -297,6 +302,8 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   /** Layers on screen (GUI toggles). */
   readonly visible: Record<L, boolean>;
   private readonly meshes = new Map<L, Mesh[]>();
+  /** The bands that something of a layer is drawn in. */
+  private readonly bands = new Map<L, Set<ZoomBand>>();
   private readonly materials: MeshBasicNodeMaterial[];
   private readonly layers: readonly L[];
   private readonly baseOrder: number;
@@ -571,6 +578,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
       }
     }
     this.meshes.clear();
+    this.bands.clear();
     if (!o) return;
     this.layers.forEach((layer, i) => {
       const list: Mesh[] = [];
@@ -583,6 +591,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
       if (list.length) {
         this.meshes.set(layer, list);
         this.group.add(...list);
+        this.bands.set(layer, bandsOf([...o.lines, ...o.marks].filter((x) => x.layer === layer)));
       }
     });
   }
@@ -595,6 +604,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
     this.layers.forEach((layer, i) => {
       const data = this.segmentData(o, layer, heightAt);
       if (!data) return;
+      this.alsoIn(layer, o.lines);
       const list = this.meshes.get(layer) ?? [];
       const mesh = list.find((m) => m.userData.kind === 'segment');
       const added = packInstances(SEGMENT_ATTRS, data, 0);
@@ -635,6 +645,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   updateOverlays(o: MapOverlays<L>, heightAt: (p: Readonly<Point>) => number): void {
     this.layers.forEach((layer, i) => {
       const list = this.meshes.get(layer) ?? [];
+      this.alsoIn(layer, [...o.lines, ...o.marks]);
       const kinds = [
         { kind: 'segment' as const, data: this.segmentData(o, layer, heightAt), material: 0 },
         { kind: 'mark' as const, data: this.markData(o, layer, heightAt), material: 2 },
@@ -671,6 +682,13 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
       }
       if (list.length) this.meshes.set(layer, list);
     });
+  }
+
+  /** More of a layer: it is drawn in their bands too. */
+  private alsoIn(layer: L, items: readonly { layer: L; bands: readonly ZoomBand[] }[]): void {
+    const own = this.bands.get(layer) ?? new Set();
+    for (const b of bandsOf(items.filter((x) => x.layer === layer))) own.add(b);
+    this.bands.set(layer, own);
   }
 
   /** Casing and ink meshes sharing one geometry; `order` from the layer's draw order. */
@@ -822,7 +840,8 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   /**
    * Places the overlays camera-relative and sets the per-frame uniforms: `pixelAngle`
    * in radians per CSS pixel, `mapScale` in meters per CSS pixel at the screen center,
-   * `fade` each band's eased factor.
+   * `fade` each band's eased factor. A layer none of whose bands shows is not drawn: a planet's paths
+   * are some 100,000 quads, twice, and the GPU would place every one to paint nothing.
    */
   update(
     eye: Readonly<Vec3d>,
@@ -837,7 +856,10 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
     this.pixelAngle.value = pixelAngle;
     this.mapScale.value = mapScale;
     this.bandFade.value.set(fade.globe, fade.continent, fade.region);
-    for (const [layer, list] of this.meshes) for (const m of list) m.visible = this.visible[layer];
+    for (const [layer, list] of this.meshes) {
+      const shows = this.visible[layer] && [...this.bands.get(layer)!].some((b) => fade[b] > 0);
+      for (const m of list) m.visible = shows;
+    }
   }
 
   dispose(): void {

@@ -26,17 +26,19 @@ describe("the map's pace in the console", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^\[map\] 10 frames a second: a frame 100 ms/);
     expect(lines[0]).toContain('35% of the pixels');
-    play(16, 20);
+    play(16, 31);
     expect(lines).toHaveLength(2);
-    play(16, 60);
+    play(16, 130);
     expect(lines).toHaveLength(2);
   });
 
-  it('tells a few times a visit at most, and nothing by a hidden page', () => {
+  it('tells more and more seldom, and nothing by a hidden page', () => {
     const { lines, play, pace } = run();
     pace.frame(60_000, 3);
     expect(lines).toHaveLength(0);
-    play(100, 600);
+    play(100, 110);
+    expect(lines).toHaveLength(3);
+    play(100, 3600);
     expect(lines).toHaveLength(MAP_PACE.lines);
   });
 });
