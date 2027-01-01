@@ -15,6 +15,8 @@ export const BANK_TUNING = {
   /** The line moves sideways over at least this length (m) and no tighter than about this radius (m). */
   ease: 60,
   bend: 250,
+  /** Where it moves, its corners are rounded by a running mean over this far to either side (m). */
+  round: 40,
   /** The most it moves in a round (m), the rounds, and the least that is worth one (m). */
   most: 90,
   rounds: 4,
@@ -85,7 +87,8 @@ export class Banks {
  * Moves the line `points` (arc lengths `s`) sideways off the banks of the rivers it does not cross
  * there, until its bed, `bed(i)` m to either side, lies `BANK_TUNING.clear` m off the water's edge.
  * What a point needs, its neighbors within the ease share, and two running means over half of that
- * bring the shift in and out without a kink. `crossings` are where it crosses, with the widths.
+ * bring the shift in and out without a kink, and where it shifts the routed line's corners go too,
+ * so the road takes the river's curve. `crossings` are where it crosses, with the widths.
  * Returns whether any point moved.
  */
 export function keepOffBanks(
@@ -129,16 +132,45 @@ export function keepOffBanks(
     if (most === 0) return round > 0;
     const half = Math.ceil(Math.max(T.ease, Math.sqrt(most * T.bend)) / (2 * step));
     const off = mean(mean(widest(need, 2 * half), half), half);
-    const moved = points.map((p, i) => {
+    const shifted = points.map((p, i) => {
       if (i === 0 || i === n - 1 || Math.abs(off[i]!) < 1e-3) return p;
       return p
         .clone()
         .addScaled(across(i), (off[i]! * free(i)) / radius)
         .normalize();
     });
-    moved.forEach((p, i) => (points[i] = p));
+    shifted.forEach((p, i) => (points[i] = p));
+    if (round + 1 < T.rounds) soften(points, off, free, Math.ceil(T.round / step));
   }
   return true;
+}
+
+/** Draws the line toward its running mean over `k` points to either side, where it has moved. */
+function soften(
+  points: Vec3d[],
+  off: Float64Array,
+  free: (i: number) => number,
+  k: number,
+): void {
+  const share = mean(
+    off.map((o) => Math.min(1, Math.abs(o))),
+    k,
+  );
+  const [x, y, z] = (['x', 'y', 'z'] as const).map((a) =>
+    mean(
+      Float64Array.from(points, (p) => p[a]),
+      k,
+    ),
+  ) as [Float64Array, Float64Array, Float64Array];
+  for (let i = 1; i + 1 < points.length; i++) {
+    const w = share[i]! < 1e-3 ? 0 : share[i]! * free(i);
+    if (w === 0) continue;
+    const p = points[i]!;
+    points[i] = p
+      .clone()
+      .addScaled(new Vec3d(x[i]! - p.x, y[i]! - p.y, z[i]! - p.z), w)
+      .normalize();
+  }
 }
 
 /** At each index the value farthest from 0 within `k` of it. */
