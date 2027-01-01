@@ -167,7 +167,7 @@ const KIND_LOOKS: Partial<Record<KindId, FoeLook>> = {
     always: { cloak: 'hideCloak' },
     pair: { type: 'axe', odd: ['axe'], chance: 0 },
   },
-  assassin: { without: ['back'], pair: { type: 'sword', odd: ['dagger'], chance: 1 } },
+  assassin: { without: ['back'], pair: { type: 'sword', odd: ['axe'], chance: 1 } },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
   // dead carry nothing for the road, and their skin shows: no hat, no gloves, and of the cloth
   // its row dresses it in the tunic, whose sleeves end at the elbow, never the robe. A sword is

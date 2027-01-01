@@ -1,10 +1,10 @@
 /**
- * The compass (P-084): a ribbon that shows a good third of the horizon, with the zone's name under it. The
+ * The compass (P-084): a ribbon that shows a good third of the horizon, with the zone's name and the place's under it. The
  * tape is drawn once, one and a half times round, and slides; the marks are moved on their own.
  */
 import { DEG } from '@nickelm/wanderglobe/core';
 import { el, Slot, textOf } from './dom';
-import type { MarkView } from './view';
+import type { GameView, MarkView } from './view';
 
 const PX = 3.25;
 /** Half of what the ribbon shows (degrees). */
@@ -37,6 +37,7 @@ export class Compass {
   private readonly ribbon = el('ni-back ni-ribbon');
   private readonly tape = el('ni-tape');
   private readonly zone: Slot<string>;
+  private readonly place: Slot<string>;
   private readonly ahead: Slot<string>;
   private readonly slide = new Slot<number>(
     (tenths) => (this.tape.style.transform = `translateX(${(-tenths / 10) * PX}px)`),
@@ -57,13 +58,20 @@ export class Compass {
     this.ribbon.append(this.tape, el('ni-caret'));
     const zone = el('ni-zone');
     this.zone = textOf(zone);
+    const place = el('ni-place');
+    this.place = textOf(place);
     const ahead = el('ni-ahead');
     this.ahead = textOf(ahead);
-    this.el.append(this.ribbon, zone, ahead);
+    this.el.append(this.ribbon, zone, place, ahead);
   }
 
-  show(heading: number, zone: string, marks: readonly MarkView[]): void {
+  show(
+    heading: number,
+    { zone, place }: Pick<GameView, 'zone' | 'place'>,
+    marks: readonly MarkView[],
+  ): void {
     this.zone.set(zone);
+    this.place.set(place);
     this.slide.set(Math.round(10 * degrees(heading)));
     while (this.marks.length < marks.length) {
       const mark = el('ni-mark');

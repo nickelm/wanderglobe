@@ -20,6 +20,7 @@ import { classOf } from '../proving/classRow';
 import { lookOf } from '../proving/deedLook';
 import { itemLook } from '../proving/itemLook';
 import { mainHost } from '../proving/mainPages';
+import type { ConId } from './con';
 import { el } from './dom';
 import { loadFonts } from './fonts';
 import { Interface, WHOLE } from './interface';
@@ -36,6 +37,7 @@ import type {
   EffectView,
   GameView,
   MapView,
+  MessageView,
   MemberView,
   PlateView,
   TargetView,
@@ -125,6 +127,7 @@ const plateAt = (i: number, now: number) => {
   };
 };
 
+const CONS: readonly ConId[] = ['yellow', 'gray', 'red', 'blue', 'purple', 'orange', 'green'];
 const foes = Array.from({ length: count }, (_, i) => ({
   id: `foe${i}`,
   name: i === 1 ? 'Raider Chief' : i % 6 === 3 ? 'Ketil' : 'Raider',
@@ -132,11 +135,12 @@ const foes = Array.from({ length: count }, (_, i) => ({
   chief: i === 1,
   health: [1, 0.83, 0.57, 0.94, 0.4, 0.72][i % 6],
   away: 6 + 1.7 * i,
+  con: i % 6 === 3 ? null : CONS[(5 * i) % CONS.length],
 }));
 
 let friend: string | null = 'Ragna';
 let enemy: string | null = count > 1 ? 'foe1' : null;
-const said: { text: string; at: number }[] = [];
+const said: { text: string; at: number; taken?: MessageView['taken'] }[] = [];
 const say = (text: string): void => {
   said.push({ text, at: performance.now() });
   if (said.length > MESSAGES.most) said.shift();
@@ -170,6 +174,9 @@ function sampleMap(): MapView {
 const map = sampleMap();
 
 const headingAt = (now: number): number => -0.7 + (still ? 0 : 0.4 * Math.sin(now / 4000));
+/** The character runs where it will, whatever the camera looks at. */
+const facingAt = (now: number): number => headingAt(now) + 1.1;
+const selfAt = () => ({ x: innerWidth * 0.5, y: innerHeight * 0.44 });
 const swingAt = (now: number): number => (still ? 0.5 : (now / 3000) % 1);
 function castAt(now: number): CastView | null {
   const done = still ? 0.6 : (now / 2500) % 1.6;
@@ -181,13 +188,14 @@ function castAt(now: number): CastView | null {
 function view(now: number): GameView {
   const unitOf = (id: string | null): TargetView | null => {
     const m = GROUP.find((x) => x.id === id);
-    if (m) return { ...m, line: '12 m' };
+    if (m) return { ...m, line: '12 m', con: null };
     const f = foes.find((x) => x.id === id);
     if (!f) return null;
     return {
       ...member(f.name, f.health, null),
       id: f.id,
       line: 'on Ketil · 21 m',
+      con: f.con,
       effects: [effect('sign.sluggish', '9')],
     };
   };
@@ -205,14 +213,29 @@ function view(now: number): GameView {
     friend: unitOf(friend),
     enemy: unitOf(enemy),
     group: GROUP,
-    plates: foes.map((f, i) => ({
-      ...f,
-      target: f.id === enemy,
-      holds: i === 2 ? [effect('sign.sleep', '18')] : [],
-      at: plateAt(i, now),
-    })),
+    plates: [
+      {
+        ...foes[0],
+        id: 'self',
+        name: 'Sigrun',
+        side: 'self' as const,
+        con: null,
+        away: 0,
+        target: false,
+        holds: [],
+        at: selfAt(),
+      },
+      ...foes.map((f, i) => ({
+        ...f,
+        target: f.id === enemy,
+        holds: i === 2 ? [effect('sign.sleep', '18')] : [],
+        at: plateAt(i, now),
+      })),
+    ],
     heading: headingAt(now),
+    facing: facingAt(now),
     zone: 'The Ashen Ford',
+    place: 'Skarholm · Levels 24–27',
     marks: [
       { kind: 'goal', bearing: -0.45, away: 260 },
       { kind: 'enemy', bearing: -0.95, away: 21, target: true },
@@ -224,7 +247,7 @@ function view(now: number): GameView {
       { name: 'A Blade for Hedda', line: 'Search the barrow above Kessmoor' },
     ],
     sample: true,
-    messages: said.map((m) => ({ text: m.text, age: still ? 0 : (now - m.at) / 1000 })),
+    messages: said.map((m) => ({ ...m, age: still ? 0 : (now - m.at) / 1000 })),
     map,
   };
 }
@@ -379,6 +402,7 @@ document.body.append(switches);
 
 for (const text of ['You face the Raider Chief.', 'Root holds Raider.', 'Orm: I need a heal!'])
   say(text);
+said.push({ text: 'Raider hits you for 45.', at: performance.now(), taken: 'hit' });
 
 function press(pressed: ReadonlySet<Action>): void {
   if (pressed.size === 0) return;
@@ -430,13 +454,16 @@ function frame(now: number): void {
   } else
     ui.move({
       heading: headingAt(now),
+      facing: facingAt(now),
       cast: castAt(now),
       swing: swingAt(now),
       head: (id) =>
-        plateAt(
-          foes.findIndex((f) => f.id === id),
-          now,
-        ),
+        id === 'self'
+          ? selfAt()
+          : plateAt(
+              foes.findIndex((f) => f.id === id),
+              now,
+            ),
     });
   requestAnimationFrame(frame);
 }

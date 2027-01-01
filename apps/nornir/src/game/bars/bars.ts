@@ -49,6 +49,7 @@ const PLAIN_DEEDS = [
   'buffs',
   'rally',
   'surge',
+  'sprint',
   'free',
   'target',
   'face',

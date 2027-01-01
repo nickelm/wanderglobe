@@ -9478,8 +9478,127 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **What it needs:** the original's table of how many levels each color spans at each level, the color and a sign beside the name (the interface never signals by color alone), and foes that ask for it before they wake. WP-3.22b builds the color and the gray foes' peace; the experience is WP-3.23's.
 
+### D-1582 · 2027-01-01 · holds · The sprint
+
+**Question.** What does a sprint cost under our own numbers? **Recommended**, and so in the code (`COMBAT.sprint`): F begins and ends it; 1.3 times the speed, 11.7 m/s; while one moves no endurance comes back and 5 go each second, so a full bar lasts 19 s; it needs more than 10 to begin, ends at 5, and after 6 s of standing still. These are the original's figures (by OpenDAoC), but for one: there endurance comes back in ticks that the sprint outweighs by 5, and ours comes back at 10 a second, so the sprint stops it instead. _Charge_ costs nothing, as there.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. He asked whether the share is the original's: it is, 1.3 by OpenDAoC.
+
+### D-1583 · 2027-01-01 · holds · Two of the original's speeds left out
+
+**Question.** In the original a monster under a third of its health slows, down to a fifth of its speed, and every player runs 25% faster out of combat. **Recommended**: take neither for now. Foes of ours flee when they are hurt (wolves under 20%), which the slow would undo; and the walk's 9 m/s already is the faster run. Either is one line if it is missed in play.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended.
+
+### D-1584 · 2027-01-01 · holds · Vargar stay faster than a run and slower than a sprint
+
+**Question.** D-708 gave the wolves 11 m/s so that they catch whoever runs at 9. Does that hold beside D-1580? **Recommended**, and so in the code: yes. A sprint at 11.7 m/s leaves them behind, and every foe that neither strikes nor is struck for 25 s gives up (`COMBAT.chase`); the leash stays. Measured at equal level, twenty chases each, from the edge of their sight: everybody gets away. Without a sprint two vargar leave 68% of the health and three 46%; with it nobody is bitten. They turn back 120 to 167 m on.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. "Some special mobs might be faster": a kind may have a speed over the sprint as its own trait; none has yet.
+
+### D-1585 · 2027-01-01 · holds · Where one rises in the world
+
+**Question.** Who falls in the walk rises where? The code puts one back where the walk began. **Recommended**: in the graveyard of the nearest settlement, or of a ruined town that has one (Niklas's wish; WP-3.19 lays them and the game can ask for their middle), in a package of its own, with what a death costs (P-077).
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+
+### D-1586 · 2027-01-01 · holds · The map holds the fight, and a fight holds the save
+
+**Question.** One player, one clock: what goes on under the world map, and may one save in a fight? **Recommended**, and so in the code: the fight stands still while the map is open, as it does under a card; a save by hand in a fight is refused with a word, and the walk's own saves wait until it is over, since foes are not saved (D-712).
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended.
+
+### D-1587 · 2027-01-01 · holds · The zone over the place
+
+**Question** (Niklas on D-1568: "don't we have zone names?"). The level map's zones and the smaller places both have names; which stands on the compass? **Recommended**, and so in the code: the zone, as his brief has it, and under it in small letters the place and the zone's levels: _Denog Erthin Woods_, _Denog Erthin · Levels 17–22_. Out at sea, or in a world without realms, the place stands alone as before.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended.
+
+### D-1588 · 2027-01-01 · holds · The level of one who walks, until there is experience
+
+**Question.** A class in the walk is at level 50 unless the address says another (`?level=`), and the zones near a start hold levels 1 to 10: every foe there would be gray, and leave one alone. **Recommended**: until WP-3.23 a walk gives one the middle of its first zone's levels. Not built; it belongs with WP-3.22c, which brings the foes.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+
+### D-1589 · 2027-01-01 · holds · What a difference in level does to a blow
+
+**Question** (Niklas: "orange harder, red much harder, and purple very hard"). A higher foe of ours has more health and hits harder; the chance to hit it, and to be hit by it, is the same at every level. Measured at level 30 against one rövare of each color, twenty fights each, in plain gear and without healing, as wins and the health left:
+
+| Color (level) | Berserker, two axes | Shadowblade, sword and dagger |
+| ------------- | ------------------- | ----------------------------- |
+| green (24)    | 100%, 87%           | 100%, 89%                     |
+| blue (27)     | 100%, 82%           | 100%, 79%                     |
+| yellow (30)   | 100%, 74%           | 100%, 68%                     |
+| orange (33)   | 100%, 66%           | 95%, 55%                      |
+| red (36)      | 100%, 54%           | 95%, 48%                      |
+| purple (39)   | 90%, 45%            | 75%, 34%                      |
+| purple (42)   | 75%, 30%            | 60%, 20%                      |
+| purple (50)   | 20%, 7%             | 0%, 0%                        |
+
+**Recommended**: let each level between the two move the chance to miss, both ways, as the original does between players and monsters; its figure is to be read from the sources before it is built. A small package of its own after WP-3.22b, measured by this table: red then costs most fights alone, and purple nearly all. Not built.
+
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet. The Shadowblade of the table held a dagger, which D-1600 has taken from its left hand since.
+
 ### D-1590 · 2027-01-01 · holds · The fine tiles' kernel walks the edits from one place, and the fine tiles wait for it
 
 **Decision** (Niklas, 2026-12-30: "Yes", and after his runs "Please go ahead and merge to main"; 2026-12-31: "It plays very well. 28 fps common but very good. No stutter."). The kernel of the fine terrain tiles (`detailKernel.ts`) is D-565's flat walk everywhere: one call into the edit stack, in a loop over the fifteen queries of a vertex's stencil, with the same arithmetic and the same heights to the bit (`tests/gpu/detailKernel.test.ts`); `?detailWgsl=current` gives the text as it was. In Nornir the fine tiles wait for that kernel and the CPU builds none meanwhile (`TerrainRenderer.detailWaits`, `?detailWait=0` as before): the compile begins with the build, the tiles from level 5 down stay coarse until it is there, and an arrival's cover stays with "Preparing the ground for this machine…" and the time it has taken. The tools, the tests and a kernel made again (a change of the fine relief) keep the CPU's tiles. The data tiles' kernel and the bare ground's two stay as they are (Niklas, 2026-12-31: "Perhaps keep them as they are?").
 
 **Rationale.** On the G14 (Chrome on Direct3D, seed 1983, 2026-12-30) the kernel took 450.9, 544.5 and 433.5 s to compile; it was 1.5 s on 2026-12-13 (D-565). Until it was there the CPU built every tile below the bake and every tile with edits on the page's own thread, which stood for up to 43.3 s at a time: the minutes at 1 to 3 frames a second after "Walk here". Direct3D's compiler inlines every call. The walk of the edits was called from many places, so each feature added to the edits since D-565 multiplied through them: 38,057 statements inlined, against 5,407 for the flat walk, which compiled in 27.2 s there and in 13.3 to 48.6 s beside a loading, with nothing waiting for it. The tools run on Vulkan, which does not inline so, and never showed it; `tools/kernelText.preview.ts` now counts what an inlining compiler is given for the fine tiles', the data tiles' and the bare ground's kernels. By that count the data tiles' kernel is 8,634 statements and the bare ground's at level 6, whose every operation the exact rewrite makes a call (D-1010), 23,131; they compile in 15 to 26 s, and the build waited 0.0 to 1.1 s for them. Folding their calls would save at most some 28% of the bare ground's and 40% of the data tiles', and the data tiles' kernel is not exact: another text may move drawn heights by fractions of a millimeter, the roads with them, which would take a new `GENERATOR_VERSION` and new digests.
+
+### D-1504 · 2027-01-01 · holds · No tree stands among the stones of an old holy place
+
+**Decision** (after Niklas's walk, 2027-01-01: "Effect is somewhat spoiled by a birch in the middle of the stone circle"). Stone circles and stone ships keep trees out of their inside and 2 m beyond, rune stones and shrines 4 m round them. Grass and flowers grow there as they would (`SiteClearing.grown`). Farms, halls, folds and towers keep the trees that grow in them.
+
+**Rationale.** A circle is read by its shape, which one trunk in the middle breaks. An overgrown farm is read by what grows in it.
+
+### D-1573 · 2027-01-01 · holds · A foe a guard has struck gives nothing
+
+**Decision** (P-091; Niklas, 2027-01-01: "Yes"). Once a guard on the road has struck a foe, its death gives neither experience nor loot, whoever lands the last blow.
+
+**Rationale.** If only the last blow counted, a guard could do most of the work for free.
+
+### D-1574 · 2027-01-01 · holds · The camp bonus is only ever a gain
+
+**Decision** (P-091; Niklas, 2027-01-01: "Yes"). A camp left alone for a while gives more experience. One hunted over and over gives the usual experience and never less.
+
+### D-1575 · 2027-01-01 · holds · Villages first, then guards, camps and patrols, and experience
+
+**Decision** (P-091, P-092; Niklas, 2027-01-01: "Good."). After the foes are in the walk (WP-3.22c): people in the villages (WP-3.28 to WP-3.30), guards on the roads (WP-3.25), camps and patrols (WP-3.24), experience (WP-3.23).
+
+### D-1595 · 2027-01-01 · holds · Villagers have homes and days
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes."). Everyone who lives in a village has a house, a bed, a trade and a timetable, all from the seed. Where someone is follows from the timetable and the clock alone.
+
+### D-1596 · 2027-01-01 · holds · Heroes cannot hurt villagers, foes can
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes (for players, but not mobs)"). No hero can attack a villager. A foe led into a village can, and the villagers run from it.
+
+**Open.** What becomes of a villager who is struck down. Recommendation for WP-3.30: they fall, neighbors carry them home, and they are back at work the next day; nobody of a village is lost for good to a passing wolf.
+
+### D-1597 · 2027-01-01 · holds · A town's guard always opens to its own realm
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes"). Gates close at night and in danger. A guard lets a hero of the realm in through the small door at any hour.
+
+### D-1598 · 2027-01-01 · holds · Children come after the grown-ups
+
+**Decision** (P-092; Niklas, 2027-01-01: "I guess so?", on the recommendation). Children need bodies of their own and come once the grown-ups work.
+
+### D-1600 · 2027-01-01 · holds · The left hand takes an axe
+
+**Decision** (Niklas, 2027-01-01: "SB - remember that they have left axe, so only off-hand axe (no dagger)"). Of the classes of the Norse realm, those who train _Left axe_ fight with two weapons, the Berserker and the Shadowblade, and the weapon in the left hand is an axe (`fightsLeft`). The bag offers an axe for the left hand to them and to nobody else; until now it could put no weapon there. On the proving ground a Shadowblade begins with a sword and an axe, and so do those of a group. The right hand is as it was. **Left alone**: the ulvhednar among the foes, who often hold a dagger there, since they are foes and told from a bärsärk by it; and the arms one chooses at the creation of a character or in an address, which ask for no class.
+
+### D-1601 · 2027-01-01 · holds · The round map goes closer and farther out
+
+**Decision** (Niklas, 2027-01-01: "Should be able to zoom the map in and out"). Six steps, each twice the last: in the world 6, 12, 24 (as before), 48, 96 and 192 km from edge to edge, on the proving ground 30 m to 960 m. The wheel over the map, two buttons beside it, or Alt with = and with −. A layout keeps its step. The world map itself has the wheel already. **Found on the way**: the picture leaned as the world map leans at its lowest height, so the round map showed more land than it said, and it slid by a wrong measure as one walked; it is drawn straight down now.
+
+### D-1602 · 2027-01-01 · holds · The game waits while the main window is open
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01). While the main window is open, the world's clock, the rules, the foes and the character stand still, in the middle of a jump too, in the world and on the proving ground. Before, only the keys rested and a foe could come meanwhile. The window still does not open in a fight: a pause there would be a way out of every one. A world shared on a server (D-1371) could not wait, so nothing in the rules counts on it.
+
+### D-1603 · 2027-01-01 · holds · Damage one takes is told in the messages
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01: "You take 45 damage from falling."). A fall, a blow, a spell and a wound each give a line of their own, in a color of the skin for it (`names.taken`); a critical hit says so, and its number over one's head is larger and red. Of the five lines at most three tell of damage, so that a fight leaves room for the rest, until combat has a tab of its own (WP-2.291).
+
+### D-1604 · 2027-01-01 · holds · The map in the corner, and one's own name
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.

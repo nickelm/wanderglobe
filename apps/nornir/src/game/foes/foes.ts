@@ -70,7 +70,7 @@ import { CharacterController, CHARACTER_TUNING } from '../character/controller';
 import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
-import { arm } from '../combat';
+import { arm, isGray } from '../combat';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
 import { build, guardOf, heaviestAt, PLAIN, trainingWith } from '../classes';
 import type { Build, LineId } from '../classes';
@@ -175,6 +175,13 @@ export interface SpawnOptions {
   /** A friend comes in the best gear of its level, or with all that strengthens it on it (D-1441). */
   geared?: boolean;
   strengthened?: boolean;
+  /**
+   * What its looks and its decisions are drawn by, in place of its turn among the groups spawned: who
+   * lives in the world is the same people whenever one comes by.
+   */
+  key?: string;
+  /** How far from where the chase began it follows (m), in place of its row's `leash`. */
+  leash?: number;
 }
 
 /** A group: its home, its foes, and the fight it is in. */
@@ -188,6 +195,10 @@ export class FoeGroup {
   slotBase = 0;
   /** Seconds some foe of the group has been held in this chase. */
   heldTotal = 0;
+  /** When one of them last struck or was struck, or could not act, in this chase (the rules' clock, s). */
+  lastBlow = 0;
+  /** How far it follows, where its host says so (m). */
+  leash: number | null = null;
 
   constructor(
     /** 0, 1, 2, … in the order spawned. */
@@ -431,7 +442,7 @@ export class Foes {
   private groupCount = 0;
   private events: FoeEvent[] = [];
   /** What was spawned since the last clear, for the reset: the fallen groups too. */
-  private placed: { kind: KindId; home: Vec3d; opts: SpawnOptions }[] = [];
+  private placed: { id: number; kind: KindId; home: Vec3d; opts: SpawnOptions }[] = [];
 
   constructor(opts: FoesOptions) {
     this.numbers = opts.numbers ?? FOES;
@@ -474,7 +485,7 @@ export class Foes {
       throw new Error(`foes: the ${k.name.singular} has no rules yet`);
     const usual = k.peoples?.[0];
     const id = this.groupCount;
-    const rolls = this.rolls.fork(String(id));
+    const rolls = this.rolls.fork(opts.key ?? String(id));
     const peopleId = opts.people ?? (k.mixed ? rolls.fork('people').pick(k.peoples!) : usual);
     if (k.peoples && (peopleId === undefined || !k.peoples.includes(peopleId)))
       throw new Error(`foes: no ${k.name.singular} of the people ${String(peopleId)}`);
@@ -498,6 +509,7 @@ export class Foes {
       rolls,
       opts.friendOf ?? null,
     );
+    group.leash = opts.leash ?? null;
     const friendly = opts.friendOf !== undefined;
     const top =
       Math.max(n.speed.chase, n.speed.walk, n.speed.back, n.speed.flee, n.speed.circle) *
@@ -582,6 +594,7 @@ export class Foes {
     }
     this.groups.push(group);
     this.placed.push({
+      id,
       kind,
       home: group.home.clone(),
       opts: {
@@ -589,6 +602,8 @@ export class Foes {
         people: people?.id,
         ruin: opts.ruin,
         level: opts.level,
+        key: opts.key,
+        leash: opts.leash,
         ...(friendly
           ? {
               friendOf: opts.friendOf,
@@ -666,12 +681,15 @@ export class Foes {
 
   /** Takes one friend out of its group, the fight and the scene. */
   dismissFriend(f: Foe): void {
-    const at = this.groups.indexOf(f.group);
-    if (at < 0 || f.group.friendOf === null) return;
-    const { home, kind } = f.group;
-    this.remove(f);
-    this.groups.splice(at, 1);
-    this.placed = this.placed.filter((p) => p.kind !== kind.id || !p.home.equals(home));
+    if (f.group.friendOf !== null) this.dismissGroup(f.group);
+  }
+
+  /** Takes one group out of the fight and the scene, and out of the reset. */
+  dismissGroup(group: FoeGroup): void {
+    const at = this.groups.indexOf(group);
+    if (at >= 0) this.groups.splice(at, 1);
+    for (const f of group.foes) this.remove(f);
+    this.placed = this.placed.filter((p) => p.id !== group.id);
   }
 
   private dismissThose(
@@ -798,6 +816,7 @@ export class Foes {
         }
         if (group.friendOf === null) this.turnOn(f);
         if (f.state === 'held') held = true;
+        if (f.fighting) this.noteBlow(f);
         if (!f.removed) this.pose(f);
       }
       if (held) group.heldTotal += dt;
@@ -805,12 +824,13 @@ export class Foes {
       if (group.target !== null) {
         // One who fell leaves the fight to whoever else has angered them.
         if (!this.living(group.target)) group.target = this.nextOf(group) ?? group.target;
-        let home = !this.living(group.target);
+        let home = !this.living(group.target) || now - group.lastBlow >= this.combat.n.chase.quits;
         for (const f of group.foes) {
           if (home) break;
           if (!f.fighting) continue;
           if (group.heldTotal >= f.n.held.giveUp) home = true;
-          else if (group.chaseStart && this.flat(f, group.chaseStart) > f.n.leash) home = true;
+          else if (group.chaseStart && this.flat(f, group.chaseStart) > (group.leash ?? f.n.leash))
+            home = true;
         }
         if (home) this.goHome(group);
         else if (!group.fighting && !group.foes.some((f) => f.state === 'flee')) {
@@ -822,6 +842,15 @@ export class Foes {
     // Groups whose foes have all left.
     for (let i = this.groups.length - 1; i >= 0; i--)
       if (this.groups[i].foes.every((f) => f.removed)) this.groups.splice(i, 1);
+  }
+
+  /** A group that reaches nobody and is reached by nobody gives up after a while (D-1580). */
+  private noteBlow(f: Foe): void {
+    const { combat, time } = this;
+    // Whatever keeps it from acting is not its own want of success.
+    const kept = f.fighter.out(combat.time) !== null || f.fighter.rooted(combat.time);
+    const last = kept ? time : time - (combat.time - f.fighter.lastFight);
+    f.group.lastBlow = Math.max(f.group.lastBlow, last);
   }
 
   // --- Whom they attack (WP-2.198) ----------------------------------------------------------
@@ -1178,14 +1207,17 @@ export class Foes {
     return this.spot(f, range);
   }
 
-  /** The nearest living player-side fighter the foe sees within `range` m, or null. */
+  /**
+   * The nearest living player-side fighter the foe sees within `range` m, or null. It leaves alone
+   * whoever it is gray to (D-1581).
+   */
   spot(f: Foe, range: number): string | null {
     let best: string | null = null;
     let bestDist = Infinity;
     for (const o of this.combat.fighters.values()) {
       if (o.spec.side !== 'player' || o.dead) continue;
       const dist = o.feet.distanceTo(f.fighter.feet);
-      if (dist > range || dist >= bestDist) continue;
+      if (dist > range || dist >= bestDist || isGray(o, f.fighter)) continue;
       if (!this.combat.sight(f.fighter, o)) continue;
       best = o.id;
       bestDist = dist;
@@ -1220,6 +1252,7 @@ export class Foes {
     group.target = target;
     group.chaseStart = f.controller.spot.clone();
     group.heldTotal = 0;
+    group.lastBlow = this.time;
     // The slots start from the side the group comes from.
     const { e, nn } = this.toward(f, t.feet);
     group.slotBase = Math.atan2(-e, -nn);

@@ -183,6 +183,8 @@ if (does('read')) {
     for (const ground of list(env.GROUNDS, 'grass,snow,night')) {
       const page = await open(`still&bare&skin=${skin}&ground=${ground}`, 2);
       await backdrop(page, ground);
+      // By its key, as the quests make room for it.
+      await alt(page, 'KeyM');
       await page.addStyleTag({
         content: '.no-ink .ni * { -webkit-text-fill-color: transparent !important }',
       });

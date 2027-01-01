@@ -121,10 +121,9 @@ import { readLayout } from '../input/keyNames';
 import { PlayerLight } from '../playerLight';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
-import { PLAYER, ProvingFight, READY } from './fight';
+import { PLAYER, READY } from './fight';
 import type { Trained } from './fight';
 import { FightTraces } from './fightTraces';
-import { GameInterface } from './gameInterface';
 import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
@@ -150,6 +149,8 @@ import { ProvingTouch } from './touch';
 import { Bag } from './bag';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
+import { ProvingFight } from './provingFight';
+import { ProvingInterface } from './provingInterface';
 import { dozenAsks, foesOf, friendsOf, ProvingFoes, spotOf, startFoes } from './provingFoes';
 import type { FoeAsk } from './provingFoes';
 import { packOf, ProvingWolves } from './provingWolves';
@@ -177,7 +178,7 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
   priest: 'mace.shield',
   shaman: 'mace.shield',
   archer: 'bow',
-  assassin: 'sword.dagger',
+  assassin: 'sword.axe',
 };
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
 const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock or Mouse 4 autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · Alt P copy place · R reset · Tab target, click select, Esc clear`;
@@ -266,7 +267,7 @@ async function start(): Promise<void> {
   const ui =
     touchOn || query.get('ui') === 'interim'
       ? null
-      : new GameInterface(input, storage, query.get('skin'));
+      : new ProvingInterface(input, storage, query.get('skin'));
   let fight: ProvingFight | null = null;
   let resetWolves = () => {};
   /** What is in the air is gone after a reset or a load. */
@@ -335,10 +336,11 @@ async function start(): Promise<void> {
   // The traces of the styles in the air (WP-2.166), told of a blow before the figures strike it.
   const traces = new FightTraces(fight.combat);
   hero.trace = traces.actor(PLAYER);
-  traces.drawn.push((id) => (id === PLAYER && hero.player.figure ? hero.feet : undefined));
-  traces.sized.push((id) =>
-    id === PLAYER && hero.player.figure ? hero.player.capsule : undefined,
-  );
+  const mine = (id: string) => id === PLAYER && hero.player.figure !== null;
+  const tallOf = (id: string) => (mine(id) ? hero.player.capsule.height : undefined);
+  traces.drawn.push((id) => (mine(id) ? hero.feet : undefined));
+  traces.sized.push((id) => (mine(id) ? hero.player.capsule : undefined));
+  fight.hud.tallOf = tallOf;
   fight.hunters.push(traces);
   scene.scene.add(traces.traces.group);
   const fitBody = (b: PlayerBody) => {
@@ -393,16 +395,25 @@ async function start(): Promise<void> {
   ui?.open(
     fight,
     {
-      feetOf: (id) => foes.feetOf(id) ?? wolves.feetOf(id),
+      feetOf: (id) => (mine(id) ? hero.feet : (foes.feetOf(id) ?? wolves.feetOf(id))),
+      tallOf,
       hides: (id) => foes.hides(id),
       leads: (id) => wolves.rules.all.some((w) => w.leader && w.id === id),
     },
-    ground,
     course ? 'The Proving Course' : 'The Proving Ground',
-    { bag, train, script: () => script.toggle() },
-    { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
+    {
+      bag,
+      train,
+      script: () => script.toggle(),
+      others: { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
+    },
   );
-  const pursuing = new Pursuing(fight, player, input, controls, chase, (text) =>
+  const led = {
+    controller: player.controller,
+    run: (forward: number) =>
+      void Object.assign(player.controller.input, { forward, sidestep: 0, turn: 0, run: true }),
+  };
+  const pursuing = new Pursuing(fight, led, input, controls, chase, (text) =>
     notice(text, performance.now()),
   );
   fight.onGo = (how, id) => pursuing.go(how, id);
@@ -459,8 +470,8 @@ async function start(): Promise<void> {
   const wolfButton = (text: string, title: string, act: () => void) =>
     wolfRow.append(panelButton(text, title, act));
   for (const n of [2, 3, 4])
-    wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
-  wolfButton('J', 'A pack of 3 under a jättevarg', () => wolves.spawn(3, { leader: true }));
+    wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.put(n));
+  wolfButton('J', 'A pack of 3 under a jättevarg', () => wolves.put(3, { leader: true }));
   wolfButton('×', 'No vargar', () => wolves.clear());
   panel.addRow(wolfRow);
   // The foes' buttons (WP-2.161): a kind's group at its spot, in place of that kind only.
@@ -741,12 +752,12 @@ async function start(): Promise<void> {
         const me = fight!.combat.get(PLAYER);
         const v = save.game.vitals;
         if (v) {
-          me.health = Math.max(1, Math.min(me.spec.health, v.health));
+          me.health = Math.max(1, Math.min(me.full, v.health));
           me.vigor = v.vigor;
         }
         // The wolves are not saved (D-712): the pack rests at the den again, quiet a while.
         wolves.clear();
-        if (p.packs.length > 0) wolves.spawn(p.packs[0], { leader: p.led[0] });
+        if (p.packs.length > 0) wolves.put(p.packs[0], { leader: p.led[0] });
         wolves.rules.quiet(SAVE_RULES.quiet);
         // Nor are the other foes: a load takes them away.
         foes.clear();
@@ -803,7 +814,7 @@ async function start(): Promise<void> {
     if (ctrl) e.preventDefault();
   });
   const startPack = packOf(query.get('wolves'));
-  if (startPack) wolves.spawn(startPack.n, startPack);
+  if (startPack) wolves.put(startPack.n, startPack);
   // After the pack: a jättevarg among the foes takes the den.
   start(foesOf(query.get('foes')));
   const friends = friendsOf(query.get('friend'));
@@ -873,7 +884,6 @@ async function start(): Promise<void> {
   let fps = 60;
   const frame = (now: number) => {
     const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
-    const dt = real * timeScale;
     last = now;
     if (real > 0) fps += (1 / real - fps) * Math.min(1, real * 2);
     const c = player.controller;
@@ -895,8 +905,9 @@ async function start(): Promise<void> {
     const rpp = chase.fov / Math.max(1, window.innerHeight);
     if (ui) ui.shown = !cameras.detached;
     if (!cameras.detached) ui?.act(intent.pressed);
-    // Nobody walks or fights while the main window is read.
+    // The game waits while the main window is read.
     const reads = ui?.reading === true;
+    const dt = reads ? 0 : real * timeScale;
     if (reads) {
       input.halt();
       pursuing.end();

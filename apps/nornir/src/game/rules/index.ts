@@ -27,6 +27,8 @@ export {
 export type { StyleRule, SwingMade, SwingSpec } from './swing';
 export { ARMOR, armorFactor, blockChance, DEFENSE, evadeChance, parryChance } from './defense';
 export type { ArmorId, ArmorOver, Avoided, Guard } from './defense';
+export { conOf, CONS } from './con';
+export type { Con } from './con';
 export { explainSwing } from './explain';
 export type { SwingAccount, SwingMood } from './explain';
 export { along, SPREAD, trainedRange } from './training';

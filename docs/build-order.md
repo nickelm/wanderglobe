@@ -4116,6 +4116,18 @@ The numbers are not those of WP-2.158 (81, then 46), whose view was another; tod
 
 **Signed off** 2027-01-01 (Niklas: "I sign off on WP-2.159 and agree with your recos. Merge to main, please."); the three questions hold as recommended (D-971).
 
+### WP-2.160a Ferns that grow, and grown bushes in open land
+
+World track, on `claude/vigilant-bohr-26kl2c` (Niklas, 2027-01-01: "Flowers with the ferns"). The ferns of the forest floor and of the wood's edge come from the tree kit's grower, as the saplings and bushes of WP-2.159 do; the bushes of open land, the older faceted ones, give way to the grown ones. Files: `tools/treeKit/grow/`, `assets/kits/trees.glb`, `src/workers/sprayKit.ts`, `src/render/world/ground/undergrowth.ts`, `groundCoverLayer.ts`, `coverKit.ts`. Nothing that the world places changes.
+
+**Done when:** ferns read as ferns from standing height, smooth and arching, with two or three shapes and a green of their own in each season; no bush in open land is faceted; a far form takes over without a flash; the floor costs no more than today within a tenth; `?trees=simple` keeps the older ones; the frames by day, in the fall and in snow are shown.
+
+### WP-2.160b Flower meadows
+
+World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01-01: "I could see some meadows being virtually filled with flowers (maybe depending on time of year and climate for different sorts and colors)", "Other areas maybe not (no flowers)", "overgrown ruins with [...] daisies everywhere"). Flower heads on the grass carpet, drawn by the GPU from the same field as the blades, and their color on the ground farther out, so a flowering hillside reads from afar. Files: `src/render/world/ground/` (`grassLayer.ts`, a module of its own for the flowers), `src/render/world/terrain/paintedGround.ts`, `src/profiles/ground.ts`.
+
+**Done when:** some meadows are nearly full of flowers and most land has few or none, by climate, moisture, height and the patterns of the ground; the sorts and colors follow the climate and the season, and none bloom in winter; old ruins and the edges of their courts carry daisies; what is near and the color far off agree; the flowers are a named layer that can be switched off; they cost at most 0.5 ms a frame on the G14, to be measured there, and their draws and triangles are counted here; the frames of a full meadow near and far, of each climate and season, and of a meadow without, are shown.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
@@ -5116,6 +5128,27 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 **Done when** the walk of a real world shows its places by name, a town ahead is named on the ribbon, the main window opens and closes over it, and the frame's cost is measured.
 
+### WP-2.290 The interface after the walk
+
+**Status 2027-01-01: signed off** (Niklas: "Sign off on WP-2.290, merge to main and proceed."; P-084; D-1602 to D-1604). The small points of his walk on the G14. Scope:
+
+- **Fewer words**: the lines that explain what a player can see go from the main window; what is left is a figure, a name or a condition.
+- **The round map** in the upper right corner, its arrowhead turned with the character in every frame.
+- **One's own name** over one's head, a choice, on at first.
+- **The game waits** while the main window is open.
+- **Damage one takes** in the messages (`proving/takenText.ts`), and a critical hit marked over one's head.
+- Without, for WP-2.291: more in the details, lines that open, the panel of time and weather, messages in tabs.
+
+**Done when** the map, the name and the messages are seen over a fight, the clock stands still behind the window, and a kept layout moves its map to the corner.
+
+### WP-2.291 The main window tells more, and the messages sort themselves
+
+**Status 2027-01-01: planned**, in three parts, each with its own sign-off (P-084; D-1605, D-1606). The larger points of Niklas's walk on the G14.
+
+- **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
+- **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
+- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -5480,7 +5513,10 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. In three parts, agreed with the fight's session on 2027-01-01:
   - **WP-3.22a Who lives where**, and waking them round the hero, headless. Signed off 2027-01-01 (D-1558); report in `docs/history/foes.md`.
   - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save; a sprint that costs endurance, chases that end, and the con colors (D-1580, D-1581). It comes before riding (D-1559).
+    Signed off 2027-01-01 (Niklas: "Sign off on WP-3.22b, merge to main and proceed"; D-1582 to D-1589, and after his review D-1600 and D-1601: the left axe, and a round map that zooms). Stage 1, the rules: `COMBAT.sprint`, `COMBAT.chase`, `game/rules/con.ts`, foes with a key and a leash of their own that can be taken away, who shared in a kill. Stage 2, the walk: the proving ground's fight split into what any ground can have (`proving/fight.ts`, `foeHost.ts`, `wolfHost.ts`, `fightingHero.ts`, `gameInterface.ts`) and its own (`provingFight.ts`, `provingFoes.ts`, `provingWolves.ts`, `provingInterface.ts`); `world/worldFight.ts` is the walk's, and `world/worldGroups.ts` the `WakeHost` that WP-3.22c asks for groups. Until then `?foes=rovare:2,varg:3` with `?foeLevel=`, `?class=` and `?level=` puts some ahead. Without: graveyards, experience, companions in the walk.
   - **WP-3.22c The two joined**: the groups of the land come to life in the walk, on the roads as they are drawn; the measurements of the package's _done when_ in the browser.
+- **WP-3.28 to WP-3.30** villages that live: who lives there and their day; the people in the village; night, gates and danger (P-092, D-1595 to D-1598). After WP-3.22c, before the guards (D-1575).
+- **WP-3.24 to WP-3.26** guards on the roads (WP-3.25, first), camps and patrols (WP-3.24), and a few beasts for the rain forest (WP-3.26): P-091, D-1573 to D-1575, agreed by Niklas on 2027-01-01. Experience (WP-3.23) follows them.
 - **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.
 
 The order from here (D-1466, D-1477; the two packages of P-083 put first by Niklas on 2026-12-30, foes before facts and finds on 2026-12-31): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, WP-3.18, WP-3.19, WP-3.20 to WP-3.23, WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.

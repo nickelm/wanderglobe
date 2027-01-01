@@ -15,7 +15,7 @@ import { buildAlignments, isFirst, isWhole } from '../src/world/networks/build';
 import type { AlignmentBuildOptions } from '../src/world/networks/build';
 import { NETWORK, pathLink, planLink } from '../src/world/networks/link';
 import type { AlignedLink, LinkTask } from '../src/world/networks/link';
-import { PathLayer } from '../src/world/networks/pathLayer';
+import { PATH_LAYER, PathLayer } from '../src/world/networks/pathLayer';
 import type { PathLayerOptions } from '../src/world/networks/pathLayer';
 import { taskOff, taskTiles, tileHeightSampler } from '../src/world/networks/tileHeights';
 import type { TileGround } from '../src/world/networks/tileHeights';
@@ -152,6 +152,28 @@ describe('the paths laid after the opening', () => {
     expect(made).toBeGreaterThan(0);
     missing = false;
     expect(bytes(await finish(s.paths))).toEqual(await usual);
+  });
+
+  it('take turns with what is drawn, a few tiles at a time, but for what is waited for', async () => {
+    const calls: number[] = [];
+    let room = false;
+    const s = layer({
+      synthesize: async (keys) => {
+        calls.push(keys.length);
+        return keys.map(tileOf);
+      },
+    });
+    s.paths.spare = () => room;
+    s.paths.pace = 3;
+    await new Promise((r) => setTimeout(r, 150));
+    expect(calls).toHaveLength(0);
+    // What draws nothing more, as a hidden page, holds the laying up for a moment only.
+    await new Promise((r) => setTimeout(r, PATH_LAYER.sparing));
+    expect(calls.length).toBeGreaterThan(0);
+    expect(Math.max(...calls)).toBeLessThanOrEqual(PATH_LAYER.walkBatch);
+    await s.paths.near(by(8));
+    room = true;
+    expect(bytes(await finish(s.paths, 3))).toEqual(await usual);
   });
 
   it('make it over two visits, from the store', async () => {

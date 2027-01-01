@@ -6,7 +6,7 @@ import type { EditOperator } from '@nickelm/wanderglobe/edits';
 import { lerp, sine } from '../maths';
 import type { TraceState } from '../record/types';
 import { offsetBy } from './site';
-import type { Stone } from './writer';
+import type { Clearing, Stone } from './writer';
 
 const PI = Math.PI;
 const cosine = (x: number): number => sine(x + PI / 2);
@@ -24,6 +24,8 @@ const LEFT_OF_WALLS: Record<TraceState, readonly [tall: number, kept: number]> =
 export class Mason {
   readonly stones: Stone[] = [];
   readonly operators: EditOperator[] = [];
+  /** Where no tree stands, though grass does. */
+  readonly clear: (Clearing & { grown: true })[] = [];
   readonly tall: number;
   private readonly kept: number;
   private readonly s: number;
@@ -67,6 +69,15 @@ export class Mason {
       this.wall(x - across, y + (e * along) / 2, 0, along, thick, tall);
       this.wall(x + across, y + e * (along - side / 2), 0, side, thick, tall);
     }
+  }
+
+  /** Keeps trees, but not grass, `reach` m off the line ahead from `-along` to `along`. */
+  open(reach: number, along = 0): void {
+    const end = (y: number): [number, number, number] => {
+      const d = this.at(0, y);
+      return [d.x, d.y, d.z];
+    };
+    this.clear.push({ a: end(-along), b: end(along), reach, grown: true });
   }
 
   /** A stone set upright: it may lean, and rarely lies. */
