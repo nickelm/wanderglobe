@@ -9863,8 +9863,14 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 
 ### D-1654 · 2027-01-01 · holds · A nearer graveyard, if one chooses
 
-**Decision** (Niklas, 2027-01-01: "If a graveyard is closer, you can choose to raise there instead"). Who falls nearer to a graveyard than to their stone is asked which it shall be. This narrows D-1585, which had the nearest graveyard as the only place. The graveyards are those of WP-3.19, in ruined towns with a temple; whether living villages get one too is for WP-3.40.
+**Decision** (Niklas, 2027-01-01: "If a graveyard is closer, you can choose to raise there instead"). Who falls nearer to a graveyard than to their stone is asked which it shall be. This narrows D-1585, which had the nearest graveyard as the only place. The graveyards are those of WP-3.19, in ruined towns with a temple; living towns with a temple get one too (D-1656).
 
-### D-1655 · 2027-01-01 · open · Whose stone one wakes at
+### D-1655 · 2027-01-01 · holds · Whose stone one wakes at
 
 **Question** (WP-3.40). In Dark Age of Camelot a hero binds at a stone, by choice, and wakes there until they bind at another. **Today** one wakes in the village whose area one fell in, or in the nearest settlement (D-1628), without having chosen anything. **Recommendation:** binding, by a key at the stone, with a new hero bound in its first village. To move on then means something: one binds in the next village before the harder land, and the game says so on the first visit to a stone. Should somebody fall very far from their stone, the nearer graveyard of D-1654 is there.
+
+**Decided** 2027-01-01 (Niklas: "And you use /bind (or a button) to bind at the well."). By hand, with `/bind` or a button that shows when one stands at the bind stone. He wrote "the well"; we read it as the stone that D-1653 puts in its place.
+
+### D-1656 · 2027-01-01 · holds · Living towns with a temple have a graveyard
+
+**Decision** (Niklas, 2027-01-01: "graveyards should also exist in living towns *with* a temple (not just ruins)"). Until now only ruins have them (WP-3.19). The graveyard belongs to the temple's ground in the town's plan, so that no house, street or wall stands on it, and the game can ask for its middle as it does in a ruin. A living town tends its graves: the stones stand, the grass is short, and no tree lies dead. A place without a temple has none, and its people wake at the stone. The plan is the engine's, so the world track builds the graveyard and WP-3.40 uses it.
