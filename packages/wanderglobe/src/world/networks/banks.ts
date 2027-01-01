@@ -4,6 +4,7 @@
  * rounding and the wander move the line afterwards. So the finished line is held off the banks here
  * (`keepOffBanks`), and the water beside it is told to its profile (`waterBeside`).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { gnomonic } from './pieces';
 import { drawnSurface } from './riverCrossings';
@@ -12,7 +13,7 @@ import type { PlaneBank, PlaneRivers } from './riverCrossings';
 export const BANK_TUNING = {
   /** From the water's edge to the edge of a road's bed (m). */
   clear: 8,
-  /** The line moves sideways over at least this length (m) and no tighter than about this radius (m). */
+  /** The line moves over at least this length (m) and no tighter than about this radius (m). */
   ease: 60,
   bend: 250,
   /** Where it moves, its corners are rounded by a running mean over this far to either side (m). */
@@ -20,6 +21,8 @@ export const BANK_TUNING = {
   /** The most it moves in a round (m), the rounds, and the least that is worth one (m). */
   most: 90,
   rounds: 4,
+  /** |cos| of its angle to the way off the water past which it runs at the river, not along it. */
+  along: 0.87,
   least: 0.5,
   /** It is free to move from this far from its ends (m), fully at twice that. */
   ends: 50,
@@ -84,12 +87,13 @@ export class Banks {
 }
 
 /**
- * Moves the line `points` (arc lengths `s`) sideways off the banks of the rivers it does not cross
- * there, until its bed, `bed(i)` m to either side, lies `BANK_TUNING.clear` m off the water's edge.
- * What a point needs, its neighbors within the ease share, and two running means over half of that
- * bring the shift in and out without a kink, and where it shifts the routed line's corners go too,
- * so the road takes the river's curve. `crossings` are where it crosses, with the widths.
- * Returns whether any point moved.
+ * Moves the line `points` (arc lengths `s`) off the banks of the rivers it does not cross there,
+ * until its bed, `bed(i)` m to either side, lies `BANK_TUNING.clear` m off the water's edge. A point
+ * moves straight away from the water; its neighbors within the ease go as far the same way, and two
+ * running means over half of that bring the shift in and out without a kink. So a hairpin moves as a
+ * whole, where a shift along its normals would fold it. Where the line has moved, the routed line's
+ * corners are rounded too, so the road takes the river's curve. `crossings` are where it crosses,
+ * with the widths. Returns whether any point moved.
  */
 export function keepOffBanks(
   points: Vec3d[],
@@ -112,70 +116,65 @@ export function keepOffBanks(
     }
     return m;
   };
-  const across = (i: number): Vec3d => {
-    const [a, b] = [points[i - 1]!, points[i + 1]!];
-    return new Vec3d(b.x - a.x, b.y - a.y, b.z - a.z).cross(points[i]!).normalize();
+  /** Adds `share(i)` of the field `by`, in units of the sphere's radius over `per`, to the inner points. */
+  const add = (by: Field, per: number, share: (i: number) => number): void => {
+    for (let i = 1; i + 1 < n; i++) {
+      const w = share(i) / per;
+      if (w === 0) continue;
+      const v = new Vec3d(by[0][i]!, by[1][i]!, by[2][i]!);
+      points[i] = points[i]!.clone().addScaled(v, w).normalize();
+    }
   };
   for (let round = 0; round < T.rounds; round++) {
-    const need = new Float64Array(n);
+    const need = new Map<number, Vec3d>();
     let most = 0;
     for (let i = 1; i + 1 < n; i++) {
       const b = banks.at(points[i]!);
-      const short = b ? bed(i) + T.clear - b.edge : 0;
+      const short = b ? Math.min(bed(i) + T.clear - b.edge, T.most) : 0;
       if (!b || short <= T.least || free(i) <= 0) continue;
-      // Where the line runs at the river rather than along it, a shift sideways is no help.
-      const cos = b.away().dot(across(i));
-      if (Math.abs(cos) < 0.5) continue;
-      need[i] = Math.sign(cos) * Math.min(short, T.most);
-      most = Math.max(most, Math.abs(need[i]!));
+      // Where the line runs at the river rather than along it, moving it back is no help.
+      const away = b.away();
+      const [p, q] = [points[i - 1]!, points[i + 1]!];
+      const along = new Vec3d(q.x - p.x, q.y - p.y, q.z - p.z).normalize();
+      if (Math.abs(along.dot(away)) > T.along) continue;
+      need.set(i, new Vec3d(short * away.x, short * away.y, short * away.z));
+      most = Math.max(most, short);
     }
     if (most === 0) return round > 0;
     const half = Math.ceil(Math.max(T.ease, Math.sqrt(most * T.bend)) / (2 * step));
-    const off = mean(mean(widest(need, 2 * half), half), half);
-    const shifted = points.map((p, i) => {
-      if (i === 0 || i === n - 1 || Math.abs(off[i]!) < 1e-3) return p;
-      return p
-        .clone()
-        .addScaled(across(i), (off[i]! * free(i)) / radius)
-        .normalize();
-    });
-    shifted.forEach((p, i) => (points[i] = p));
-    if (round + 1 < T.rounds) soften(points, off, free, Math.ceil(T.round / step));
+    const by = widest(need, n, 2 * half).map((v) => mean(mean(v, half), half)) as Field;
+    const moved = Float64Array.from(by[0], (x, i) => exact.hypot(x, by[1][i]!, by[2][i]!));
+    add(by, radius, (i) => (moved[i]! < 1e-3 ? 0 : free(i)));
+    if (round + 1 === T.rounds) break;
+    const k = Math.ceil(T.round / step);
+    const share = mean(
+      moved.map((m) => Math.min(1, m)),
+      k,
+    );
+    const pull = (['x', 'y', 'z'] as const).map((a) => {
+      const at = Float64Array.from(points, (p) => p[a]);
+      return mean(at, k).map((m, i) => m - at[i]!);
+    }) as Field;
+    add(pull, 1, (i) => (share[i]! < 1e-3 ? 0 : share[i]! * free(i)));
   }
   return true;
 }
 
-/** Draws the line toward its running mean over `k` points to either side, where it has moved. */
-function soften(points: Vec3d[], off: Float64Array, free: (i: number) => number, k: number): void {
-  const share = mean(
-    off.map((o) => Math.min(1, Math.abs(o))),
-    k,
-  );
-  const [x, y, z] = (['x', 'y', 'z'] as const).map((a) =>
-    mean(
-      Float64Array.from(points, (p) => p[a]),
-      k,
-    ),
-  ) as [Float64Array, Float64Array, Float64Array];
-  for (let i = 1; i + 1 < points.length; i++) {
-    const w = share[i]! < 1e-3 ? 0 : share[i]! * free(i);
-    if (w === 0) continue;
-    const p = points[i]!;
-    points[i] = p
-      .clone()
-      .addScaled(new Vec3d(x[i]! - p.x, y[i]! - p.y, z[i]! - p.z), w)
-      .normalize();
-  }
-}
+/** A vector at each point, by its parts. */
+type Field = [Float64Array, Float64Array, Float64Array];
 
-/** At each index the value farthest from 0 within `k` of it. */
-function widest(v: Float64Array, k: number): Float64Array {
-  const out = new Float64Array(v.length);
-  v.forEach((x, i) => {
-    if (x === 0) return;
-    for (let j = Math.max(0, i - k); j <= Math.min(v.length - 1, i + k); j++)
-      if (Math.abs(x) > Math.abs(out[j]!)) out[j] = x;
-  });
+/** At each of `n` points the longest vector of `v` within `k` of it. */
+function widest(v: ReadonlyMap<number, Vec3d>, n: number, k: number): Field {
+  const out: Field = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  const longest = new Float64Array(n);
+  for (const [i, d] of v) {
+    const length = d.length();
+    for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) {
+      if (length <= longest[j]!) continue;
+      longest[j] = length;
+      [out[0][j], out[1][j], out[2][j]] = [d.x, d.y, d.z];
+    }
+  }
   return out;
 }
 
