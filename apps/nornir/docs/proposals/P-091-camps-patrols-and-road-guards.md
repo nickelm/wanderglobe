@@ -25,15 +25,27 @@ The game's [guide to combat](https://camelotherald.com/node/256) describes both 
 
 ## Recommendation
 
-**Camps.** A camp is a place with three to six groups, 25 to 40 m apart, so that a careful hero can draw one at a time. A harder leader stands in the middle. Camps lie where the history gives a reason: a ruin, a robbed villa, an old battlefield, a den in deep forest. There is one about every 3 km, at least 400 m off the way, and from level 3 on. Beaten groups return after six to eight minutes, also while the hero is there: robbers step out of a tent, wolves come from their den, the dead rise. That needs tents, a fire and a den as models.
+**Camps.** A camp is a place with three to six groups, their homes 35 m apart or more (40 m for wolves, who call each other from 25 m), so that a careful hero can draw one at a time. A harder leader stands in the middle. Camps lie where the history gives a reason: a ruin, a robbed villa, an old battlefield, a den in deep forest. There is one about every 3 km, at least 400 m off the way, and from level 3 on. Beaten groups return after six to eight minutes, also while the hero is there: robbers step out of a tent, wolves come from their den, the dead rise. That needs tents, a fire and a den as models.
 
 **The camp bonus.** A camp nobody has hunted gives 50% more experience for each kill. Every kill takes a twentieth of that away, so about twenty kills use it up. It grows back in two hours of play. It never falls below nothing: a camp hunted bare still gives the plain experience. The save keeps only the camps a hero has touched; every other camp is full, which rewards going where one has not been. When the simulated adventurers come (WP-3.9), they wear camps down too.
 
 **Patrols.** Some groups walk: robbers between their camp and a road, wolves round their ground. Where a patrol is follows from the time and its route alone, so it is in the right place whenever a hero arrives and nothing is stored. Below level 6 no patrol comes within 60 m of a way. From there on some walk the road itself, seen from afar.
 
-**Guards on the roads.** In the areas up to level 5, pairs of guards stand on each of the three ways: at the village's end, then about every 650 m, which puts one near every group of the way. Between two posts a third guard walks. They attack any foe within 30 m and beat one of level 5 in two or three blows, so a level of 20 to 25 is enough. Foes near these roads follow for 400 m instead of 100 to 150, so that a chase reaches a post. After level 5 guards stand only at villages, bridges and crossroads.
+**Guards on the roads.** In the areas up to level 5, pairs of guards stand on each of the three ways: at the village's end, then about every 650 m, which puts one near every group of the way. Between two posts a third guard walks. They attack any foe within 30 m and beat one of level 5 in two or three blows, so a level of 20 to 25 is enough. Foes near these roads follow for 400 m instead of 100 to 150, so that a chase reaches a post.
 
-**What a guard's kill gives.** Nothing, neither experience nor loot, as in the original. A guard saves a life and is no way to gain levels.
+A longer chase alone would make the first areas deadlier. The fight's session measured it on 2027-01-01: a hero in full health runs straight away on flat ground from foes 12 m off, 20 runs for each of three classes at levels 1, 3 and 5.
+
+| Who follows                           | What happens                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------- |
+| One robber (7.5 m/s; the hero runs 9) | All heroes live. He is 43 m behind after 150 m and 85 m after 400 m, and still follows |
+| Two wolves at their 11 m/s            | Nobody reaches 325 m. The heroes fall after 124 to 191 m                               |
+| Two wolves slowed to 9.5 m/s          | All heroes live to 400 m, the wolves 2 m behind                                        |
+
+Wolves near the guarded roads should therefore chase at 9.5 m/s: they stay at one's heels, and a guard can take them. Posts every 200 m would also do, at three times the guards.
+
+After level 5 guards stand only at villages, bridges and crossroads.
+
+**What a guard's kill gives.** Nothing, neither experience nor loot, as in the original. A guard saves a life and is no way to gain levels. The simple rule is that a foe gives nothing once a guard has struck it, whoever strikes last.
 
 ## Packages
 
@@ -51,14 +63,16 @@ The guardians' rounds and the towns' own guards (D-1531) stay with the settlemen
 ## Risks
 
 - **Frame time.** At most 14 fighters are alive at once, and a camp of six groups with guards near it may pass that. WP-3.22c measures what we can afford.
+- **Heroes who run late.** Whoever fights two wolves down to half health and then runs mostly dies. Slopes, trees and water were not measured.
 - **Long chases.** A foe that follows for 400 m can wake others on the way. Foes should join only within their usual reach of where the chase began.
 - **The road as drawn.** Posts and patrols need the roads' real lines, which WP-3.22c hands over.
 
 ## Questions for Niklas
 
-1. **Does a guard's kill give nothing?** I recommend it. The other choice, a share for the damage the hero did, invites pulling everything to a guard.
+1. **Does a foe give nothing once a guard has struck it?** Both sessions recommend it. If only the last blow counted, a guard could do most of the work for free.
 2. **Is the camp bonus only ever a gain?** I recommend it. The original also lowered the experience of a camp hunted over and over.
-3. **Guards, then camps and patrols, then experience?** I recommend this order.
+3. **May wolves near the guarded roads chase more slowly, 9.5 m/s instead of 11?** Both sessions recommend it.
+4. **Guards, then camps and patrols, then experience?** I recommend this order.
 
 ## Decision
 
