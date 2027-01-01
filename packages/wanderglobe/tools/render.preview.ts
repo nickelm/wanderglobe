@@ -317,7 +317,6 @@ import { WATER_VERSION } from '../src/world/water/types';
 import { WaterIndex } from '../src/world/water/waterIndex';
 import { trailDrawn } from '../src/world/walk';
 import type { LaidTrail } from '../src/world/walk';
-import { bigFormsLine, worldBigForms } from '../src/world/forms/worldForms';
 import { riverTerrain } from '../src/world/water/worldRivers';
 import type { TrailScene } from './peakTrailViews.preview';
 import { trailsAt } from './trailsNear';
@@ -396,6 +395,7 @@ import type { SagaStills } from './saga.preview';
 import type { LandscapeSpot } from './landscapeSpots';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { raiseForms } from './previewForms';
 import { tileTuningFromEnv } from './tileTuning';
 import { SNOW_LINE_BIAS, SNOW_LINE_ON } from '../src/render/common/snowLineNode';
 
@@ -3520,23 +3520,14 @@ it('renders preview views', { timeout }, async () => {
       // generator11 draw those generators' tiles (tools/tileTuning.ts).
       tuning: tileTuningFromEnv(),
     });
-  const { index: riverIndex, synth } = await riverTerrain(global, params, makeSynth, {
+  const planned = await riverTerrain(global, params, makeSynth, {
     planned: process.env.WATER !== '0',
     settlements: tileSettlements(built.graph.settlements),
     ...keptGround(params.seed, global.n),
   });
-  // BIG_FORMS=1: the mesa countries (WP-2.155), as the app has them with ?bigForms=1.
-  if (process.env.BIG_FORMS === '1') {
-    const forms = await worldBigForms({
-      params,
-      global,
-      graph: built.graph,
-      index: riverIndex,
-      synth,
-    });
-    await synth.setForms(forms);
-    console.log(bigFormsLine(forms));
-  }
+  const { index: riverIndex, synth } = planned;
+  // The mesa countries (WP-2.155); BIG_FORMS=0 leaves them out.
+  await raiseForms({ params, global, graph: built.graph, ...planned });
   // The Places list's summit and landforms (VIEWS=places, WP-2.85), as the app finds them.
   let placesCache: Place[] | null = null;
   const placesList = async (): Promise<Place[]> => {

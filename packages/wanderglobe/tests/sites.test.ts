@@ -3,6 +3,7 @@ import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { buildModel } from '../src/render/common/models/builder';
 import { modelSpec } from '../src/render/common/models/library';
+import type { BigForm } from '../src/world/forms/bigForms';
 import { siteGround, siteTiles, SITE } from '../src/world/sites/site';
 import type { SiteStone } from '../src/world/sites/site';
 import { placeStone, SITE_FOOT, stoneSolids } from '../src/world/sites/stones';
@@ -136,5 +137,22 @@ describe("a site's ground (P-079)", () => {
     const edge = 1000 - town.radius - SITE.town;
     expect(g.taken(dir(edge - 61, 0), 60)).toBe(false);
     expect(g.taken(dir(edge - 59, 0), 60)).toBe(true);
+  });
+
+  it('is taken on a big form and down its skirt, with no room beside it (WP-2.155)', () => {
+    const mesa = { at: dir(1000, 0), shape: { reach: 600 } } as BigForm;
+    const far = { at: dir(9000, 0), shape: { reach: 600 } } as BigForm;
+    const g = siteGround(
+      {
+        ...{ radius: R, seed: 1, edits: null, fineRelief: null, tile: () => null, towns: () => [] },
+        forms: [far, mesa],
+      },
+      site,
+    );
+    expect(g.taken(dir(339, 0), 60)).toBe(false);
+    expect(g.taken(dir(341, 0), 60)).toBe(true);
+    expect(g.taken(dir(1000, 0), 1)).toBe(true);
+    // It is no road, which a line of old stones asks for by itself.
+    expect(g.way(dir(1000, 0), 60)).toBe(false);
   });
 });

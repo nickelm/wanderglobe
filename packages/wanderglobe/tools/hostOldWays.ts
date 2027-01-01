@@ -67,6 +67,7 @@ export function siteLayerOf(
         fineRelief,
         tile: (k) => data.get(tileKeyString(k)),
         towns: (at, reach) => towns.filter((t) => at.distanceTo(t.dir) * R < reach + t.radius),
+        forms: synth.bigForms?.forms,
       },
       site,
     );

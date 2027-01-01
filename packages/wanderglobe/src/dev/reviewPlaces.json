@@ -435,115 +435,6 @@
       "view": "cam"
     },
     {
-      "seed": "4",
-      "package": "WP-2.155",
-      "date": "2026-12-26",
-      "name": "mesa country: from the road",
-      "look": "Buttes stand over the road: a red sandstone cap with creased walls on a gray shale skirt. Look at the outlines against the sky and at the sand that rises into the skirts. Only with ?bigForms=1 in the address; without it the plain is bare.",
-      "cam": "-16.476230,-75.869520,47.00,78.08,4.42,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 16.6
-      },
-      "view": "cam"
-    },
-    {
-      "seed": "4",
-      "package": "WP-2.155",
-      "date": "2026-12-26",
-      "name": "mesa country: from 300 m",
-      "look": "A train of buttes off the mesa behind them, no two alike. Look for repeated outlines, straight edges and seams in the sand. Only with ?bigForms=1 in the address; without it the plain is bare.",
-      "cam": "-16.451100,-75.456480,345.00,239.81,-2.69,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 7.4
-      },
-      "view": "cam",
-      "settled": "any"
-    },
-    {
-      "seed": "4",
-      "package": "WP-2.155",
-      "date": "2026-12-26",
-      "name": "mesa country: from 3 km",
-      "look": "The whole east half: mesas, their outliers along the retreat, and fins on the joints. Look for steps in the nearest bands, specks at the rims and dashes along the road. Only with ?bigForms=1 in the address; without it the plain is bare.",
-      "cam": "-16.346980,-76.419040,3045.00,117.80,-29.41,42.0",
-      "clock": {
-        "day": 100,
-        "hour": 16.6
-      },
-      "view": "cam",
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.155",
-      "date": "2026-12-27",
-      "name": "mesa country: from the road",
-      "look": "The road runs at a pale mesa with others to its left; a ramp of sand climbs one of them, the way up. Look at the caps against the sky and at the ramp's edges. Only with ?bigForms=1 in the address; without it the plain is bare.",
-      "cam": "29.014208,-83.305872,410.20,252.00,4.40,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 7.4
-      },
-      "view": "cam"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.155",
-      "date": "2026-12-27",
-      "name": "mesa country: from 300 m",
-      "look": "Buttes with narrow tops before a line of mesas. Look for twins, and for skirts that do not meet the plain softly. Only with ?bigForms=1 in the address; without it the plain is bare.",
-      "cam": "28.407861,-83.806686,751.20,15.00,-2.70,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 16.6
-      },
-      "view": "cam",
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.155",
-      "date": "2026-12-27",
-      "name": "mesa country: the foot of a sand ramp",
-      "look": "The ramp rises ahead into a recess between two walls: walk up its crest to the rim. Look at its crest, at the ledges of rock on its flank and at the sand's edge against the walls. Only with ?bigForms=1 in the address; without it the plain is bare.",
-      "cam": "28.863983,-83.477610,427.60,211.68,7.00,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 7.8
-      },
-      "view": "cam",
-      "settled": "any"
-    },
-    {
-      "seed": "7",
-      "package": "WP-2.155",
-      "date": "2026-12-27",
-      "name": "mesa country: from the road",
-      "look": "White sandstone over red and gray shale: a mesa close by on the right, buttes and a spire to the left. Only with ?bigForms=1 in the address; without it the plain is bare.",
-      "cam": "-29.272432,167.002820,274.80,240.00,4.40,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 8.9
-      },
-      "view": "cam"
-    },
-    {
-      "seed": "7",
-      "package": "WP-2.155",
-      "date": "2026-12-27",
-      "name": "mesa country: from 300 m",
-      "look": "A long mesa with a cleft across the plain. Look at the serrated folds in its skirt below the clefts, an open question. Only with ?bigForms=1 in the address; without it the plain is bare.",
-      "cam": "-29.481297,166.985105,596.80,330.00,-2.70,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 7.4
-      },
-      "view": "cam",
-      "settled": "any"
-    },
-    {
       "seed": "1983",
       "package": "WP-2.231a",
       "date": "2026-12-30",
@@ -965,6 +856,107 @@
       },
       "settled": "given",
       "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.155",
+      "date": "2026-12-31",
+      "name": "mesa country: from the road, a ramp",
+      "look": "A sand ramp climbs the pale mesa on the right, and others stand to the left. Look at the caps against the sky and at the ramp's edges against the rock.",
+      "cam": "-30.557873,-56.416701,195.20,150.00,4.40,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 8.9
+      },
+      "view": "cam",
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.155",
+      "date": "2026-12-31",
+      "name": "mesa country: a mesa over the road",
+      "look": "One tall mesa close by, its walls fluted, gray shale below and sand at the foot. Look for hard edges in the sand and in the skirt's gullies.",
+      "cam": "-18.112637,149.735352,77.80,0.00,4.40,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 8.9
+      },
+      "view": "cam",
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.155",
+      "date": "2026-12-31",
+      "name": "mesa country: from 300 m",
+      "look": "Buttes in a loose line before the mesas. Look for twins, and for skirts that do not meet the plain softly.",
+      "cam": "-17.495240,149.360058,396.70,90.00,-2.70,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 16.0
+      },
+      "view": "cam",
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.155",
+      "date": "2026-12-31",
+      "name": "mesa country: from 3 km",
+      "look": "The whole country with a road along it. Fly toward it and look for forms that pop or slide at the foot as their ground refines.",
+      "cam": "-18.985727,148.752977,3100.00,45.00,-11.00,42.0",
+      "clock": {
+        "day": 100,
+        "hour": 16.0
+      },
+      "view": "cam",
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.155",
+      "date": "2026-12-31",
+      "name": "mesa country: the foot of a sand ramp",
+      "look": "Walk up the ramp to the rim. Look at its crest and at the rock where it meets the walls, and tell whether the climb feels right.",
+      "cam": "-30.637497,-56.407482,219.90,187.07,7.00,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 8.9
+      },
+      "view": "cam",
+      "settled": "any"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.155",
+      "date": "2026-12-31",
+      "name": "mesa country: from the road",
+      "look": "Buttes and mesas over a road in another world, in other colors of rock.",
+      "cam": "-16.770033,-76.992188,40.70,300.00,4.40,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 8.9
+      },
+      "view": "cam",
+      "settled": "given",
+      "history": "nornir-16"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.155",
+      "date": "2026-12-31",
+      "name": "mesa country: from 300 m",
+      "look": "A denser country than seed 1983's. Look for repeated outlines.",
+      "cam": "-16.318648,-77.100402,340.80,120.00,-2.70,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 16.0
+      },
+      "view": "cam",
+      "settled": "any"
     }
   ]
 }

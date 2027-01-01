@@ -284,6 +284,7 @@ export class SiteLayer {
           tile: (k) => job.data.get(tileKeyString(k)),
           towns: (at, reach) =>
             this.towns.filter((t) => at.distanceTo(t.dir) * world.radius < reach + t.radius),
+          forms: world.synth.bigForms?.forms,
         },
         job.held.site,
       ),

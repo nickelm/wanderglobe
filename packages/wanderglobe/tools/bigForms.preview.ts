@@ -5,7 +5,8 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/bigForms.preview.ts
  *
- * Env: SEEDS (1983), OUT (tools/out/wp2155). Writes `<seed>.json`, and `<seed>-views.json`, poses
+ * Env: SEEDS (1983), OUT (tools/out/wp2155), GIVEN (the world as its history settled it), SITES (a
+ * host's module, `hostSites.ts`: which of its ruins stand by a form). Writes `<seed>.json`, and `<seed>-views.json`, poses
  * for `VIEWS=berms BERM_VIEWS=<file>` in the render preview.
  *
  * - **The rock**, per form: hard rock over its contact and soft rock under it at its middle and at
@@ -29,12 +30,14 @@ import { Biome } from '../src/world/biomes';
 import { offsetPoint } from '../src/world/edits/frame';
 import type { BigForm, BigForms } from '../src/world/forms/bigForms';
 import { MESA_COUNTRY } from '../src/world/forms/bigForms';
-import { bigFormsLine, worldBigForms } from '../src/world/forms/worldForms';
+import { bigFormsLine } from '../src/world/forms/worldForms';
 import { newRockSample, RockFunction } from '../src/world/geology/rockAt';
 import { ROCK_KIND_NAMES, RockKind } from '../src/world/geology/rocks';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import { routeSamples } from '../src/world/graph/interest';
 import { dataHeight } from '../src/world/tileSurface';
+import { formsOf } from '../src/world/open/storedParts';
+import { readSites } from './hostSites';
 import { walkabilityWorld } from './walkabilityWorld';
 
 const env = process.env;
@@ -194,20 +197,35 @@ function wayUp(f: BigForm, ground: (d: Readonly<Vec3d>) => number): { up: boolea
   return { up: got > 0.2 * cap, cap: cap ? got / cap : 0 };
 }
 
+/** How near the host's sites (P-079) stand to the forms: those whose ground reaches a form's skirt. */
+async function sitesAt(forms: BigForms, R: number): Promise<void> {
+  const sites = await readSites(env.SITES!);
+  let inside = 0;
+  for (const site of sites) {
+    const at = new Vec3d(...site.at);
+    if (forms.countries.some((c) => c.at.distanceTo(at) * R < c.radius)) inside++;
+    for (const f of forms.forms) {
+      const gap = f.at.distanceTo(at) * R - f.extent;
+      // The skirt runs out at about three times the wall's height.
+      if (gap > site.reach + 2 * (f.top - f.ground)) continue;
+      console.log(
+        `${site.key} (reach ${Math.round(site.reach)} m): ${Math.round(gap)} m from the cap of a ${f.kind} ${Math.round(f.top - f.ground)} m high`,
+      );
+    }
+  }
+  console.log(`${sites.length} sites, ${inside} in a country of forms`);
+}
+
 it('measures the mesa countries', async () => {
   const out = env.OUT ?? join(import.meta.dirname, 'out', 'wp2155');
   mkdirSync(out, { recursive: true });
   for (const seed of (env.SEEDS ?? '1983').split(',')) {
     const w = await walkabilityWorld(seed, { kept: true });
-    const { params, built, global, index } = w;
+    const { params, built, global } = w;
     const R = params.radius;
-    const t0 = performance.now();
-    const { synth } = w.bare();
-    const forms = await worldBigForms({ params, global, graph: built.graph, index, synth });
-    console.log(
-      `seed ${seed}: ${bigFormsLine(forms)}, placed in ${r1((performance.now() - t0) / 1000)} s`,
-    );
-    await synth.setForms(forms);
+    const forms = formsOf(built.graph.forms!);
+    console.log(`seed ${seed}: ${bigFormsLine(forms)}`);
+    if (env.SITES) await sitesAt(forms, R);
     const rocks = new RockFunction(global.geology!);
     const n = global.n;
     const biomeAt = (d: Readonly<Vec3d>) => {
@@ -334,8 +352,8 @@ it('measures the mesa countries', async () => {
         views.push({
           seed,
           name: `C${id}ramp${k}`,
+          // No `ground`: that is counted from the level-6 bake, some 10 m under a ramp's own foot.
           cam: cam({ score: 0, d, heading, h: ground(d) }, 1.8, 7),
-          ground: 1.8,
         });
       }
       const ways = mesas.map((f) => wayUp(f, ground));

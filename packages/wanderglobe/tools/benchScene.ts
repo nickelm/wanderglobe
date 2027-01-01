@@ -49,6 +49,7 @@ import type { WeatherPreset } from '../src/world/weather/presets';
 import { buildWorld } from '../src/world/worldBuild';
 import type { BuiltWorld } from '../src/world/worldBuild';
 import { riverTerrain } from '../src/world/water/worldRivers';
+import { raiseForms } from './previewForms';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { setHostSites } from './hostSites';
 import { previewGiven, previewWorld } from './previewWorld';
@@ -157,15 +158,13 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
       tuning: tileTuningFromEnv(),
     });
   // The rivers the app draws; WATER=0 those of before the water plan.
-  const {
-    index: riverIndex,
-    synth,
-    water,
-  } = await riverTerrain(global, params, make, {
+  const rivers = await riverTerrain(global, params, make, {
     planned: process.env.WATER !== '0',
     settlements,
     ...keptGround(params.seed, global.n),
   });
+  const { index: riverIndex, synth, water } = rivers;
+  await raiseForms({ params, global, graph: built.graph, ...rivers });
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';
   // DETAIL=0: the finest levels and the tiles with edits built on the CPU, as before WP-2.14b.

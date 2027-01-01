@@ -3033,6 +3033,30 @@ World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960'
 - **Cost** on lavapipe: a tile with forms 1.83 times a tile without the forms on average, 1.80 before, within the scatter, and the paint's change nothing one can measure (2,337 ms a frame with it, 2,343 without).
 - **Open:** the levels' change in motion has not been watched, only in still frames; the normals at single vertices, as in stage 3.
 
+**Stage 5, on by default (2026-12-31, D-969), `GENERATOR_VERSION` 46.** Every world has its big forms; `?bigForms=0` draws the ground without them, for comparison.
+
+- **In the graph.** The forms are placed once, on the finest ground after the water plan, and stay in the opened world's graph as `WorldGraph.forms`: the countries, the forms and the version of the water they keep clear of. They are saved with the world's record, and a second visit reads them. The graph of the coarse pass has none, as with the trails up the peaks, since nothing coarse knows the ground they need.
+- **The contract.** `/contract` gains four types: `WorldForms`, `FormCountry`, `BigForm` and `BigFormKind`. **All nine digests are the same at 46 as at 45**, because they are taken of the coarse pass, the coarse graph and the tiles' own ground; `PINNED_VERSION` moved with the version. A new test pins what an opened world's forms are made of.
+- **Roads, trails, terraces and ruins.** The roads, trails and terraces are laid on the ground with the forms in it. A ruin, its remains and the old roads now take a form and its skirt as taken ground (`siteGround`). In seed 1983 one of 1,552 sites has its search circle in mesa country and a second touches its edge; none lay on a form.
+- **The kernel** that raises the forms in the data tiles compiles beside the build with the tiles' own (0.5 s on Niklas's G14), so an opening does not wait for it in turn.
+- **The tools** raise the forms too (`tools/previewForms.ts`; `BIG_FORMS=0` leaves them out). A record of alignments made at 45 is stale near a form.
+
+In worlds a history settled, which have about 3,000 places each and are the ones the game plays in (`tools/bigForms.preview.ts` with `GIVEN`, history 14; history 16 has the same towns and links):
+
+| Seed | Countries | Mesas | Buttes | Fins | A wall within 1 km of a road or track | Skyline of 10° | Mesas one can climb |
+| ---- | --------- | ----- | ------ | ---- | ------------------------------------- | -------------- | ------------------- |
+| 1983 | 8         | 26    | 243    | 79   | 57%                                   | 80%            | 11                  |
+| 7    | 3         | 11    | 95     | 31   | 100% (41 places)                      | 100%           | 5                   |
+| 4    | 8         | 31    | 306    | 96   | 47%                                   | 64%            | 11                  |
+
+The aims were 25% and 30%. No form stands on a road, and none stands against its rock.
+
+**Open questions, stage 5.** (a) May the contract gain the four types? Recommendation: yes; the director and the historian will need to name a mesa. (b) `?bigForms=0`: keep it for comparison, or take it out? Recommendation: keep it until the package has run on the G14.
+
+**Not verified, stage 5.** The G14, phones and the tablet. A tile with forms costs 1.4 to 2.1 times one without on a software GPU, and a phone has not drawn one.
+
+**Signed off** 2027-01-01 on headless evidence (Niklas: "I will try mesa country tomorrow. Signing off so I can try on main."), with (a) and (b) as recommended (D-970).
+
 ### WP-2.156 Openings in the forest
 
 World track, after WP-2.155 (P-052, D-966). Along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range, over 100 to 400 m, with soft edges.

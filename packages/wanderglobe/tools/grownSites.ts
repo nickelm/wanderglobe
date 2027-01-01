@@ -63,6 +63,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import type { BuiltWorld } from '../src/world/worldBuild';
 import { keptGround } from './keptGround';
+import { raiseForms } from './previewForms';
 import { previewGiven, previewWorld } from './previewWorld';
 
 /** The world of the review sites, opened as the app opens it. */
@@ -123,10 +124,10 @@ export async function siteWorld(
   const height = globalMapSampler(global.height, global.n);
   const wonders = sitedWonders(built.graph, R, height, wonderWet(global));
   const folds = tileSettlements(built.graph.settlements);
-  const { index, water, synth } = await riverTerrain(
+  const rivers = await riverTerrain(
     global,
     params,
-    (rivers, planned) =>
+    (along, planned) =>
       new TileSynthesizer(global.grid, {
         seed: params.seed,
         reliefScale: params.reliefScale,
@@ -144,13 +145,15 @@ export async function siteWorld(
         province: f.province,
         basinCell: f.drainage.basinCell,
         basinLevel: f.drainage.basinLevel,
-        index: rivers,
+        index: along,
         water: planned,
         wonders: tileWonders(wonders),
         settlements: folds,
       }),
     { settlements: folds, ...keptGround(params.seed, global.n) },
   );
+  const { index, water, synth } = rivers;
+  await raiseForms({ params, global, graph: built.graph, ...rivers });
   // The water's places and the bridges' widths, as the app has them.
   if (water) waterOnGraph(built.graph, water, world.maps.discharge);
   const alignments = o.alignments ? (deserialize(readFileSync(o.alignments)) as Alignments) : null;
