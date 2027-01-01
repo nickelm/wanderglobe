@@ -7,6 +7,8 @@ import { FREKSOLM, placeAt, SHEET, SheetHaunts, sheetOf, WAKE } from '../src/gam
 import { foeKind, isFoeKind } from '../src/game/foes';
 import { BEAST_IDS, BEASTS, isBeast, WOLVES } from '../src/game/wolves';
 import type { BeastId, PackOptions } from '../src/game/wolves';
+import { guardOf, PLAIN } from '../src/game/classes';
+import { fightBack, foesArena } from './foesArena';
 import { arena, testLayout } from './wolvesArena';
 
 const R = 500_000;
@@ -100,6 +102,50 @@ describe('an animal of the land', () => {
   });
 });
 
+describe("a fight with an animal of one's own level", () => {
+  /** The scripted player against one: the mean time (s) and the health left of 600 over forty fights. */
+  const fights = (beast: BeastId) => {
+    const rs = [1983, 7, 4242, 11].flatMap((seed) =>
+      Array.from({ length: 10 }, (_, k) => {
+        const a = foesArena(testLayout(), {
+          seed,
+          attempt: k + 1,
+          chances: true,
+          guard: guardOf(PLAIN, { weapons: ['sword'], shield: false, armor: 'leather' }),
+        });
+        a.place(0, 0, 0);
+        const pack = a.wolves.spawn(a.ground.direction(0, 3), 1, { beast, level: 30 });
+        a.wolves.observe([
+          { type: 'hit', time: 0, id: 'player', target: pack.wolves[0].id } as never,
+        ]);
+        const script = fightBack(a, { pursue: true });
+        const time = a.runUntil(90, () => a.player.dead || !pack.wolves[0]?.alive, script);
+        return { time, left: a.player.health };
+      }),
+    );
+    const mean = (of: (r: (typeof rs)[number]) => number) =>
+      rs.reduce((s, r) => s + of(r), 0) / rs.length;
+    return {
+      time: mean((r) => r.time),
+      left: mean((r) => r.left),
+      lost: rs.filter((r) => r.left <= 0).length,
+    };
+  };
+
+  it('is easier than one with a robber, but for the bäckahäst', () => {
+    const rows = Object.fromEntries(BEAST_IDS.map((id) => [id, fights(id)]));
+    console.table(rows);
+    // A robber alone takes 14 s and leaves 420 (`foesBalance.test.ts`).
+    for (const id of ['rav', 'hind', 'kronhjort', 'uroxe'] as const) {
+      expect(rows[id].left, id).toBeGreaterThan(400);
+      expect(rows[id].lost, id).toBe(0);
+    }
+    expect(rows.rav.left).toBeGreaterThan(rows.kronhjort.left);
+    expect(rows.backahast.left).toBeLessThan(400);
+    expect(rows.backahast.lost).toBe(0);
+  }, 60_000);
+});
+
 describe('the sheet of Freksolm', () => {
   const haunts = new SheetHaunts(FREKSOLM, R);
   const middle = haunts.at([0, 0]);
@@ -153,6 +199,40 @@ describe('the sheet of Freksolm', () => {
           const apart = new Vec3d(...a.dir).distanceTo(new Vec3d(...b.dir)) * R;
           expect(apart, `${a.id} ${b.id}`).toBeGreaterThan(8);
         }
+  });
+
+  it('keeps one who hunts busy for a quarter of an hour', () => {
+    // A hero of level 1 to 3 goes from each kill to the nearest animal of its like, at a run.
+    const hunted = haunts.all.filter((h) => !h.beat && h.level <= 3);
+    const back = new Map<string, number>();
+    const here = middle.clone();
+    let time = 0;
+    let waited = 0;
+    let longest = 0;
+    let kills = 0;
+    while (time < 900) {
+      const [next] = hunted
+        .filter((h) => (back.get(h.id) ?? 0) <= time)
+        .map((h) => ({ h, away: new Vec3d(...h.dir).distanceTo(here) * R }))
+        .sort((a, b) => a.away - b.away);
+      if (!next) {
+        time++;
+        waited++;
+        continue;
+      }
+      longest = Math.max(longest, next.away / 9);
+      // Ten seconds for each of a group, its loot and a breath among them.
+      time += next.away / 9 + 10 * next.h.count;
+      here.set(...next.h.dir);
+      kills += next.h.count;
+      back.set(next.h.id, time + SHEET.again.animal);
+    }
+    console.log(
+      `${kills} kills in 15 min, waited ${waited} s, longest run ${longest.toFixed(0)} s`,
+    );
+    expect(waited).toBeLessThan(30);
+    expect(longest).toBeLessThan(120);
+    expect(kills).toBeGreaterThan(40);
   });
 
   it('sends those that roam round their way, whether anybody looks or not', () => {

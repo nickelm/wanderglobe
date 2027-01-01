@@ -34,6 +34,8 @@ export interface SheetPlace {
   levels: readonly [number, number];
   temper?: Temper;
   range?: number;
+  /** A fire burns in the middle. */
+  fire?: boolean;
   /** One that roams goes round these in place of staying `at`. */
   round?: readonly Spot[];
 }
@@ -54,8 +56,8 @@ export const SHEET = {
   near: 400,
   /** And its area reaches this far from there. */
   area: 2_500,
-  /** An animal that was killed is back after this (s), while the hero is this far off (m). */
-  again: 150,
+  /** One that was killed is back after this (s), an animal and a person, while the hero is this far off (m). */
+  again: { animal: 240, person: 480 },
   unseen: 70,
   /** How fast one that roams goes round (m/s): slower than it walks, for it grazes on the way. */
   pace: 0.6,
@@ -162,6 +164,19 @@ export const FREKSOLM: Sheet = {
       over: 45,
       at: [1609, 371],
       levels: [5, 5],
+      fire: true,
+    },
+    {
+      id: 'hovding',
+      title: 'Their leader by the fire',
+      kind: 'rovare',
+      by: 'camp',
+      people: 'human',
+      groups: 1,
+      each: 1,
+      over: 8,
+      at: [1609, 371],
+      levels: [6, 6],
     },
     {
       id: 'roams-hjort',
@@ -244,6 +259,8 @@ const middleOf = (s: Sheet): Triple => {
 /** Who lives on a sheet, as `Wake` asks for it. */
 export class SheetHaunts implements Pick<Haunts, 'near'> {
   readonly all: readonly Haunt[];
+  /** Where its camps' fires are. */
+  readonly fires: readonly Pick<Haunt, 'id' | 'dir'>[];
   private readonly middle: Vec3d;
 
   constructor(
@@ -255,6 +272,7 @@ export class SheetHaunts implements Pick<Haunts, 'near'> {
       const d = this.at(spot);
       return [d.x, d.y, d.z];
     };
+    this.fires = sheet.places.filter((p) => p.fire).map((p) => ({ id: p.id, dir: on(p.at) }));
     this.all = sheet.places.flatMap((p) => {
       const rolls = rng(sheet.seed, 'nornir-sheet').fork(`${sheet.village} ${p.id}`);
       return Array.from({ length: p.groups }, (_, k): Haunt => {
@@ -273,7 +291,7 @@ export class SheetHaunts implements Pick<Haunts, 'near'> {
           ...(p.temper ? { temper: p.temper } : {}),
           ...(p.range ? { range: p.range } : {}),
           ...(points ? { beat: { points, pace: SHEET.pace } } : {}),
-          again: SHEET.again,
+          again: p.people ? SHEET.again.person : SHEET.again.animal,
           unseen: SHEET.unseen,
         };
       });
