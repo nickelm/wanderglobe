@@ -1154,6 +1154,26 @@
       },
       "settled": "given",
       "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.64c",
+      "date": "2027-01-01",
+      "name": "the hedge over the hill",
+      "look": "Walk 400 m west, toward the hill. The hedge over its crest stays in view the whole way; it used to go at 450 m and come back closer by.",
+      "eye": {
+        "lat": -45.83,
+        "lon": 115.657,
+        "height": 1.8,
+        "heading": 270,
+        "pitch": 2
+      },
+      "clock": {
+        "day": 352,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-16"
     }
   ]
 }
