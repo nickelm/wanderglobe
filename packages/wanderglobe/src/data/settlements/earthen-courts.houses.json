@@ -545,6 +545,49 @@
       "late": 0.4,
       "ladder": 0.45
     },
+    "temple": {
+      "length": [14.8, 14.8],
+      "width": [14.8, 14.8],
+      "stories": [1, 1],
+      "ground": 4.3,
+      "upper": 2.8,
+      "plinth": 0.4,
+      "ridge": "along",
+      "roof": [["horned", 1]],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mud-great-bay",
+      "window": "wall-mud-window-bay",
+      "extras": [],
+      "windows": 0.5,
+      "lit": 1,
+      "late": 0.1,
+      "whole": {
+        "part": "temple-court",
+        "inside": "temple-court-room",
+        "before": 7.0,
+        "room": {
+          "x": 5.7,
+          "z": 5.7,
+          "top": 7,
+          "cut": [0.7071, 0.7071, 5.7]
+        },
+        "open": {
+          "x": 1.9,
+          "z": 1.9
+        }
+      }
+    },
     "storehouse": {
       "length": [9.6, 14.4],
       "width": [6, 7.6],

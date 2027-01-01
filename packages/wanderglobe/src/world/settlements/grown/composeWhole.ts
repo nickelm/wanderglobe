@@ -84,7 +84,8 @@ export function composeWhole(
   const main = shape.main.levels[0]!;
   const front = runOf(main, 'front');
   const door = shell.anchors.door ?? [0, floor, main.z1];
-  steps(d, { ...front, z: door[2] }, front.length / 2, STEPS, whole.before, -shape.front);
+  if (!whole.stair)
+    steps(d, { ...front, z: door[2] }, front.length / 2, STEPS, whole.before, -shape.front);
   const standing = house.state !== 'burnt' && house.state !== 'ruined';
   // Lanterns on the porch's posts: whoever needs a healer at night finds the door.
   const lamps: V3[] = [];
