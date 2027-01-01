@@ -4122,6 +4122,60 @@ World track, on `claude/vigilant-bohr-26kl2c` (Niklas, 2027-01-01: "Flowers with
 
 **Done when:** ferns read as ferns from standing height, smooth and arching, with two or three shapes and a green of their own in each season; no bush in open land is faceted; a far form takes over without a flash; the floor costs no more than today within a tenth; `?trees=simple` keeps the older ones; the frames by day, in the fall and in snow are shown.
 
+**Built** 2027-01-01 from 94de015f. No new decision ids. `GENERATOR_VERSION` and the contract's digests did not move, and nothing that the world places changed.
+
+- **Ferns** (`tools/treeKit/grow/ferns.py`). Three shapes: a shuttlecock, a low loose fern and a tall one. A frond is one strip along its arching midrib, with painted leaflets, 17 fronds near. On the forest floor the turn picks the shuttlecock or the loose one, and a fern of 1.4 times the size or more is the tall shape. `cover-fern` is the loose one, `cover-fern-tall` the tall one.
+- **Bushes of open land** (`mound` in `grow/under.py`). Three shapes for `cover-bush` and two for `cover-bush-dry`, with leaves from the ground up. The dry ones are gray green, with narrow little leaves that stay through the winter.
+- **A third form from 60 m.** Open land shows its bushes to 450 m, and today's had 36 triangles each at any distance. The device profiles' `simple` distance moves both changes together.
+- **The leaves** (`src/workers/openKit.ts`): a second atlas of nine tiles, 768 × 768 texels, painted in the forest kit's worker in 0.15 to 0.23 s, with 3.1 MB on the GPU.
+- **The year.** Ferns are a fresh yellow green while it warms, deeper in summer, gold and then brown as it cools. Between 3 and −1 °C of the plants' temperature they lie down and seven in ten go; the first snow takes the rest. Open land's bushes now turn in the fall as the trees do. Before, they stayed green all year.
+- **The kit's file** grew from 2.53 to 2.74 MB. The 70 meshes that were in it kept every byte.
+- `?trees=simple` and the phones' profile keep the older specs, since nothing asks for the grown kit there.
+- **Tools.** `tools/undergrowth.preview.ts` has the ferns' shots, and with `LAND=open` the open land's. Its blink measure now walks over the changes of form.
+
+**Cost.** Triangles of a plant:
+
+| Plant               | Today, near | Today, far | Grown, to 22 m | Grown, to 60 m | Grown, beyond |
+| ------------------- | ----------- | ---------- | -------------- | -------------- | ------------- |
+| Fern of the floor   | 360         | 72         | 184            | 60             | 24            |
+| Fern of wood's edge | 38, 39      | 38, 39     | 184            | 60             | 24            |
+| Bush of open land   | 36          | 36         | 244            | 51             | 28            |
+| Bush of dry land    | 36          | 36         | 245            | 51             | 28            |
+
+A frame of seed 1983 at 1280 × 704, the grown trees on in both. _Layers_ are the ground cover and the forest floor together, _frame_ all that the view draws, without shadows:
+
+| View                       | Layers today | Layers grown | Frame today | Frame grown | Draws, today and grown | Shadow draws |
+| -------------------------- | ------------ | ------------ | ----------- | ----------- | ---------------------- | ------------ |
+| Fern hollow, fir wood      | 242 k        | 218 k        | 862 k       | 838 k       | 114, 115               | 45, 45       |
+| Fern hollow, leafy wood    | 235 k        | 219 k        | 865 k       | 849 k       | 108, 109               | 34, 34       |
+| Mixed floor, a fallen tree | 159 k        | 142 k        | 839 k       | 822 k       | 124, 124               | 45, 45       |
+| Open hillside, 1.7 m       | 87 k         | 91 k         | 567 k       | 571 k       | 98, 104                | 24, 26       |
+| Open hillside, 7 m         | 86 k         | 90 k         | 556 k       | 560 k       | 97, 103                | 24, 26       |
+| Dry land                   | 126 k        | 120 k        | 266 k       | 260 k       | 48, 50                 | 4, 6         |
+
+All are within a tenth. The ground cover alone rises on the hillside, from 11 k to 16 k triangles and from 12 to 18 draws. The shadows' triangles are not counted; a near bush has seven times today's there.
+
+**Flashing.** WP-2.159's measure on the stage (960 × 544, a wind of 9 m/s, 24 frames in each of two views), with the change of forms in the walk; in brackets the pixels that jump back in the next frame:
+
+| Walk                    | Today        | Grown          |
+| ----------------------- | ------------ | -------------- |
+| Ferns, 3 mm a frame     | 59 (0)       | 10 (0)         |
+| Ferns, 3 cm a frame     | 9,875 (442)  | 7,918 (243)    |
+| Open land, 3 mm a frame | 522 (0)      | 20 (0.4)       |
+| Open land, 3 cm a frame | 13,967 (135) | 21,269 (2,256) |
+
+The ferns are calmer than today's. The bushes are not at a walk's pace: painted leaves pass where there was a plain face, and the dry bushes' narrow leaves make up most of what jumps back. It is the same in still air and with the far forms everywhere, so neither the wind nor the change of forms makes it, and at small steps there is next to none.
+
+**What to look at.** Three review places of this package: _tall ferns in a hollow of a leafy wood_, _bushes on an open hillside by a river_, _gray-green bushes in dry land_. In the last one, walk and watch the bushes at 10 to 40 m for a shimmer.
+
+**Not verified.** Nothing was measured on the G14 or seen in a browser. `?trees=simple` and the phones were not rendered: their code path does not ask for the grown kit. The spring, the late fall and the lying ferns were seen on the stage only; the world's frames are of summer, the fall and deep snow. No fern was looked at in a tropical wood.
+
+**Open questions.**
+
+1. Open land's bushes now turn orange and red in the fall with the trees, where they stayed green. Recommended: keep it, since they stand at the wood's edge beside trees that turn. `evergreen` in `GROWN_PLANTS.shrub` takes it back.
+2. Ferns still cast no shadow in the objects' shadow map, as before. Recommended: leave it, since a hollow would add its ferns to every shadow pass.
+3. If the dry bushes shimmer on the G14, paint their leaves (`openKit.ts`, the `dry` tiles) a third larger.
+
 ### WP-2.160b Flower meadows
 
 World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01-01: "I could see some meadows being virtually filled with flowers (maybe depending on time of year and climate for different sorts and colors)", "Other areas maybe not (no flowers)", "overgrown ruins with [...] daisies everywhere"). Flower heads on the grass carpet, drawn by the GPU from the same field as the blades, and their color on the ground farther out, so a flowering hillside reads from afar. Files: `src/render/world/ground/` (`grassLayer.ts`, a module of its own for the flowers), `src/render/world/terrain/paintedGround.ts`, `src/profiles/ground.ts`.
