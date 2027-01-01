@@ -1,5 +1,5 @@
 /**
- * The main window (P-084, WP-2.264): over the whole screen, for when nobody fights. Seven tabs at the top;
+ * The main window (P-084, WP-2.264): over the whole screen, for when nobody fights. Eight tabs at the top;
  * under them cards, what there is to say of the chosen one at the right, and at the foot the three
  * quickbars. A card that has a button is dragged into a slot, or chosen and then laid into the slot that is
  * pressed. The host fills the pages (`view.ts`) and holds what is dragged; while the window is shut none of
@@ -278,11 +278,12 @@ export class MainWindow {
     const page = host.page(tab);
     const all = page.flatMap((s) => s.cards);
     const heads = JSON.stringify(
-      page.map(({ name, note, sample, cards, folds }) => [
+      page.map(({ name, note, sample, cards, folds, keys }) => [
         name,
         note,
         sample,
         folds,
+        keys,
         cards.map((c) => c.id),
       ]),
     );
@@ -315,8 +316,12 @@ export class MainWindow {
     for (const id of [...cards.keys()]) if (!kept.has(id)) cards.delete(id);
     this.list.replaceChildren(
       ...page.map((section) => {
-        const { name, note, sample, folds, cards: own } = section;
-        const grid = el('ni-cards');
+        const { name, note, sample, folds, keys, cards: own } = section;
+        const grid = el(keys ? 'ni-key-lines' : 'ni-cards');
+        for (const k of keys ?? [])
+          grid.append(
+            el('ni-key-line', 'div', el('', 'span', k.name), el('ni-key-names', 'span', k.keys)),
+          );
         for (const c of own) {
           let card = cards.get(c.id);
           if (!card) cards.set(c.id, (card = new Card((e) => this.press(e, c.id))));

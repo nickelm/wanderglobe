@@ -6,12 +6,16 @@
  * A window hangs from the nearest edge of the screen, or from its middle, a distance away. So windows
  * keep their distances to each other as the browser is resized, and `boxOf` holds each on the screen.
  */
+import { DEFAULT_TALK, readTalk, tabsIn } from './talk';
+import type { Talk } from './talk';
+
 export const WINDOW_IDS = [
   'group',
   'compass',
   'map',
   'quests',
   'messages',
+  'messages2',
   'targets',
   'bars',
   'bank',
@@ -24,6 +28,7 @@ export const WINDOW_NAMES: Readonly<Record<WindowId, string>> = {
   map: 'Map',
   quests: 'Quests',
   messages: 'Messages',
+  messages2: 'Second messages',
   targets: 'Friendly target, you, enemy target',
   bars: 'Quickbars',
   bank: 'Main window tabs',
@@ -57,6 +62,8 @@ export interface Layout {
   readonly bars: { readonly ctrl: boolean; readonly alt: boolean };
   /** How far out the round map is, in doublings: 0 as designed, below it closer. */
   readonly zoom: number;
+  /** Which tab shows which messages, and in what color. */
+  readonly talk: Talk;
 }
 
 export const SIZES = { least: 0.7, most: 1.6 };
@@ -88,6 +95,7 @@ export const DEFAULT_LAYOUT: Layout = {
     map: at(['end', 22], ['start', 22], 0.72, false),
     quests: at(['end', 22], ['start', 22], 0.5),
     messages: at(['start', 24], ['end', 122], 0),
+    messages2: at(['end', 22], ['end', 222], 0, false),
     targets: at(['middle', 0], ['end', 99], 0.76),
     bars: at(['middle', 0], ['end', 17], 0.9),
     bank: at(['end', 22], ['end', 106], 0.72),
@@ -95,6 +103,7 @@ export const DEFAULT_LAYOUT: Layout = {
   names: { enemies: true, friends: true, own: true },
   bars: { ctrl: true, alt: true },
   zoom: 0,
+  talk: DEFAULT_TALK,
 };
 
 /** The sizes of the whole interface that a player may choose, over what the screen gives it. */
@@ -182,6 +191,14 @@ export function withShown(l: Layout, id: WindowId, shown: boolean): Layout {
   return hangs(l.windows.quests, quests.x, was) ? withWindow(to, 'quests', { y: now }) : to;
 }
 
+/** The layout with other tabs: the second window shows while a tab stands in it. */
+export function withTalk(l: Layout, talk: Talk): Layout {
+  const had = tabsIn(l.talk, 'messages2').length;
+  const has = tabsIn(talk, 'messages2').length;
+  const to = { ...l, talk };
+  return !had === !has ? to : withWindow(to, 'messages2', { shown: has > 0 });
+}
+
 const record = (x: unknown): Record<string, unknown> =>
   typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
 const number = (x: unknown, least: number, most: number, or: number): number =>
@@ -190,7 +207,7 @@ const yes = (x: unknown, or: boolean): boolean => (typeof x === 'boolean' ? x : 
 
 /** Reads a layout from JSON; whatever is missing or cannot be is as in the default one. */
 export function readLayout(raw: unknown): Layout {
-  const { windows, names, bars, zoom } = record(raw);
+  const { windows, names, bars, zoom, talk } = record(raw);
   const d = DEFAULT_LAYOUT;
   const hangOf = (x: unknown, or: Hang): Hang => {
     const { from, off } = record(x);
@@ -216,6 +233,7 @@ export function readLayout(raw: unknown): Layout {
     names: { enemies: yes(n.enemies, true), friends: yes(n.friends, true), own: yes(n.own, true) },
     bars: { ctrl: yes(b.ctrl, true), alt: yes(b.alt, true) },
     zoom: Math.round(number(zoom, ZOOMS.least, ZOOMS.most, d.zoom)),
+    talk: readTalk(talk),
   };
   // Where the map stood at first, under the quests: whoever left it there has it in the corner now.
   const { x, y } = d.windows.map;

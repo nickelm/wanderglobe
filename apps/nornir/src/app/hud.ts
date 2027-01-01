@@ -140,8 +140,9 @@ export class OrientationHud {
     map: WorldMapScene;
     seed: string;
     modes: { data: boolean; map: boolean };
-    /** The key that copies the view, P unless it says so. */
+    /** The key that copies the view, P unless it says so, and what its button does. */
     copyKey?: string;
+    copy?: () => void;
   }) {
     this.visible = opts.modes.data;
     this.mapOn = opts.modes.map;
@@ -174,6 +175,20 @@ export class OrientationHud {
     this.hint.className = 'wg-hud-hint';
     this.hint.textContent = `H hides · ${opts.copyKey ?? 'P'} copies the view`;
     this.box.append(this.compass, this.text, this.hint);
+    const { copy } = opts;
+    if (copy) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'wg-hud-copy';
+      button.textContent = 'Copy the view';
+      // The keys stay with the walk.
+      button.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.button === 0) copy();
+      });
+      this.hint.before(button);
+    }
     opts.root.append(this.box);
   }
 

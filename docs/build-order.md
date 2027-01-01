@@ -5245,7 +5245,7 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 - **The round map** in the upper right corner, its arrowhead turned with the character in every frame.
 - **One's own name** over one's head, a choice, on at first.
 - **The game waits** while the main window is open.
-- **Damage one takes** in the messages (`proving/takenText.ts`), and a critical hit marked over one's head.
+- **Damage one takes** in the messages (`proving/combatText.ts`), and a critical hit marked over one's head.
 - Without, for WP-2.291: more in the details, lines that open, the panel of time and weather, messages in tabs.
 
 **Done when** the map, the name and the messages are seen over a fight, the clock stands still behind the window, and a kept layout moves its map to the corner.
@@ -5255,7 +5255,12 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 **Status 2027-01-01: a signed off 2027-01-01; b next, then c**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
 
 - **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
-- **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
+- **WP-2.291b Messages in tabs, the keys, and landmarks.** **Status 2027-01-01: signed off** (D-1637 to D-1640).
+  - _Messages_ (`interface/talk.ts`, `talkPanel.ts`, `proving/combatText.ts`). Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout.
+  - _The Game tab_ (F1): settings as buttons, and the list of keys as they are now (`interface/keyList.ts`). A button under the coordinates copies the view.
+  - _Landmarks_ on the compass with small labels: a town's middle, its inn, guild hall and temple, and a ruin (`world/landmarks.ts`).
+  - _A hollow diamond_ on the plate of an animal that is not hostile (the history track's WP-3.22c gives the fact).
+  - _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
 - **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
 
 ### WP-2.299 Falls, the cursor and one's own name

@@ -62,7 +62,7 @@ Dark ink on vellum reads well while the vellum is dense. Thin it out over a nigh
 
 ### 4. The main view
 
-As the design has it: the group at the upper left, the compass ribbon with the zone's name in the middle, quests at the right, messages at the lower left, the two targets on either side of oneself above the first bar, the second and third bars beside it, and the bank of seven tabs at the lower right with _Names_, _Map_ and _Locked_ above it.
+As the design has it: the group at the upper left, the compass ribbon with the zone's name in the middle, quests at the right, messages at the lower left, the two targets on either side of oneself above the first bar, the second and third bars beside it, and the bank of tabs at the lower right (seven, and an eighth since WP-2.291b) with _Names_, _Map_ and _Locked_ above it.
 
 Added to the design, since the brief or the fights ask for it: a diamond before an enemy's name and a dot before a friend's; what lies on oneself and on the targets, with how far each target is; what is being cast, over one's own frame, and the time to the next blow under it; a star for the main assist.
 
@@ -86,7 +86,7 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 
 ### 8. The main window (stage 4)
 
-- **Seven pages of one form** (`interface/mainWindow.ts`): sections of cards at the left, all about the chosen card at the right, the three bars at the foot. P, I, K, L, B, N and G open them; the same key, Escape or the cross shuts the window. It scales to the screen, and nothing else of the interface is drawn meanwhile.
+- **Seven pages of one form, and since WP-2.291b an eighth** (`interface/mainWindow.ts`): sections of cards at the left, all about the chosen card at the right, the three bars at the foot. P, I, K, L, B, N and G open them; the same key, Escape or the cross shuts the window. It scales to the screen, and nothing else of the interface is drawn meanwhile.
 - **What the pages say** comes from the rules' own data (`proving/mainPages.ts`): the class's sheet, lines, styles and spells at every level, the gear, the group and its script. Samples are the bag's fifteen things alone, and the bag says so.
 - **Filling the bars.** Whatever can stand in a slot is a button: drag it to a slot, click it and then a slot, or click it and press the slot's key. Slots change places by the same means; a slot dropped beside the bars is cleared; Escape lets go. What is not learned yet is pale, with a dashed tile, and is no button.
 - **The lock.** Bars change in this window and nowhere else, and it does not open in a fight (D-1541).
@@ -115,6 +115,14 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 - **On you now**, on the Character page: each strengthening with what it adds as things are, how long it lasts or who holds it, and whether a greater one counts in its place; then the ills.
 - **The rules give the figures** (`game/combat/account.ts`, `explainDefense`, `Combat.explain`); the page (`proving/mainAccounts.ts`) has the words only. `tests/accounts.test.ts` holds the parts to the whole.
 
+### 12. Messages in tabs, the keys, and landmarks (WP-2.291b)
+
+- **Every message has a kind** (`interface/talk.ts`): the game, places, lessons, who falls, one's own blows, those on oneself, what holds whom, the group's fight. A tab shows the kinds that the player gives it, and a kind has one color of six, which are the skin's. At first a fight is told in _Combat_ and _Group_, and _Main_ stays readable. Sixty messages of each kind are kept, so none pushes out another kind (D-1637).
+- **The panel** (`interface/talkPanel.ts`; _Messages_ on the Game tab or beside _Skin_ while the windows are unlocked): tabs with names and windows, and a table of kinds by tabs. It is a part of the layout, and so goes with _Healer_ and _Melee_.
+- **The Game tab** (F1): what there is to set, and every key as it is now (`interface/keyList.ts`; D-1638).
+- **Landmarks** (`world/landmarks.ts`; D-1639): pins on the ribbon for a town's middle, its inn, guild hall and temple, and two broken walls for a ruin, with a word under each that has room. Which words have room goes by the bearings alone, so none comes and goes as one turns.
+- **A hollow diamond** before the name of an animal that does not attack unasked (D-1640).
+
 ## Stages
 
 | Stage | Package  | Scope                                                                                                                                                               |
@@ -138,6 +146,8 @@ With stage 5, on a slower server, the signed-off stage 4 measured 1.04 to 1.15 m
 WP-2.275 on the proving ground, against stage 5 in turns on one server: 1.07 to 1.10 ms and 1.12 to 1.27 ms, so nothing dearer; the server was slower than at stage 5, and both miss 1 ms on it. In the world there are no names or group to draw. There the place is looked up every 0.4 s, 0.4 ms each time among 16,171 settlements; the round map draws the world map two or three times after each 2.5 km, only while it is shown. The round map's drawing is not measured on a real graphics card.
 
 With WP-3.22b and the signs of strength beside the names: 0.99 and 1.06 ms in two runs, no dearer than WP-2.275 and at the edge of the budget on a server without a graphics card. Every word keeps a contrast of 4.5 in all four skins over grass, snow and night at every background; a fallen member's name and one key had missed it over snow without a background, and no longer do.
+
+WP-2.291b on the workbench, with five landmarks and eleven messages more than before: 1.13 to 1.30 ms in four runs, against 1.10 to 1.17 ms for the version before it, in turns on one server. So it is dearer by up to 0.1 ms, and both miss 1 ms there.
 
 ## Questions for Niklas (answered)
 

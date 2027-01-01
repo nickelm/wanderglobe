@@ -19,6 +19,7 @@ import { BarsView } from '../proving/barsView';
 import type { BarsHost } from '../proving/barsView';
 import { Deeds } from '../proving/deedView';
 import { MainPages } from '../proving/mainPages';
+import type { PagesOf } from '../proving/mainPages';
 import type { Trained } from '../proving/fight';
 import type { Keeper } from './stores';
 
@@ -45,7 +46,10 @@ export function workbenchGame(
   /** What stands on the bars at first. */
   first: readonly (Deed | null)[],
   keysOf: (deed: Deed) => string,
-  tell: { act(deed: string): void; say(text: string): void },
+  tell: { act(deed: string): void; say(text: string): void } & Pick<
+    PagesOf,
+    'ask' | 'keyOf' | 'keys'
+  >,
 ) {
   const combat = new Combat({ seed: 1983, attempt: 1, styles: 'lines' });
   const make = (id: string, name: string, one: Trained, weapon: WeaponTypeId) => {
@@ -101,6 +105,9 @@ export function workbenchGame(
     refuse: tell.say,
     train: () => undefined,
     script: () => undefined,
+    ask: tell.ask,
+    keyOf: tell.keyOf,
+    keys: tell.keys,
   });
   return { bars, deeds, pages, combat };
 }

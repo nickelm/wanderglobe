@@ -11,7 +11,7 @@ import { button, el } from './dom';
 import { GroupWindow } from './group';
 import './interface.css';
 import type { Layout } from './layout';
-import { withShown, zoomed } from './layout';
+import { withShown, withTalk, zoomed } from './layout';
 import { Look } from './look';
 import { MainWindow } from './mainWindow';
 import type { MainHost } from './mainWindow';
@@ -22,6 +22,8 @@ import { SKINS, skinVars } from './skin';
 import { slotsWindow } from './slots';
 import type { SkinId } from './skin';
 import type { LayoutStore, ScaleStore, SkinStore } from './stores';
+import { TalkPanel } from './talkPanel';
+import type { Talk } from './talk';
 import { Targets } from './targets';
 import type { GameView, MarkView, Motion } from './view';
 import { Windows } from './windows';
@@ -29,8 +31,9 @@ import { Windows } from './windows';
 /** How often the whole of the interface is drawn anew (ms). */
 export const WHOLE = 66;
 
+/** Everything but those who fight, of whom it has one's target alone. */
 const onRibbon = (m: MarkView): boolean =>
-  m.kind === 'goal' || m.kind === 'place' || m.target === true;
+  (m.kind !== 'enemy' && m.kind !== 'friend') || m.target === true;
 
 export interface InterfaceHost {
   /** Asks the input layer for an action, as a key would. */
@@ -54,13 +57,23 @@ export class Interface {
   private readonly group: GroupWindow;
   private readonly compass = new Compass();
   private readonly quests = new Quests();
-  private readonly messages = new Messages();
+  private readonly messages = (['messages', 'messages2'] as const).map(
+    (id) =>
+      [
+        id,
+        new Messages(id, (w, at) => {
+          const { talk } = this;
+          this.talk = { ...talk, open: { ...talk.open, [w]: at } };
+        }),
+      ] as const,
+  );
   private readonly plates = new Plates();
   private readonly map: RoundMap;
   private readonly bank: Bank;
   private readonly slots: ReturnType<typeof slotsWindow>;
   private readonly main: MainWindow;
   private readonly look = new Look(this);
+  private readonly talks = new TalkPanel(this);
 
   constructor(
     root: HTMLElement,
@@ -80,7 +93,7 @@ export class Interface {
       () => this.bank.show(this.layout, this.windows?.locked ?? true),
     );
     const w = this.windows;
-    w.add('messages', this.messages.el);
+    for (const [id, m] of this.messages) w.add(id, m.el);
     w.add('quests', this.quests.el);
     w.add('compass', this.compass.el);
     w.add('map', this.map.el);
@@ -92,6 +105,7 @@ export class Interface {
     w.toolbar.append(
       button('ni-button', 'Which keys press the slots', () => ask('quickbinds'), 'Quickbinds'),
       button('ni-button', 'The skin and the size of the interface', () => ask('look'), 'Skin'),
+      button('ni-button', 'Which tab shows which messages', () => ask('talk'), 'Messages'),
     );
     this.main = new MainWindow(host.main, host.rows, {
       keyOf: (a) => host.keyOf(a),
@@ -101,7 +115,7 @@ export class Interface {
       toggleBar: (bar) => this.toggleBar(bar === 1 ? 'ctrl' : 'alt'),
       close: () => (this.tab = null),
     });
-    this.el.append(this.plates.el, w.el, w.toolbar, this.main.el, this.look.el);
+    this.el.append(this.plates.el, w.el, w.toolbar, this.main.el, this.look.el, this.talks.el);
     root.append(this.el);
     this.wear();
     this.size();
@@ -170,6 +184,15 @@ export class Interface {
     return this.layout.windows.targets.back;
   }
 
+  /** Which tab shows which messages. */
+  get talk(): Talk {
+    return this.layout.talk;
+  }
+
+  set talk(t: Talk) {
+    this.relayout(withTalk(this.layout, t));
+  }
+
   private relayout(l: Layout): void {
     this.layouts.layout = l;
     this.windows.refresh();
@@ -196,7 +219,7 @@ export class Interface {
       return;
     }
     if (tab !== null && !main.open) this.windows.locked = true;
-    this.look.open = false;
+    this.look.open = this.talks.open = false;
     main.open = tab;
     this.el.classList.toggle('ni-main-open', tab !== null);
     if (tab === null) this.slots.back();
@@ -219,7 +242,18 @@ export class Interface {
   /** Does what the interface itself is asked for, by key or click. */
   act(pressed: ReadonlySet<Action>): void {
     const { layout: l } = this;
-    if (pressed.has('look')) this.look.open = !this.look.open;
+    // The two stand in the same corner.
+    if (pressed.has('look')) {
+      this.talks.open = false;
+      this.look.open = !this.look.open;
+    }
+    // These two are done where one sees what comes of it.
+    const inWorld = pressed.has('talk') || pressed.has('lockWindows');
+    if (this.tab && inWorld) this.tab = null;
+    if (pressed.has('talk')) {
+      this.look.open = false;
+      this.talks.open = !this.talks.open;
+    }
     for (const t of TAB_ACTIONS) if (pressed.has(t)) this.tab = this.tab === t ? null : t;
     if (this.tab) {
       // Escape lets go of what is in the hand first, and then shuts the window.
@@ -232,6 +266,7 @@ export class Interface {
     if (pressed.has('nextLayout')) {
       this.host.say(`Layout: ${this.layouts.next()}`);
       this.windows.refresh();
+      this.talks.show();
       return;
     }
     const { names } = l;
@@ -276,7 +311,8 @@ export class Interface {
       this.map.turn(view.facing);
     }
     this.quests.show(view);
-    this.messages.show(view.messages);
+    for (const [id, m] of this.messages)
+      if (layout.windows[id].shown) m.show(view.messages, view.time, layout.talk);
     this.plates.show(view.plates, layout.names);
   }
 }
