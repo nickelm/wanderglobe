@@ -230,11 +230,16 @@ export class WorldMapScene {
       renderOrder: 14,
       occluded: true,
     });
-    // Over everything the map draws but its names.
-    this.places = new MapOverlayLayer<PlaceLayer>(options.radius, infraUniforms, {
-      layers: ['towns', 'places'],
-      renderOrder: 24,
-    });
+    // Over everything the map draws but its names, and as bright by night as they are.
+    const { exaggeration } = infraUniforms;
+    this.places = new MapOverlayLayer<PlaceLayer>(
+      options.radius,
+      { exaggeration },
+      {
+        layers: ['towns', 'places'],
+        renderOrder: 24,
+      },
+    );
     this.here = new MapOverlayLayer<'here'>(options.radius, infraUniforms, {
       layers: ['here'],
       renderOrder: 40,

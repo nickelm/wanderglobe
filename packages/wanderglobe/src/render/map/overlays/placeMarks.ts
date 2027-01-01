@@ -31,7 +31,7 @@ export const TOWN_DOT: Readonly<
   Partial<Record<SettlementKind, { size: number; bands: readonly ZoomBand[] }>>
 > = {
   city: { size: 12, bands: ['continent', 'region'] },
-  town: { size: 9, bands: ['region'] },
+  town: { size: 9, bands: ['continent', 'region'] },
   village: { size: 6, bands: ['region'] },
 };
 const DOT = { color: 0xf5c542, casingColor: 0x3a2a16, casing: 1.5 } as const;
