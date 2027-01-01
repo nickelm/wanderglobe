@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--out", default="", help="write this GLB instead of the repository's")
     ap.add_argument("--jobs", type=int, default=1, help="how many trees are grown at a time, each in a Python of its own")
     a = ap.parse_args(argv)
-    from grow import export, kinds
+    from grow import export, kinds, under
 
     only = [s for s in a.only.split(",") if s]
     if only and not a.out:
@@ -61,6 +61,19 @@ def main():
     else:
         for job in jobs:
             take(one(job))
+    plants = {}
+    for kind, shapes in under.PLANTS.items():
+        for shape in shapes:
+            tid = f"{kind}-{shape}"
+            if only and kind not in only and tid not in only:
+                continue
+            p = plants[tid] = under.build(kind, shape)
+            forms = " + ".join(f"{len(i) // 3} ({c['wood']} wood, {c['cards']} sprays)" for (_, i), c in zip(p["forms"], p["counts"]))
+            print(f"{tid}: {forms} triangles, {p['about']['height']} m tall, {2 * p['about']['spread']:.1f} m across")
+    for line in under.notes(plants):
+        bad += 1
+        print(f"  ! {line}")
+    trees.update(plants)
     path = a.out or os.path.join(ENGINE, "assets", "kits", "trees.glb")
     sha = export.write(path, trees)
     print(f"{path}: {os.path.getsize(path)} bytes, sha256 {sha}")

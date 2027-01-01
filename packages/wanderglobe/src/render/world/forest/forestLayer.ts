@@ -430,6 +430,7 @@ export class ForestLayer {
     if (this.growing || this.grown) return;
     this.growing = true;
     this.asked = true;
+    this.onGrow?.(kit, renderer);
     this.clear();
     Promise.all([kit, paintLeaves()])
       .then(([trees]) => {
@@ -441,6 +442,9 @@ export class ForestLayer {
         console.warn('The grown trees could not be made; the forest keeps its own.', e);
       });
   }
+
+  /** Told of the kit as it is asked for: the forest's floor draws its saplings and bushes (WP-2.159). */
+  onGrow: ((...of: Parameters<ForestLayer['grow']>) => void) | null = null;
 
   /**
    * The fallen giants of the world shown, for which its trees give way and which the forest's floor
