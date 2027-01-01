@@ -311,7 +311,7 @@ def guardian_hound(b):
     limb_(tuple(h + d * 0.4 - up * 0.06), tuple(n), 0.33, 0.23, "muzzle", bulge=0)
     lump(tuple(n + d * 0.12 + up * 0.12), (0.16, 0.13, 0.13), "nose", tone=T * 0.6)
     if b.lod < 2:
-        limb_(tuple(h + d * 0.2 - up * 0.3), tuple(n - d * 0.3 - up * 0.25), 0.25, 0.15, "jaw", bulge=0, k=2)
+        limb_(tuple(h + d * 0.2 - up * 0.24), tuple(n - d * 0.22 - up * 0.13), 0.3, 0.17, "jaw", bulge=0, k=2)
     for s in (-1, 1):
         # A long flap hangs from the side of the skull beside the cheek, thin and broad below.
         root = h + up * 0.3 - d * 0.16 + np.array((s * 0.42, 0, 0))
