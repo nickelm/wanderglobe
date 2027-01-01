@@ -49,7 +49,15 @@ const aqueduct: Aqueduct = {
   cut: true,
   look: { color: '#928E89', moss: 0.5, soot: 0, dust: 0.5 },
 };
-const homes: Homes = { homes: [], n: 1, land: new Uint8Array(6), shards: [] };
+const homes: Homes = {
+  homes: [],
+  n: 1,
+  land: new Uint8Array(6),
+  folk: new Uint8Array(0),
+  tribes: [],
+  free: new Uint8Array(0),
+  shards: [],
+};
 const remains = { marks: [mark], roads: [road], land, aqueducts: [aqueduct], homes };
 const told = vi.hoisted(() => ({ times: 0, from: null as unknown }));
 vi.mock('../src/app/worldHistory', () => ({
