@@ -1083,12 +1083,12 @@
       "package": "WP-2.274",
       "date": "2027-01-01",
       "name": "the guardian at a gate of Laral Woda",
-      "look": "The hound outside the town gate, seen as one comes up the road.",
+      "look": "The hound by the road outside the West Gate, beside the inn: houses line the road at the gate itself, so it stands past them, where one sees it coming.",
       "eye": {
-        "lat": -47.242404,
-        "lon": 123.492807,
+        "lat": -47.243687,
+        "lon": 123.485598,
         "height": 1.8,
-        "heading": 53.17,
+        "heading": 128.46,
         "pitch": 5.73
       },
       "clock": {

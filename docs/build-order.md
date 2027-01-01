@@ -5315,7 +5315,7 @@ World track (P-090, D-1528, D-1529). The bergrese who built the wall and stayed:
 
 World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound with hanging ears, moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
 
-**Built** 2027-01-01, waits for sign-off. `guardian-hound` (5.0 × 5.1 × 7.8 m; 3526, 1448 and 779 triangles) joins the kit. Over 36 recorded settlements of the English peoples in `medieval-north` on seed 1983 each of the 12 villages has one and the city Laral Woda one at each of its three gates; the 23 hamlets have none, and no front door is shut. A village whose main way in has no room takes the next one (Snemblonem). **Open** (D-1530): English settlements in dry country and the wet tropics build in other packs and have no hound.
+**Built** 2027-01-01, waits for sign-off. `guardian-hound` (5.0 × 5.1 × 7.8 m; 3526, 1448 and 779 triangles) joins the kit. Over 36 recorded settlements of the English peoples in `medieval-north` on seed 1983 each of the 12 villages has one and the city Laral Woda one at each of its three gates; the 23 hamlets have none, and no front door is shut. A village whose main way in has no room takes the next one (Snemblonem). No house stands between a guardian and its road: where houses line the road outside a gate, it stands by the road further out, as at two gates of Laral Woda; no Celtic or Norse guardian of the recorded settlements moved by that rule. **Open** (D-1530): English settlements in dry country and the wet tropics build in other packs and have no hound.
 
 ### WP-2.256 A smithy in every starting village
 

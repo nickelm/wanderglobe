@@ -7,10 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { growSettlement } from '../src/world/settlements/grown';
 import { settlementGame } from '../src/world/settlements/grown/exports';
 import { buildHouse, kitOf, PACKS } from '../src/world/settlements/grown/packs';
+import type { StylePack } from '../src/world/settlements/grown/stylePack';
 import type { GrownPlan } from '../src/world/settlements/grown/types';
 import { pointInPoly } from '../src/world/settlements/geom';
 import { Tier } from '../src/world/settlements/types';
-import { bay, hillside, place, plain, recorded, valley } from './grownSites';
+import { bay, hillside, made, place, plain, recorded, valley } from './grownSites';
 import type { Site } from './grownSites';
 
 const REALMS = ['celtic-greens', 'norse-longhouses', 'medieval-north'] as const;
@@ -53,6 +54,37 @@ function toStreet(p: GrownPlan, x: number, y: number): number {
   return least;
 }
 
+/** The guardians a house hides from the road beside them. */
+function hidden(plan: GrownPlan, pack: StylePack): string[] {
+  const walls = plan.grown.houses.flatMap((h) => {
+    const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+    return buildHouse(h, pack, plan.grown.past.stone).footprint.map((q) => {
+      const line: number[] = [];
+      for (let i = 0; i < q.length; i += 2)
+        line.push(h.x + c * q[i]! - s * q[i + 1]!, h.y + s * q[i]! + c * q[i + 1]!);
+      return line;
+    });
+  });
+  return posts(plan)
+    .filter((g) => {
+      let [x, y, least] = [0, 0, Infinity];
+      for (const { points: p } of plan.streets)
+        for (let i = 0; i + 3 < p.length; i += 2)
+          for (let k = 0; k <= 10; k++) {
+            const px = p[i]! + (k / 10) * (p[i + 2]! - p[i]!);
+            const py = p[i + 1]! + (k / 10) * (p[i + 3]! - p[i + 1]!);
+            const d = Math.hypot(px - g.x, py - g.y);
+            if (d < least) [x, y, least] = [px, py, d];
+          }
+      for (let k = 0; k <= 20; k++) {
+        const [px, py] = [g.x + (k / 20) * (x - g.x), g.y + (k / 20) * (y - g.y)];
+        if (walls.some((w) => pointInPoly(px, py, w))) return true;
+      }
+      return false;
+    })
+    .map((g) => g.id);
+}
+
 describe.each(all)('$name', ({ plan, pack, rule }) => {
   it('has its guardian by the street, clear of houses, and as one prop each', () => {
     const at = posts(plan);
@@ -88,6 +120,10 @@ describe.each(all)('$name', ({ plan, pack, rule }) => {
       }
   });
 
+  it('is seen from the road beside it: no house stands between', () => {
+    expect(hidden(plan, pack)).toEqual([]);
+  });
+
   it('tells the game where they rest', () => {
     const told = settlementGame(plan, 1e6).guardians;
     expect(told.map((g) => g.id)).toEqual(posts(plan).map((g) => g.id));
@@ -119,7 +155,7 @@ describe.each(realms)('$id', ({ villages, town, pack, rule }) => {
     expect(new Set(at.map((g) => g.gate)).size).toBe(at.length);
     for (const g of at) {
       const gate = town.wall!.gates.find((w) => w.name === g.gate)!;
-      expect(Math.hypot(gate.x - g.x, gate.y - g.y)).toBeLessThan(40);
+      expect(Math.hypot(gate.x - g.x, gate.y - g.y)).toBeLessThan(120);
       expect(pointInPoly(g.x, g.y, ring)).toBe(false);
     }
   });
@@ -140,6 +176,26 @@ describe.each(realms)('$id', ({ villages, town, pack, rule }) => {
     expect(-min[1]).toBeGreaterThan(0.35 * rule.tilt);
     expect(max[1]).toBeGreaterThan(3.5);
   });
+});
+
+it('stands by the road, further out, where houses line it outside a gate', () => {
+  const ground = made(900, (x, y) => 20 + 0.6 * Math.sin(x / 90) + 0.5 * Math.cos(y / 70));
+  const points = [900, 30, 300, -25, 0, 0];
+  const { input, patch } = place('town', 3290, ground, {
+    arterials: [{ points, roadClass: 0 }],
+    laid: [{ points, half: 4 }],
+    ways: [2.94],
+  });
+  const pack = PACKS['medieval-north']!;
+  const plan = growSettlement(input, patch, 3, pack);
+  const at = posts(plan).map((g) => {
+    const gate = plan.wall!.gates.find((w) => w.name === g.gate)!;
+    return Math.hypot(gate.x - g.x, gate.y - g.y);
+  });
+  expect(at.length).toBe(4);
+  expect(at.filter((d) => d > 40).length).toBeGreaterThan(0);
+  expect(hidden(plan, pack)).toEqual([]);
+  for (const g of posts(plan)) expect(toStreet(plan, g.x, g.y)).toBeLessThan(16.6);
 });
 
 it('stands nowhere where the pack names none', () => {
