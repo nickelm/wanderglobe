@@ -308,6 +308,7 @@ describe('a fill of the drawn items', () => {
       spare: new Map(),
       spareRoots: new Map(),
       simpleFrom: null,
+      hidden: new Set<string>(),
       fillBudgetMs: FILL_STEP_MS,
       stats: { fillMs: 0, instances: 0 },
       terrain: { exaggerationUniform: { value: 1 } },
