@@ -221,7 +221,7 @@ describe('a skin', () => {
     '%s tells the full part of a bar from the empty one without its color',
     (id) => {
       const s = SKINS[id];
-      for (const on of [s.health, s.endurance, s.mana, s.enemy])
+      for (const on of [s.health, s.endurance, s.mana, s.enemy, s.learned])
         expect(contrastOf(on, s.trough)).toBeGreaterThanOrEqual(2.4);
       expect(contrastOf(s.thinMana, s.shade)).toBeGreaterThanOrEqual(3);
     },

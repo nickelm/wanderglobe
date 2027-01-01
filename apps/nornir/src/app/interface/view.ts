@@ -35,12 +35,23 @@ export interface CastView {
   readonly color: string;
 }
 
+/** What the player has learned toward its next level, in points; `need` is 0 where there is none yet. */
+export interface LearnedView {
+  readonly level: number;
+  readonly into: number;
+  readonly need: number;
+}
+
 export interface SelfView extends UnitView {
+  /** Null where nothing is learned: on a visit, on the proving ground. */
+  readonly learned: LearnedView | null;
   /** In points. */
   readonly points: number;
   readonly full: number;
   readonly endurance: number;
   readonly fighting: boolean;
+  /** It swings at its target by itself (D-1665). */
+  readonly attacking: boolean;
   readonly cast: CastView | null;
   /** How far it is to the next blow (0 to 1), and whether that blow will go. */
   readonly swing: { readonly done: number; readonly goes: boolean; readonly color: string | null };

@@ -46,7 +46,9 @@ export type RefusalReason =
   | 'moving'
   | 'interrupted'
   /** A chant for the road, in a fight (WP-2.213). */
-  | 'fighting';
+  | 'fighting'
+  /** An attack with a bow in hand (D-1665). */
+  | 'bow';
 
 /** An action the player asks for: an ability, Tab, or a selection. */
 export type CombatAction =
@@ -57,6 +59,7 @@ export type CombatAction =
   | 'quickCast'
   | 'surge'
   | 'sprint'
+  | 'attack'
   | 'breakFree'
   | 'tab'
   | 'select';
@@ -182,6 +185,9 @@ export type CombatEvent =
       line?: LineStyleId;
       /** The spell it is, where `ability` is `spell`. */
       spell?: SpellId;
+      /** Of `amount`: what the weapon in the left hand did, and what the critical hit added (D-1668). */
+      second?: number;
+      more?: number;
     }
   | {
       type: 'miss';
@@ -242,6 +248,8 @@ export type CombatEvent =
   /** Its _Charge_ begins or is over (WP-2.205): it runs faster, and nothing holds it. */
   | { type: 'surge'; time: number; id: string; on: boolean; duration: number }
   /** It sprints from now (D-1580), or no longer, and why. */
+  /** It was told to swing at its target, or to leave off (`Combat.attack`). */
+  | { type: 'attack'; time: number; id: string; on: boolean; target: string | null }
   | { type: 'sprint'; time: number; id: string; on: true }
   | { type: 'sprint'; time: number; id: string; on: false; how: SprintEnd }
   /** It cares for a friend from now, or no longer (WP-2.198). */
@@ -394,7 +402,9 @@ export function refusalText(r: Refusal, action: CombatAction): string {
     case 'moving':
       return 'Stand still to cast';
     case 'fighting':
-      return 'Not in a fight';
+      return 'You are in a fight';
+    case 'bow':
+      return 'You have a bow in your hands';
     case 'interrupted':
       return `Interrupted (${Math.max(0.1, v).toFixed(1)} s)`;
   }
@@ -405,6 +415,7 @@ function actionName(a: CombatAction): string {
   if (a === 'select') return 'Selection';
   if (a === 'surge') return 'Charge';
   if (a === 'sprint') return 'Sprint';
+  if (a === 'attack') return 'The attack';
   if (a === 'breakFree') return 'Break free';
   if (a === 'quickCast') return 'Quick Cast';
   if (a === 'guard' || a === 'protect' || a === 'intercept') return a[0].toUpperCase() + a.slice(1);

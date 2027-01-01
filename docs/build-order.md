@@ -5263,6 +5263,19 @@ _Done when_: healing and striking by turns changes no target; keys are given and
   - _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
 - **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
 
+### WP-2.307 After the first hero's play
+
+**Status 2027-01-01: handed over** (D-1665 to D-1670, open). What Niklas said after playing his first hero.
+
+- **The attack** waits for F6 or a style (`Combat.attack`, `FighterSpec.bidden`; the player alone).
+- **The mouse** is locked as a drag begins (`input/inputManager.ts`).
+- **Targets**: a click on the ground lets go, a click on oneself chooses oneself; a stronger ring, level with the ground, and an arrow over the head (`proving/targetMark.ts`).
+- **Hits** tell the style's part, the left hand's and the critical hit's.
+- **The experience bar** in one's own frame, with a percentage on pointing at it.
+- Without: a blow for each hand (D-1670).
+
+**Done when** a target in reach is left alone until one attacks, a hit's message names its parts, the ring lies flat on a slope, and the bar fills as a hero learns.
+
 ### WP-2.299 Falls, the cursor and one's own name
 
 **Status 2027-01-01: signed off** (D-1633 to D-1635). Three points from Niklas's play that are felt at every step, before WP-2.291b.

@@ -43,6 +43,16 @@ const AVOIDS: Readonly<Record<Exclude<Undone, 'missed' | 'turned'>, readonly [st
   blocked: ['block', 'blocks'],
 };
 
+/** What of a hit is the style's, the left hand's and the critical hit's (D-1668). */
+function parts({ style, second, more, critical }: Extract<CombatEvent, { type: 'hit' }>): string {
+  const all = [
+    ...(style ? [`style ${style}`] : []),
+    ...(second ? [`left hand ${second}`] : []),
+    ...(critical ? [more ? `critical ${more}` : 'critical'] : []),
+  ];
+  return all.length ? ` (${all.join(', ')})` : '';
+}
+
 /** Null for what is no concern of the player's, and for what needs no words. */
 export function combatWords(
   e: Readonly<CombatEvent>,
@@ -67,7 +77,7 @@ export function combatWords(
     case 'hit':
       if (e.amount <= 0) return null;
       return say(
-        `${strikes(e.id, e.line, e.spell)} ${whom(e.target)} for ${e.amount}${e.critical ? ', a critical hit' : ''}.`,
+        `${strikes(e.id, e.line, e.spell)} ${whom(e.target)} for ${e.amount}${parts(e)}.`,
         kindOf(e.id, e.target),
         e.critical,
       );
@@ -91,6 +101,16 @@ export function combatWords(
         kindOf(e.id, e.target),
       );
     }
+    case 'attack':
+      if (e.id !== me) return null;
+      return say(
+        !e.on
+          ? 'You leave off.'
+          : e.target
+            ? `You attack ${nameOf(e.target)}.`
+            : 'You are ready to attack.',
+        'dealt',
+      );
     case 'fall':
       return e.id === me ? say(`You take ${e.amount} damage from falling.`, 'taken') : null;
     case 'heal': {

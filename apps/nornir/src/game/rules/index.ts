@@ -20,6 +20,7 @@ export {
   styleVigor,
   swingTime,
   weaponDamage,
+  secondShare,
   weaponSeconds,
   weaponSwing,
   weakened,

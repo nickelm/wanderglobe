@@ -23,6 +23,7 @@ import type {
   GameView,
   MarkView,
   MemberView,
+  LearnedView,
   Motion,
   PlateView,
   TargetView,
@@ -257,6 +258,8 @@ export abstract class GameInterface extends PlayerInterface {
         full: me.full,
         endurance: me.vigor / c.n.vigor.max,
         fighting: me.inCombat,
+        attacking: me.attacking,
+        learned: this.learned,
         cast: castOf(c, me),
         swing: { done: c.swingShare(PLAYER), goes: swing.goes, color: swing.color },
       },
@@ -270,6 +273,11 @@ export abstract class GameInterface extends PlayerInterface {
       messages: this.sayings.all,
       time: this.now,
     };
+  }
+
+  /** What the player learns here toward its next level, if anything. */
+  protected get learned(): LearnedView | null {
+    return null;
   }
 
   /** Where the point over a head is on the screen. */

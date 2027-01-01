@@ -1380,6 +1380,26 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.307",
+      "date": "2027-01-01",
+      "name": "Freksolm: foxes, to attack or leave alone",
+      "look": "A fox you click on has a level ring round its feet and an arrow over its head, and you do not strike it. F6 or a style begins the attack, and crossed swords show in your frame. A click on the ground lets it go.",
+      "eye": {
+        "lat": 51.340289,
+        "lon": 113.802993,
+        "height": 1.7,
+        "heading": 308.2,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

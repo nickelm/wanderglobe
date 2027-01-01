@@ -10,13 +10,13 @@
  * - **Changed keys** (`keymap.ts`, P-084). The key itself must go down last: who runs with W and then
  *   holds Shift does not press Shift W. `capture` hands the next keys or extra mouse button to whoever
  *   asks for them instead.
- * - **The mouse.** A left or right press over the view keeps the mouse while a button is down, over
- *   the interface and out of the window too. Once it is a drag the cursor is hidden; the pointer lock
- *   is taken only where the drag comes near the screen's edge, since the browser says over the
- *   picture how to end it, each time anew (D-1634). Left drag orbits the camera, right drag is mouselook, both buttons move forward.
+ * - **The mouse.** A left or right press over the view that becomes a drag takes the pointer lock at
+ *   once and holds it while a button is down (D-1666): the screen has no edge for it, and nothing
+ *   changes on the way. A click takes none, so the browser says nothing over it. Left drag orbits the
+ *   camera, right drag is mouselook, both buttons move forward.
  *   A press that moves less than CLICK_SLOP pixels before its release is a click, kept with
- *   where it began. Motion spikes over MAX_DELTA pixels in one event, which some browsers send right after locking,
- *   are dropped. The context menu and Mouse 4 and 5's back and forward stay off the view.
+ *   where it began. Raw movement (`unadjustedMovement`) where the browser offers it. Motion spikes over
+ *   MAX_DELTA pixels in one event, which some browsers send right after locking, are dropped. The context menu and Mouse 4 and 5's back and forward stay off the view.
  * - **The other mouse buttons** (the wheel's, 4 and 5) are keys, `Mouse3` to `Mouse5`, over a window of
  *   the interface too: a heal for whoever's frame the mouse is over.
  * - **Release.** The window losing focus, the page hiding or the lock lost (Escape) releases
@@ -33,8 +33,6 @@ import { chordOf, comboOf, isHeld, mouseCode } from './keymap';
 export const CLICK_SLOP = 4;
 /** Motion over this (px) in one event is a spike and is dropped. */
 export const MAX_DELTA = 300;
-/** A drag this near the screen's edge (px) takes the pointer lock. */
-export const LOCK_EDGE = 48;
 
 /** What the controller and the cameras read, once a frame. */
 export interface Intent {
@@ -102,9 +100,6 @@ export interface MouseLike {
   movementY: number;
   /** The buttons that are down, as the browser has them (0: none). */
   buttons?: number;
-  /** Where on the screen, for its edges. */
-  screenX?: number;
-  screenY?: number;
   preventDefault(): void;
 }
 export interface WheelLike {
@@ -116,7 +111,7 @@ export interface WheelLike {
 export interface InputTargets {
   window: EventTarget;
   element: EventTarget & {
-    requestPointerLock(): Promise<void> | void;
+    requestPointerLock(options?: { unadjustedMovement?: boolean }): Promise<void> | void;
   };
   document: EventTarget & {
     readonly pointerLockElement: unknown;
@@ -124,15 +119,6 @@ export interface InputTargets {
     /** The focused element, given up when the view is pressed (a panel's control keeps it). */
     readonly activeElement?: unknown;
     exitPointerLock(): void;
-    /** Bears the class `turning` while a drag hides the cursor (`interface.css`). */
-    readonly documentElement?: { classList: { toggle(name: string, on: boolean): unknown } } | null;
-  };
-  /** The screen that the page is on; without one the lock is taken at once. */
-  screen?: {
-    readonly width: number;
-    readonly height: number;
-    readonly availLeft?: number;
-    readonly availTop?: number;
   };
 }
 
@@ -397,13 +383,14 @@ export class InputManager {
     const { actions, chord } = this.doneBy({ key: e.code }, isHeld(e.code) ? {} : e);
     if (actions.length === 0) return;
     // Space and the arrows would scroll the page, Tab would move the focus off the view, F1 would open
-    // the browser's help, and what goes with Ctrl or Alt is the browser's. A slot's key is no one else's on the page.
+    // the browser's help, F6 would go to its address, and what goes with Ctrl or Alt is the browser's. A slot's key is no one else's on the page.
     if (
       this.on &&
       (chord ||
         e.code === 'Space' ||
         e.code === 'Tab' ||
         e.code === 'F1' ||
+        e.code === 'F6' ||
         e.code.startsWith('Arrow') ||
         actions.some(isPlace))
     )
@@ -494,26 +481,15 @@ export class InputManager {
     if (this.buttons.size === 0) this.letCursorGo();
   }
 
-  /** The cursor is seen again, where it is, or where the lock took it. */
+  /** The lock is given back. */
   private letCursorGo(): void {
-    this.t.document.documentElement?.classList.toggle('turning', false);
     if (this.locked) this.t.document.exitPointerLock();
   }
 
-  /** A drag under way: no cursor, and the lock where the screen would end it. */
-  private dragOn(e: MouseLike): void {
-    if (!this.turned) this.t.document.documentElement?.classList.toggle('turning', true);
+  /** A drag is under way: the lock, once for each. */
+  private dragOn(): void {
     this.turned = true;
     if (this.asked || this.locked) return;
-    const s = this.t.screen;
-    const near = (at: number | undefined, from: number, size: number) =>
-      at === undefined || at < from + LOCK_EDGE || at >= from + size - LOCK_EDGE;
-    if (
-      s &&
-      !near(e.screenX, s.availLeft ?? 0, s.width) &&
-      !near(e.screenY, s.availTop ?? 0, s.height)
-    )
-      return;
     this.asked = true;
     this.lock();
   }
@@ -535,7 +511,7 @@ export class InputManager {
       this.press.moved += Math.abs(dx) + Math.abs(dy);
       if (this.press.moved < CLICK_SLOP) return;
     }
-    this.dragOn(e);
+    this.dragOn();
     if (this.buttons.has(2)) {
       this.look.dx += dx;
       this.look.dy += dy;
@@ -545,12 +521,20 @@ export class InputManager {
     }
   }
 
-  /** Not asked for raw: the drag began with the system's own speed of the pointer, and keeps it. */
   private lock(): void {
+    const el = this.t.element;
+    const plain = () => {
+      try {
+        void Promise.resolve(el.requestPointerLock()).catch(() => undefined);
+      } catch {
+        // No lock: the drag goes on as far as the screen does.
+      }
+    };
     try {
-      void Promise.resolve(this.t.element.requestPointerLock()).catch(() => undefined);
+      // Browsers without raw input refuse the option; ask again without it.
+      void Promise.resolve(el.requestPointerLock({ unadjustedMovement: true })).catch(plain);
     } catch {
-      // No lock: the drag goes on as far as the screen does.
+      plain();
     }
   }
 

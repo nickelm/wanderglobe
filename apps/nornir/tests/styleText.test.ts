@@ -20,6 +20,7 @@ import {
 } from '../src/app/proving/styleText';
 import { CombatDrive } from '../src/game/animation';
 import type { ActorDrive } from '../src/game/animation';
+import { ProvingGround } from '../src/game/proving';
 import { Combat, playerSwing, SHAPE_RULE, ShapeClock } from '../src/game/combat';
 import type { AbilityId, CombatEvent, StyleMode } from '../src/game/combat';
 
@@ -307,7 +308,7 @@ describe('one blow is drawn as one', () => {
     const drive = { events: [] as { type: string }[] } as unknown as ActorDrive;
     for (const e of a.events) acts.take(e, drive);
     traces.dispose();
-    const view = new FightView(a.combat, []);
+    const view = new FightView(a.combat, [], new ProvingGround());
     view.apply(a.events, 'player');
     return {
       a,

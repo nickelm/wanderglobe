@@ -44,6 +44,7 @@ const GROUPS: readonly (readonly [name: string, lines: readonly KeyLine[]])[] = 
     [
       [['targetNext'], 'The next enemy'],
       [['clearTarget'], 'Let the target go'],
+      [['attack'], 'Attack, or leave off'],
       ['1 to 0', 'The first quickbar; the others with the keys beside them'],
       [['drawWeapon'], 'Draw or sheathe'],
     ],

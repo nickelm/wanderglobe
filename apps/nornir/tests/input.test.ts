@@ -55,12 +55,14 @@ class FakeDocument extends EventTarget {
 }
 
 class FakeElement extends EventTarget {
-  locks = 0;
+  locks: unknown[] = [];
+  noRaw = false;
   constructor(private readonly doc: FakeDocument) {
     super();
   }
-  requestPointerLock(): Promise<void> {
-    this.locks++;
+  requestPointerLock(options?: { unadjustedMovement?: boolean }): Promise<void> {
+    this.locks.push(options);
+    if (options && this.noRaw) return Promise.reject(new Error('NotSupportedError'));
     this.doc.pointerLockElement = this;
     this.doc.dispatchEvent(new Event('pointerlockchange'));
     return Promise.resolve();
@@ -204,12 +206,12 @@ describe('the input layer', () => {
     expect(input.sample('ground').forward).toBe(0);
   });
 
-  it('locks the pointer for a drag where no screen is known, and lets it go with the last button', () => {
+  it('locks the pointer as a drag begins, raw where offered, and lets it go with the last button', () => {
     mouse(el, 'mousedown', { button: 2 });
     mouse(win, 'mousemove', { movementX: 3, movementY: 0 });
-    expect(el.locks).toBe(0);
+    expect(el.locks).toEqual([]);
     mouse(win, 'mousemove', { movementX: 20, movementY: -10 });
-    expect(el.locks).toBe(1);
+    expect(el.locks).toEqual([{ unadjustedMovement: true }]);
     expect(doc.pointerLockElement).toBe(el);
     mouse(el, 'mousedown', { button: 0 });
     // Both buttons move forward.
@@ -218,6 +220,16 @@ describe('the input layer', () => {
     expect(doc.pointerLockElement).toBe(el);
     mouse(win, 'mouseup', { button: 2 });
     expect(doc.pointerLockElement).toBe(null);
+  });
+
+  it('asks for a plain lock where raw movement is refused', async () => {
+    el.noRaw = true;
+    mouse(el, 'mousedown', { button: 2 });
+    mouse(win, 'mousemove', { movementX: 20, movementY: 0 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(el.locks).toEqual([{ unadjustedMovement: true }, undefined]);
+    expect(doc.pointerLockElement).toBe(el);
   });
 
   it('tells clicks from drags, drops spikes, and splits orbit from mouselook', () => {
@@ -250,7 +262,7 @@ describe('the input layer', () => {
     input.enabled = false;
     mouse(el, 'mousedown', { button: 0 });
     mouse(win, 'mousemove', { movementX: 20, movementY: 0 });
-    expect(el.locks).toBe(1);
+    expect(el.locks).toEqual([{ unadjustedMovement: true }]);
     const menu = event('contextmenu');
     el.dispatchEvent(menu);
     expect(menu.defaultPrevented).toBe(false);
