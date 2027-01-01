@@ -9338,7 +9338,13 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1528 · 2026-12-31 · holds · Every realm's villages have a guardian of their own
 
-**Decision** (P-090). Niklas, on the sketches of the tree that wakes: "I like the look." And: "The other realms also need a guardian." The Celtic guardian is the tree of P-090: three roots, no face, a light in the hollow, two unequal boughs. The Norse realm gets a bergrese and the English a church grim, as the proposal's table has them; their looks are settled on pictures of their own. **Open:** whether a guardian rests until something comes, and whether its kills give the player nothing (both recommended). The part that rests is built first (WP-2.272) and depends on neither.
+**Decision** (P-090). Niklas, on the sketches of the tree that wakes: "I like the look." And: "The other realms also need a guardian." The Celtic guardian is the tree of P-090: three roots, no face, a light in the hollow, two unequal boughs. The Norse realm gets a bergrese and the English a church grim, as the proposal's table has them; their looks are settled on pictures of their own. Whether a guardian rests and what its kills give is D-1529. The part that rests is built first (WP-2.272).
+
+### D-1529 · 2027-01-01 · holds · A guardian rests until something comes, and its kills give nothing
+
+**Decision** (P-090, questions 2 and 4). Niklas, at the sign-off of WP-2.272: "Agree with your recos." A guardian stands at its post as a tree, a heap of boulders or a carved hound until a monster comes near or attacks someone inside; then it wakes, fights, goes back and closes. What it kills gives the player no experience and no loot.
+
+**Rationale.** A guardian that walks rounds must be animated in every village in view, and nothing is left to discover. Kills that paid would have the guardian do a player's hunting.
 
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
@@ -9361,3 +9367,27 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (WP-3.20). `worldGiven` leaves out a settlement with nobody in it above the ground; one under the ground needs its least number of people above, as before. No `HISTORY_VERSION` changes, since a world with such a settlement could not be built.
 
 **Rationale.** The engine refuses a settlement of no people, and seed 99 has one: the whole world failed to build because of a single empty village.
+
+### D-1554 · 2026-12-31 · holds · Every village a hero can begin in has a hundred people over the ground, and with them an inn
+
+**Decision** (Niklas, 2026-12-31: small starts are fine "if there are the basic amenities"). A dwelling under the ground that the history names as a start sends at least 100 people up (`START_TUNING.least`), whatever its other mouths would hold. `HISTORY_VERSION` 16. The level map's check fails for a start with fewer than 90.
+
+**Rationale.** The engine builds a smithy from 60 people on, a shrine from 70 and an inn from 90, so the starts at the mouth of a hall, with 34 to 51 people, had none of the three. Test villages of 40 people never had one; of 100 people, English and Celtic villages had all three on every ground tried, but Norse, earthen and stilt villages lacked one of them in 2 to 6 cases of 20. The engine had chosen a lot each time and given the service up where the building did not fit on it; now the only inn, smithy or shrine of a place moves to the next lot with the room (`buildElsewhere`, `grown/houses.ts`), and `tests/villageServices.test.ts` holds five building styles to it on four grounds. From 100 on a place is also a village on the map rather than a hamlet. Two to seven settlements of a world change, and no realm lost a start.
+
+### D-1555 · 2026-12-31 · holds · A walk begins with a realm, and an area's name shows as one enters it
+
+**Decision** (WP-3.21, P-089). The start screen offers the three realms above all else; choosing one asks for a character if there is none and puts the hero in the middle of the start's village, turned toward its way. "Walk here" and the places stay under _Walk elsewhere_. An area's name and levels stand over the world for five seconds: after three seconds in the area, no sooner than 20 seconds after the last title, and not again within three minutes. The challenge shows none.
+
+**Rationale.** Borders wave by some hundred meters, so a title at every crossing would repeat itself for whoever walks along one. The realm is not yet written into the save: nothing asks for it before the foes (WP-3.22) and the experience (WP-3.23).
+
+### D-1556 · 2026-12-31 · holds · The levels are colors on the world map, through a hook that knows nothing of levels
+
+**Decision** (WP-3.21). The map takes a wash of color by region and lines from a game (`setWash`, `setGameLines`); Nornir lays its levels with them, from green to violet over 41% of the land's own color, and the three ways as dashed lines. While they show, the map's night falls at 30% of its strength, since a level that cannot be read at night is no use to who begins there. Pointing at a realm on the start screen turns the map to its way. All areas show, with a switch on the start screen that the browser remembers. They show from the first visit (Niklas, 2027-01-01). When the hero's knowledge of the world exists (WP-3.16), only the areas it knows will show.
+
+**Rationale.** Another game on the same world would show its own regions, so the engine gets the drawing and the game keeps the meaning (Rule 16).
+
+### D-1557 · 2026-12-31 · holds · The level map is made once in a worker, from slopes of the exact ground
+
+**Decision** (WP-3.21). The page measures the nine starts' slopes, where the villages stand once those at sea are moved to dry land, on the level-6 tiles of the bare ground (`groundSlopes`, `TileSynthesizer.bare`). A worker then makes the map and after it the area of each cell, 1,024 to a face edge. Both are kept with the ruins under the world's key with `DIRECTOR_VERSION`. The offline tool measures the same ground of the same world.
+
+**Rationale.** The height function without tiles knows the ground only every 1.5 km, too coarse for a village. The tiles as they are drawn differ in their last digits from GPU to GPU, and they carry streams and big forms that arrive while the world opens, so a start could have hung on the moment of asking. The kernel of the bare ground is exact (D-1010). Before this, the tool used villages not yet moved ashore and a ground without the valley floors: it measured 3% at Luanenaeth, where the game measures 19%, and named another start for Meigaruan than the game did.

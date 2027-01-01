@@ -1,7 +1,7 @@
 /**
  * Tells the history of a land off the page's thread, and answers with what stands there today and
  * with what lies there from before (`marks` and `roads`, P-079; `land` and
- * `aqueducts`, P-080).
+ * `aqueducts`, P-080), and where its realms are at home (`homes`, P-089).
  *
  * For a world opened before, the land is built again from its seed: an open world's graph has moved
  * on since the history was told of it (peaks on the final ground, the water plan), and a history
@@ -11,13 +11,14 @@ import { buildWorld } from '@nickelm/wanderglobe/contract';
 import type { PhysicalWorld, PlanetParams, WorldGiven } from '@nickelm/wanderglobe/contract';
 import {
   aqueductsIn,
+  homesOf,
   marksOf,
   oldLandOf,
   oldRoadsOf,
   simulateHistory,
   worldGiven,
 } from '../history';
-import type { Aqueduct, Mark, OldLand, OldRoad } from '../history';
+import type { Aqueduct, Homes, Mark, OldLand, OldRoad } from '../history';
 import { buildSnapshot } from '../history/snapshot/build';
 
 export type SettleAnswer =
@@ -29,6 +30,7 @@ export type SettleAnswer =
       roads: OldRoad[];
       land: OldLand;
       aqueducts: Aqueduct[];
+      homes: Homes;
     }
   | { kind: 'error'; message: string };
 
@@ -54,6 +56,7 @@ const settle = (land: PhysicalWorld): WorldGiven => {
     roads: oldRoadsOf(record, marks),
     land: oldLandOf(record, snapshot),
     aqueducts: aqueductsIn(record, marks, snapshot),
+    homes: homesOf(record, snapshot),
   });
   return given;
 };

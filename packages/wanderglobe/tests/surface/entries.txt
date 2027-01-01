@@ -206,6 +206,7 @@
   cellIndex
   endAlignmentWorkers
   findLandformSites
+  groundSlopes
   makeWaterCells
   nameArches
   namedSummit
@@ -632,6 +633,7 @@
   type EntityOptions
   EntitySkeleton
   type ForestPaintPart
+  type GameLine
   type GrassMode
   IndoorLight
   type InfraLayer
@@ -639,6 +641,7 @@
   type LayerHandle
   MAP_FLOOR
   MapInset
+  type MapWash
   OBSERVER_MIN_HEIGHT
   type ObjectPaintPart
   ObserverCamera

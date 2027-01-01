@@ -1,11 +1,11 @@
 # P-090: Guardians of the villages
 
-Status: in build order (the look and a guardian for each realm accepted 2026-12-31; two questions open)
+Status: in build order (accepted 2026-12-31 and 2027-01-01)
 Date: 2026-12-31
 Origin: Niklas, 2026-12-31, on the pictures of the Celtic village: "I also love how WoW villages have these ancient guardians (Night Elves); the huge tree like guardians that protect the village from incursions."
 Phase: 2 for the guardian at rest, 5 for the one that walks
 
-Code paths are under `packages/wanderglobe/src/`. The Celtic guardian at rest is built (WP-2.272) and waits for sign-off. Sketches of the Norse and the English one, at rest and awake, went to Niklas on 2026-12-31.
+Code paths are under `packages/wanderglobe/src/`. The Celtic guardian at rest is built (WP-2.272, signed off 2027-01-01). Sketches of the Norse and the English one, at rest and awake, went to Niklas on 2026-12-31.
 
 ## Question
 
@@ -98,4 +98,4 @@ The first is useful alone: until the second comes, a player sees a strange old t
 
 ## Decision
 
-In part, 2026-12-31 (D-1528). Niklas: "I like the look." and "The other realms also need a guardian." Questions 1 and 3 are yes. Questions 2 and 4 are open; the guardian at rest does not depend on them. The looks of the Norse and the English one await his word.
+Accepted. On 2026-12-31 (D-1528) Niklas wrote: "I like the look." and "The other realms also need a guardian." Questions 1 and 3 are yes. On 2027-01-01 (D-1529), signing off WP-2.272, he agreed with the recommendations: questions 2 and 4 are yes too. The Norse and the English guardian at rest are built next after their sketches (WP-2.273, WP-2.274), and he judges their looks from pictures in the world.
