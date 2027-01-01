@@ -20,7 +20,7 @@ import { classOf } from '../proving/classRow';
 import { lookOf } from '../proving/deedLook';
 import { itemLook } from '../proving/itemLook';
 import { mainHost } from '../proving/mainPages';
-import type { ConId } from './con';
+import type { ConId } from './conSign';
 import { el } from './dom';
 import { loadFonts } from './fonts';
 import { Interface, WHOLE } from './interface';

@@ -4,7 +4,7 @@
  * before the name and its con behind it, a friend's rounded with a dot; the player has a name alone. Whoever is held keeps the sign of it over its head with
  * the names off, so that nobody wakes a foe unawares (WP-2.222).
  */
-import { ConSign } from './con';
+import { ConSign } from './conSign';
 import { el, fillOf, flagOf, Slot, textOf } from './dom';
 import { Effects } from './effects';
 import type { Motion, PlateView } from './view';

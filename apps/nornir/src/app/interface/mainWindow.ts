@@ -126,6 +126,8 @@ export class MainWindow {
   /** The card that was chosen last on each tab. */
   private readonly chosen = new Map<TabAction, string>();
   private readonly cards = new Map<string, Card>();
+  /** The sections that the player opened or closed, by tab and name; the others are as the page has them. */
+  private readonly folded = new Map<string, boolean>();
   private listed = '';
   private told = '';
 
@@ -276,7 +278,13 @@ export class MainWindow {
     const page = host.page(tab);
     const all = page.flatMap((s) => s.cards);
     const heads = JSON.stringify(
-      page.map(({ name, note, sample, cards }) => [name, note, sample, cards.map((c) => c.id)]),
+      page.map(({ name, note, sample, cards, folds }) => [
+        name,
+        note,
+        sample,
+        folds,
+        cards.map((c) => c.id),
+      ]),
     );
     if (heads !== this.listed) {
       this.listed = heads;
@@ -284,7 +292,8 @@ export class MainWindow {
     }
     for (const c of all) this.cards.get(c.id)!.show(c);
     if (!all.some((c) => c.id === chosen.get(tab))) {
-      const first = all.find((c) => !c.later) ?? all.at(0);
+      const seen = page.filter((s) => this.isOpen(s)).flatMap((s) => s.cards);
+      const first = seen.find((c) => !c.later) ?? seen.at(0) ?? all.at(0);
       if (first) chosen.set(tab, first.id);
       else chosen.delete(tab);
     }
@@ -296,19 +305,35 @@ export class MainWindow {
     this.tell(now ?? null, now ? host.more(tab, now.id) : null);
   }
 
+  private isOpen({ name, folds }: SectionView): boolean {
+    return this.folded.get(`${this.tab}/${name}`) ?? folds !== 'closed';
+  }
+
   private lay(page: readonly SectionView[]): void {
     const { cards } = this;
     const kept = new Set(page.flatMap((s) => s.cards.map((c) => c.id)));
     for (const id of [...cards.keys()]) if (!kept.has(id)) cards.delete(id);
     this.list.replaceChildren(
-      ...page.map(({ name, note, sample, cards: own }) => {
+      ...page.map((section) => {
+        const { name, note, sample, folds, cards: own } = section;
         const grid = el('ni-cards');
         for (const c of own) {
           let card = cards.get(c.id);
           if (!card) cards.set(c.id, (card = new Card((e) => this.press(e, c.id))));
           grid.append(card.el);
         }
-        const head = el('ni-section-name', 'div', el('', 'span', name));
+        const head = folds
+          ? button('ni-section-name ni-fold', '', () => fold(), el('ni-fold-mark', 'span'), name)
+          : el('ni-section-name', 'div', el('', 'span', name));
+        const mark = () => {
+          grid.hidden = !this.isOpen(section);
+          if (folds) head.setAttribute('aria-expanded', String(!grid.hidden));
+        };
+        const fold = () => {
+          this.folded.set(`${this.tab}/${name}`, !!grid.hidden);
+          mark();
+        };
+        mark();
         if (sample) head.append(el('ni-sample-mark', 'span', 'Sample'));
         if (note) head.append(el('ni-section-note', 'span', note));
         return el('ni-section', 'section', head, grid);
@@ -351,6 +376,16 @@ export class MainWindow {
       el('ni-more-name', 'div', card.name),
       ...(more.lead ? [el('ni-more-lead', 'div', more.lead)] : []),
       el('ni-more-facts', 'div', ...facts.map((f) => el('', 'div', f))),
+      ...(more.sums ?? []).map(({ name, total, rows }) =>
+        el(
+          'ni-sum',
+          'div',
+          el('ni-sum-head', 'div', el('', 'span', name), el('', 'span', total ?? '')),
+          ...rows.map((r) =>
+            el('ni-sum-row', 'div', el('', 'span', r.name), el('', 'span', r.value)),
+          ),
+        ),
+      ),
       el(
         'ni-more-acts',
         'div',
