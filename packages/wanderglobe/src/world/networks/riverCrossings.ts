@@ -13,8 +13,8 @@
  *   the deck's elevation, the water surface plus a clearance by class or the
  *   banks' height, whichever is higher; over the drawn ground the water is held
  *   to the drawn bed under the span (WP-2.111, D-666).
- * - **Banks.** A road beside a river it does not cross keeps its bed off the bank and its design over
- *   the water, by the nearest water's edge (`PlaneRivers.nearest`, WP-2.296; `keepOffBanks`, link.ts).
+ * - **Banks.** A road beside a river it does not cross keeps its bed off the bank and its design
+ *   over the water, by the nearest water's edge (`PlaneRivers.nearest`, `banks.ts`, WP-2.296).
  */
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
