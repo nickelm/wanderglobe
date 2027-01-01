@@ -9436,13 +9436,15 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Rationale.** The ears hung so that nobody would see Egypt's jackal in it. Breadth of head and neck, blunt ears and a rough slab keep that distance as well, and a guardian should look awake.
 
-### D-1536 · 2027-01-01 · open · What a realm's settlement is like in a desert
+### D-1536 · 2027-01-01 · holds · What a realm's settlement is like in a desert
+
+**Decision.** Niklas, 2027-01-01, from the pictures of Satholow, Dedond and Crauveig: signed off as recommended below.
 
 **Question.** On seed 1983, 458 settlements of a hundred people and more that belong to the three realms stand in deserts, warm and cold. Their people build as they do at home, and until WP-2.281 they also had lawns, flower beds, hedges and birches there. What should change with the land, and what stays with the people?
 
 **Recommendation.** The houses, the layout, the flag and the guardian stay the people's. The ground goes by the land, as it does for the earthen settlements: the dust's tone comes from the ground the place stands on, and nothing is sown or hedged. Warm deserts have acacias and palms; cold ones keep the one tree of a green and have no others. Turf on a roof dries to the color of straw. Deserts are the five desert biomes; savanna and shrubland stay green, since grass grows there.
 
-**Today.** Built so on the branch, for Niklas to judge from pictures.
+**As built** (WP-2.281): `grown/desert.ts`, `SettlementInput.desert`, `driedPack`.
 
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 

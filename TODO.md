@@ -301,7 +301,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [x] **D-1436** streets on steep ground. Decided 2026-12-30: as recommended; WP-2.257 first, then paths to the doors, the roofs' shapes, natural ground in settlements; roads bend with WP-2.255.
 - [x] **P-077** temples with healers. Decided 2027-01-01: as recommended (D-1533).
 - [x] **P-090** guardians of the villages: one for each realm, resting until something comes, and no reward for what it kills (D-1528, D-1529). Decided 2027-01-01: as recommended. The looks of the Norse and the English one are judged in the world (WP-2.273, WP-2.274).
-- [x] **D-1530** the English realm's own building style. Decided 2027-01-01: yes, the English peoples build in `medieval-north` wherever they live. To build: the peoples in `given.ts` (history), then the hound and the red flags by the people's pack (world).
+- [x] **D-1530** the English realm's own building style. Decided 2027-01-01: yes, the English peoples build in `medieval-north` wherever they live. Built: the peoples in `given.ts` (history), the hound and the red flags by the people's pack (world).
 - [x] **D-1531** guards for the towns, and guardians that walk rounds and defend: after the monsters' spawning, patrols and camps (phase 5). Decided 2027-01-01.
 - [x] **D-1442** foes against a group in full gear: a Berserker alone now beats three bärsärkar of its level. Decided 2026-12-30: as recommended.
 - [x] **D-1445** where our Shaman departs from the original's: no endurance spell and no resistances, one cure for disease and poison, a renewal in smaller steps in a fight. Decided 2026-12-30: as recommended.
@@ -717,8 +717,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1589, D-1600, D-1601): signed off 2027-01-01. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
 - [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): decided 2027-01-01 (D-1573 to D-1575) ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
 - [ ] **P-092** villages that live: people with homes and days, gates that close at night (Niklas, 2027-01-01): decided 2027-01-01 (D-1595 to D-1598); next after WP-3.22c ([proposal](apps/nornir/docs/proposals/P-092-villages-that-live.md)). WP-3.28 to WP-3.30.
-- [ ] **WP-2.281** the realms' settlements in the desert (D-1536): their houses on the desert's ground. Waits for Niklas's look at the pictures.
-- [x] **The English houses** (D-1530): the English peoples name `medieval-north`, `HISTORY_VERSION` 17, signed off 2027-01-01. The hound and the flags go by the people's pack since the change after WP-2.238.
+- [x] **WP-2.281** the realms' settlements in the desert (D-1536): their houses on the desert's ground. Signed off 2027-01-01.
+- [x] **The English houses** (D-1530): the English peoples name `medieval-north`, `HISTORY_VERSION` 17, signed off 2027-01-01. The hound and the flags go by the people's pack since the change after WP-2.238, signed off 2027-01-01.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [ ] **Niklas's walk on the G14, 2027-01-01** (`main`, seed 1983), passed on by the world track, and ordered with him. The new interface "looks really good":
