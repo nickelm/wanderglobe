@@ -453,6 +453,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - P-091, WP-3.25 to WP-3.27, D-1573 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
 - WP-2.275 to WP-2.278, D-1566 to D-1572: `claude/dazzling-bohr-upjos0`, the interface in the world, the first mount and the field glass (P-084 to P-086), 2026-12-31.
+- D-1580 to D-1589: `claude/dazzling-bohr-upjos0`, the fight in the walk (WP-3.22b): escape, sprint, con colors, death, 2027-01-01.
 
 ## Known Gaps
 
