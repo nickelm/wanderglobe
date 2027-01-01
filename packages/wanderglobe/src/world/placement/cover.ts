@@ -27,6 +27,12 @@ const MESH_QUADS = 64;
 /** How far (mesh quads, about 24 m each) a cell looks for a cliff above it. */
 const TALUS_REACH = 2;
 
+/** Half the length of the kinds that lie along the ground, at scale 1 (m), and the steepest they lie. */
+const LYING: Partial<Record<CoverKind, number>> = { 'cover-log-3': 1.5, 'cover-log-6': 3 };
+const LYING_MOST = 0.5;
+/** What an item's frame is turned from, as its shader has it. */
+const AXIS = new Vec3d(0.0001, 1, 0.0002);
+
 /** Chunks: the level-9 tiles, cut COVER_SPLIT ways along each axis. */
 export const COVER_TILE_LEVEL = 9;
 export const COVER_SPLIT = 8;
@@ -295,6 +301,29 @@ export function* coverPlanter(
   const cell: CoverCell = { d, h: 0, material: 0, climate, meanT: 0, habitability: 0 };
   const items: CoverItem[] = [];
   const p = new Vec3d();
+  const along = new Vec3d();
+  const end = new Vec3d();
+  /**
+   * How a log at `p` lies on the ground under its two ends and its middle, of which `hp` is the
+   * height: what it rises per meter and its middle's height, or null where it would slide. It
+   * bridges a dip and sinks a little into a hump.
+   */
+  const lies = (half: number, angle: number, hp: number): { lean: number; h: number } | null => {
+    const t0 = p.clone().cross(AXIS).normalize();
+    along.copy(t0).scale(exact.cos(angle)).addScaled(p.clone().cross(t0), exact.sin(angle));
+    const on = (u: number) =>
+      at.facet(
+        end
+          .copy(p)
+          .addScaled(along, (u * half) / R)
+          .normalize(),
+      );
+    const [a, b] = [on(-1), on(1)];
+    const lean = (b - a) / (2 * half);
+    if (Math.abs(lean) > LYING_MOST) return null;
+    const over = hp - (a + b) / 2;
+    return { lean, h: (a + b) / 2 + (over > 0 ? 0.6 : 0.3) * over };
+  };
   const cellM = sampleM;
   for (let b = 0; b < span; b++) {
     for (let a = 0; a < span; a++) {
@@ -370,10 +399,20 @@ export function* coverPlanter(
         if (nearClear && clear!(p, 1, coverClass(it.kind))) continue;
         if (nearWater && inWater(p, 1)) continue;
         // On the finest mesh's facets, which the terrain draws near a low camera (WP-2.14c).
-        const hp = at.facet(p);
+        let hp = at.facet(p);
         // Nor on ground under a river's surface beside its channel (D-357), which the terrain
         // draws as water too.
         if (nearWater && ctx.banks !== false && riverGap(stretches, p, R, hp) < 1) continue;
+        // A log lies along its slope, not level on it.
+        const half = (LYING[it.kind] ?? 0) * it.scale;
+        if (half > 0) {
+          const lie = lies(half, it.angle, hp);
+          if (!lie) continue;
+          it.lean = [lie.lean, 0];
+          hp = lie.h;
+          // The ground's facet under its middle is the one its roots read.
+          at.facet(p);
+        }
         put(it, p, hp, cell);
       }
       for (const it of byPlan ?? []) {

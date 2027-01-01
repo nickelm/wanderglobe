@@ -470,7 +470,14 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
   - [ ] _Hedges that show, vanish and show again_ as one comes nearer, in the hills by Platholt; and pieces that do not meet.
   - [ ] _A road under a river_ at 51.377386, 113.883107.
   - [ ] _The ground still shivers_ on that road and its bank (WP-2.228).
+  - [ ] _The start view is slow_ with the levels drawn (9 to 12 frames a second). The levels cost at most 5% of it; the map's own frame is being timed (`MAP_COST=1` in the render preview).
   - [ ] _A pass over the frame's cost_, later; the speed session may take it.
+- **Niklas's second walk on `main`, G14, 2027-01-01** (seed 1983: Rochecral, Luanenaeth, Haelmaed, Halacar, Gogrith). Good: the ruins and their floors, the burnt city ("ridiculously good"), the pool, the undulating ground near -13.915786, 146.557144, the titles that cross the screen. Passed on the same day: damage in the message window and over the character, and messages by tab, filter and color, to the class session; the birch in the stone circle and how long ago a town burned to the history session; the candle over the English bars to the settlements session. **For the world track:**
+  - [x] _A small log stuck out of the slope_ at -13.918622, 146.549057: the understory's logs lay level. They follow the ground under their ends now, as the forest floor's do.
+  - [x] _The two red slabs_ (`cover-slab`), too regular: a rounded outcrop of the same sandstone.
+  - [ ] _Flowers._ Meadows nearly full of them by climate and season, each with its own sorts and colors, and other land without; daisies over old ruins.
+  - [ ] _Charred woods_ round a burnt city, by how long ago it burned (with the history session, and the dead trees of D-1502).
+  - He agrees with the order: ferns, then the ground's shiver (WP-2.228), then the river banks.
 - **Niklas's walk on the G14, 2026-12-31** (branch at 78bf78e0, `?trees=grown`). The grown trees, their hand-over to impostors and canopy, the fallen giants and the boulders are good; 20 to 28 fps, no stutter. To do:
   - [ ] _Snow._ The forest's floor shows through as dirty snow, and its edge against a clearing's white snow is a hard line. Later: tracks in the snow, and sinking in by its depth.
   - [ ] _Rain forest._ It does not read as one. Fewer trunks, more undergrowth to slow a walker, hanging vines, more bushes. Fallen giants that suit the forest they lie in.
