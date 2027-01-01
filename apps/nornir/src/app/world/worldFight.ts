@@ -21,7 +21,9 @@ import type { Walker } from '@nickelm/wanderglobe/reference';
 import type { CharacterController } from '../../game/character/controller';
 import { querySight } from '../../game/combat';
 import { Wake } from '../../game/director';
-import type { Haunts, SheetHaunts } from '../../game/director';
+import type { Haunt, Haunts, SheetHaunts, SheetPlace } from '../../game/director';
+import { Learning } from '../../game/hero';
+import type { Lesson } from '../../game/hero';
 import type { CombatEvent } from '../../game/combat';
 import { partCatalog } from '../../game/items';
 import type { Part } from '../../game/items';
@@ -51,7 +53,7 @@ import { TargetRing } from '../proving/targetRing';
 import { WolfHost } from '../proving/wolfHost';
 import type { WalkGround } from '../walkGround';
 import { CampFires } from './campFires';
-import { WorldGroups } from './worldGroups';
+import { holds, WorldGroups } from './worldGroups';
 import type { WorldGroup } from './worldGroups';
 import { worldLit } from './worldLit';
 
@@ -81,7 +83,14 @@ export interface FightPage {
   classes: ClassStore;
   trained: Trained;
   say(text: string): void;
+  /** Whether the hero is on its journey, and what it learns is its own. */
+  onJourney(): boolean;
+  /** The hero has risen a level. */
+  rose(level: number): void;
 }
+
+/** Who lives round here: the sheet's, which knows its places, or any other haunts. */
+type Lives = Pick<Haunts, 'near'> & Partial<Pick<SheetHaunts, 'fires' | 'foundAt' | 'placeOf'>>;
 
 export class WorldFight extends Fight implements PlayBody {
   readonly wolves: WolfHost;
@@ -103,6 +112,20 @@ export class WorldFight extends Fight implements PlayBody {
   paused = false;
   killer: string | null = null;
   private wake: Wake<WorldGroup> | null = null;
+  private lives: Lives | null = null;
+  /** What the hero learns on its way (WP-3.38). */
+  readonly learning = new Learning({
+    on: () => this.page.onJourney(),
+    level: () => this.playerClass.level,
+    rise: (level) => {
+      this.train({ ...this.playerClass, level });
+      const me = this.combat.get(PLAYER);
+      me.health = me.full;
+      this.page.rose(level);
+    },
+  });
+  /** The place of the sheet it stands in. */
+  private within: SheetPlace | null = null;
   private fires: CampFires | null | undefined = null;
 
   constructor(private readonly page: FightPage) {
@@ -199,7 +222,9 @@ export class WorldFight extends Fight implements PlayBody {
   }
 
   /** Who lives round here, or nobody (`Wake`): they come as the hero nears them. */
-  populate(haunts: (Pick<Haunts, 'near'> & Partial<Pick<SheetHaunts, 'fires'>>) | null): void {
+  populate(haunts: Lives | null): void {
+    this.lives = haunts;
+    this.within = null;
     this.wake?.clear();
     this.fires?.clear();
     this.fires =
@@ -231,6 +256,8 @@ export class WorldFight extends Fight implements PlayBody {
     this.traces.clear();
     this.groups.forget();
     this.wake = null;
+    this.lives = null;
+    this.within = null;
     this.fires?.clear();
     this.fires = null;
   }
@@ -262,6 +289,38 @@ export class WorldFight extends Fight implements PlayBody {
     const { query } = this.page.walk;
     if (query) this.fires?.step(this.combat.time, spot, query, this.groups);
     this.frame(dt, this.body, pressed, picks);
+    this.find(spot);
+  }
+
+  /** Learns of the place one comes to, the first time. */
+  private find(spot: Readonly<Vec3d>): void {
+    const at = this.playerDead ? null : (this.lives?.foundAt?.(spot) ?? null);
+    if (at && at !== this.within)
+      this.tell(this.learning.at(at.id, `You find a place: ${at.title}`));
+    this.within = at;
+  }
+
+  private hauntOf(id: string): Haunt | null {
+    for (const { haunt, group } of this.wake?.awake.values() ?? [])
+      if (holds(group, id)) return haunt;
+    return null;
+  }
+
+  private tell(lessons: readonly Lesson[]): void {
+    for (const { text, points, rose } of lessons) {
+      this.page.say(`${text}. ${points} experience.`);
+      if (rose) this.page.say(`You are level ${rose} now.`);
+    }
+  }
+
+  /** What the fall of a foe teaches. */
+  private felled({ id, shares }: Extract<CombatEvent, { type: 'death' }>): void {
+    const { spec } = this.combat.get(id);
+    if (spec.side === 'player' || spec.level === undefined) return;
+    const haunt = this.hauntOf(id);
+    const leads = haunt && this.lives?.placeOf?.(haunt.id)?.leads;
+    const share = shares[PLAYER] ?? 0;
+    this.tell(this.learning.felled(spec.name, spec.level, share, leads ?? undefined));
   }
 
   fresh(): void {
@@ -274,8 +333,10 @@ export class WorldFight extends Fight implements PlayBody {
 
   protected override showed(events: readonly CombatEvent[], dt: number): void {
     for (const e of events)
-      if (e.type === 'death' && e.id === PLAYER)
-        this.killer = e.by && e.by !== PLAYER ? this.combat.get(e.by).name : null;
+      if (e.type === 'death') {
+        if (e.id !== PLAYER) this.felled(e);
+        else this.killer = e.by && e.by !== PLAYER ? this.combat.get(e.by).name : null;
+      }
     this.hero.frame(this.page.walker.body, dt);
     const { target } = this.combat.get(PLAYER);
     this.ring.show(
