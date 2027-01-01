@@ -5157,7 +5157,7 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 - **The cursor.** A drag hides it; the browser's lock, and with it the browser's words, comes at the screen's edge alone.
 - **One's own name** is larger, with room for a last name, a title and a guild.
 
-**Done when** a fall from 25 m kills on any ground, 100 m down a cliff kill whichever way one goes down, a run and a jump down any slope one can climb cost nothing, and a drag in the middle of the screen brings no words.
+**Done when** a fall from 25 m kills on any ground, the cliff of Niklas's report kills along most ways down, a run and a jump down any slope one can climb cost nothing, and a drag in the middle of the screen brings no words.
 
 ### WP-2.190 Grown settlements
 

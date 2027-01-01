@@ -7,8 +7,9 @@
  *   jump at the same run down the slope itself: the height over the ground counts beside the speed.
  * - **On ground too steep to stand on** a touch ends nothing. What was fallen is carried along to the
  *   next one, and to the end.
- * - **In a slide** a face steeper than `fallBrake` still adds to the fall, less than the air does; on a
- *   gentler one the character brakes, and the fall is used up.
+ * - **A slide** adds to the fall as well, less than the air does: the share of its height that the
+ *   ground does not take up, nothing at `fallBrake` and the more the steeper. The world's cliffs are
+ *   faces of 55 to 65°, which one slides down more than one falls.
  */
 import type { CharacterTuning } from './movement';
 import { speedInto } from './movement';

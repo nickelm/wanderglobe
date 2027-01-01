@@ -563,16 +563,27 @@ describe('a fall down a cliff (D-1633)', () => {
     for (const keeps of [true, false]) {
       for (const deg of [70, 80, 88]) expect(down(deg, 100, keeps), `${deg}°`).toBeCloseTo(1, 9);
       expect(down(70, 100, keeps, 1.2)).toBeCloseTo(1, 9);
-      expect(down(60, 100, keeps)).toBeGreaterThan(0.5);
+      expect(down(60, 100, keeps)).toBeCloseTo(1, 9);
       // The steeper, the nearer to the free fall.
       expect(down(70, 30, keeps)).toBeGreaterThan(down(60, 30, keeps));
       expect(down(80, 30, keeps)).toBeGreaterThan(down(70, 30, keeps));
     }
   });
 
-  it('costs nothing down a slope one can brake on', () => {
-    for (const keeps of [true, false])
-      for (const deg of [47, 50, 54]) expect(down(deg, 100, keeps), `${deg}°`).toBe(0);
+  it('costs nothing down a bank, and a good part of the health down a long steep slope', () => {
+    for (const keeps of [true, false]) {
+      for (const [deg, high] of [
+        [47, 30],
+        [50, 20],
+        [55, 12],
+        [60, 10],
+      ] as const)
+        expect(down(deg, high, keeps), `${deg}°`).toBe(0);
+      expect(down(50, 40, keeps)).toBeGreaterThan(0.1);
+      expect(down(50, 40, keeps)).toBeLessThan(0.35);
+      // The cliff of Niklas's report: 65 m at 58°.
+      expect(down(58, 65, keeps)).toBeCloseTo(1, 9);
+    }
   });
 
   it('counts each meter once', () => {

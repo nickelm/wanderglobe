@@ -9713,7 +9713,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 - The height over the ground counts beside the speed into it. Onto any slope a cliff costs nearly what it costs on flat ground: nothing to 5 m, half at 13.5 m, all at 22 m (D-701's figures). A jump at a run down any slope one can climb stays free.
 - A fall ends where one stands or swims. Ground too steep to stand on only hands it on, and each meter is counted once.
-- In a slide the character brakes on a face of up to 55°, and the fall is used up; a steeper face adds to it, less than the air does. 100 m down a face of 70° kill, of 60° cost 0.7, of 55° nothing.
+- A slide adds to the fall, less than the air does: nothing at 43°, where a slide ends, and the more the steeper. This world's cliffs are faces of 55 to 65°, and one slides down most of them. Niklas's cliff on seed 1983 (68 m at up to 61°) costs 0.6 to all of one's health, and all of it along most ways. A bank stays free: 20 m at 50°, or 12 m at 55°; 40 m at 55° cost half.
 
 Running downhill costs nothing and is no slower, as before. Every figure is in `CHARACTER_TUNING` (`fallSafe`, `fallLethal`, `fallBrake`). Supersedes D-1485 in part. Niklas: "We may need to iterate on fall damage."
 

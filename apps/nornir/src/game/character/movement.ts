@@ -63,8 +63,8 @@ export const CHARACTER_TUNING = {
   /** No harm from a landing under this speed into the ground, all of the health from `fallLethal` on (m/s). */
   fallSafe: 9.9,
   fallLethal: 20.8,
-  /** The steepest face (rise over run) a slide can brake a fall on; a steeper one adds to it (D-1633). */
-  fallBrake: Math.tan(55 * DEG),
+  /** A slide adds to the fall on ground steeper than this (rise over run), the more the steeper (D-1633). */
+  fallBrake: grade(43),
 };
 
 export type CharacterTuning = typeof CHARACTER_TUNING;
