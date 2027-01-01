@@ -465,6 +465,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.27, D-1576 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
 - D-1599: `claude/quirky-noether-jmjqxs`, villages that live, 2027-01-01.
 - P-093, WP-3.31 to WP-3.34: `claude/quirky-noether-jmjqxs`, one starting area as the trial for everything that lives in the land, 2027-01-01.
+- P-096, WP-3.35, WP-3.36, D-1607 to D-1610: `claude/quirky-noether-jmjqxs`, old places in the wild and their names, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 - WP-2.291, WP-2.292, D-1605, D-1606: `claude/dazzling-bohr-upjos0`, the interface after Niklas's walk, 2027-01-01.
 - P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
