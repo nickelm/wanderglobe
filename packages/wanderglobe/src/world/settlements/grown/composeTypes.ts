@@ -12,6 +12,7 @@
  */
 import type { House, HouseState, HouseType } from './types';
 import type { PartClass } from './kitManifest';
+import type { RoofSlab } from './roofs';
 import type { RoofMaterial, Slot } from './stylePack';
 import type { Quat, V3, WarpParams } from './warp';
 
@@ -291,6 +292,8 @@ export interface HouseBuild {
   clips: Clip[];
   /** The slopes of its roofs, for `roofs.ts`. */
   roofs: RoofPlane[];
+  /** Those of a house the kit holds whole, as the kit gives them. */
+  slabs?: RoofSlab[];
   warp: WarpParams;
   /** The house's color per slot (sRGB hex). */
   colors: Record<Slot, string>;

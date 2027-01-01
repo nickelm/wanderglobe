@@ -7,7 +7,7 @@ drawn only near the door and inside. From afar the doorway and the opening are d
 
 import math
 
-from ..lib import basket_arch, mix, part, solid, span
+from ..lib import basket_arch, mix, part, roof, solid, span
 from .greens import fitted, turned
 from .props_common import circle, hewn, staves, stick
 
@@ -92,8 +92,8 @@ def hall_side(b, room):
     wood = [b.plank(f"stave{j}", 2.0) for j in range(k + 1)]
     boards = lambda tall: lambda i, j, p: wood[j % 3](tall * i, (j * 0.37) % 1)
     inner = lambda z: 0.56 * bow(z)
-    low = lambda z: lambda t, h: (mix(bow(z) + 0.75, inner(z) - 0.05, t) + 0.35 * h, 2.25 + 1.95 * t ** 1.12 + h, z)
-    full = lambda z: lambda t, h: (mix(inner(z) + 0.85, 0.0, t) + 0.5 * h, 4.95 + 4.35 * t ** 1.18 + 0.8 * h, z)
+    low = lambda z: lambda t, h: hall_low(z, t, h)
+    full = lambda z: lambda t, h: hall_full(z, t, h)
     spans = ((HALF + 0.55, OPEN, 1.0), (OPEN, -OPEN, 0.42), (-OPEN, -HALF - 0.55, 1.0))
     if room:
         sheet(b, [[(bow(z) - 0.37, y, z) for z in zw] for y in (FLOOR - 0.05, 2.5)], "board", 0.8, 40, flip=True, along=boards(2.0))
@@ -272,6 +272,35 @@ def gables(b, room):
                 stick(b, [(-w - 0.1, 5.3, 0), (w + 0.1, 5.3, 0)], 0.3, 0.34, key=f"tiebeam{s}")
 
 
+def hall_low(z, t, h=0.0):
+    """The lower roof at z, from its log (t 0) up to the wall over it (1), h over its line."""
+    return (mix(bow(z) + 0.75, 0.56 * bow(z) - 0.05, t) + 0.35 * h, 2.25 + 1.95 * t ** 1.12 + h, z)
+
+
+def hall_full(z, t, h=0.0):
+    """The upper roof at z, from its eave (t 0) to the ridge (1)."""
+    return (mix(0.56 * bow(z) + 0.85, 0.0, t) + 0.5 * h, 4.95 + 4.35 * t ** 1.18 + 0.8 * h, z)
+
+
+def pairs(a, b, n):
+    """A stretch in n parts."""
+    v = span(a, b, n)
+    return list(zip(v, v[1:]))
+
+
+def hall_roofs():
+    """Its roofs as slabs: the long sides' two, the whole ones over the ends, and the porch's."""
+    out = []
+    for s in (-1, 1):
+        side = lambda f, h: lambda z, t: (s * f(z, t, h)[0], *f(z, t, h)[1:])
+        out += [roof(side(hall_low, 0.3), z, t) for z in pairs(-HALF, HALF, 8) for t in pairs(0, 1, 2)]
+        for z0, z1, top, n in ((-HALF - 0.55, -OPEN, 1.0, 3), (-OPEN, OPEN, 0.42, 3), (OPEN, HALF + 0.55, 1.0, 3)):
+            out += [roof(side(hall_full, 0.15), z, t) for z in pairs(z0, z1, n) for t in pairs(0, top, 4 if top == 1 else 2)]
+        for (x0, y0), (x1, y1) in (((2.75, 3.0), (1.5, 3.75)), ((1.5, 3.75), (0.0, 4.75))):
+            out.append(roof(lambda z, t: (s * mix(x0, x1, t), mix(y0, y1, t), HALF + 1.0 + z), (-1.45, 1.45), (0, 1)))
+    return out
+
+
 def hall_outside():
     """What a body meets before it: the stoop and the porch's posts."""
     return [solid((0, (FLOOR - 1.2) / 2, HALF + STOOP / 2), (2.45, (FLOOR + 1.2) / 2, STOOP / 2), "step")] + [solid((s * 2.15, 1.8, HALF + 1.88), (0.16, 1.5, 0.16)) for s in (-1, 1)]
@@ -304,7 +333,7 @@ def panes(at, half, rise):
 
 
 @part("temple-long", "prop", (14.0, 11.8, 24.4), (6400, 2400, 420), ground=0.0, pose="ground",
-      anchors={"door": (0, FLOOR, HALF), **{f"lamp-{k}": (s * 2.13, 2.15, HALF + 2.13) for k, s in enumerate((-1, 1))}}, opening=(2 * DOOR[0], DOOR[1]), solids=hall_outside())
+      anchors={"door": (0, FLOOR, HALF), **{f"lamp-{k}": (s * 2.13, 2.15, HALF + 2.13) for k, s in enumerate((-1, 1))}}, opening=(2 * DOOR[0], DOOR[1]), solids=hall_outside(), roofs=hall_roofs())
 @fitted
 def temple_long(b):
     """The long hall of the Norse realm, open to the sky between its two whole roofs."""
@@ -365,6 +394,27 @@ def turned_to(a, x, z):
     return z * math.sin(a) + x * math.cos(a), z * math.cos(a) - x * math.sin(a)
 
 
+def crown_line(t, h=0.0):
+    """The roof at a corner, from its eave (t 0) to the crown (1): how far out, and how high."""
+    (r, y), eave = CROWN, (RO + 1.0, WALL - 0.45)
+    return mix(eave[0], r, t), eave[1] + (y - eave[1]) * (0.85 * t + 0.15 * t * t) + h
+
+
+def crown_roofs():
+    """Its roofs as slabs: eight sides, each in steps toward the crown, and the porch's two."""
+    out = []
+    for k in range(8):
+        def side(s, t, k=k):
+            q, y = crown_line(t, 0.16)
+            x, z = turned_to(EIGHTH * k, s * q * math.sin(EIGHTH / 2), q * math.cos(EIGHTH / 2))
+            return x, y, z
+        out += [roof(side, (-1, 1), t) for t in pairs(0, 1, 9)]
+    for s in (-1, 1):
+        for (x0, y0), (x1, y1) in (((2.6, 3.1), (1.35, 4.25)), ((1.35, 4.25), (0.0, 5.6))):
+            out.append(roof(lambda z, t: (s * mix(x0, x1, t), mix(y0, y1, t), AP + z), (-0.4, 2.5), (0, 1)))
+    return out
+
+
 def crown_outside():
     """What a body meets before it: the stoop, the porch's posts and the buttresses."""
     out = [solid((0, (BASE - 1.2) / 2, AP + PORCH / 2), (2.3, (BASE + 1.2) / 2, PORCH / 2), "step")]
@@ -394,7 +444,7 @@ def crown_room():
 
 
 @part("temple-crown", "prop", (19.0, 13.6, 20.5), (6400, 2400, 420), ground=0.0, pose="ground",
-      anchors={"door": (0, BASE, AP), **{f"lamp-{k}": (s * 1.95, 2.05, AP + 2.09) for k, s in enumerate((-1, 1))}}, opening=(2.6, 3.3), solids=crown_outside())
+      anchors={"door": (0, BASE, AP), **{f"lamp-{k}": (s * 1.95, 2.05, AP + 2.09) for k, s in enumerate((-1, 1))}}, opening=(2.6, 3.3), solids=crown_outside(), roofs=crown_roofs())
 @fitted
 def temple_crown(b):
     """Eight stone walls, a steep roof cut off at the top, and a crown of timber round the sky."""
@@ -534,7 +584,7 @@ def corner(b, k, room):
     the right of it; or of the room the roof's underside and, at every second one, a great post."""
     r, y = CROWN
     eave = (RO + 1.0, WALL - 0.45)
-    line = lambda t, h: (mix(eave[0], r, t), eave[1] + (y - eave[1]) * (0.85 * t + 0.15 * t * t) + h)
+    line = crown_line
     ring = lambda q, yy: [(s * q * math.sin(EIGHTH / 2), yy, q * math.cos(EIGHTH / 2)) for s in (-1, 1)]
     if room:
         with b.at(ry=EIGHTH / 2):

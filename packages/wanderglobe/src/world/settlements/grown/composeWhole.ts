@@ -101,12 +101,22 @@ export function composeWhole(
     type: house.type,
     state: house.state,
     seed: house.seed,
-    roof: shape.roof.material,
+    // Its shell stands whatever befalls it, and the roof on it.
+    roof: shape.roof.material ?? rule.roof[0]![0],
     parts: d.parts,
     faces: d.faces,
     boxes: d.boxes,
     clips: [],
     roofs: [],
+    slabs: (shell.roofs ?? []).map(({ at: [x, y, z], down: [dx, dz], ...r }) => {
+      const l = Math.sqrt(dx * dx + dz * dz);
+      return {
+        what: 'roof',
+        at: [x, y - floor, z] as V3,
+        down: [dx / l, dz / l] as [number, number],
+        ...r,
+      };
+    }),
     warp: STILL,
     colors,
     doors: [
