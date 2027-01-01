@@ -61,7 +61,7 @@ it('walks toward the fields’ boundaries', { timeout: 3_600_000 }, async () => 
       .clone()
       .addScaled(way, -back / R)
       .normalize();
-  const stats = { build: 0, copy: 0, n: 0 };
+  const stats = { build: 0, copy: 0, n: 0, chunks: 0, instances: 0 };
   /** One frame's update of the terrain and the layer from `back` m before the target. */
   const frame = async (back: number): Promise<Vec3d> => {
     const d = spot(back);
@@ -89,6 +89,8 @@ it('walks toward the fields’ boundaries', { timeout: 3_600_000 }, async () => 
     stats.build += layer.stats.buildMs;
     stats.copy += layer.stats.copyMs;
     stats.n++;
+    stats.chunks = Math.max(stats.chunks, layer.stats.chunks);
+    stats.instances = Math.max(stats.instances, layer.stats.instances);
     await gpu.finish();
     await new Promise((r) => setTimeout(r, 1));
     return eye;
@@ -97,17 +99,22 @@ it('walks toward the fields’ boundaries', { timeout: 3_600_000 }, async () => 
     for (let f = 0, still = 0; f < most && still < 3; f++) {
       await frame(back);
       const s = terrain.stats;
-      still = s.pending + s.waiting + layer.stats.pending === 0 ? still + 1 : 0;
+      still = s.pending + s.waiting + s.settling + layer.stats.pending === 0 ? still + 1 : 0;
     }
   };
   await settle(from, 4000);
+  console.log(`settled: ${JSON.stringify(terrain.stats)}`);
 
   type Built = {
     chunk: BoundaryChunk;
+    slot: number;
     far: number[];
     blocks: (number[] | null)[];
   };
-  const chunks = (layer as unknown as { chunks: Map<string, Built> }).chunks;
+  const { chunks, offsets } = layer as unknown as {
+    chunks: Map<string, Built>;
+    offsets: { array: { w: number }[] };
+  };
   const F = BOUNDARY_FLOATS;
   const surface = new DrawnSurface(terrain);
   /** A stretch: where it is, its far block, whether each is up. */
@@ -120,7 +127,8 @@ it('walks toward the fields’ boundaries', { timeout: 3_600_000 }, async () => 
       wall: boolean;
       /** Whether the near instance is in the pools. */
       up: boolean;
-      far: { a: Vec3d; b: Vec3d; hs: number; up: boolean } | null;
+      /** `lap`: how far within the near range its chunk's far strip begins (m). */
+      far: { a: Vec3d; b: Vec3d; hs: number; up: boolean; lap: number } | null;
     }[] = [];
     for (const [key, built] of chunks) {
       const { chunk } = built;
@@ -151,7 +159,13 @@ it('walks toward the fields’ boundaries', { timeout: 3_600_000 }, async () => 
             const t = (s - far[p + 13]!) / (far[p + 14]! - far[p + 13]!);
             const on = fa.clone().addScaled(fb.clone().sub(fa), t);
             if (on.distanceTo(mid) > 4) continue;
-            found = { a: fa, b: fb, hs: far[p + 9]! * far[p + 15]!, up: built.far[farModel]! >= 0 };
+            found = {
+              a: fa,
+              b: fb,
+              hs: far[p + 9]! * far[p + 15]!,
+              up: built.far[farModel]! >= 0,
+              lap: offsets.array[built.slot]!.w,
+            };
             break;
           }
           list.push({
@@ -209,7 +223,7 @@ it('walks toward the fields’ boundaries', { timeout: 3_600_000 }, async () => 
       const dist = mid.distanceTo(eye);
       const near = s.up && dist < layer.nearRange;
       const fm = s.far ? s.far.a.clone().add(s.far.b).scale(0.5).distanceTo(eye) : 0;
-      const far = !near && !!s.far?.up && fm >= layer.nearRange && fm < layer.range;
+      const far = !near && !!s.far?.up && fm >= layer.nearRange - s.far.lap && fm < layer.range;
       let code = '.';
       if (near || far) {
         // Its top and its foot at the stretch's middle over the drawn ground.
@@ -262,7 +276,8 @@ it('walks toward the fields’ boundaries', { timeout: 3_600_000 }, async () => 
   console.log(
     `${seen.size} stretches, ${flickers} of them vanish again after they showed; ` +
       `the ground at the target ${(terrain.displaySurfaceAt(target) ?? 0).toFixed(0)} m; ` +
-      `the layer: ${(stats.build / stats.n).toFixed(3)} ms building and ${(stats.copy / stats.n).toFixed(3)} ms placing a frame`,
+      `the layer: ${(stats.build / stats.n).toFixed(3)} ms building and ${(stats.copy / stats.n).toFixed(3)} ms placing a frame, ` +
+      `at most ${stats.chunks} chunks and ${stats.instances} instances`,
   );
   for (const [id, line] of [...seen].filter((_, i) => i % Math.ceil(seen.size / 40) === 0))
     console.log(`${id.padEnd(22)} ${line}`);
