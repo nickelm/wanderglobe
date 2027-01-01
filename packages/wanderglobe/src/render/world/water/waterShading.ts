@@ -95,6 +95,13 @@ export function shallowDepth(physical: F, reliefScale: F): F {
 const RIVER_DEPTH = 30;
 /** Shallowest a planned river is colored as (physical m): its edges show the bed. */
 const RIVER_SHALLOWEST = 0.15;
+/**
+ * Near the eye a planned river is colored by its true depth (m) and not the planet's scale, so that
+ * one sees the bed of a brook or a ford at one's feet, as the water's surface shows it
+ * (`SURFACE_LOOK.clear`): all of it within the first distance (m), none past the second. `deeper` (m)
+ * is added, so that the shallowest still reads as water.
+ */
+const RIVER_NEAR = { within: [12, 60] as const, times: 1.5, deeper: 0.35 };
 /** Suspended sediment (mg/l) from which a planned river's water turns cloudy, and is opaque. */
 const CLOUDY: [number, number] = [50, 700];
 /** Wave field period (m): every wave vector is an integer multiple of 2π/WAVE_PERIOD. */
@@ -386,7 +393,13 @@ export class WaterShading {
               shallowDepth(max(i.height.negate(), 0), this.reliefScale),
               sea,
             ),
-            waterDepth.div(this.reliefScale),
+            i.riverDepth
+              ? mix(
+                  waterDepth.mul(RIVER_NEAR.times).add(RIVER_NEAR.deeper),
+                  waterDepth.div(this.reliefScale),
+                  smoothstep(...RIVER_NEAR.within, length(i.relative)),
+                )
+              : waterDepth.div(this.reliefScale),
             river.mul(float(1).sub(lake)),
           ),
         );
