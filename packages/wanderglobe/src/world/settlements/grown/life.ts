@@ -10,6 +10,7 @@ import { hangColors } from './accents';
 import { landing, poundingSheds, waterside, wetTrees } from './wetLife';
 import { closeRows, commons, dryTrees, waterPart } from './closeLife';
 import { aboutGreen, heartOfGreen } from './greens';
+import { greatFire, lampStep, lightWays } from './night';
 import { postGuardians } from './guardians';
 import { claimWharf, furnishHarbor } from './harbor/goods';
 import type { Rng } from '../../../core/rng';
@@ -995,7 +996,10 @@ function streets(l: Life, r: Rng): void {
     const length = arc[arc.length - 1]!;
     if (s.bridge || s.role === 'steps' || s.role === 'path' || length < 12) return;
     const share = s.role === 'main' ? 1 : s.role === 'street' ? 0.6 : 0.2;
-    const lit = l.rate('lantern') * share * (s.surface === 'cobble' ? 1 : 0.35 + 0.4 * l.town);
+    const lit = Math.max(
+      l.rate('lantern') * share * (s.surface === 'cobble' ? 1 : 0.35 + 0.4 * l.town),
+      100 / lampStep(l.o.pack, s.role),
+    );
     const post = (part: string, a: number, side: number, least: number): Prop | null => {
       const o = onLine(p, arc, a);
       const off = l.beside(least, LIFE.verge, (d) => [
@@ -1152,6 +1156,7 @@ export function bringLife(o: LifeInput): LifeOutput {
     const big = (q: House) => q.halfLength * q.halfWidth * (q.type === 'shed' ? 0.1 : 1);
     if (have === undefined || big(h) > big(g.houses[have]!)) homes[h.plot] = k;
   });
+  const fire = greatFire(l, o.rng.fork('fire'));
   g.plots.forEach((p, k) => {
     if (p.use === 'market' || p.use === 'green') square(l, p, o.rng.fork(`square${k}`));
   });
@@ -1161,6 +1166,7 @@ export function bringLife(o: LifeInput): LifeOutput {
   // A guardian is a realm's: it stands where the people are those of the pack (D-1530).
   const guardian = o.plan.grown.people === o.pack.id ? o.pack.guardian : undefined;
   const guardians = guardian ? postGuardians(l, guardian, o.rng.fork('guardians')) : [];
+  lightWays(l, o.rng.fork('ways in'));
   const yards = practiceYards(
     { plan: o.plan, room: l.room, ground: o.ground, put: l.put.bind(l) },
     o.rng.fork('yards'),
@@ -1211,6 +1217,8 @@ export function bringLife(o: LifeInput): LifeOutput {
       for (const q of b.lamps) l.lanterns.push(...at(q));
     }
   });
+  // Its ashes smoke by day.
+  if (fire) hearths.push(...fire, o.ground(...fire) + 1);
   return {
     props: l.props,
     lanterns: l.lanterns,

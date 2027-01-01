@@ -12,7 +12,7 @@ GROUPS = {
     "B": ["doors", "windows", "openings_doors", "openings_windows", "chimneys",
           "attach_chimneys", "attach_porches", "attach_trade", "attach_signs", "attach_mill", "attach_banners", "attach_norse"],
     "C": ["fences", "props_fences", "props_masonry", "props_market", "props_yard", "props_training", "gardens",
-          "defense_palisade", "defense_walls", "greens", "guardians", "temples", "temple_grove", "temple_signs"],
+          "defense_palisade", "defense_walls", "greens", "fires", "guardians", "temples", "temple_grove", "temple_signs"],
 }
 
 # The families of each kit. A build loads one kit's alone, so that two kits may use one part id.

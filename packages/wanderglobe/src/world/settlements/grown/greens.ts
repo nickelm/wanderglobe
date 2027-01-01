@@ -282,7 +282,7 @@ function waysIn(l: Life, rule: GreensRule, r: Rng): void {
 }
 
 /** Whether a rectangle lies on somebody's plot. */
-function onLot(lots: readonly Plot[], f: Footprint): boolean {
+export function onLot(lots: readonly Plot[], f: Footprint): boolean {
   const c = [...footprintCorners(f), f.x, f.y];
   for (let i = 0; i < c.length; i += 2)
     if (lots.some((p) => pointInPoly(c[i]!, c[i + 1]!, p.polygon))) return true;
@@ -290,7 +290,7 @@ function onLot(lots: readonly Plot[], f: Footprint): boolean {
 }
 
 /** The points of a square lattice within a reach, the nearest first. */
-function spiral(reach: number, step: number): [number, number][] {
+export function spiral(reach: number, step: number): [number, number][] {
   const n = Math.floor(reach / step);
   const out: [number, number, number][] = [];
   for (let j = -n; j <= n; j++)

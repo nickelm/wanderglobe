@@ -413,6 +413,7 @@ export function growSettlement(
     props: life.props,
     yards: life.yards,
     gates: kitId(kit, 'garden-gate') !== null,
+    fire: pack.night?.fires?.ring,
     rng: own.fork('places'),
   });
   Object.assign(plan.grown, game);

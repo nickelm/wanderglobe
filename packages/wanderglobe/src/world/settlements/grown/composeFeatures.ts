@@ -757,8 +757,12 @@ function hang(d: Draft, w: Walls, f: Features): void {
   if (d.pack.massive && door.piece.level.h < 1.9) return;
   if (d.house.wealth > 0.35 || d.rule.interior || d.rule.extras.length > 0) {
     const { info } = d.part(lampId);
-    const s = door.s - side * (doorWidth / 2 + 0.28);
-    if (s < 0.2 || s > run.length - 0.2) return;
+    // On the other side than the sign; at a door many come to, on its side where the wall ends there.
+    const open = d.rule.interior || d.rule.extras.length > 0;
+    const s = (open ? [-side, side] : [-side])
+      .map((q) => door.s + q * (doorWidth / 2 + 0.28))
+      .find((q) => q >= 0.2 && q <= run.length - 0.2);
+    if (s === undefined) return;
     const k = d.put(
       lampId,
       onRun(run, s, Math.min(1.75, under(d, door, info.size[2]) - info.size[1] - 0.05), 0.05),

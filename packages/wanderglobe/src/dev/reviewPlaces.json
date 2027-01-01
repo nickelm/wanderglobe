@@ -986,6 +986,106 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis: the great fire",
+      "look": "The Norse burn one every night in the open middle, with logs to sit on. It sinks to embers after midnight: set the clock to 03:30 to see them.",
+      "eye": {
+        "lat": 57.905596,
+        "lon": 95.052764,
+        "height": 1.7,
+        "heading": 53.1,
+        "pitch": -1.5
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis: a basket of fire at the way in",
+      "look": "A fire on a post beside each way in to a Norse village, until dawn. The light on the snow is warm; it was violet before.",
+      "eye": {
+        "lat": 57.909473,
+        "lon": 94.985897,
+        "height": 1.8,
+        "heading": 76.9,
+        "pitch": 0.9
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis by night from the hill",
+      "look": "Red, wavering fires and few lamps: a Norse village. Compare it with Blorcrof.",
+      "eye": {
+        "lat": 57.906397,
+        "lon": 95.037666,
+        "height": 5,
+        "heading": 88.6,
+        "pitch": -3.5
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Blorcrof: lamps at the way in",
+      "look": "The English set a pair of lamps at each way in and a lamp every 30 m along the main street.",
+      "eye": {
+        "lat": -29.717521,
+        "lon": 159.91766,
+        "height": 1.9,
+        "heading": 105.6,
+        "pitch": 1.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 23
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Blorcrof by night from the hill",
+      "look": "A string of small warm points along each street: an English village.",
+      "eye": {
+        "lat": -29.716374,
+        "lon": 159.915417,
+        "height": 30,
+        "heading": 103.8,
+        "pitch": -5.8
+      },
+      "clock": {
+        "day": 172,
+        "hour": 23
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

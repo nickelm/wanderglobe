@@ -377,7 +377,9 @@ export type PlaceKind =
   | 'practice post'
   | 'kitchen'
   /** Who tends the sick in a temple. */
-  | 'healer';
+  | 'healer'
+  /** The fire in the middle of a village, where people gather in the evening. */
+  | 'great fire';
 
 /** Something one comes to (WP-2.207): stood before at (x, y), looking at it. */
 export interface Place extends Stand {

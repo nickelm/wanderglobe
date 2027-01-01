@@ -64,7 +64,7 @@ import type { CullView } from '../../common/terrain/quadtree';
 import { FIRE, LIFE, since, SMOKE_LOOK } from '../effects/chimneySmoke';
 import type { Hearth } from '../effects/chimneySmoke';
 import type { EffectsSystem } from '../effects/effectsSystem';
-import type { FirePlace } from '../effects/hearthFire';
+import type { FirePlace, Flame } from '../effects/hearthFire';
 import { INTERIOR_BOXES } from '../infra/interiorAir';
 import type { IndoorLight } from '../infra/tunnelLayer';
 import { LIGHT_KINDS, lightPointMaterial, lightQuad } from '../infra/lightPoints';
@@ -112,6 +112,8 @@ import { crownLights, FESTOON, houseLights, lampLights } from './festoon';
 import { LANTERN_LOOK } from './lanternLights';
 import type { LanternLights } from './lanternLights';
 import { nightShare, solarHour, windowsAwake } from './nightHours';
+import { burnsAt, OPEN_LIGHT, openFiresOf, waver } from './openFires';
+import type { OpenFire } from './openFires';
 import {
   flicker,
   litRoomOf,
@@ -197,6 +199,8 @@ interface PlanState {
   rooms: number[];
   /** The chimneys, which house each stands on, and whether its fire is out. */
   hearths: { house: number; hearth: Hearth; cold: boolean }[];
+  /** The fires that burn in the open at night. */
+  fires: OpenFire[];
   /** The decks of a village on piles or of a harbor and the bridges, and whether they are in reach. */
   piles: PileWorks[];
   decked: boolean;
@@ -541,6 +545,7 @@ export class GrownLayer {
       covered: false,
       rooms: g.houses.flatMap((h, k) => (!h.pack && hasRoom(pack?.houses[h.type]) ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
+      fires: openFiresOf(pack ? kitOf(pack) : null, plan.grown.props, frame),
       piles: [
         ...(decks || timber.length > 0
           ? [new PileWorks(decks, frame, origin, this.shell, this.group, boats, timber)]
@@ -608,6 +613,7 @@ export class GrownLayer {
       rooms: [],
       // Smoke, decks and lanterns are the whole plan's.
       hearths: [],
+      fires: [],
       piles: [],
       source: {
         ...source,
@@ -793,6 +799,7 @@ export class GrownLayer {
     stats.plans = this.plans.size;
     if (!this.group.visible) {
       this.updateSmoke(null);
+      this.effects?.openFires.setFlames([]);
       this.lanternLights?.begin();
       this.lanternLights?.finish(0);
       return;
@@ -864,7 +871,7 @@ export class GrownLayer {
       if (wanted.size !== cells.size) this.dropCells(s, level, (key) => wanted.has(key));
     }
     if (s.piles.some((w) => !w.stands)) s.covered = false;
-    if (!s.source.guests && !s.lanterns && s.plan.grown.lanterns.length)
+    if (!s.source.guests && !s.lanterns && s.plan.grown.lanterns.length + s.fires.length > 0)
       s.lanterns = this.makeLanterns(s);
     this.setBands(s, ex, ey, ez);
   }
@@ -970,12 +977,34 @@ export class GrownLayer {
     return s.level * windowsAwake(solarHour(s.origin, this.lighting.sunDirection.value));
   }
 
-  /** Hands the burning lanterns near the eye to the scene's lighting. */
+  /** Hands the burning lanterns and open fires near the eye to the scene's lighting, and the fires'
+   * flames to the effects. */
   private lightLanterns(eye: Readonly<Vec3d>): void {
+    const sun = this.lighting.sunDirection.value;
+    const night = nightShare(eye, sun);
     const lights = this.lanternLights;
+    lights?.begin();
+    const flames: Flame[] = [];
+    for (const s of this.plans.values()) {
+      if (!s.contents.size) continue;
+      for (const f of s.fires) {
+        const { size, strength, end } = f.great ? OPEN_LIGHT.great : OPEN_LIGHT.basket;
+        // A town that is blacked out has none.
+        const burning = s.level > 0 ? night * burnsAt(f.great, solarHour(f.at, sun)) : 0;
+        flames.push({ at: f.at, along: f.along, out: f.out, size, burning });
+        if (!(burning > 0)) continue;
+        const now = burning * waver(this.effects?.time ?? 0, f.seed);
+        // From the middle of its flames.
+        const up = (0.9 * size) / f.at.length();
+        const at = [f.at.x, f.at.y, f.at.z].map((v) => v * (1 + up)) as V3;
+        lights?.add(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z, OPEN_LIGHT.color, {
+          end,
+          strength: (strength * now) / night,
+        });
+      }
+    }
+    this.effects?.openFires.setFlames(flames);
     if (!lights) return;
-    lights.begin();
-    const night = nightShare(eye, this.lighting.sunDirection.value);
     if (night > 0)
       for (const s of this.plans.values()) {
         if (!s.contents.size) continue;
@@ -1078,6 +1107,16 @@ export class GrownLayer {
       offset.push(0, 0, 0, z);
       tint.push(...(s.lights[i / 3] ?? color), size);
     }
+    // So do its open fires, which their flames stand before near by.
+    if (s.level > 0)
+      for (const f of s.fires) {
+        const p = planPoint(s.frame, f.x, f.y, 0);
+        base.push(p[0] - s.origin.x, p[1] - s.origin.y, p[2] - s.origin.z);
+        up.push(...(s.frame.toSphere(f.x, f.y) as V3));
+        offset.push(0, 0, 0, f.z + (f.great ? 0.8 : 0.3));
+        const { glow } = OPEN_LIGHT;
+        tint.push(...glow.color, f.great ? glow.great : glow.basket);
+      }
     // The small lights in the crowns glow in the same draw.
     if (s.level > 0)
       for (const l of [
@@ -1328,6 +1367,8 @@ function hearthsOf(index: number, plan: GrownPlan, frame: SettlementFrame): Plan
     const [px, py, pz] = planPoint(frame, x, y, hearths[i + 2]!);
     // No smoke rises from a temple where no fire burns.
     if (houses[house]?.type === 'temple' && !burning(houses[house].sign)) continue;
+    // A great fire's smoke is no house's.
+    if (least > 4) house = -1;
     // A smith's fire never rests, and shows from down the street.
     const forge = houses[house]?.type === 'smithy' ? 1 : 0;
     const seed = hash01(index, i, 29) + forge;

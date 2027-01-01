@@ -30,6 +30,8 @@ export interface PlacesInput {
   builds: readonly HouseBuild[];
   props: readonly Prop[];
   yards: readonly Yard[];
+  /** The part that is a great fire's ring, where the pack has one. */
+  fire?: string | undefined;
   net: PlaceNet;
 }
 
@@ -95,6 +97,15 @@ export function placesOf(o: PlacesInput): Place[] {
       ? null
       : standing(p.x - BEFORE.behind * nx, p.y - BEFORE.behind * ny, exact.atan2(ny, nx));
     open(board ? 'notice board' : 'stall', spots, [p.x, p.y], keeper);
+  }
+  for (const p of props) {
+    if (p.part !== o.fire) continue;
+    // Between its ring and the logs.
+    const spots = Array.from({ length: 12 }, (_, k): [number, number] => {
+      const a = p.angle + (k * Math.PI) / 6;
+      return [p.x + 2.2 * exact.cos(a), p.y + 2.2 * exact.sin(a)];
+    });
+    open('great fire', spots, [p.x, p.y], null);
   }
   for (const y of o.yards)
     open(

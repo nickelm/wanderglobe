@@ -335,6 +335,14 @@ export interface GreensRule {
   ring: number;
 }
 
+/** How a people lights its ways (P-098): lamps close together, or fires. */
+export interface NightRule {
+  /** The most meters between the lamps of a main street, and of the others. */
+  lamps?: { main: number; other: number };
+  /** The great fire's ring and its seats, and the basket on a post at each way in. */
+  fires?: { ring: string; seat: string; basket: string };
+}
+
 /** What guards its villages and towns (P-090): the part that stands for it while it rests. */
 export interface GuardianRule {
   part: string;
@@ -470,6 +478,8 @@ export interface StylePack {
   /** What stands on and about its greens (`greens.ts`); absent, a great tree and its benches. */
   greens?: GreensRule;
   guardian?: GuardianRule;
+  /** What lights its ways at night beside the lanterns that `life` sets (`night.ts`). */
+  night?: NightRule;
   names: {
     /** Inn signs: "the {adjective} {thing}". */
     signs: { adjectives: string[]; things: string[] };
