@@ -452,8 +452,11 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 - D-1504 to D-1506: `claude/quirky-noether-jmjqxs`, spare, from WP-3.19, 2026-12-30.
 - D-1532 to D-1540: `ccr-53dac411-bt2g4y`, guardians of the villages, and what comes next in settlements, 2026-12-31.
-- WP-3.22 to WP-3.24, D-1558 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
+- WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
+- P-091, WP-3.25 to WP-3.27, D-1573 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
 - WP-2.275 to WP-2.278, D-1566 to D-1572: `claude/dazzling-bohr-upjos0`, the interface in the world, the first mount and the field glass (P-084 to P-086), 2026-12-31.
+- D-1580 to D-1589: `claude/dazzling-bohr-upjos0`, the fight in the walk (WP-3.22b): escape, sprint, con colors, death, 2027-01-01.
+- D-1590: `claude/blissful-goldberg-570egq`, the fine tiles' kernel as a flat walk, and the tiles that wait for it, 2027-01-01.
 
 ## Known Gaps
 
@@ -680,6 +683,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.19** graves and small remains (P-083, D-1501 to D-1503): a walled graveyard by every temple of a ruin, dead trees by age, more small remains round the starting villages. Signed off 2026-12-31 ([report](docs/history/graves-and-small-remains.md)). For the world track: draw `LaidSite.trees` and give them solids.
 - [x] **WP-3.20** the level map (P-089, D-1550 to D-1553): signed off 2026-12-31 ([report](docs/history/levels.md)).
 - [x] **WP-3.21** the level map in the game (P-089, D-1554 to D-1557): signed off 2027-01-01 ([report](docs/history/levels.md)).
+- [x] **WP-3.22a** who lives where, and waking them round the hero (P-089, D-1558): signed off and merged 2027-01-01 ([report](docs/history/foes.md)). The fights in the walk come next, before riding (D-1559); a few beasts for the rain forest follow WP-3.22.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.

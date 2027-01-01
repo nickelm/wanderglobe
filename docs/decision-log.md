@@ -9413,3 +9413,17 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (WP-3.21). The page measures the nine starts' slopes, where the villages stand once those at sea are moved to dry land, on the level-6 tiles of the bare ground (`groundSlopes`, `TileSynthesizer.bare`). A worker then makes the map and after it the area of each cell, 1,024 to a face edge. Both are kept with the ruins under the world's key with `DIRECTOR_VERSION`. The offline tool measures the same ground of the same world.
 
 **Rationale.** The height function without tiles knows the ground only every 1.5 km, too coarse for a village. The tiles as they are drawn differ in their last digits from GPU to GPU, and they carry streams and big forms that arrive while the world opens, so a start could have hung on the moment of asking. The kernel of the bare ground is exact (D-1010). Before this, the tool used villages not yet moved ashore and a ground without the valley floors: it measured 3% at Luanenaeth, where the game measures 19%, and named another start for Meigaruan than the game did.
+
+### D-1558 · 2027-01-01 · holds · Who camps where: worked out from the seed near the hero, and steadily along the ways
+
+**Decision.** Signed off by Niklas on 2027-01-01 with WP-3.22a, as recommended. A few beasts for the rain forest, where Traleth begins, follow WP-3.22.
+
+**Question.** Where do foes live, and which? D-1238 leaves who camps where to the history and the level to the place. **Recommended**, and so in the code (WP-3.22a): a group in most squares of 620 m, worked out from the seed when a hero comes near and never stored; along the three ways one group in every 1,350 m, in sight of the road and too far off to attack. Wolves come by the biome, robbers by the race of the place or the tribe no realm rules (D-1015), draugar by the ruins. None stands within 150 m of a village's houses, whose reach was measured on 240 grown villages. Up to level 5 nearly all groups are ones a hero alone can beat.
+
+**Rationale.** A loose scatter alone left gaps of up to eight and a half minutes on the ways. With the steady line, a group comes into sight every 2.3 to 2.6 minutes on all 30 ways of ten seeds, and never more than 4 minutes apart.
+
+### D-1559 · 2027-01-01 · holds · Fights in the walk before the first mount
+
+**Decision.** Niklas, 2027-01-01: "Yes... you mean fighting afoot? Not sure we will have mounted combat." So fights on foot come before riding. Nobody fights from the saddle; whether anyone ever does is left open.
+
+**Question.** The world's walk has no fights: no combat rules, no target, no health to lose. Foes need all three (WP-3.22b), and the fight's session has the first mount (WP-2.276) next. **Recommended** by both sessions: the fights first. That session builds the fight in the walk; the director's part (WP-3.22a) and the joining of the two (WP-3.22c) are the history session's.

@@ -14,7 +14,15 @@ import { deserialize, serialize } from 'node:v8';
 import { buildWorld, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
 import { it } from 'vitest';
 import { levelWash, lineOf } from '../../src/app/levels/levelWash';
-import { areaCells, checkLevels, levelMap } from '../../src/game/director';
+import {
+  areaCells,
+  AreaIndex,
+  checkHaunts,
+  checkLevels,
+  Haunts,
+  levelMap,
+  pointAt,
+} from '../../src/game/director';
 import type { DirectorWorld } from '../../src/game/director';
 import { homesOf, marksOf, simulateHistory, worldGiven } from '../../src/history';
 import { buildSnapshot } from '../../src/history/snapshot/build';
@@ -91,6 +99,29 @@ it.runIf(STEP === 'map')(
     );
     console.log(
       `${SEED}: ${map.areas.length} areas in ${ms.toFixed(0)} ms\n${report.lines.join('\n')}`,
+    );
+    const haunts = new Haunts(world, map, new AreaIndex(map.areas, world));
+    const t2 = performance.now();
+    const met = checkHaunts(world, map, haunts);
+    console.log(
+      `${SEED}: the groups, in ${(performance.now() - t2).toFixed(0)} ms\n${met.lines.join('\n')}`,
+    );
+    // The land round each start, for a picture of who lives there.
+    writeFileSync(
+      file('haunts.json'),
+      JSON.stringify(
+        map.ways.map((way) => ({
+          name: homes.homes[way.home]!.name,
+          line: Array.from({ length: 121 }, (_, k) => pointAt(way, 100 * k)),
+          haunts: haunts.near(...pointAt(way, 0), 12_000),
+          areas: map.areas.map((x) => ({ name: x.name, low: x.low, high: x.high, dir: x.dir })),
+          houses: Array.from(graph.settlements.population, (people, i) => ({
+            people,
+            name: graph.settlements.names[i],
+            dir: Array.from(graph.settlements.points.subarray(3 * i, 3 * i + 3)),
+          })),
+        })),
+      ),
     );
     // The world map's wash and lines, for the engine's preview: `SCENE=map GAME=<file>`.
     const t1 = performance.now();

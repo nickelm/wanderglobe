@@ -4,7 +4,18 @@ import { join } from 'node:path';
 import { buildWorld, DEFAULT_PLANET_PARAMS, NO_ZONE } from '@nickelm/wanderglobe/contract';
 import type { ZoneRecord } from '@nickelm/wanderglobe/contract';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AreaIndex, bandOf, checkLevels, levelMap, LEVELS, pointAt } from '../src/game/director';
+import {
+  AreaIndex,
+  bandOf,
+  checkHaunts,
+  checkLevels,
+  Haunts,
+  HAUNTS,
+  levelMap,
+  LEVELS,
+  pointAt,
+} from '../src/game/director';
+import { foeKind } from '../src/game/foes';
 import type { DirectorWorld, LevelMap } from '../src/game/director';
 import { homesOf, marksOf, NO_HOME, simulateHistory, worldGiven } from '../src/history';
 import type { Homes } from '../src/history';
@@ -114,5 +125,56 @@ describe('the level map', () => {
         f,
       ).toBeNull();
     }
+  });
+});
+
+describe('the groups of the land (WP-3.22)', () => {
+  const made = () => new Haunts(world, map, new AreaIndex(map.areas, world));
+  const along = (haunts: Haunts) => {
+    const met = new Map<string, ReturnType<Haunts['near']>[number]>();
+    for (const way of map.ways)
+      for (let s = 0; s < way.length; s += 1_000)
+        for (const h of haunts.near(...pointAt(way, s), 2_000)) met.set(h.id, h);
+    return [...met.values()];
+  };
+
+  it('has a foe in sight every two to three minutes, and none at a village', () => {
+    const haunts = made();
+    expect(checkHaunts(world, map, haunts).faults).toEqual([]);
+    for (const h of along(haunts)) expect(haunts.outside(...h.dir)).toBeGreaterThan(HAUNTS.clear);
+  });
+
+  it('is the same wherever one comes from', () => {
+    const [a, b] = [made(), made()];
+    const at = pointAt(map.ways[0]!, 20_000);
+    along(b);
+    expect(a.near(...at, 3_000)).toEqual(b.near(...at, 3_000));
+    const wide = b.near(...at, 3_000).map((h) => h.id);
+    for (const h of a.near(...at, 1_000)) expect(wide).toContain(h.id);
+    expect(new Set(wide).size).toBe(wide.length);
+  });
+
+  it('keeps to the levels of the land and to what its rules can spawn', () => {
+    const index = new AreaIndex(map.areas, world);
+    const all = along(made());
+    expect(all.length).toBeGreaterThan(1_000);
+    for (const h of all) {
+      const area = map.areas[index.at(...h.dir)]!;
+      expect(h.level).toBeGreaterThanOrEqual(area.low);
+      expect(h.level).toBeLessThanOrEqual(area.high);
+      const kind = foeKind(h.kind);
+      if (h.people) expect(kind.peoples).toContain(h.people);
+      expect(h.count).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('is gentle where a hero begins', () => {
+    const early = along(made()).filter((h) => h.level <= HAUNTS.gentle);
+    expect(early.length).toBeGreaterThan(20);
+    const hard = early.filter((h) => h.hard);
+    expect(hard.length / early.length).toBeLessThan(0.12);
+    for (const h of early.filter((x) => !x.hard))
+      expect(h.kind === 'varg' ? h.count <= 2 : h.count === 1).toBe(true);
+    for (const h of hard) expect(h.id.startsWith('w')).toBe(false);
   });
 });
