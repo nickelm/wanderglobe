@@ -35,6 +35,7 @@ export type {
   PastEventKind,
   PlaceKind,
   SettlementPast,
+  TempleSign,
 } from './grown/types';
 export type { PackedPlan } from './pack';
 export { SPECIALTIES, specialtiesOf } from './specialties';

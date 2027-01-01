@@ -100,7 +100,10 @@ describe.each(sites.map((s) => [s[0]]))('%s', (name) => {
       expect(h.lowZ).toBeLessThanOrEqual(h.floorZ);
       expect(h.floorZ - h.lowZ).toBeLessThan(3.6);
       const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
-      const door = ground(h.x + (h.halfWidth + 0.6) * s, h.y - (h.halfWidth + 0.6) * c);
+      // Before the door, or before the temple's stoop.
+      const before = NORTH.houses[h.type]?.whole?.before ?? 0;
+      const out = h.halfWidth + before + 0.6;
+      const door = ground(h.x + out * s, h.y - out * c);
       expect(Math.abs(door - h.frontZ!)).toBeLessThan(1e-3);
       expect(h.floorZ).toBeGreaterThan(door);
     }

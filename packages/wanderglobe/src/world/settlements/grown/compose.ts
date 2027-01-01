@@ -17,6 +17,7 @@ import { composeRoofs, planRoofs, spansOf } from './composeRoof';
 import type { HouseBuild, HouseSolid, MassBox, PartPlacement, V3 } from './composeTypes';
 import { composeTower } from './composeTower';
 import { composeWalls, composeWindows, slotOf, standing, type MainDoor } from './composeWalls';
+import { composeWhole } from './composeWhole';
 import { massesOf, rectOf, shapeOf, type Shape } from './grammarMasses';
 import { UNDER } from './grammarRaised';
 import { COURT_LINE, type Court } from './grammarCourts';
@@ -37,6 +38,8 @@ export function composeHouse(
   const rule = pack.houses[house.type];
   if (!rule) throw new Error(`style pack: no rule for a ${house.type}`);
   const r = rng(house.seed, 'house');
+  const { whole } = rule;
+  if (whole) return composeWhole(house, { ...rule, whole }, pack, kit, stone, r);
   const shape = shapeOf(house, rule, pack, r.fork('shape'));
   const colors = houseColors(house, pack, stone, shape.roof.rule, r.fork('colors'));
   const d = new Draft(house, rule, pack, kit, shape, r, colors);

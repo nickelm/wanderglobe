@@ -222,11 +222,13 @@ describe.each([
       say(n, 'not a number', finite(b));
       say(n, 'openings meet', clashes(b, k));
       if (stands) say(n, 'wall gaps', wallGaps(b, k));
-      expect(b.parts.length).toBeGreaterThan(8);
+      // A temple is one piece, its roof with it, and steps.
+      if (type !== 'temple') expect(b.parts.length).toBeGreaterThan(8);
       expect(b.footprint.length).toBe(b.masses.length);
       if (stands) expect(b.doors.filter((q) => q.main).length).toBe(1);
       const party = house.partyLeft || house.partyRight;
-      if (stands && pack.roofs[b.roof!]!.parts) say(n, 'roof holes', holes(b, k, party ? 0 : 0.35));
+      if (stands && type !== 'temple' && pack.roofs[b.roof!]!.parts)
+        say(n, 'roof holes', holes(b, k, party ? 0 : 0.35));
       for (const p of b.parts) {
         if (p.scale.some((q) => !(Math.abs(q) > 0.02 && Math.abs(q) < 6)))
           wrong.push(`${type} ${n}: ${p.part} scaled ${p.scale.join()}`);

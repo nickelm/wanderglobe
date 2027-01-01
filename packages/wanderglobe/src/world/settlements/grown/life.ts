@@ -35,6 +35,8 @@ const LIFE = {
   path: 0.75,
   reach: 26,
   step: 1.7,
+  /** The open ground before a temple's door: its length and half its width. */
+  fore: [15, 2.6],
   /** Steepest a bay of fence follows, rise over run. */
   steep: 0.7,
   /** Most a thing's ground may tilt under it (m between its lowest and highest corner). */
@@ -141,7 +143,11 @@ export class Life {
   private claim(): void {
     const { plan, room } = this;
     const g = plan.grown;
-    plan.streets.forEach((s, k) => room.strip(Taken.Street, s.points, g.streets[k]!.halfWidth));
+    // A street's paving is round at its ends.
+    plan.streets.forEach((s, k) => {
+      const half = g.streets[k]!.halfWidth;
+      room.strip(Taken.Street, s.points, half, false, half);
+    });
     for (const w of g.walls) room.strip(Taken.Terrace, w.points, 0.45);
     for (const s of g.stairs)
       room.take(Taken.Street, between(s.x0, s.y0, s.x1, s.y1, s.halfWidth + 0.2));
@@ -176,8 +182,8 @@ export class Life {
         room.take(q.cls === 'block' ? Taken.House : Taken.Step, {
           x: h.x + c * q.x + s * q.z,
           y: h.y + s * q.x - c * q.z,
-          ux: c,
-          uy: s,
+          ux: exact.cos(h.angle + (q.turn ?? 0)),
+          uy: exact.sin(h.angle + (q.turn ?? 0)),
           hu: q.halfX,
           hv: q.halfZ,
         });
@@ -191,8 +197,22 @@ export class Life {
           Taken.Path,
           between(x, y, x + ox * l, y + oy * l, Math.max(LIFE.path, d.width / 2 + 0.15)),
         );
+        if (h.type !== 'temple' || !d.main) continue;
+        // One sees a temple's door from the market, and walks straight up to it.
+        const [most, half] = LIFE.fore as [number, number];
+        let f = 1;
+        while (f < most && !this.othersPlot(x + ox * (f + 1), y + oy * (f + 1), h.plot)) f++;
+        room.take(Taken.Path, between(x, y, x + ox * f, y + oy * f, half));
       }
     });
+  }
+
+  /** Whether a point lies on the plot of another than `own`; streets, greens and markets are everybody's. */
+  private othersPlot(x: number, y: number, own: number): boolean {
+    return this.plan.grown.plots.some(
+      (p, k) =>
+        k !== own && p.use !== 'green' && p.use !== 'market' && pointInPoly(x, y, p.polygon),
+    );
   }
 
   /** How far a door's path runs straight out until it is on a street. */
@@ -658,6 +678,8 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
     const own = r.fork(`${k}`);
     const plot = g.plots[h.plot];
     const main = homes[h.plot] === k;
+    // Nobody lives in a temple.
+    if (h.type === 'temple') return;
     if (h.state === 'abandoned' || h.state === 'burnt' || h.state === 'ruined') {
       // Weeds have the run of it.
       if (plot && main)

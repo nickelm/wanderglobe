@@ -49,21 +49,45 @@ export class Room {
     });
   }
 
-  /** A strip of `half` m on each side of a line. */
-  strip(what: number, p: ArrayLike<number>, half: number, closed = false): void {
+  /**
+   * A strip of `half` m on each side of a line, the outsides of its bends included; it runs `ends` m
+   * past the line's own ends.
+   */
+  strip(
+    what: number,
+    p: ArrayLike<number>,
+    half: number,
+    closed = false,
+    ends = Math.min(half, 0.3),
+  ): void {
     const n = p.length / 2;
+    const least = Math.min(half, 0.3);
+    /** How far a piece runs on past point `i`, between its neighbors `h` and `j`, to fill the corner. */
+    const past = (h: number, i: number, j: number): number => {
+      if (!closed && (h < 0 || j >= n)) return ends;
+      const [a, o, b] = [2 * ((h + n) % n), 2 * i, 2 * (j % n)];
+      const [ux, uy] = [p[o]! - p[a]!, p[o + 1]! - p[a + 1]!];
+      const [vx, vy] = [p[b]! - p[o]!, p[b + 1]! - p[o + 1]!];
+      const l = hypot(ux, uy) * hypot(vx, vy);
+      if (l < 1e-9) return least;
+      const c = Math.min(1, (ux * vx + uy * vy) / l);
+      // The tangent of half the turn; a hairpin's corner is as wide as the strip.
+      return Math.max(least, c <= 0 ? half : half * Math.sqrt((1 - c) / (1 + c)));
+    };
     for (let i = 0; i + (closed ? 0 : 1) < n; i++) {
       const j = (i + 1) % n;
       const dx = p[2 * j]! - p[2 * i]!;
       const dy = p[2 * j + 1]! - p[2 * i + 1]!;
       const l = hypot(dx, dy);
       if (l < 1e-6) continue;
+      const [e0, e1] = [past(i - 1, i, i + 1), past(i, j, i + 2)];
+      const mid = (e1 - e0) / 2 / l;
       this.take(what, {
-        x: 0.5 * (p[2 * i]! + p[2 * j]!),
-        y: 0.5 * (p[2 * i + 1]! + p[2 * j + 1]!),
+        x: 0.5 * (p[2 * i]! + p[2 * j]!) + mid * dx,
+        y: 0.5 * (p[2 * i + 1]! + p[2 * j + 1]!) + mid * dy,
         ux: dx / l,
         uy: dy / l,
-        hu: l / 2 + Math.min(half, 0.3),
+        hu: (l + e0 + e1) / 2,
         hv: half,
       });
     }

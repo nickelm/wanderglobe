@@ -88,6 +88,22 @@ function settlementsAt({ settlements }: Pick<WorldGraph, 'settlements'>): Map<st
   return at;
 }
 
+/** How far (m) the village, town or city at each end of each road reaches along it; 0 for none. */
+export function roadTowns(graph: WorldGraph, radius: number): (readonly [number, number])[] {
+  const { offsets, points, count } = graph.roads;
+  const at = settlementsAt(graph);
+  const reach = (end: number, next: number): number => {
+    const i = at.get(keyOf(points, end));
+    if (i === undefined || graph.settlements.population[i]! < VILLAGE_MIN_POPULATION) return 0;
+    const to = new Vec3d(points[next * 3]!, points[next * 3 + 1]!, points[next * 3 + 2]!);
+    return edgeToward(graph, i, to, radius);
+  };
+  return Array.from({ length: count }, (_, k) => {
+    const [a, b] = [offsets[k]!, offsets[k + 1]! - 1];
+    return b > a ? ([reach(a, a + 1), reach(b, b - 1)] as const) : ([0, 0] as const);
+  });
+}
+
 /** Per track of the graph whether it begins (1) and whether it ends (2) at a settlement, summed. */
 export function tracksAtSettlements(graph: Pick<WorldGraph, 'tracks' | 'settlements'>): Uint8Array {
   const { tracks } = graph;

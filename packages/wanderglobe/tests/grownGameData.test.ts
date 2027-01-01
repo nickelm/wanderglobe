@@ -65,11 +65,12 @@ describe.each(sites)('the ways and places of %s', (_, make) => {
     expect(structuredClone(game)).toEqual(game);
   });
 
-  it('let a body into the inns and the guild hall alone', () => {
+  it('let a body into the inns, the guild hall and the temple alone', () => {
+    const entered = ['inn', 'guildhall', 'temple'];
     const open = g.doors.filter((d) => d.enters);
-    for (const d of open) expect(['inn', 'guildhall']).toContain(g.houses[d.house]!.type);
+    for (const d of open) expect(entered).toContain(g.houses[d.house]!.type);
     // One door to each that stands.
-    const rooms = g.houses.filter((h) => h.type === 'inn' || h.type === 'guildhall');
+    const rooms = g.houses.filter((h) => entered.includes(h.type));
     expect(new Set(open.map((d) => d.house)).size).toBe(open.length);
     expect(open.length).toBe(rooms.length);
   });
