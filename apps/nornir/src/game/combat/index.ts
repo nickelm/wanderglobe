@@ -12,6 +12,9 @@ export type {
   StyleAccount,
   SwingState,
 } from './combat';
+export { castsBy, explainAttribute, explainHealth, explainMana } from './account';
+export type { Account, Part, PartFrom } from './account';
+export type { Held } from './strengths';
 export { allSpells, arm } from './arm';
 export { classSwing, playerSwing } from './weapon';
 export type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
@@ -27,7 +30,7 @@ export {
 } from './shapeClock';
 export type { ShapeBearer, ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
-export { conTo, isGray } from './con';
+export { conTo, isGray } from './conTo';
 export { isAvoided, refusalText } from './events';
 export type { Cast } from './casting';
 export { CHARM_SLOTS, charmOffered, charmSlotOf, charmUntil } from './charms';
