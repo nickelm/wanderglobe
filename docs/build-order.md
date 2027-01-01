@@ -5400,6 +5400,30 @@ World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done
 
 **Signed off** 2027-01-01, from pictures (Niklas: "Okay with the sacred groves", "I approve of the Celtic temple: looks great. Merge to main please."). Its leaves are to come from the new trees (WP-2.294).
 
+### WP-2.298 Mills with the wheel in the stream
+
+World track (D-1538; Niklas, 2027-01-01, on the mill of Denog Erthin: "really cool! Not in the water, though"). A mill goes down to the bank of its stream and its wheel stands in the water. _Done when_ no mill of the measured places stands off its water, and every wheel's foot is under the water's level.
+
+**Built** 2027-01-01 and signed off by Niklas the same day. Measured on 83 places of seed 1983: before, 17 mills in 15 of them stood 2 to 13 m from water, at least two with the wheel on the wrong side; now 26 mills in 22 places stand in it. Three ports on broad, still water lose theirs (Pehkal Nokku, Erencov, Riesolen): they have no stream that would turn a wheel. A mill's floor stands 0.7 m and more over the water, its stone foot goes down to the bed, and no window of the lower story looks into the stream (`tests/mill.test.ts`). Plans of these places change, the stored world does not, so the world version stays.
+
+Two repairs go with it. **The stone town gate** (Niklas, 2027-01-01, in Rosmaet: "the gate still has an arch, but the doors cannot then open inside the vaulted ceiling. Now they clip inside the wall"): behind its outer arch the passage is now a broader room, 4.4 m wide and 4.5 m high under a boarded ceiling, in which the leaves, cut to the arch that they close against, stand back against the walls. The way through keeps its width and height. **The floors of rooms:** a neighbor's higher terrace ran in over a corner of the guild hall at Thaechor (by 2.6 m), the inn at Tortant (by 1.2 m) and the temple at Avantihe (by 0.8 m); under a house that a body can enter its own ground now wins (`Bench.over`, `grownPlan.test.ts`).
+
+### WP-2.297 Night light by people
+
+World track (P-098, D-1539). Lamps close together along the English streets and a pair at each way in; a great fire in the middle of each Norse village, every night, and a basket of fire at each way in. _Done when_ a picture from a hill at night tells an English, a Norse and a Celtic village apart, and no fire stands within 6.5 m of a house.
+
+### WP-2.306 Houses of the stuff at hand
+
+World track (P-099, D-1540). Earthen houses among the people's own in warm, dry, treeless land, stone and turf in cold treeless land, and low walls in place of fences in both. _Done when_ Satholow, Dedond and Crauveig show no fence of wood and three ordinary houses of earth in four, and a place with forest round it is built as before.
+
+### WP-2.304 Mill wheels that turn
+
+World track (D-1471). The wheel of a working mill turns with the water under it. _Done when_ the paddles in the water move as fast as the stream, and the wheel of an abandoned mill stands still.
+
+### WP-2.305 Building files that load and unload
+
+World track (D-1470), before WP-2.239. _Done when_ a walk in an English village fetches no Norse or Celtic file, a kit that no settlement near needs gives its memory back, and the files together are smaller than the one is today, with no difference in the pictures.
+
 ### WP-2.239 Temples: earthen courts and raised timber
 
 World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.

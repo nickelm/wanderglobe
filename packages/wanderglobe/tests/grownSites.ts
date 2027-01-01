@@ -80,8 +80,8 @@ export function place(
 
 export const plain = (): GroundPatch =>
   made(700, (x, y) => 20 + 0.6 * Math.sin(x / 90) + 0.5 * Math.cos(y / 70));
-export const hillside = (): GroundPatch =>
-  made(500, (x, y) => 90 + 0.15 * y + 1.2 * Math.sin(x / 60));
+export const hillside = (slope = 0.15): GroundPatch =>
+  made(500, (x, y) => 500 * slope + 15 + slope * y + 1.2 * Math.sin(x / 60));
 export const valley = (): GroundPatch => made(500, (x, y) => 30 + 0.0011 * y * y + 0.01 * x);
 /** A shore to the south with a bay in it. */
 export const bay = (): GroundPatch =>

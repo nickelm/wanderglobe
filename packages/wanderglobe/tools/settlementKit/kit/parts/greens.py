@@ -443,9 +443,11 @@ def wall_wattle_bay(b):
         return
     xs = span(-half, half, b.pick(8, 2, 1))
     edge = lambda x: 0.74 + (0.13 * b.noise("edge", x, cell=0.5) * b.joint(x) if b.lod == 0 else 0)
-    bulge = lambda x, y: 0.035 + (0.02 * b.noise("bulge", x, y, cell=0.8) * b.joint(x) if b.lod == 0 else 0)
+    # Flat, since swells of a centimeter or two show as facets where the sun skims the wall; and
+    # behind the face of a corner post, which is 4.5 cm out at its waist.
+    lies = 0.02
     ys = b.pick((0, 0.12, 0.55, 1), (0, 1), (0, 1))
-    b.grid([[(x, mix(edge(x), 2.5, t), bulge(x, mix(edge(x), 2.5, t)) + (0.012 if t == 0 else 0.022 if t == 0.12 else 0)) for x in xs] for t in ys], "plaster",
+    b.grid([[(x, mix(edge(x), 2.5, t), lies + (0.012 if t == 0 else 0.022 if t == 0.12 else 0)) for x in xs] for t in ys], "plaster",
            lambda i, j, p: (p[0] + half, p[1]), lambda x, y, z: lerp_table([(0.7, 0.88), (1.1, 1.0), (2.5, 1.03)], y), 60)
     if b.lod == 1:
         b.grid([[(x, y, 0.02) for x in xs] for y in (0, 0.78)], "post", None, 0.95)
@@ -456,10 +458,12 @@ def wall_wattle_bay(b):
             wood = b.plank(f"withy{k}", 2.4)
             # In front of one stake and behind the next.
             weave = lambda j: 0.005 if (j + k) % 2 else 0.06
-            b.grid([[(x, y + h * q + 0.012 * b.noise(f"rod{k}", x, cell=0.4) * b.joint(x), weave(j) - (0.0 if e else 0.05)) for j, x in enumerate(xs)] for q, e in ((0.0, 0), (0.5, 1), (1.0, 0))], "post",
+            # Under the daub a rod lies back, or it would show through.
+            under = lambda x, at, z: min(z, 0.0) if at > edge(x) - 0.03 else z
+            b.grid([[(x, y + h * q + 0.012 * b.noise(f"rod{k}", x, cell=0.4) * b.joint(x), under(x, y + h * q, weave(j) - (0.0 if e else 0.05))) for j, x in enumerate(xs)] for q, e in ((0.0, 0), (0.5, 1), (1.0, 0))], "post",
                    lambda i, j, p: wood(p[0] + half, 0.2 + 0.3 * i), lambda x, y, z: (0.62 + 9.0 * max(0.0, z)) * mix(0.95, 1.2, b.rng(f"w{k}").random()), 75)
     # The post on its left joint and the beam along its head.
-    b.rib([(-half, 0.0), (-half, 1.25), (-half, 2.5)][:: b.pick(1, 2, 2)], 0.2, 0.0, 0.06, "post", lower=True, upper=True)
+    b.rib([(-half, 0.0), (-half, 1.25), (-half, 2.5)][:: b.pick(1, 2, 2)], 0.2, 0.0, 0.07, "post", lower=True, upper=True)
     b.rib([(x, 2.42) for x in xs], 0.16, 0.0, 0.06, "post", key="head")
 
 
@@ -488,7 +492,9 @@ def round_end(b, stone):
     edge = lambda a: 0.74 + (0.13 * b.noise("edge", a * r, cell=0.5) if b.lod == 0 else 0)
     lift = lambda t: 0.012 if t == 0 else 0.022 if t == 0.12 else 0
     ys = b.pick((0, 0.12, 0.55, 1), (0, 1), (0, 1))
-    b.grid([[((r + 0.06 + lift(t)) * math.sin(a), mix(edge(a), high, t), (r + 0.06 + lift(t)) * math.cos(a)) for a in ang] for t in ys], "plaster",
+    # At both ends the daub goes in behind the corner post.
+    out = lambda a, t: r + 0.06 + lift(t) - (0.08 if abs(a) > 1.5 else 0)
+    b.grid([[(out(a, t) * math.sin(a), mix(edge(a), high, t), out(a, t) * math.cos(a)) for a in ang] for t in ys], "plaster",
            lambda i, j, p: (r * ang[j] + 6, p[1]), lambda x, y, z: lerp_table([(0.7, 0.88), (1.1, 1.0), (2.5, 1.03)], y), 60)
     if b.lod == 1:
         ring([(r + 0.02, 0.0), (r + 0.02, 0.78)], "post", 0.95)

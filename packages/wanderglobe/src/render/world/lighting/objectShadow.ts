@@ -28,7 +28,8 @@
  * face's normal (from the position's screen derivatives), and its depth a little nearer the sun
  * (`bias`, and more on a face at a grazing angle to the sun: `slope`), so a lit face does not
  * shadow itself; a face turned from the sun (by the material's shading normal where it gives
- * one) takes no shadow from the map (`terminator`), since the painted ramp shades it softly. Toward the edge of the
+ * one) takes no shadow from the map (`terminator`), since the painted ramp shades it softly, and
+ * neither does a wall that the sun only skims (`wallTerminator`, D-1537). Toward the edge of the
  * square (`fade`, by the distance along the ground from its center) the shadow fades out
  * smoothly. Outside it, and while the map is off (`on` 0), the lookup returns 1 exactly and
  * costs a uniform branch.
@@ -262,6 +263,12 @@ export class ObjectShadow {
    * keeps the painted ramp's wrapped light and soft terminator rather than its own shadow.
    */
   readonly terminator = uniform(0.05);
+  /**
+   * The same for an upright face. On a wall that the sun only skims, a texel of the map is drawn out
+   * to most of a meter, and each triangle has its own bias, so the eave's shadow came in gray spikes
+   * (D-1537). Such a wall gets little sun in any case: the ramp shades it alone.
+   */
+  readonly wallTerminator = uniform(0.35);
   /** The fade toward the edge: from this share of `SHADOW_REACH` to its end (`fadeEnd`). */
   readonly fadeStart = uniform(0.7);
   readonly fadeEnd = uniform(0.95);
@@ -380,7 +387,9 @@ export class ObjectShadow {
             // ground's), else the face's.
             const given = normal ? dot(normal, this.toSun) : nl;
             const facing = own ? select(own.greaterThan(0.5), given, nl) : given;
-            const turned = float(1).sub(smoothstep(0, this.terminator, facing));
+            const upright = float(1).sub(smoothstep(0.2, 0.5, abs(dot(n, this.groundUp))));
+            const to = mix(this.terminator, this.wallTerminator, upright);
+            const turned = float(1).sub(smoothstep(0, to, facing));
             const shadow = float(1).sub(mix(s, float(1), max(max(fade, square), turned)));
             // Never all of the sun (`strength`), and a crown less (`receive`).
             const taken = receive ? this.strength.mul(receive) : this.strength;
