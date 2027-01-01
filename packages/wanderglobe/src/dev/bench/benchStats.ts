@@ -53,6 +53,112 @@ export function timeSections(scene: WorldScene, acc: Record<string, number>): vo
   for (const [label, of, method] of SECTIONS) timeMethod(of(scene), method, label, acc);
 }
 
+/**
+ * The scene's other calls in a frame and the sections' own parts, timed beside the sections
+ * (2027-01-01): a label, the object and its method. They are kept apart from `SECTIONS` and are
+ * never summed with them, since some lie inside a section and `render` holds them all: a label
+ * with a dot is a part of the section before the dot (`terrain.cut` of `terrain`), `render` is
+ * the whole of `WorldScene.render`, and the rest are calls of `render` that no section times.
+ * So `render` less the sections and less the labels without a dot is what is still unnamed.
+ * An object or a method a scene does not have is left out.
+ */
+export const PARTS: readonly [string, (s: WorldScene) => unknown, string][] = [
+  ['render', (s) => s, 'render'],
+  ['camera', (s) => s.observer, 'update'],
+  ['chase', (s) => s.chase, 'update'],
+  ['clouds', (s) => s.clouds, 'update'],
+  ['cloudBake', (s) => s.clouds, 'bake'],
+  ['lighting', (s) => s.lighting, 'update'],
+  ['sky', (s) => s.lighting.atmosphere, 'bakeSky'],
+  ['weatherState', (s) => s.weatherState, 'update'],
+  ['lightning', (s) => s.lightning, 'update'],
+  ['precipitation', (s) => s.precipitation, 'update'],
+  ['entities', (s) => s.entities, 'update'],
+  ['effects', (s) => s.effects, 'update'],
+  ['openings', (s) => s.openings, 'update'],
+  ['grass', (s) => s.grass, 'update'],
+  ['grown', (s) => s.grown, 'update'],
+  ['obstacles', (s) => (s as unknown as { obstacleHost: object }).obstacleHost, 'update'],
+  ['fields', (s) => s.fieldBoundaries, 'update'],
+  ['objectShadows', (s) => s.objectShadows, 'update'],
+  ['carriedLight', (s) => s.carriedLight, 'update'],
+  // The terrain's own parts: the cut's step, the tiles asked of the GPU, the look-ahead, the
+  // slots rebuilt and renewed, the instances written.
+  ['terrain.cut', (s) => s.terrain.lodCut, 'update'],
+  ['terrain.load', (s) => s.terrain, 'loadBatch'],
+  ['terrain.prefetch', (s) => s.terrain, 'requestPrefetch'],
+  ['terrain.refresh', (s) => s.terrain, 'refreshSlots'],
+  ['terrain.renew', (s) => s.terrain, 'renew'],
+  ['terrain.near', (s) => s.terrain, 'watchNear'],
+  ['terrain.write', (s) => s.terrain, 'writeTerrain'],
+  ['terrain.openings', (s) => s.terrain, 'updateOpenings'],
+];
+
+/** Times every part of `PARTS` the scene has into `acc` (ms per frame; reset it per frame). */
+export function timeParts(scene: WorldScene, acc: Record<string, number>): void {
+  for (const [label, of, method] of PARTS) {
+    let obj: unknown;
+    try {
+      obj = of(scene);
+    } catch {
+      continue;
+    }
+    if (typeof obj !== 'object' || obj === null) continue;
+    if (typeof (obj as Record<string, unknown>)[method] !== 'function') continue;
+    timeMethod(obj, method, label, acc);
+  }
+}
+
+/** What the page wrote to the GPU's queue since `reset`: the calls and their bytes. */
+export interface QueueWrites {
+  /** `writeBuffer` calls, and the bytes they carried. */
+  buffers: number;
+  bufferBytes: number;
+  /** `writeTexture` calls. */
+  textures: number;
+  reset(): void;
+}
+
+/**
+ * Counts the writes to the device's queue of a three renderer (2027-01-01): three r187 writes a
+ * uniform buffer per drawn object, and an array of uniforms whole with every draw, so the count
+ * says how much of a frame's drawing is such writes. Null where the renderer has no WebGPU
+ * device to count on.
+ */
+export function countQueueWrites(renderer: object): QueueWrites | null {
+  const device = (renderer as { backend?: { device?: GPUDevice } }).backend?.device;
+  const queue = device?.queue;
+  if (!queue || typeof queue.writeBuffer !== 'function') return null;
+  const out: QueueWrites = {
+    buffers: 0,
+    bufferBytes: 0,
+    textures: 0,
+    reset() {
+      this.buffers = this.bufferBytes = this.textures = 0;
+    },
+  };
+  const writeBuffer = queue.writeBuffer.bind(queue) as (...a: unknown[]) => undefined;
+  const writeTexture = queue.writeTexture.bind(queue) as (...a: unknown[]) => undefined;
+  const q = queue as unknown as Record<string, (...a: unknown[]) => undefined>;
+  q.writeBuffer = (...a: unknown[]) => {
+    const data = a[2] as ArrayBuffer | ArrayBufferView;
+    // Offset and size count the view's elements, bytes for a plain buffer.
+    const each = ArrayBuffer.isView(data)
+      ? ((data as unknown as { BYTES_PER_ELEMENT?: number }).BYTES_PER_ELEMENT ?? 1)
+      : 1;
+    const size = a[4] as number | undefined;
+    const from = (a[3] as number | undefined) ?? 0;
+    out.buffers++;
+    out.bufferBytes += size !== undefined ? size * each : data.byteLength - from * each;
+    return writeBuffer(...a);
+  };
+  q.writeTexture = (...a: unknown[]) => {
+    out.textures++;
+    return writeTexture(...a);
+  };
+  return out;
+}
+
 /** The terrain's tile counters after a frame. */
 export interface TerrainCounters {
   drawn: number;
@@ -78,6 +184,8 @@ export interface TerrainCounters {
   cpuMeshes?: number;
   samples?: number;
   mouthLeaves?: number;
+  /** Tiles the look-ahead of a moving camera asks data for (2027-01-01). */
+  ahead?: number;
   /**
    * The segment lists the drawn leaves' fragments loop over (WP-2.48): the longest list of
    * rivers, roads and lights among the leaves, and their mean length per leaf.
@@ -118,6 +226,7 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
       cpuMeshes: ts.cpuMeshes,
       samples: ts.samples,
       mouthLeaves: ts.mouthLeaves,
+      ahead: ts.ahead,
       lists: { ...ts.lists },
       triangleSize: { ...ts.triangleSize },
     } satisfies TerrainCounters,
@@ -128,7 +237,48 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
     builds: s.builds.spentMs,
     coverPending: s.groundCover.stats.pending + s.forestFloor.stats.pending,
     cityPending: s.cities.stats.pending,
+    /** What else was still to build (2027-01-01): tree parts, building tiles, grass nodes. */
+    forestPending: s.forest.stats.pending,
+    structuresPending: s.structures.stats.pending,
+    grassPending: maybe(() => s.grass.stats.pending),
+    /** The grass field's own time in the frame (ms), its part of `grass`. */
+    grassFieldMs: maybe(() => round(s.grass.stats.fieldMs, 3)),
+    /** The draws of the objects' shadow pass, which `calls` holds beside the scene's. */
+    shadowDraws: maybe(() => s.objectShadows.stats.draws),
+    /** The shared budget's time by layer in the frame (ms), for the layers that spent any. */
+    buildsBy: maybe(() =>
+      Object.fromEntries(
+        s.builds
+          .stats()
+          .filter((b) => b.stats.spent > 0)
+          .map((b) => [b.layer, round(b.stats.spent, 2)]),
+      ),
+    ),
   };
+}
+
+/** A counter a stand-in scene of the tests may lack: undefined there. */
+function maybe<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
+/** The terms of `sceneIdle` that are still busy, by name: what a warm-up waits for. */
+export function sceneBusy(s: WorldScene): string[] {
+  const terms: [string, number][] = [
+    ['terrain pending', s.terrain.stats.pending],
+    ['terrain waiting', s.terrain.stats.waiting],
+    ['terrain settling', s.terrain.stats.settling],
+    ['forest', s.forest.stats.pending],
+    ['cover', s.groundCover.stats.pending],
+    ['floor', s.forestFloor.stats.pending],
+    ['cities', s.cities.stats.pending],
+    ['structures', s.structures.stats.pending],
+  ];
+  return terms.filter((t) => t[1] > 0).map((t) => `${t[0]} ${t[1]}`);
 }
 
 /** Whether nothing is loading: no tile, tree chunk, cover, settlement plan or building tile. */

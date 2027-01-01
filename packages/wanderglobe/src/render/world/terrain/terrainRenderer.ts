@@ -3318,7 +3318,7 @@ export class TerrainRenderer {
       this.requestData(w.tile, w.priority);
       waiting++;
     }
-    this.requestPrefetch(v, view.velocity ?? null, heightRange);
+    this.requestPrefetch(v, view.velocity ?? null, heightRange, ready, this.selectionLod);
 
     this.updateOpenings(sel.draw);
     // Place drawn meshes camera-relative and keep their data alive.
@@ -3424,12 +3424,15 @@ export class TerrainRenderer {
 
   /**
    * Asks for the bubble's level-6 data and for the data a moving camera will
-   * need in a few seconds, below what the view needs now.
+   * need in a few seconds, below what the view needs now. `ready` and `lod` are the drawn
+   * selection's own: what is built already, and the threshold it was selected by.
    */
   private requestPrefetch(
     v: LodView,
     velocity: Readonly<Vec3d> | null,
     heightRange: (t: TileKey) => [number, number] | null,
+    ready: (t: TileKey) => boolean,
+    lod: LodOptions,
   ): void {
     const p = this.prefetch;
     if (!p.enabled) {
@@ -3452,8 +3455,13 @@ export class TerrainRenderer {
       if (!this.data.has(b.tile)) this.queue.request(b.tile, bubblePriority(b.distance, p.bubble));
     }
 
-    // The look-ahead: a selection from the predicted eye that descends wherever data
-    // exists, so its wanted tiles are the data a mesh there would lack.
+    // The look-ahead: a selection from the predicted eye that descends wherever a tile is
+    // built or its data exists, so its wanted tiles are the data a mesh there would lack.
+    // A built tile counts though its data has gone: a tile with edits gives its samples up
+    // once it is built (`terrainSamples`), and asking for them again at every step made the
+    // same tiles forty times a second for as long as the camera moved (2027-01-01). The
+    // threshold is the drawn selection's, so a cut coarsened to fit its pool asks for no
+    // tile it would not build.
     const speed = velocity ? velocity.length() : 0;
     if (speed < 1 || p.aheadSeconds <= 0) {
       this.aheadWanted = [];
@@ -3464,8 +3472,8 @@ export class TerrainRenderer {
       const range = (t: TileKey) => heightRange(t) ?? this.dataHeightRange(t);
       const sel = selectTiles(
         ahead,
-        (t) => this.hasData(t),
-        this.selectionLod,
+        (t) => ready(t) || this.hasData(t),
+        lod,
         range,
         (t) => this.nodeError(t),
       );
@@ -4338,7 +4346,7 @@ export class TerrainRenderer {
     this.renew(r.keep, ready, lease, (t) => this.buildSlot(t, c));
     lease.close();
     this.watchNear(v, r);
-    this.requestPrefetch(v, view.velocity ?? null, heightRange);
+    this.requestPrefetch(v, view.velocity ?? null, heightRange, ready, lod);
     for (const k of r.keep) this.slots.get(k);
     if (this.pools.terrainYields || this.world?.synth.bigForms) {
       // A small pool, or a world whose big forms ask for many tiles (WP-2.155): the tiles that

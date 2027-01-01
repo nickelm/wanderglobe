@@ -32,7 +32,10 @@ import type { WorldScene } from '../../render/world/worldScene';
 import {
   BENCH_LAYERS,
   BENCH_TRIALS,
+  countQueueWrites,
+  PARTS,
   round,
+  sceneBusy,
   sceneCounters,
   sceneIdle,
   SECTIONS,
@@ -40,9 +43,10 @@ import {
   summarizeTerrain,
   switchOff,
   switchOn,
+  timeParts,
   timeSections,
 } from './benchStats';
-import type { TerrainCounters } from './benchStats';
+import type { QueueWrites, TerrainCounters } from './benchStats';
 import type { WorldGraph } from '../../world/graph/graph';
 import { benchInterest, INTEREST_TABLE_HEAD, interestRow } from './interestBench';
 import type { BenchInterest } from './interestBench';
@@ -102,6 +106,13 @@ export interface BrowserBenchFrame {
   /** The main thread's time for the frame, from the clock to the scene's submit. */
   cpu: number;
   sections: Record<string, number>;
+  /**
+   * The scene's other calls and the sections' parts (`PARTS` in benchStats.ts): never summed
+   * with the sections, since `render` holds them all and a dotted label lies in a section.
+   */
+  parts?: Record<string, number>;
+  /** Writes to the GPU's queue in the frame: buffer writes, their bytes, texture writes. */
+  writes?: { buffers: number; bufferBytes: number; textures: number };
   /** GPU time of the frame's render and compute passes, where timestamps exist. */
   gpu?: { render: number; compute: number; passes: Record<string, number> };
   calls: number;
@@ -112,6 +123,16 @@ export interface BrowserBenchFrame {
   treeTriangles?: number;
   coverPending: number;
   cityPending: number;
+  /** Main-thread time of the layers' builds in the frame (ms), and by layer where any spent. */
+  builds?: number;
+  buildsBy?: Record<string, number>;
+  /** What else was still to build: tree parts, building tiles, grass nodes (2027-01-01). */
+  forestPending?: number;
+  structuresPending?: number;
+  grassPending?: number;
+  grassFieldMs?: number;
+  /** The draws of the objects' shadow pass, which `calls` holds beside the scene's. */
+  shadowDraws?: number;
   gpuBytes: number;
   heapBytes: number;
   /** three's frame number, to match the timestamps that resolve later. */
@@ -146,7 +167,15 @@ export class BrowserBench {
   private readonly acc: Record<string, number> = {};
   private frameStart = 0;
   private generated = 0;
-  private warmup = { seconds: 0, frames: 0, settled: false };
+  private readonly parts: Record<string, number> = {};
+  private readonly writes: QueueWrites | null;
+  /** `busy`: what was still loading at the warm-up's last frame that was not idle. */
+  private warmup: { seconds: number; frames: number; settled: boolean; busy?: string[] } = {
+    seconds: 0,
+    frames: 0,
+    settled: false,
+  };
+  private lastBusy: string[] = [];
   /** GPU time per three frame number, filled as timestamp queries resolve. */
   private readonly gpuByFrame = new Map<
     number,
@@ -202,6 +231,8 @@ export class BrowserBench {
     const backend = host.renderer.backend as unknown as { trackTimestamp?: boolean };
     this.timestamps = backend.trackTimestamp === true;
     timeSections(host.globe, this.acc);
+    timeParts(host.globe, this.parts);
+    this.writes = countQueueWrites(host.renderer);
     this.labelPasses();
     this.panel = document.createElement('div');
     this.panel.className = 'wg-bench';
@@ -252,6 +283,8 @@ export class BrowserBench {
       this.pending = { t, interval };
     } else return;
     for (const k of Object.keys(this.acc)) this.acc[k] = 0;
+    for (const k of Object.keys(this.parts)) this.parts[k] = 0;
+    this.writes?.reset();
     this.host.renderer.info.reset();
     this.generated = this.host.globe.terrain.stats.generated;
     this.frameStart = performance.now();
@@ -263,6 +296,7 @@ export class BrowserBench {
     if (p.kind === 'settle') {
       p.frames++;
       const idle = sceneIdle(this.host.globe);
+      if (!idle) this.lastBusy = sceneBusy(this.host.globe);
       p.idleSince = idle ? (p.idleSince ?? now) : null;
       // A path through a tunnel waits for the roads' alignment, which brings the tunnels.
       const bore = this.paths[p.path]!.keys.some((k) => k.floor !== undefined);
@@ -275,6 +309,7 @@ export class BrowserBench {
           seconds: round((now - p.since) / 1000, 1),
           frames: p.frames,
           settled: quiet,
+          ...(quiet ? {} : { busy: this.lastBusy }),
         };
         this.frames = [];
         this.phase = { kind: 'fly', path: p.path, start: now, t0: p.t0 };
@@ -292,6 +327,16 @@ export class BrowserBench {
       interval: round(this.pending.interval, 3),
       cpu: round(performance.now() - this.frameStart, 3),
       sections: Object.fromEntries(Object.entries(this.acc).map(([k, v]) => [k, round(v, 3)])),
+      parts: Object.fromEntries(Object.entries(this.parts).map(([k, v]) => [k, round(v, 3)])),
+      ...(this.writes
+        ? {
+            writes: {
+              buffers: this.writes.buffers,
+              bufferBytes: this.writes.bufferBytes,
+              textures: this.writes.textures,
+            },
+          }
+        : {}),
       calls: info.render.drawCalls,
       triangles: info.render.triangles,
       ...sceneCounters(s, this.generated),
@@ -452,6 +497,23 @@ export class BrowserBench {
     const sections: Record<string, ReturnType<typeof stat>> = {};
     for (const [label] of SECTIONS)
       sections[label] = stat(frames.map((f) => f.sections[label] ?? 0));
+    // The parts the run timed, and what of `render` neither a section nor a call names.
+    const parts: Record<string, ReturnType<typeof stat>> = {};
+    for (const [label] of PARTS)
+      if (frames.some((f) => f.parts && label in f.parts))
+        parts[label] = stat(frames.map((f) => f.parts?.[label] ?? 0));
+    const sum = (r: Record<string, number>, keep: (k: string) => boolean) =>
+      Object.entries(r).reduce((a, [k, v]) => (keep(k) ? a + v : a), 0);
+    const unnamed = parts.render
+      ? stat(
+          frames.map(
+            (f) =>
+              (f.parts?.render ?? 0) -
+              sum(f.sections, () => true) -
+              sum(f.parts ?? {}, (k) => k !== 'render' && !k.includes('.')),
+          ),
+        )
+      : null;
     const timed = frames.filter((f) => f.gpu);
     const passes: Record<string, number[]> = {};
     for (const f of timed)
@@ -464,6 +526,16 @@ export class BrowserBench {
       over50: interval.filter((x) => x > 50).length,
       cpu: stat(frames.map((f) => f.cpu)),
       sections,
+      parts,
+      unnamed,
+      writes: frames.some((f) => f.writes)
+        ? {
+            buffers: stat(frames.map((f) => f.writes?.buffers ?? 0)),
+            bufferBytes: stat(frames.map((f) => f.writes?.bufferBytes ?? 0)),
+            textures: stat(frames.map((f) => f.writes?.textures ?? 0)),
+          }
+        : null,
+      builds: stat(frames.map((f) => f.builds ?? 0)),
       gpu: timed.length
         ? {
             frames: timed.length,
