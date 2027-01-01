@@ -97,6 +97,7 @@ export class WorldFight extends Fight implements PlayBody {
   private picks: readonly { x: number; y: number }[] = [];
   /** The world is not walked in: the map lies over it. */
   paused = false;
+  killer: string | null = null;
 
   constructor(private readonly page: FightPage) {
     super(
@@ -250,7 +251,10 @@ export class WorldFight extends Fight implements PlayBody {
     this.stand(this.body);
   }
 
-  protected override showed(_events: readonly CombatEvent[], dt: number): void {
+  protected override showed(events: readonly CombatEvent[], dt: number): void {
+    for (const e of events)
+      if (e.type === 'death' && e.id === PLAYER)
+        this.killer = e.by && e.by !== PLAYER ? this.combat.get(e.by).name : null;
     this.hero.frame(this.page.walker.body, dt);
     const { target } = this.combat.get(PLAYER);
     this.ring.show(

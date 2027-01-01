@@ -37,6 +37,8 @@ export interface PlayHost {
 /** The rules the player lives in, where somebody else steps them. */
 export interface PlayBody {
   readonly combat: Combat;
+  /** Who killed the player last, in words; null for a fall. */
+  readonly killer: string | null;
   /** One frame of `dt` s; the events are its own to tell. */
   step(dt: number): void;
   /** The player is whole and out of any fight. */

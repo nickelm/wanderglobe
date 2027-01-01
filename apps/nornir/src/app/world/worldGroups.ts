@@ -40,6 +40,8 @@ export class WorldGroups implements WakeHost<WorldGroup> {
   /** How far a place is from the houses (m), which the director knows. */
   outside: Haunts['outside'] = () => Infinity;
   private asked: { tries: number; lodging: (again: number) => Lodging }[] = [];
+  /** Those of them that came. */
+  private came: WorldGroup[] = [];
   private noWolfYet = true;
 
   constructor(
@@ -76,9 +78,11 @@ export class WorldGroups implements WakeHost<WorldGroup> {
     return bodies(g).some((f) => !f.fighter.dead && f.fighter.inCombat);
   }
 
-  /** Groups to try a fight with (`?foes=`): each ahead of `spot`, as its ground comes in. */
+  /** Groups to try a fight with (`?foes=`): each ahead of `spot`, as its ground comes in, and none of those before. */
   ahead(asks: readonly Asked[], spot: Readonly<Vec3d>, heading: number, level: number): void {
     const { first, next, aside, on } = AHEAD;
+    for (const g of this.came) this.dismiss(g);
+    this.came = [];
     const from = new Vec3d(spot.x, spot.y, spot.z);
     this.asked = asks.map(({ kind, people, count = USUAL }, i) => ({
       tries: 0,
@@ -97,10 +101,12 @@ export class WorldGroups implements WakeHost<WorldGroup> {
     if (made === 'wait') return;
     if (made === 'never' && ++next.tries < AHEAD.tries) return;
     if (made === 'never') console.warn('No ground here for a group that was asked for.');
+    else this.came.push(made);
     this.asked.shift();
   }
 
   forget(): void {
     this.asked = [];
+    this.came = [];
   }
 }

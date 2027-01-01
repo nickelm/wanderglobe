@@ -226,6 +226,8 @@ describe('the words', () => {
     p.play.proceed();
     p.play.landed(fall(60));
     p.run(3);
+    expect(cardText('fallen', null, null).lines).toEqual(['The fall killed you.']);
+    expect(cardText('fallen', null, null, 'Rövare').lines).toEqual(['Rövare killed you.']);
     const died = cardText('death', a(), to());
     expect(died.title).toBe('You died');
     expect(died.lines.join(' ')).toContain('Mount Tall was 5.0 km away, 800 m above you.');

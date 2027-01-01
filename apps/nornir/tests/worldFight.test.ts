@@ -137,6 +137,10 @@ describe('the groups of the walk', () => {
     const [robbers, wolves] = [p.foes.rules.all, p.wolves.rules.all];
     expect([robbers.length, wolves.length]).toEqual([2, 3]);
     expect(robbers[0].fighter.spec.level).toBe(12);
+    // Another walk has its own, and no longer these.
+    p.groups.ahead([{ kind: 'rovare' }], at(900), 0, 12);
+    p.groups.step();
+    expect([p.foes.entries.size, p.wolves.entries.size]).toEqual([2, 0]);
     const away = (f: { fighter: { feet: Vec3d } }) =>
       f.fighter.feet.distanceTo(at(0).scale(R + LAND));
     expect(away(robbers[0])).toBeGreaterThan(35);
@@ -159,6 +163,7 @@ describe('the walk’s play over a fight', () => {
     let [steps, fresh, puts] = [0, 0, 0];
     const body = {
       combat,
+      killer: null,
       step: (dt: number) => (steps++, combat.step(dt)),
       fresh: () => {
         fresh++;
@@ -188,7 +193,7 @@ describe('the walk’s play over a fight', () => {
   it('gives a save’s health back up to what the class has', () => {
     const { combat } = plain();
     combat.endow(PLAYER, 2500);
-    const body = { combat, step: () => undefined, fresh: () => combat.mend(PLAYER) };
+    const body = { combat, killer: null, step: () => undefined, fresh: () => combat.mend(PLAYER) };
     const play = new ChallengePlay({ put: () => undefined, save: () => undefined }, R, 1, body);
     play.walk(HERE, 0, { v: 1, health: 1800, vigor: 40 });
     expect([play.player.health, play.player.vigor]).toEqual([1800, 40]);
