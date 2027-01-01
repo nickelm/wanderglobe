@@ -15,10 +15,10 @@ import { NETWORK } from '../src/world/networks/link';
 import type { AlignedLink, LinkTask } from '../src/world/networks/link';
 import { LINK_BATCH, LinkShelf, linkSet } from '../src/world/open/linkShelf';
 import type { LinkStore, StoredLinks } from '../src/world/open/linkShelf';
-import { flightsOf, formRoadsKey, formsOf, groundKey } from '../src/world/open/storedParts';
-import { storedForms, terracesVersion } from '../src/world/open/storedParts';
-import type { StoredForms, StoredGround } from '../src/world/open/storedParts';
-import { BigForms } from '../src/world/forms/bigForms';
+import { flightsOf, formlessRoadsKey, formsOf, groundKey } from '../src/world/open/storedParts';
+import { terracesVersion } from '../src/world/open/storedParts';
+import type { StoredGround } from '../src/world/open/storedParts';
+import type { WorldForms } from '../src/world/forms/bigForms';
 import { Vec3d } from '../src/core/vec3d';
 import { GENERATOR_VERSION, WorldStore } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
@@ -245,13 +245,12 @@ describe('the store of the links', () => {
     expect(await store.linkKeys()).toEqual([]);
   });
 
-  it('holds the roads round the big forms beside the usual ones, each with its own links', async () => {
+  it('holds the roads without the big forms beside the usual ones, each with its own links', async () => {
     const factory = new IDBFactory();
     const store = new WorldStore(factory);
-    const key = formRoadsKey(on.world, on.water);
+    const key = formlessRoadsKey(on.world);
     const usual = packAlignments(LINKS, R, { ms: 0, tiles: 0 });
-    const forms: StoredForms = { countries: [], forms: [] };
-    const roads = { key, world: on.world, savedAt: 1, forms, alignments: usual };
+    const roads = { key, world: on.world, savedAt: 1, alignments: usual };
     // No part of a world that is not stored.
     expect(await store.saveRoads(roads)).toBe(false);
     expect(await store.loadRoads(key)).toBeNull();
@@ -340,8 +339,8 @@ describe('the store of the links', () => {
 describe('what is stored beside the roads', () => {
   it('comes back with its directions as directions', () => {
     const at = new Vec3d(0.6, 0, 0.8);
-    const made = new BigForms([{ at } as never], [{ at } as never]);
-    const back = formsOf(structuredClone(storedForms(made)));
+    const made: WorldForms = { countries: [{ at } as never], forms: [{ at } as never], water: 9 };
+    const back = formsOf(structuredClone(made));
     expect(back.countries[0]!.at).toEqual(at);
     expect(back.countries[0]!.at).toBeInstanceOf(Vec3d);
     expect(back.forms[0]!.at).toBeInstanceOf(Vec3d);

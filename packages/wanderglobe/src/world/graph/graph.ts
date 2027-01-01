@@ -15,6 +15,7 @@
  */
 import * as exact from '../../core/exact';
 import { PLANET_SCALE } from '../../core/units';
+import type { WorldForms } from '../forms/bigForms';
 import type { WaterFeature } from '../water/features';
 
 export type Point = [number, number, number];
@@ -629,6 +630,11 @@ export interface WorldGraph {
    * move until the relief is final.
    */
   peakTrails?: PeakTrails;
+  /**
+   * The big forms, mesas, buttes and fins, with their countries (`forms/bigForms.ts`, WP-2.155).
+   * Absent from the coarse pass: they are placed on the finest ground, clear of what the graph has.
+   */
+  forms?: WorldForms;
   /**
    * Mill sites (D-581): the streamside spot each spur ends at, one per
    * settlement on a stream (two for a city), where the plan's own rule

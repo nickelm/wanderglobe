@@ -38,11 +38,15 @@ import {
   terrainEditsFor,
 } from '@nickelm/wanderglobe/contract';
 import type {
+  BigForm,
+  BigFormKind,
   BuiltWorld,
+  FormCountry,
   FoundingKind,
   PastEvent,
   PastEventKind,
   SettlementPast,
+  WorldForms,
   WorldGraph,
   WorldGraphInput,
   ZoneRecord,
@@ -105,6 +109,37 @@ interface FrozenPast {
     weight: number;
     text: string;
   }[];
+}
+/** The big forms as the graph of an opened world names them (WP-2.155). */
+interface FrozenForms {
+  countries: {
+    at: Vec3d;
+    radius: number;
+    domain: number;
+    unit: number;
+    cap: RockKind;
+    soft: RockKind;
+    contact: number;
+    rim: number;
+    bench: number;
+    drama: number;
+    retreat: number;
+    joint: number;
+  }[];
+  forms: {
+    kind: 'mesa' | 'butte' | 'fin';
+    country: number;
+    at: Vec3d;
+    face: number;
+    contact: number;
+    top: number;
+    ground: number;
+    radius: number;
+    extent: number;
+    cap: RockKind;
+    shape: BigForm['shape'];
+  }[];
+  water: number;
 }
 type Same<A, B> = [A, B] extends [B, A]
   ? [keyof A, keyof B] extends [keyof B, keyof A]
@@ -187,8 +222,8 @@ type FrozenInput = Pick<
   | 'lithology'
 >;
 
-/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time; 39 at D-1003, with the graph's below; 40 at D-1010, 41 at WP-2.167, 42 at D-1055, 43 at WP-2.124, 44 at WP-2.202 and 45 at WP-2.174a, the digests unchanged: the coarse graph has no `peakTrails`, and settlements move ashore after it). */
-const PINNED_VERSION = 45;
+/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time; 39 at D-1003, with the graph's below; 40 at D-1010, 41 at WP-2.167, 42 at D-1055, 43 at WP-2.124, 44 at WP-2.202, 45 at WP-2.174a and 46 at WP-2.155, the digests unchanged: the coarse graph has no `peakTrails` and no `forms`, and settlements move ashore after it). */
+const PINNED_VERSION = 46;
 
 /**
  * The pinned digests, taken 2026-12-15 at `PINNED_VERSION`. They move only
@@ -324,6 +359,18 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
     const whole: Same<SettlementPast, FrozenPast> = true;
     expect([kinds, events, event, whole]).toEqual([true, true, true, true]);
     expect(back.stone).toBe(RockKind.Granite);
+  });
+
+  it('freezes the big forms an opened world names', () => {
+    // The shape is the tiles' own and may change; every other field is what a planner reads.
+    const kinds: Same<BigFormKind, FrozenForms['forms'][number]['kind']> = true;
+    const country: Same<FormCountry, FrozenForms['countries'][number]> = true;
+    const fields: Same<keyof BigForm, keyof FrozenForms['forms'][number]> = true;
+    const forms = (f: WorldForms): FrozenForms => f;
+    const graph: Same<WorldGraph['forms'], WorldForms | undefined> = true;
+    expect([kinds, country, fields, graph]).toEqual([true, true, true, true]);
+    expect(forms({ countries: [], forms: [], water: 0 }).forms).toEqual([]);
+    expect(worlds.get(1983)!.graph.forms).toBeUndefined();
   });
 
   it('freezes the zones (D-1550, approved by Niklas on 2026-12-31)', () => {

@@ -7,9 +7,12 @@
   assetBase
   setAssetBase
 @nickelm/wanderglobe/contract
+  type BigForm
+  type BigFormKind
   type BuiltWorld
   COARSE_RESOLUTION
   DEFAULT_PLANET_PARAMS
+  type FormCountry
   type FoundingKind
   GENERATOR_VERSION
   type GivenCulture
@@ -27,6 +30,7 @@
   type SettlementPast
   type StyleName
   Vec3d
+  type WorldForms
   type WorldGiven
   type WorldGraph
   type WorldGraphInput

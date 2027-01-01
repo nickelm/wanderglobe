@@ -60,6 +60,23 @@ export async function worldBigForms(world: {
   });
 }
 
+/**
+ * Puts the big forms on a world's graph (`WorldGraph.forms`), unless it has those of these rivers:
+ * the first visit places them, and the world's record keeps them.
+ */
+export async function placeWorldForms(
+  world: Omit<Parameters<typeof worldBigForms>[0], 'graph'> & {
+    graph: Pick<WorldGraph, 'settlements' | 'roads' | 'tracks' | 'forms'>;
+    /** The rivers' version (`RiverTerrain.version`). */
+    version: number;
+  },
+): Promise<void> {
+  const { graph, version: water } = world;
+  if (graph.forms?.water === water) return;
+  const { countries, forms } = await worldBigForms(world);
+  graph.forms = { countries: [...countries], forms: [...forms], water };
+}
+
 /** One line on a world's forms, for the console. */
 export function bigFormsLine(f: BigForms): string {
   const of = (k: string) => f.forms.filter((x) => x.kind === k).length;
