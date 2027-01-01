@@ -9745,7 +9745,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1632 · 2027-01-01 · open · How large a group is, by level
 
-**Question** (Niklas, 2027-01-01: "I think there might be a max size of groups for 10-15, maybe increase later, and then full 8 from 25? or 30?"). D-1350 has five at every level. **Recommendation:** three from level 10, five from 15, eight from 25. Each step adds roles rather than numbers: first somebody who heals and somebody who strikes, then room for a second of each and for control, then the original's full group. 25 rather than 30, because chapter 4 begins at 20 and needs something new to look forward to. What eight costs is the frames on a phone's screen and seven companions to command; both belong to chapter 3's proposal, which we discuss before it is built.
+**Question** (Niklas, 2027-01-01: "I think there might be a max size of groups for 10-15, maybe increase later, and then full 8 from 25? or 30?"). D-1350 has five at every level. **Recommendation:** three from level 10, five from 15, eight from 25. Each step adds roles rather than numbers: first somebody who heals and somebody who strikes, then room for a second of each and for control, then the original's full group. 25 rather than 30, because chapter 4 begins at 20 and needs something new to look forward to. What eight costs is seven companions to command; that belongs to chapter 3's proposal, which we discuss before it is built.
 
 ### D-1609 · 2027-01-01 · holds · Every viking trains the shield until level 5
 
