@@ -4089,6 +4089,8 @@ The numbers are not those of WP-2.158 (81, then 46), whose view was another; tod
 2. _Two bushes at a great tree's foot_: the leaves at arm's length, and the winter.
 3. _Young firs at the edge of a fir wood_, and the same without the switch.
 
+**Checks.** `npm run check` with the software GPU: 5,928 tests pass and two ran out of their 300 s, both in `tests/gpu/openWorldSave.test.ts`, which builds whole worlds; alone that file passes (381 s for both).
+
 **Not verified.**
 
 - A real graphics card, and the app in a browser. The materials compile with the pipelines beside the page, as the app has them, in `tests/gpu/undergrowth.test.ts` and on the stage (`BESIDE=1`).
