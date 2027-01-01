@@ -9707,7 +9707,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.
 
-### D-1633 · 2027-01-01 · open · A cliff is one fall, to its foot
+### D-1633 · 2027-01-01 · holds · A cliff is one fall, to its foot
 
 **Question.** Niklas fell over 100 m and lost some 20%, and another time nothing. D-1485 was too kind twice. A slope took as much off a fall from a cliff as off a jump at a run down the slope itself: 25 m onto a 39° slope cost 0.7 of one's health. And each touch of the cliff began the count anew, so a face slid or hopped down cost nothing at any height. **Recommended**, and so in the code (WP-2.299, `game/character/fall.ts`):
 
@@ -9717,10 +9717,26 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 Running downhill costs nothing and is no slower, as before. Every figure is in `CHARACTER_TUNING` (`fallSafe`, `fallLethal`, `fallBrake`). Supersedes D-1485 in part. Niklas: "We may need to iterate on fall damage."
 
-### D-1634 · 2027-01-01 · open · A drag hides the cursor, and locks it at the screen's edge alone
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1634 · 2027-01-01 · holds · A drag hides the cursor, and locks it at the screen's edge alone
 
 **Question.** Each time the camera turns, the browser says over the picture that Esc gives the cursor back. A page cannot turn these words off; they come with the pointer lock (P-019). **Recommended**, and so in the code (WP-2.299): a drag hides the cursor and does without the lock, and takes it only within 48 px of the screen's edge, where the drag would end. The cursor then reappears where the drag ended, not where it began. The lock no longer asks for raw movement, so that the speed of turning does not change in the middle of a drag; the system's pointer acceleration applies throughout. Turning far to one side still brings the words.
 
-### D-1635 · 2027-01-01 · open · What stands over one's own head
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1635 · 2027-01-01 · holds · What stands over one's own head
 
 **Decision** (Niklas, 2027-01-01; the sizes are ours). One's own name is 18 px where others' are 13, in bold. Under it, smaller, is room for a title and a guild in angle brackets, a line each, and a last name follows the first. They show once the hero's record has them (WP-3.39). Recommended: as built.
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1636 · 2027-01-01 · holds · Worlds and their heroes
+
+**Decision** (P-094; Niklas, 2027-01-01). His answers to its five questions:
+
+1. _One save for each hero._ "Heros have one save."
+2. _Heroes of different realms in one world._ "Yes. Maybe you have tabs per world." So the screen of heroes may have a tab for each world.
+3. _One clock for all heroes of a world._ "Yes, one clock."
+4. _What is fixed._ "Class is fixed (people respec is possible)." Read so: a class stays once it is chosen at level 5 (P-097); a hero may change its people later, as well as spend its points anew. How, and at what price, is open.
+5. _How many heroes._ "No. Let's not put a cap on anything now." No limit on heroes or worlds; the lists scroll. Departs from the recommended eight.
