@@ -4228,6 +4228,36 @@ World track, with the settlements session (Niklas, 2027-01-01: "The norse villag
 
 **Done when:** no older tree of a species that has a grown form stands in a village, near or far; nothing pops or stands twice where the forest meets the houses; a village's frame costs no more than a tenth above today's; `?trees=simple` and the phones keep the older ones; lanterns hang on the crowns.
 
+**Built** (2027-01-01, on `local/village-trees`; not signed off).
+
+- **Which trees.** A Norse village of 212 people (Freksolm) places 58 broadleaves, 17 birches and 3 oaks; English and Celtic ones place the same three species. All three have grown forms, and so have `poplar`, `fir` and `pine`. `palm`, `acacia` and `palm-green` have none and keep the older models.
+- **The shape** (`src/world/placement/crowns.ts`, pure). `plantedTree(kind, seed, scale)` gives the shape and size: a crown of the 5 m reach times the scale that the plan keeps free, a top at most a fifth over the older model's, and a shape near the size it was grown at. `src/data/treeCrowns.json` holds the 24 crowns' leaf masses and is written by `tools/treeKit/crowns.mjs`: run it again after the trees are built anew. The plan is byte for byte the same.
+- **The drawing** (`src/render/world/forest/settlementTrees.ts`). Near and middle, the trees join the forest's own lists (`GrownForest.planted`), so a shape the wood shows anyway costs no draw more. Far, all settlements' trees are one draw of the forest's impostors, filled again after 120 m, a day, or a new plan. Nothing runs over trees each frame.
+- **Leaf masses** (`leafMass.ts`, `LeafMass` in `crowns.ts`). `GrownLayer.setMasses(index, masses)`, or an optional `leafMasses` in a plan's `grown` detail. Masses of one kind within 14 m are one crown, with a near form to 40 m, a middle one to 130 m and a far one beyond. They are drawn also with `?trees=simple`, since they have no older form.
+- **Places for lights.** `crownPlaces(species, seed, scale)` and `massPlaces(masses, ground)` give places outside a crown and under it, the latter with the height of free air. The green oak's hung lamps move to places under the new crown (`src/render/world/city/planted.ts`), and the festoon's small lights to its outside.
+- **The year.** Fall and snow are the forest's by the same temperatures. Where midsummer is under 14 °C a planted tree follows a warmer summer of its own, as the older ones did.
+
+**What a frame costs** (1280 × 704, whole frames by `COUNTS=1`; triangles in thousands).
+
+| View                                     | Draws     | Shadow draws | Triangles     | Shadow triangles |
+| ---------------------------------------- | --------- | ------------ | ------------- | ---------------- |
+| Freksolm's green                         | 205 → 210 | 29 → 31      | 3,064 → 3,080 | 80 → 87          |
+| Freksolm's street                        | 179 → 185 | 27 → 29      | 2,932 → 2,931 | 125 → 123        |
+| Freksolm from 60 m up                    | 150 → 150 | 29 → 27      | 2,753 → 2,740 | 131 → 119        |
+| Freksolm from 400 m                      | 167 → 164 | 30 → 28      | 3,570 → 3,556 | 116 → 109        |
+| Carthe Narrol's great oak (Celtic green) | 196 → 207 | 28 → 33      | 3,640 → 3,642 | 126 → 126        |
+
+The most is 5.6 percent more draws. The page's thread could not be timed: the software GPU shares the cores, and the same view varied twofold between runs. A temple's 48 masses are one crown of 1,093, 493 and 243 triangles near, middle and far, one draw each; no leaf comes nearer its axis than 2.6 m, and it has 272 places outside and 37 under it.
+
+**What to look at.** The three review places of WP-2.294. `tools/settlementTrees.preview.ts` draws a green, a street and crowns of masses on a stage (`MASSES=` a temple's list), and `COUNTS=1` in the render preview counts a frame's draws by pass.
+
+**Weak or open.**
+
+- A grown oak is lower than the older model for the same crown (at Freksolm's green some 8 m against 10), so a green's tree stands out less. Recommendation: keep it; to have it back, the plan would have to keep more room free.
+- In land with a midsummer under 14 °C the planted trees' snow follows their warmer summer too, as the older impostors' did. Recommendation: leave it.
+- A crown of masses turns as one tree in the fall, in one color. Recommendation: give each tree of the temple its own list, or its masses more than 14 m apart, only if one color looks wrong there.
+- Masses are not drawn from any plan yet: the temple's list is to come from its part's manifest. Recommendation: that session writes `leafMasses` in the plan's frame and hangs its lights by `massPlaces`.
+
 ### WP-2.295 A parchment map round the hero
 
 World track draws it, the class and interface session shows it while the ground settles (WP-2.292). Niklas, 2027-01-01: "make it look like parchment? If not too costly. And maybe 5 km square or so, so fairly detailed."
