@@ -32,7 +32,6 @@
 import {
   BufferAttribute,
   DoubleSide,
-  DynamicDrawUsage,
   Group,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
@@ -731,8 +730,10 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
     g.setAttribute('position', new BufferAttribute(new Float32Array(quad), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     const names = kind === 'segment' ? SEGMENT_ATTRS : MARK_ATTRS;
+    // Not `DynamicDrawUsage`: three then uploads the whole buffer wherever it is drawn, in every frame
+    // (r187, `Attributes.update`), and a planet's paths are tens of megabytes. Who writes to it sets
+    // `needsUpdate`.
     const buffer = setInstanceAttributes(g, names, packed);
-    buffer.setUsage(DynamicDrawUsage);
     g.instanceCount = count;
     g.userData.kind = kind;
     g.userData.buffer = buffer;
