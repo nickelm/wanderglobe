@@ -113,7 +113,7 @@ export interface LaidSite {
   operators: readonly EditOperator[];
   stones: readonly SiteStone[];
   look?: SiteLook;
-  /** Where no trees and no grass grow: lines of unit directions, and how far on both sides (m). */
+  /** Where no trees grow, and no grass unless it says so: lines of unit directions, and how far on both sides (m). */
   clear?: readonly SiteClearing[];
   /**
    * How far the land round it has gone wild: nobody plows within `reach` m of it, and all do again
@@ -139,6 +139,8 @@ export interface SiteClearing {
   a: readonly [number, number, number];
   b: readonly [number, number, number];
   reach: number;
+  /** Only trees keep off: grass, flowers and bushes grow there as they would. */
+  grown?: true;
 }
 
 /** A place of the host's. */

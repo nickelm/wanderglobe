@@ -119,6 +119,19 @@ describe('InfraScene from a generated world', () => {
     expect(scene.isClear(latLonToDirection(-89 * DEG, 0))).toBe(false);
   });
 
+  it('keeps trees, but not grass, off what a site asks to be kept grown', () => {
+    const sea = latLonToDirection(-89 * DEG, 0);
+    const line = { a: [sea.x, sea.y, sea.z], b: [sea.x, sea.y, sea.z], reach: 9 } as const;
+    const own = new InfraScene(graph, R);
+    own.keepClear([{ ...line, grown: true }]);
+    expect(own.isClear(offsetPoint(sea, 1, 8, 0, R))).toBe(true);
+    expect(own.isClear(offsetPoint(sea, 1, 10, 0, R))).toBe(false);
+    for (const cover of ['grass', 'low', 'tall'] as const)
+      expect(own.clearTester(sea, 50, true)(sea, 0, cover)).toBe(false);
+    own.keepClear([line]);
+    expect(own.clearTester(sea, 50, true)(sea, 0, 'grass')).toBe(true);
+  });
+
   it('answers as isClear from the clearings gathered near a point', () => {
     const base = firstTown;
     const { east, north } = localFrame(base);
