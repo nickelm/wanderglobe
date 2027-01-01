@@ -9494,6 +9494,23 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question.** A class in the walk is at level 50 unless the address says another (`?level=`), and the zones near a start hold levels 1 to 10: every foe there would be gray, and leave one alone. **Recommended**: until WP-3.23 a walk gives one the middle of its first zone's levels. Not built; it belongs with WP-3.22c, which brings the foes.
 
+### D-1589 · 2027-01-01 · open · What a difference in level does to a blow
+
+**Question** (Niklas: "orange harder, red much harder, and purple very hard"). A higher foe of ours has more health and hits harder; the chance to hit it, and to be hit by it, is the same at every level. Measured at level 30 against one rövare of each color, twenty fights each, in plain gear and without healing, as wins and the health left:
+
+| Color (level) | Berserker, two axes | Shadowblade, sword and dagger |
+| ------------- | ------------------- | ----------------------------- |
+| green (24)    | 100%, 87%           | 100%, 89%                     |
+| blue (27)     | 100%, 82%           | 100%, 79%                     |
+| yellow (30)   | 100%, 74%           | 100%, 68%                     |
+| orange (33)   | 100%, 66%           | 95%, 55%                      |
+| red (36)      | 100%, 54%           | 95%, 48%                      |
+| purple (39)   | 90%, 45%            | 75%, 34%                      |
+| purple (42)   | 75%, 30%            | 60%, 20%                      |
+| purple (50)   | 20%, 7%             | 0%, 0%                        |
+
+**Recommended**: let each level between the two move the chance to miss, both ways, as the original does between players and monsters; its figure is to be read from the sources before it is built. A small package of its own after WP-3.22b, measured by this table: red then costs most fights alone, and purple nearly all. Not built.
+
 ### D-1590 · 2027-01-01 · holds · The fine tiles' kernel walks the edits from one place, and the fine tiles wait for it
 
 **Decision** (Niklas, 2026-12-30: "Yes", and after his runs "Please go ahead and merge to main"; 2026-12-31: "It plays very well. 28 fps common but very good. No stutter."). The kernel of the fine terrain tiles (`detailKernel.ts`) is D-565's flat walk everywhere: one call into the edit stack, in a loop over the fifteen queries of a vertex's stencil, with the same arithmetic and the same heights to the bit (`tests/gpu/detailKernel.test.ts`); `?detailWgsl=current` gives the text as it was. In Nornir the fine tiles wait for that kernel and the CPU builds none meanwhile (`TerrainRenderer.detailWaits`, `?detailWait=0` as before): the compile begins with the build, the tiles from level 5 down stay coarse until it is there, and an arrival's cover stays with "Preparing the ground for this machine…" and the time it has taken. The tools, the tests and a kernel made again (a change of the fine relief) keep the CPU's tiles. The data tiles' kernel and the bare ground's two stay as they are (Niklas, 2026-12-31: "Perhaps keep them as they are?").

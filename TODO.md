@@ -298,7 +298,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [x] **D-1445** where our Shaman departs from the original's: no endurance spell and no resistances, one cure for disease and poison, a renewal in smaller steps in a fight. Decided 2026-12-30: as recommended.
 - [x] **D-1446** how the firbolg is modeled: a head of our own on the common body stretched to its shape, which every garment fits (recommended), or a whole body of its own as the troll's, with clothes made again. Decided 2026-12-30: as recommended.
 - [x] **D-1566 to D-1569** the interface in the world: what it shows without fights, the class last played, how a place is called, the keys for the places and the help (P-084, section 10). Decided 2027-01-01: as recommended; the zones of the level map came after D-1568, so how they share the compass with the places is shown with WP-3.22b.
-- [ ] **D-1582 to D-1588** the fight in the walk: the sprint's cost, two speeds of the original left out, the vargar's speed, where one rises, the map and saves in a fight, the zone over the place, one's level until there is experience. Recommended: as in the entries; all but where one rises and one's level are built.
+- [ ] **D-1582 to D-1589** the fight in the walk: the sprint's cost, two speeds of the original left out, the vargar's speed, where one rises, the map and saves in a fight, the zone over the place, one's level until there is experience, and what a difference in level does to a blow. Recommended: as in the entries; where one rises, one's level and the difference in level are not built.
 - [ ] **D-1374, D-1382** five or eight in a group, and frontier zones with keeps: decided once two groups fight on the proving ground and the cost is measured (P-072).
 - [ ] **D-1483** a main window with tabs whose signs go to the bars, before the frames that move (P-074, section 6).
 - [ ] **`design.md` for P-072**: the new text, to be offered to Niklas for approval.
@@ -459,7 +459,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - P-091, WP-3.25 to WP-3.27, D-1573 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
-- D-1589: `claude/dazzling-bohr-upjos0`, the fight in the walk (WP-3.22b), 2027-01-01.
 
 ## Known Gaps
 
@@ -687,7 +686,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.20** the level map (P-089, D-1550 to D-1553): signed off 2026-12-31 ([report](docs/history/levels.md)).
 - [x] **WP-3.21** the level map in the game (P-089, D-1554 to D-1557): signed off 2027-01-01 ([report](docs/history/levels.md)).
 - [x] **WP-3.22a** who lives where, and waking them round the hero (P-089, D-1558): signed off and merged 2027-01-01 ([report](docs/history/foes.md)). The fights in the walk come next, before riding (D-1559); a few beasts for the rain forest follow WP-3.22.
-- [ ] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1588): built 2027-01-01, waiting for sign-off. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
+- [ ] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1589): built 2027-01-01, waiting for sign-off. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.
