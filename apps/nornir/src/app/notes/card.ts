@@ -16,7 +16,17 @@ export function cardLines(
   const broken = (s: string): string[] => {
     const lines: string[] = [];
     let line = '';
-    for (const word of s.split(/\s+/).filter(Boolean)) {
+    for (const whole of s.split(/\s+/).filter(Boolean)) {
+      let word = whole;
+      // A link is one word, longer than any line.
+      while (measure(word) > width) {
+        if (line) lines.push(line);
+        line = '';
+        let n = word.length - 1;
+        while (n > 1 && measure(word.slice(0, n)) > width) n--;
+        lines.push(word.slice(0, n));
+        word = word.slice(n);
+      }
       const longer = line ? `${line} ${word}` : word;
       if (line && measure(longer) > width) {
         lines.push(line);

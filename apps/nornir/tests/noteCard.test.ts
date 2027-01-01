@@ -22,4 +22,7 @@ it('puts the words, the place and the link under each other, and breaks what is 
     'Ylva · Freksolm Glens',
     '?seed=1',
   ]);
+  expect(
+    cardLines({ ...note, text: '', view: 'walk: ?seed=1983&cam=51.32' }, (s) => s.length, 12),
+  ).toEqual(['Ylva ·', 'Freksolm', 'Glens', 'walk:', '?seed=1983&c', 'am=51.32']);
 });
