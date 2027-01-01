@@ -94,6 +94,8 @@ export interface ForestKitRequest {
   leaves?: LeafKind;
   /** The undergrowth's sprays (`sprayKit.ts`, WP-2.159). */
   sprays?: boolean;
+  /** The ferns' fronds and the open land's bushes (`openKit.ts`, WP-2.160a). */
+  open?: boolean;
 }
 
 /** The forest kit's level-0 data. */

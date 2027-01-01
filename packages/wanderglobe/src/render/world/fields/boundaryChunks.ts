@@ -11,14 +11,17 @@
  *   stretch, the mean of the two stretches that meet there, so neighbors join without a step; the
  *   line's length at both ends (`s0`, `s1`, from an offset of its own) lets the shader lay its
  *   stones and swell its crest continuously along the whole line.
- * - **Far** (to 1.5 km): one plain block per four stretches (12 m), its foot sunk by
- *   the deepest fall under it plus `SINK.far`, deep enough to stay under the coarser meshes drawn
- *   out there (the overlap that hides the join, as the bridges' footings do, D-639).
+ * - **Far** (to 1.5 km): one plain block per four stretches (12 m), or as many as stand up to the
+ *   next gap, its foot sunk by the deepest fall under it plus `SINK.far`, deep enough to stay under
+ *   the coarser meshes drawn out there (the overlap that hides the join, as the bridges' footings
+ *   do, D-639).
  * - **Marks**: a gate or stile (a stone one in a wall, a timber one in a hedge) across the path's
  *   gap, a cairn in a corner, level on the ground at their middle and sunk to the lowest ground
  *   under their ends.
- * - **Blocks**: the near models' instances sorted into `BLOCKS`² squares of the tile, which the
- *   layer uploads and drops one at a time.
+ * - **Blocks**: the near models' instances sorted into squares, a `BLOCKS`th of the tile wide, which
+ *   the layer uploads and drops one at a time. A field is some 250 m across and its site alone lies
+ *   in the tile, so its lines run up to 250 m beyond it: the squares go on over them, and each
+ *   knows the middle of what it holds, at the height it stands on, and how far that reaches.
  *
  * Built a field cell at a time (`boundaryChunkSteps`, a generator the layer steps on the build
  * budget). Each instance: `BOUNDARY_FLOATS` numbers (see there). Pure: no three.js.
@@ -73,7 +76,7 @@ export const BOUNDARY_FLOATS = 18;
 /** Where the slot sits in an instance. */
 export const SLOT_FLOAT = 17;
 /**
- * The near kit's blocks: each chunk's near instances are sorted into `BLOCKS` × `BLOCKS` squares
+ * The near kit's blocks: each chunk's near instances are sorted into squares, `BLOCKS` to the side
  * of its tile, so the layer uploads and drops them a square at a time as the eye moves.
  */
 export const BLOCKS = 4;
@@ -99,8 +102,10 @@ export type BoundaryGround = (d: Readonly<Vec3d>) => number | null | undefined;
 
 /** A square of a chunk's near instances: per model, its range in the chunk's data. */
 export interface BoundaryBlock {
-  /** Its middle from the chunk's origin (m). */
+  /** The middle of its instances' middles, from the chunk's origin (m). */
   center: Vec3d;
+  /** How far from there the farthest instance's middle lies (m). */
+  reach: number;
   /** Per model: the first instance and the count. */
   start: number[];
   count: number[];
@@ -320,22 +325,16 @@ export function* boundaryChunkSteps(
           joint(k + 1),
         );
       }
-      // Far: a block per four stretches where any of them shows.
-      for (let k = 0; k + 1 < n; k += 4) {
-        const e = Math.min(n - 1, k + 4);
-        let any = false;
-        let sum = 0;
-        let shownCount = 0;
-        for (let q = k; q < e; q++) {
-          any ||= shown[q]!;
-          if (shown[q]) {
-            sum += crest[q]!;
-            shownCount++;
-          }
-        }
+      // Far: a block per four stretches, begun anew after each gap, so that the line has the same
+      // gaps in both forms and none opens where the near kit takes over.
+      for (let k = 0, e: number; k + 1 < n; k = e) {
+        e = k + 1;
+        if (!shown[k]) continue;
+        let sum = crest[k]!;
+        while (e < k + 4 && e + 1 < n && shown[e]) sum += crest[e++]!;
         const ga = gs[k];
         const gb = gs[e];
-        if (!any || ga === null || gb === null || ga === undefined || gb === undefined) continue;
+        if (ga === null || gb === null || ga === undefined || gb === undefined) continue;
         let dip = 0;
         for (let q = k; q <= e; q++) {
           const g = gs[q];
@@ -344,7 +343,7 @@ export function* boundaryChunkSteps(
           dip = Math.max(dip, line0 - g);
         }
         for (let q = k; q < e; q++) dip = Math.max(dip, dips[q]!);
-        const c = sum / Math.max(1, shownCount);
+        const c = sum / (e - k);
         push(
           wall ? M['field-wall-far'] : M['field-hedge-far'],
           pts[k]!,
@@ -444,33 +443,45 @@ function sortIntoBlocks(
   eu.scale(1 / lu);
   ev.scale(1 / lv);
   const base = c00.sub(origin);
-  const blockOf = (d: number[], o: number): number => {
-    const mx = (d[o]! + d[o + 3]!) / 2 - base.x;
-    const my = (d[o + 1]! + d[o + 4]!) / 2 - base.y;
-    const mz = (d[o + 2]! + d[o + 5]!) / 2 - base.z;
-    const u = Math.floor(((mx * eu.x + my * eu.y + mz * eu.z) / lu) * BLOCKS);
-    const v = Math.floor(((mx * ev.x + my * ev.y + mz * ev.z) / lv) * BLOCKS);
-    return Math.min(BLOCKS - 1, Math.max(0, u)) + BLOCKS * Math.min(BLOCKS - 1, Math.max(0, v));
+  /** The instance's middle, and the square it lies in, counted from the tile's corner. */
+  const mid = new Vec3d();
+  const squareOf = (d: number[], o: number): string => {
+    mid.set((d[o]! + d[o + 3]!) / 2, (d[o + 1]! + d[o + 4]!) / 2, (d[o + 2]! + d[o + 5]!) / 2);
+    const u = (mid.x - base.x) * eu.x + (mid.y - base.y) * eu.y + (mid.z - base.z) * eu.z;
+    const v = (mid.x - base.x) * ev.x + (mid.y - base.y) * ev.y + (mid.z - base.z) * ev.z;
+    return `${Math.floor((u / lu) * BLOCKS)},${Math.floor((v / lv) * BLOCKS)}`;
   };
-  const nb = BLOCKS * BLOCKS;
-  const blocks: BoundaryBlock[] = [];
-  for (let k = 0; k < nb; k++) {
-    const u = ((k % BLOCKS) + 0.5) / BLOCKS;
-    const v = (Math.floor(k / BLOCKS) + 0.5) / BLOCKS;
-    blocks.push({
-      center: base
-        .clone()
-        .addScaled(eu, u * lu)
-        .addScaled(ev, v * lv),
-      start: BOUNDARY_MODELS.map(() => 0),
-      count: BOUNDARY_MODELS.map(() => 0),
-    });
-  }
+  // The squares that hold something, and the box round what each holds.
+  const index = new Map<string, number>();
+  const boxes: { lo: Vec3d; hi: Vec3d }[] = [];
+  const keys = lists.map((l, model) => {
+    const key: number[] = [];
+    if (FAR_MODELS.has(model)) return key;
+    for (let o = 0; o < l.length; o += F) {
+      const k = squareOf(l, o);
+      let at = index.get(k);
+      if (at === undefined) {
+        index.set(k, (at = boxes.length));
+        boxes.push({ lo: mid.clone(), hi: mid.clone() });
+      }
+      const { lo, hi } = boxes[at]!;
+      lo.set(Math.min(lo.x, mid.x), Math.min(lo.y, mid.y), Math.min(lo.z, mid.z));
+      hi.set(Math.max(hi.x, mid.x), Math.max(hi.y, mid.y), Math.max(hi.z, mid.z));
+      key.push(at);
+    }
+    return key;
+  });
+  const blocks: BoundaryBlock[] = boxes.map(({ lo, hi }) => ({
+    center: lo.clone().add(hi).scale(0.5),
+    reach: hi.distanceTo(lo) / 2,
+    start: BOUNDARY_MODELS.map(() => 0),
+    count: BOUNDARY_MODELS.map(() => 0),
+  }));
   const data = lists.map((l, model) => {
     const n = l.length / F;
     if (FAR_MODELS.has(model)) return Float32Array.from(l);
     const order = Array.from({ length: n }, (_, i) => i);
-    const key = order.map((i) => blockOf(l, i * F));
+    const key = keys[model]!;
     order.sort((a, b) => key[a]! - key[b]! || a - b);
     const out = new Float32Array(n * F);
     order.forEach((i, j) => {

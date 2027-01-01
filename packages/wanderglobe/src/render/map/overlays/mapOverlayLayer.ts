@@ -224,6 +224,22 @@ function symbolDistance(code: F, x: F, y: F): F {
       const back = ax.mul(-0.42).sub(y.add(0.38).mul(0.72)).div(Math.hypot(0.42, 0.72));
       return max(flank, back) as F;
     },
+    dot: () => sdCircle(x, y, 0, 0, 1),
+    // The shields are cut where the pale casing shows through: round a boss, beside a spine, under a chief.
+    'shield-round': () => min(sdRing(x, y, 0.72, 0.56), sdCircle(x, y, 0, 0, 0.27)),
+    'shield-oval': () => {
+      const long = length(vec2(x.div(0.66), y))
+        .sub(1)
+        .mul(0.72);
+      const beside = float(0.09).sub(abs(abs(x).sub(0.2)));
+      return max(long, beside) as F;
+    },
+    'shield-pointed': () => {
+      // Two arcs that meet at the foot, under a straight top.
+      const foot = length(vec2(abs(x).add(0.29), max(float(0.1).sub(y), 0))).sub(1.14);
+      const body = max(foot, max(abs(x).sub(0.85), y.sub(0.95)));
+      return max(body, float(0.09).sub(abs(y.sub(0.36)))) as F;
+    },
   };
   let d: F = float(FAR);
   // The code arrives as an interpolated varying: round it, since an exact float
@@ -268,6 +284,10 @@ function setInstanceAttributes(
   );
   return buffer;
 }
+
+/** A dot keeps its size to this many times the distance of the screen's center, and its least share. */
+const DOT_NEAR = 1.2;
+const DOT_LEAST = 0.45;
 
 export interface MapOverlayUniforms {
   exaggeration: Node<'float'>;
@@ -462,7 +482,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
     const corner = attribute('position', 'vec3'); // −1..1
     const iP = attribute('iP', 'vec4');
     const iAxis = attribute('iAxis', 'vec4'); // axis xyz (0: upright), shape (MARK_SHAPES index)
-    const iSize = attribute('iSize', 'vec4'); // length, width, outline, casing (px)
+    const iPx = attribute('iSize', 'vec4'); // length, width, outline, casing (px)
     const iColor = attribute('iColor', 'vec4'); // rgb, casing opacity
     const iBand = attribute('iBand', 'vec4');
     const iCasing = attribute('iCasing', 'vec4'); // casing rgb
@@ -473,6 +493,11 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
     const toEye = this.eye.sub(c);
     const mpp = length(toEye).mul(this.pixelAngle);
     const dir = normalize(iP.xyz);
+    // Dots grow smaller beyond the screen's center, or they would crowd along the horizon.
+    const isDot = iAxis.w.sub(MARK_SHAPES.indexOf('dot')).abs().lessThan(0.5);
+    const iSize = iPx.mul(
+      select(isDot, clamp(this.mapScale.div(mpp).mul(DOT_NEAR), DOT_LEAST, 1), float(1)),
+    );
     // Oriented marks lie flat on the ground along their axis; upright symbols face the
     // screen (billboards), so the map's tilt does not squash them.
     // Badges always face the screen; an oriented badge turns its symbol

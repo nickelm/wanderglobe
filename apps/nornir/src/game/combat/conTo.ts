@@ -1,4 +1,4 @@
-/** What color one fighter is to another (D-1581): the rules' table (`../rules/con.ts`) asked of two. */
+/** What color one fighter is to another (D-1581): the rules' table (`../rules/conOf.ts`) asked of two. */
 import { PLAIN } from '../classes';
 import { conOf } from '../rules';
 import type { Con } from '../rules';

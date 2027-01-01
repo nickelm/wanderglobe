@@ -9749,6 +9749,28 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.
 
+### D-1617 · 2027-01-01 · holds · The map names few places, and marks those that matter
+
+**Question** (WP-2.293). The map named every place that fitted, in small type. How many names should it show, and how does it mark towns and the realms' villages?
+
+**Decision** (Niklas, 2027-01-01: "too many labels shown; it gets too cluttered"; on the frames: "The new map looks good, the shields and place names too"). Some 40 names stand in a view that held 518, in type a quarter to a half larger, and hamlets have none. Each city, town and village has a yellow dot. The village a realm begins in has a shield in its realm's shape and color, at every height.
+
+### D-1618 · 2027-01-01 · holds · Open land's bushes turn in the fall
+
+**Question** (WP-2.160a, 1). Do the bushes of open land turn with the trees, where they stayed green all year?
+
+**Decision** (Niklas, 2027-01-01: "Yes to make them turn orange and red. (Unless there are evergreen bushes too.)"). They turn orange and red. The gray-green bushes of dry land are evergreen and keep their color.
+
+### D-1619 · 2027-01-01 · holds · Where the flower meadows end: ruins, weak machines, fields
+
+**Question** (WP-2.160b). Which old sites fill with daisies, do flowers show on the smaller profile, and do they grow at the fields' edges?
+
+**Decision** (Niklas, 2027-01-01: "I accept your three flower recommendations"). Daisies fill the sites with standing walls or headstones in green country, at 0.9 of the densest, and no others; the host says which (`LaidSite.flowers`). The device profile has none. Flowers on fallow land and along the fields come with the farmland's own package.
+
+### D-1620 · 2027-01-01 · holds · Phones and tablets are dropped
+
+**Decision** (Niklas, 2027-01-01: "I think we should drop phones. This never worked reliably on them before anyway, and the UI is so complex now that I shudder to think what it would take to build touch-enabled ones"). D-1521 set them aside for now; this ends them, tablets included, since both need the same touch interface. Nothing is built, tested or kept slim for them. What serves them alone may go when its file is next in hand: the touch controls and menu, the shell's device budget, the half-size textures. Limits that WebGPU itself sets stay, such as the shaders' room for private variables.
+
 ### D-1625 · 2027-01-01 · holds · One clock for each world
 
 **Decision** (Niklas, 2027-01-01: "I think there is one clock, yes... But when you log back in, you will not be back at the time you logged out, but at the time the world is in", and "we will have a global time as soon as you start the game (one clock shared between all)"). A world has one time for everybody in it. A hero taken up again finds the hour the world has come to, by whichever hero was played there last. An older copy of a hero comes back at the world's hour too. The first hero to begin in a world sets its clock.
