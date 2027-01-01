@@ -705,5 +705,6 @@ def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=F
     return wrap
 
 
-def solid(at, half, kind="block"):
-    return {"at": list(at), "half": list(half), "kind": kind}
+def solid(at, half, kind="block", turn=0.0):
+    """`turn` (rad) about +y, as `ry` turns a shape."""
+    return {"at": list(at), "half": list(half), "kind": kind, **({"turn": turn} if turn else {})}
