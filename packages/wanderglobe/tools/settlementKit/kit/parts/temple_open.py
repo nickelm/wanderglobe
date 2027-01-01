@@ -18,7 +18,7 @@ from .temples import SIGN, TAU, bed, courses, floor_ring, pairs, sheet, turned_t
 DEEP = -2.6
 BASE = 1.6  # the floor
 DECK = 7.5  # the floor's edge, from the middle
-EAVE, RIM = (8.9, BASE + 2.15), (2.35, 10.4)  # how far out and how high the roof begins and ends
+EAVE, RIM = (8.9, BASE + 2.95), (2.35, 10.9)  # how far out and how high the roof begins and ends
 RING, INNER = 7.0, 3.75  # where the outer and the inner posts stand
 OUTER = 14
 STAIR = 1.5  # half the stair's width
@@ -205,7 +205,8 @@ def bowls(b):
                 c = TAU * s / 3
                 stick(b, [(0.26 * math.sin(c), 0, 0.26 * math.cos(c)), (0.16 * math.sin(c), 0.42, 0.16 * math.cos(c))], 0.07, n=4, key=f"stand{k}{s}")
             b.lathe([(0.1, 0.36), (0.26, 0.42), (0.38, 0.56), (0.4, 0.66), (0.35, 0.66), (0.3, 0.58)], b.pick(12, 7, 4), "earth", tone=1.15)
-            b.poly(circle(0.33, 0.61, b.pick(12, 7, 4)), "iron", None, 1.6)
+            # Clear water: the clay shows through it, darker and a little gray.
+            b.poly(circle(0.345, 0.615, b.pick(12, 7, 4)), "stone", None, 0.95)
 
 
 def open_roofs():
@@ -248,9 +249,9 @@ def open_room():
     return out
 
 
-@part("temple-open", "prop", (18.0, 14.7, 22.0), (9000, 3300, 440), ground=0.0, pose="ground",
+@part("temple-open", "prop", (18.0, 15.2, 22.0), (12600, 3600, 480), ground=0.0, pose="ground",
       anchors={"door": (0, BASE, DECK), **{f"lamp-{k}": (x, BASE + 1.75, z + 0.2) for k, s in enumerate((-1, 1)) for x, z in (turned_to(s * GAP, 0, RING),)}},
-      opening=(2 * STAIR, 2.6), solids=open_outside(), roofs=open_roofs())
+      opening=(2 * STAIR, 3.4), solids=open_outside(), roofs=open_roofs())
 @fitted
 def temple_open(b):
     """A round floor on posts, open on all sides, under a thatch that is open at its top."""
@@ -262,7 +263,7 @@ def temple_open(b):
     thatch(b)
 
 
-@part("temple-open-room", "prop", (13.0, 1.4, 13.0), (1800, 900, 200), ground=0.0, pose="ground",
+@part("temple-open-room", "prop", (13.0, 1.4, 13.0), (1800, 1250, 200), ground=0.0, pose="ground",
       anchors={"sign": (0, BASE, 0), "healer-0": (0, BASE, -5.6), "healer-0-to": (0, BASE, -3.6), "healer-1": (-1.75, BASE, 5.6), "healer-1-to": (0.5, BASE, 5.6),
                **{f"lamp-{k}": (x, BASE + 2.7, z) for k, a in enumerate((45, 90, 135, 225, 270, 315)) for x, z in (turned_to(math.radians(a), 0, 5.3),)}},
       solids=open_room())

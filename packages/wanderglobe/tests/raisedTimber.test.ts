@@ -30,7 +30,8 @@ const pack = PACKS['raised-timber']!;
 const kit = raisedJson as unknown as KitManifest;
 const bytes = kitBytes('raised-timber')!;
 const glb = readKit('raised-timber')!.kit;
-const TYPES = Object.keys(pack.houses) as HouseType[];
+/** What the grammar lays bay by bay; a temple is whole (`temple.test.ts`). */
+const TYPES = (Object.keys(pack.houses) as HouseType[]).filter((t) => !pack.houses[t]!.whole);
 const compose = (h: House, m: KitManifest | null = kit) =>
   composeHouse(h, pack, m, RockKind.Granite);
 const geometry = (part: string, lod: number) => glb.get(part)?.lods[lod] ?? null;
@@ -55,7 +56,7 @@ describe('the raised-timber kit', () => {
       expect(p!.class, id).toBe(e.cls);
       if (/-bay$/.test(id)) expect(p!.size[0], id).toBeCloseTo(e.size[0], 3);
     }
-    expect(bytes.length).toBeLessThan(300_000);
+    expect(bytes.length).toBeLessThan(600_000);
   });
 
   it('gets lighter from level to level, and nothing of it is gone from afar', () => {

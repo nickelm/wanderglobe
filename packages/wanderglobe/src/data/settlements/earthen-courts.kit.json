@@ -2,7 +2,7 @@
   "kit": "earthen-courts",
   "blender": "5.3.1",
   "files": {
-    "earthen-courts": "57714a5d9580af3c7c6d88eac3f133010f2f5d808eec2c33458ab8897edfe03e"
+    "earthen-courts": "53eed5892540cf21df9ad552a6374a04a8ca0a9d6457cdf72f2be6d0a2511a83"
   },
   "bay": 2.4,
   "parts": {
@@ -1078,13 +1078,13 @@
       "min": [-7.833, -2.6, -7.623],
       "max": [7.833, 7.449, 14.4],
       "triangles": [6692, 2881, 677],
-      "slots": ["board", "canvas", "cloth", "earth", "iron", "paint", "pane", "plaster", "post", "stone"],
+      "slots": ["board", "canvas", "cloth", "earth", "paint", "pane", "plaster", "post", "stone"],
       "anchors": {
         "door": [0, 0.4, 7.4],
         "lamp-0": [-1.95, 2.3, 7.46],
         "lamp-1": [1.95, 2.3, 7.46]
       },
-      "opening": [2.6, 3.2],
+      "opening": [2.6, 3.4],
       "solids": [
         {
           "at": [0, -0.4, 9.2],
@@ -1162,15 +1162,50 @@
           "kind": "block"
         },
         {
-          "at": [0, 0.7, 10.35],
-          "half": [1.25, 0.3, 1.25],
+          "at": [0, 0.535, 10.25],
+          "half": [1.275, 0.135, 0.528],
           "kind": "block"
         },
         {
-          "at": [0, 0.7, 10.35],
-          "half": [1.25, 0.3, 1.25],
+          "at": [0, 0.535, 10.25],
+          "half": [1.275, 0.135, 0.528],
           "kind": "block",
           "turn": 0.785
+        },
+        {
+          "at": [0, 0.535, 10.25],
+          "half": [1.275, 0.135, 0.528],
+          "kind": "block",
+          "turn": 1.571
+        },
+        {
+          "at": [0, 0.535, 10.25],
+          "half": [1.275, 0.135, 0.528],
+          "kind": "block",
+          "turn": 2.356
+        },
+        {
+          "at": [0, 0.7, 10.25],
+          "half": [1.072, 0.3, 0.444],
+          "kind": "block"
+        },
+        {
+          "at": [0, 0.7, 10.25],
+          "half": [1.072, 0.3, 0.444],
+          "kind": "block",
+          "turn": 0.785
+        },
+        {
+          "at": [0, 0.7, 10.25],
+          "half": [1.072, 0.3, 0.444],
+          "kind": "block",
+          "turn": 1.571
+        },
+        {
+          "at": [0, 0.7, 10.25],
+          "half": [1.072, 0.3, 0.444],
+          "kind": "block",
+          "turn": 2.356
         }
       ],
       "roofs": [

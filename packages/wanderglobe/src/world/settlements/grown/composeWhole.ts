@@ -218,7 +218,11 @@ function inside(
   }
   const { x, z, top, cut } = whole.room;
   const door = d.part(whole.part).info.anchors.door?.[2] ?? z;
-  room.spots.push({ what: 'entry', at: [0, 0, door - 0.95], facing: [0, 0, -1] });
+  room.spots.push({
+    what: 'entry',
+    at: [0, 0, Math.min(door - 0.95, z - 0.45)],
+    facing: [0, 0, -1],
+  });
   for (let k = 0; own.anchors[`healer-${k}`]; k++) {
     const at = on(own.anchors[`healer-${k}`])!;
     const to = on(own.anchors[`healer-${k}-to`])!;

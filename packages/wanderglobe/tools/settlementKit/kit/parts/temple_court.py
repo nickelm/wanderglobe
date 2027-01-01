@@ -16,7 +16,7 @@ BASE = 0.4  # the floor, of the hall and of the court
 OUT, IN = 6.9, 5.75  # the wall's two faces, from the middle
 SHOULDER = 3.75  # where the wall ends and the ring of windows begins
 SPRING, RIM = (6.0, 4.75), (2.0, 7.15)  # the dome's foot and its open top: how far out, how high
-DOOR = (1.3, 3.2)  # half its width, and the height of its head
+DOOR = (1.3, 3.4)  # half its width, and the height of its head
 COURT, FRONT, SIDE = 5.9, 13.6, 2.05  # the court: half its width, where it ends, its wall's height
 SHADE = (3.55, 2.95, 7.3, 13.1)  # the arcades: the arches' line, their roof, and where they run
 WAY = 1.45  # half the gap in the court's wall
@@ -139,7 +139,7 @@ def court(b):
         b.poly(q if s > 0 else q[::-1], "earth", lambda p: (p[0] + 9, p[2] + 9), 1.05)
     # The sill of the way in, and the basin.
     b.box((0, (BASE + DEEP) / 2, z1 + 0.25), (2 * WAY + 0.5, BASE - DEEP, 1.1), "stone", 0.98, chamfer=b.pick(0.05, 0, 0), drop=("-y", "-z"))
-    basin(b, (0, BASE, 10.35))
+    basin(b, (0, BASE, 10.25))
     sails(b)
 
 
@@ -167,9 +167,9 @@ def basin(b, at):
     """Eight sides of worn stone round still water, with a low seat of stone outside it."""
     with b.at(at):
         n = b.pick(16, 8, 8)
-        prof = [(1.75, 0.0), (1.72, 0.26), (1.45, 0.28), (1.42, 0.52), (1.36, 0.6), (1.16, 0.6), (1.1, 0.53), (1.06, 0.3)] if b.lod < 2 else [(1.7, 0.0), (1.42, 0.58), (1.1, 0.58), (1.06, 0.3)]
-        b.grid([circle(r, y, n) for r, y in prof], "stone", lambda i, j, p: (TAU * 1.5 * j / n, 0.3 * i), 1.02, 30, True)
-        b.poly(circle(1.1, 0.44, n), "iron", None, 1.5)
+        prof = [(1.4, 0.0), (1.37, 0.26), (1.17, 0.28), (1.15, 0.52), (1.1, 0.6), (0.92, 0.6), (0.86, 0.53), (0.83, 0.3)] if b.lod < 2 else [(1.37, 0.0), (1.15, 0.58), (0.86, 0.58), (0.83, 0.3)]
+        b.grid([circle(r, y, n) for r, y in prof], "stone", lambda i, j, p: (TAU * 1.2 * j / n, 0.3 * i), 1.02, 30, True)
+        b.poly(circle(0.86, 0.46, n), "stone", None, 0.72)
 
 
 def arcade(b, s):
@@ -246,8 +246,9 @@ def court_outside():
         out.append(solid((s * (COURT + WAY) / 2, 0.9, FRONT - 0.22), ((COURT - WAY) / 2, 1.2, 0.26)))
         out += [solid((s * x, 1.6, z0 + w * k), (0.19, 1.3, 0.3)) for k in range(4)]
         out.append(solid((s * (COURT - 0.73), BASE + 0.22, (z0 + z1) / 2), (0.29, 0.22, (z1 - z0) / 2 - 0.25)))
-    out.append(solid((0, BASE + 0.3, 10.35), (1.25, 0.3, 1.25)))
-    out.append(solid((0, BASE + 0.3, 10.35), (1.25, 0.3, 1.25), turn=math.pi / 4))
+    for r, top in ((1.38, 0.27), (1.16, 0.6)):
+        # Eight sides: four bars through the middle.
+        out += [solid((0, BASE + top / 2, 10.25), (r * math.cos(TAU / 16), top / 2, r * math.sin(TAU / 16)), turn=TAU * k / 8) for k in range(4)]
     return out
 
 
@@ -279,7 +280,7 @@ def window(b, a, r, y, flip=False):
             stick(b, [(x, y + v, z + 0.02) for x, v in hood], 0.15, 0.12, slot="plaster", key=f"hood{round(a, 3)}{flip}", up=(0, 0, 1), tone=1.06)
 
 
-@part("temple-court", "prop", (13.0, 10.0, 21.4), (7600, 2800, 480), ground=0.0, pose="ground",
+@part("temple-court", "prop", (13.0, 10.0, 21.4), (7600, 3000, 700), ground=0.0, pose="ground",
       anchors={"door": (0, BASE, OUT + 0.5), **{f"lamp-{k}": (s * 1.95, 2.3, OUT + 0.56) for k, s in enumerate((-1, 1))}},
       opening=(2 * DOOR[0], DOOR[1]), solids=court_outside(), roofs=court_roofs())
 @fitted
@@ -334,7 +335,7 @@ def temple_court(b):
     court(b)
 
 
-@part("temple-court-room", "prop", (11.6, 7.2, 11.9), (4600, 1700, 400), ground=0.0, pose="ground",
+@part("temple-court-room", "prop", (11.6, 7.2, 11.9), (4600, 2400, 400), ground=0.0, pose="ground",
       anchors={"sign": (0, BASE, 0), "healer-0": (0, BASE, -4.2), "healer-0-to": (0, BASE, -2.6), "healer-1": (-1.75, BASE, 4.3), "healer-1-to": (0.3, BASE, 4.3),
                **{f"lamp-{k}": (x, 3.9, z) for k, a in enumerate((60, 120, 240, 300)) for x, z in (turned_to(math.radians(a), 0, 3.9),)}},
       solids=court_hall())
