@@ -247,7 +247,9 @@ function* shellPieces(
     const some = { ...build, parts: parts.slice(k, k + PIECE[level]) };
     yield meshHouse(k ? { ...some, faces: [], boxes: [] } : some, geometryOf, level, {
       details: level === Level.Far,
-      interior: k === 0 && level === Level.Near,
+      // A house the kit holds whole stands open: from the market one looks into its room.
+      interior:
+        k === 0 && (level === Level.Near || (level === Level.Mid && !!build.interior?.open)),
       kit,
       ...(weathering ? { weathering } : {}),
     });
@@ -991,7 +993,7 @@ export class GrownLayer {
 
   /** Lights the nearest room a body can enter, its house once near enough to show its inside. */
   private lightRoom(eye: Readonly<Vec3d>): void {
-    let best = ROOM_REACH;
+    let best = Infinity;
     let at: { s: PlanState; index: number } | null = null;
     for (const s of this.states()) {
       if (!s.contents.size) continue;
@@ -1000,7 +1002,8 @@ export class GrownLayer {
       for (const index of s.rooms) {
         const h = s.plan.grown.houses[index]!;
         const d = Math.hypot(h.x - ex, h.y - ey, h.floorZ - ez);
-        if (d < best) {
+        // A temple stands open, and its room is drawn as far as the middle level goes.
+        if (d < best && d < (h.type === 'temple' ? this.ranges_.mid : ROOM_REACH)) {
           best = d;
           at = { s, index };
         }

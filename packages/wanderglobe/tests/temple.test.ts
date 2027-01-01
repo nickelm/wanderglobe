@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import northJson from '../src/data/settlements/medieval-north.kit.json';
+import { grammarModeler } from '../src/render/world/city/grownLayer';
+import type { KitLibrary } from '../src/render/world/city/kitProps';
 import { litRoomOf, sheltersOf, type Shelter } from '../src/render/world/city/roomLight';
 import { RockKind } from '../src/world/geology/rocks';
 import { solidsOf } from '../src/world/obstacles/grownSolids';
@@ -107,6 +109,20 @@ describe.each(WITH)('the temple of %s', (id) => {
     expect(mesh.inside!.some((v) => v === INSIDE.flame)).toBe(true);
     expect(mesh.inside!.some((v) => v === INSIDE.none)).toBe(true);
     expect(b.parts.some((p) => p.lods & FAR)).toBe(true);
+  });
+
+  it('shows its room through the open door from across the market, not from afar', () => {
+    const { house } = temple(id);
+    const shape = grammarModeler(kit)(house, {
+      pack,
+      stone: RockKind.Granite,
+      year: 1000,
+      kit: { geometryOf: () => undefined } as unknown as KitLibrary,
+      flag: '#888888',
+    });
+    const roomAt = (level: 0 | 1 | 2) =>
+      [...shape.shell(level)].some((m) => m.inside?.some((v) => v === INSIDE.room));
+    expect([0, 1, 2].map((level) => roomAt(level as 0 | 1 | 2))).toEqual([true, true, false]);
   });
 
   it('is lit through its roof, and rain falls through the opening alone', () => {
