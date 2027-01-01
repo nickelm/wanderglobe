@@ -10,6 +10,7 @@ import {
   crownPoints,
   FESTOON,
   glassOf,
+  houseLights,
   lampLight,
   lampLights,
 } from '../src/render/world/city/festoon';
@@ -140,5 +141,28 @@ describe('lights in the crowns', () => {
       expect(Math.min(...trees.map((t) => Math.hypot(l.x - t.x, l.y - t.y)))).toBeLessThan(8);
     for (const other of Object.values(PACKS))
       if (other !== pack) expect(crownLights(other, props)).toEqual([]);
+  });
+});
+
+describe('the small lights in the temple’s trees (WP-2.280)', () => {
+  const town = place('town', 1500, valley());
+  const { houses } = growSettlement(town.input, town.patch, 7, pack).grown;
+  const temple = houses.find((h) => h.type === 'temple')!;
+
+  it('hang over its roof, round the sky and not in it, in every color', () => {
+    const lights = houseLights(pack, houses);
+    expect(lights.length).toBeGreaterThan(60);
+    expect(new Set(lights.map((l) => key(l.color))).size).toBe(pack.festoon!.colors.length);
+    for (const l of lights) {
+      const far = Math.hypot(l.x - temple.x, l.y - temple.y);
+      expect(far).toBeGreaterThan(2);
+      expect(far).toBeLessThan(8);
+      expect(l.z - temple.floorZ).toBeGreaterThan(9);
+    }
+  });
+
+  it('are out where nobody lives, and hang on no other pack’s temple', () => {
+    expect(houseLights(pack, [{ ...temple, state: 'burnt' }])).toEqual([]);
+    expect(houseLights(PACKS['medieval-north']!, [temple])).toEqual([]);
   });
 });

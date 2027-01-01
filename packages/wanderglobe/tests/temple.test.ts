@@ -30,7 +30,7 @@ import { walkRoom } from '../tools/grownRoomWalk';
 import { place, plain } from './grownSites';
 
 const kit = northJson as unknown as KitManifest;
-const WITH = ['medieval-north', 'norse-longhouses'] as const;
+const WITH = ['medieval-north', 'norse-longhouses', 'celtic-greens'] as const;
 /** The largest people of the game. */
 const TROLL = { height: 3.2, radius: 0.773 };
 const SIGNS: (TempleSign | undefined)[] = [
