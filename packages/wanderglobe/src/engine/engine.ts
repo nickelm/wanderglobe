@@ -316,7 +316,7 @@ export class Engine {
     watch.closed();
     const { onTimings, switches, params } = options;
     // Before the first tree is placed: every tree then has its shape.
-    if (switches?.grownTrees && this.view.profile.budgets.memory.grownTrees)
+    if ((switches?.grownTrees ?? true) && this.view.profile.budgets.memory.grownTrees)
       this.view.forest.grow(loadTrees(), this.renderer);
     const ahead = drawAhead(this.view, {
       radius: params.radius,
