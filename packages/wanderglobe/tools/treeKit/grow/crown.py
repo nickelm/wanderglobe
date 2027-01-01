@@ -83,12 +83,13 @@ def cards(tree, key, form):
     if not tree.masses:
         return []
     out = fans(tree, key) if tree.boughs else cushions(tree, key)
-    if not tree.boughs and tree.habit.leaf != "pine":  # a pine's pads stand apart
+    if not tree.boughs:
         out = join(out)
     if form == 1:
         out = gather(tree, out, key)
-        if tree.habit.leaf not in ("fir", "pine"):  # the branches are left out: what they carried hangs free
-            out = join(out, limbs(tree))
+        if not tree.boughs:
+            # The branches are left out: what they carried hangs free. A pine's pads stand apart as they are.
+            out = join(out, None if tree.habit.leaf == "pine" else limbs(tree))
     # From the crown's outside in, so that what is drawn first hides the most.
     mid, half = bounds(tree)
     out.sort(key=lambda c: (-round(float(np.linalg.norm((c["center"] - mid) / half)), 6), tuple(np.round(c["center"], 6))))

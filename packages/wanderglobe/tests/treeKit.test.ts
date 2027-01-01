@@ -22,7 +22,7 @@ import type { TreeKind } from '../src/world/placement/trees';
  * The hash of `assets/kits/trees.glb`. A change of the grower changes it: build the file again with
  * tools/treeKit/build.py, look at the trees, and set the hash it prints.
  */
-const SHA = 'c904a5e3737661f08a1e6a4ae6c36b020ee11992887a0e2e747e2379ffd64870';
+const SHA = '0825b85a4a3b06bca9cacaa82ccaaf4b262cb05b35bfbd02300e1490096ebc81';
 /** Triangles: near (to 40 m) and middle (to 200 m, the class's budget in spec.ts). */
 const BUDGET = [1500, 420] as const;
 
@@ -230,10 +230,27 @@ describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))(
         );
         // A fir's boughs stand on its bole, storey by storey, and some reach past the others.
         const far = tree.about.kind === 'fir' ? 1.45 : 1.15;
-        // The middle form has a spray here and there that carries on from one mass to the next.
-        const joins = m === middle && cards(m).filter((o) => apart(o, c) < 0).length > 2;
+        // The middle form has a spray here and there that carries on from one mass to the next, and a
+        // pine's spray that stood by itself is drawn in to its neighbor, a little off its pad.
+        const touch = cards(m).filter((o) => o !== c && apart(o, c) < 0).length;
+        const joins =
+          touch > (m === middle ? 1 : 0) && (m === middle || tree.about.kind === 'pine');
         expect(inside < far || joins || segmentDistance(c.mid, wood) < 0.6).toBe(true);
       }
+  });
+
+  it('has no spray by itself in the air, near or middle', () => {
+    if (isDead(tree) || tree.about.kind === 'fir') return;
+    for (const m of tree.forms) {
+      const wood = pieces(m).flat();
+      const all = cards(m);
+      const alone = all.filter(
+        (c) =>
+          !all.some((o) => o !== c && apart(o, c) < 0.02) &&
+          segmentDistance(c.mid, wood) > 0.8 * c.half,
+      );
+      expect(alone).toHaveLength(0);
+    }
   });
 
   it('leaves no clump of the middle form in the air, where its branches are gone', () => {
