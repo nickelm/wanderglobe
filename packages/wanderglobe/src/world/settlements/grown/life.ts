@@ -9,7 +9,7 @@ import { deckAt } from '../../structures/piles';
 import { hangColors } from './accents';
 import { landing, poundingSheds, waterside, wetTrees } from './wetLife';
 import { closeRows, commons, dryTrees, waterPart } from './closeLife';
-import { aboutGreen, heartOfGreen } from './greens';
+import { aboutGreen, heartOfGreen, spiral } from './greens';
 import { greatFire, lampStep, lightWays } from './night';
 import { postGuardians } from './guardians';
 import { claimWharf, furnishHarbor } from './harbor/goods';
@@ -848,20 +848,23 @@ function square(l: Life, plot: Plot, r: Rng): void {
   const size = Math.sqrt(area);
   const big = l.o.pack.plants?.green ?? ['broadleaf'];
   const well = l.plan.landmarks.find((q) => q.kind === LandmarkKind.Well);
-  if (well && l.rate('well'))
-    // Drawn toward the middle until it stands free.
-    for (const t of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
-      const x = well.x + (cx - well.x) * t;
-      const y = well.y + (cy - well.y) * t;
-      if (
-        !l.put(l.dry ? waterPart(l, x, y) : 'well-roofed', x, y, r.range(0, 2 * Math.PI), r, {
-          gap: 0.3,
-        })
-      )
-        continue;
+  if (well && l.rate('well')) {
+    // Drawn toward the middle until it stands free, or else, where a fire burns there, about it.
+    const inward = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => [
+      well.x + (cx - well.x) * t,
+      well.y + (cy - well.y) * t,
+    ]);
+    const about = spiral(20, 1.5)
+      .map(([u, v]) => [cx + u, cy + v])
+      .filter(([x, y]) => pointInPoly(x!, y!, ring));
+    const turn = r.range(0, 2 * Math.PI);
+    for (const [x, y] of [...inward, ...about] as [number, number][]) {
+      const part = l.dry ? waterPart(l, x, y) : 'well-roofed';
+      if (!l.put(part, x, y, turn, r, { gap: 0.3 })) continue;
       [well.x, well.y] = [x, y];
       break;
     }
+  }
   const market = plot.use === 'market';
   // Its long side gives the stalls their rows.
   let a = 0;
