@@ -9602,3 +9602,11 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1604 · 2027-01-01 · holds · The map in the corner, and one's own name
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.
+
+### D-1605 · 2027-01-01 · open · Styles and spells stand by line, and the line in hand is open
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Styles and Magic pages have a section for each line of the class, which opens and closes by its heading. The lines of what is in the hands stand first and open; the others are closed at first, and their learned styles can still be put in a slot, for a player who changes weapons. Spells that come with the level and no line stand under _By level_. What a player opened stays so until the page is loaded again. Recommended: as built.
+
+### D-1606 · 2027-01-01 · open · What the main window says of an attribute
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Character page shows an attribute as it is now, with spells, curses and disease counted; before, it left them out. The details name each source with its share, what all the points do, and what ten more would give. A share of damage is told against one with no points at all, a time against the points from which quickness or dexterity begins to count. Every figure comes from the functions the fight uses. Recommended: as built.

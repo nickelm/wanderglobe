@@ -25,8 +25,16 @@ export {
   weakened,
 } from './swing';
 export type { StyleRule, SwingMade, SwingSpec } from './swing';
-export { ARMOR, armorFactor, blockChance, DEFENSE, evadeChance, parryChance } from './defense';
-export type { ArmorId, ArmorOver, Avoided, Guard } from './defense';
+export {
+  ARMOR,
+  armorFactor,
+  blockChance,
+  DEFENSE,
+  evadeChance,
+  explainDefense,
+  parryChance,
+} from './defense';
+export type { ArmorId, ArmorOver, Avoided, DefenseAccount, Guard } from './defense';
 export { conOf, CONS } from './con';
 export type { Con } from './con';
 export { explainSwing } from './explain';

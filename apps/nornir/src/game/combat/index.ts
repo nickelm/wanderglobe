@@ -12,6 +12,9 @@ export type {
   StyleAccount,
   SwingState,
 } from './combat';
+export { castsBy, explainAttribute, explainHealth, explainMana } from './account';
+export type { Account, Part, PartFrom } from './account';
+export type { Held } from './strengths';
 export { allSpells, arm } from './arm';
 export { classSwing, playerSwing } from './weapon';
 export type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';

@@ -5143,7 +5143,7 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 ### WP-2.291 The main window tells more, and the messages sort themselves
 
-**Status 2027-01-01: planned**, in three parts, each with its own sign-off (P-084; D-1605, D-1606). The larger points of Niklas's walk on the G14.
+**Status 2027-01-01: a built, waits for sign-off; b and c planned**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
 
 - **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
 - **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.

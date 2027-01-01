@@ -172,13 +172,24 @@ export interface SectionView {
   readonly note?: string;
   /** Made up for now, and marked so. */
   readonly sample?: boolean;
+  /** It opens and closes by its heading, and is open or closed at first; left out, it is always open. */
+  readonly folds?: 'open' | 'closed';
   readonly cards: readonly CardView[];
+}
+
+/** A number taken apart: what it is made of, one row for each, and what they come to. */
+export interface AccountView {
+  readonly name: string;
+  readonly total?: string;
+  readonly rows: readonly { readonly name: string; readonly value: string }[];
 }
 
 /** What stands beside the cards on the one that was chosen. */
 export interface MoreView {
   readonly lead: string;
   readonly facts: readonly string[];
+  /** Where its numbers come from. */
+  readonly sums?: readonly AccountView[];
   /** What can be done with it besides putting it into a slot. */
   readonly acts: readonly { readonly id: string; readonly name: string; readonly on?: boolean }[];
 }

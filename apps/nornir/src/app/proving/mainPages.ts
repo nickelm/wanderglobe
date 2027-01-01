@@ -6,12 +6,11 @@
 import type { TabAction } from '../input/actions';
 import type { MainHost } from '../interface/mainWindow';
 import type { CardView, MoreView, SectionView } from '../interface/view';
-import { bookOf, casts, itemDeed } from '../../game/bars';
+import { bookOf, casts, has, itemDeed } from '../../game/bars';
 import type { Chapter, Deed } from '../../game/bars';
 import { peopleById } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
 import {
-  build,
   CARES,
   CLASSES,
   fightsLeft,
@@ -19,10 +18,12 @@ import {
   LINE_STYLES,
   LINES,
   lineCost,
+  lineStyles,
   pointsAt,
   ranksAt,
-  stylesOf,
+  spellLine,
   trainable,
+  WEAPON_LINE,
 } from '../../game/classes';
 import type {
   Build,
@@ -33,7 +34,7 @@ import type {
   Spell,
   StyleLineId,
 } from '../../game/classes';
-import { allSpells } from '../../game/combat';
+import { allSpells, explainAttribute } from '../../game/combat';
 import type { Fighter } from '../../game/combat';
 import { heldWeapons, RARITY, SLOTS } from '../../game/items';
 import type { Item } from '../../game/items';
@@ -45,7 +46,17 @@ import { lookOf } from './deedLook';
 import type { Deeds } from './deedView';
 import type { Fight, Trained } from './fight';
 import { PLAYER } from './fight';
+import { signName, signsOn } from './icons';
 import { itemFacts, itemLook, kindOf, SLOT_ICONS, SLOT_NAMES } from './itemLook';
+import {
+  armorSums,
+  attributeSums,
+  defenseSums,
+  giftSums,
+  healthSums,
+  manaSums,
+  swingSums,
+} from './mainAccounts';
 import { effectWords, spellLook } from './styleText';
 import { swingWords } from './swingText';
 
@@ -171,6 +182,8 @@ export class MainPages {
   private known = '';
   private styles: Learned<LineStyle>[] = [];
   private spells: Learned<Spell>[] = [];
+  /** The lines of styles that go with what is in the hands. */
+  private inHand: ReadonlySet<LineId> = new Set();
   /** The spells that a line alone gives a caster. */
   private readonly gives = new Map<LineId, readonly string[]>();
 
@@ -202,7 +215,14 @@ export class MainPages {
     const known = JSON.stringify([of, weapons, shield]);
     if (known === this.known) return;
     this.known = known;
-    this.styles = learned(of, (b) => stylesOf(b, { weapons, shield }));
+    this.styles = learned(of, (b) =>
+      STYLED.filter((l) => CLASSES[of.class].lines.includes(l)).flatMap((l) => lineStyles(b, l)),
+    );
+    this.inHand = new Set([
+      ...weapons.slice(0, 1).flatMap((w) => WEAPON_LINE[w] ?? []),
+      ...(weapons.length > 1 ? (['twoWeapons'] as const) : []),
+      ...(shield ? (['shield'] as const) : []),
+    ]);
     this.spells = learned(of, (b) => allSpells(b, weapons));
     this.gives.clear();
     const by = trainable(of.class).map((trains) => {
@@ -301,17 +321,26 @@ export class MainPages {
       has: number,
       most: number,
       pays = '',
-    ) =>
-      plain(id, icon, name, '', `${Math.round(has)} of ${Math.round(most)}`, [pays], {
+      sums: MoreView['sums'] = [],
+    ) => {
+      const side = `${Math.round(has)} of ${Math.round(most)}`;
+      return plain(id, icon, name, '', side, [], {
         tile,
         of: id,
         share: most > 0 ? has / most : 0,
+        more: { lead: side, facts: [pays].filter(Boolean), sums, acts: [] },
       });
-    const { attributes } = build(of);
+    };
+    /** A plain card with its sums at the right. */
+    const summed = (card: Entry, sums: MoreView['sums']): Entry => ({
+      ...card,
+      more: { ...card.more, facts: card.more.facts.filter((f) => f !== card.line), sums },
+    });
+    const { time } = combat;
     // A Healer is one by name already.
     const role = ROLES[sheet.role] === big(sheet.name.one) ? '' : ROLES[sheet.role];
     const words = swingWords(combat.explain(PLAYER), this.host.fight.hud.bare);
-    const guard = me.spec.guard ?? {};
+    const guard = combat.guardNow(me);
     const evade = evadeChance(guard);
     const parry = parryChance(guard);
     const block = blockChance(guard);
@@ -330,7 +359,7 @@ export class MainPages {
       {
         name: 'Health and strength',
         cards: [
-          vital('health', 'heart', 'red', 'Health', me.health, me.full),
+          vital('health', 'heart', 'red', 'Health', me.health, me.full, '', healthSums(me, of)),
           vital(
             'endurance',
             'wind',
@@ -341,49 +370,122 @@ export class MainPages {
             casts(me.spec.spells) ? '' : 'Pays for styles and shots',
           ),
           ...(me.fullMana
-            ? [vital('mana', 'drop', 'blue', 'Mana', me.mana, me.fullMana, 'Pays for spells')]
+            ? [
+                vital(
+                  'mana',
+                  'drop',
+                  'blue',
+                  'Mana',
+                  me.mana,
+                  me.fullMana,
+                  'Pays for spells',
+                  manaSums(me, of),
+                ),
+              ]
             : []),
         ],
       },
       {
         name: 'Attributes',
-        note: 'without what is cast on you',
         cards: (Object.keys(ATTRIBUTES) as AttributeId[]).map((a) => {
           const [icon, line, facts] = ATTRIBUTES[a];
-          return plain(`attribute:${a}`, icon, big(a), line, `${attributes[a]}`, facts, {
+          const { total } = explainAttribute(me, of, a, time);
+          const card = plain(`attribute:${a}`, icon, big(a), line, `${Math.round(total)}`, facts, {
             later: line === 'For classes to come',
           });
+          return summed(card, attributeSums(combat, me, of, a));
         }),
       },
+      ...this.lying(),
       {
         name: 'In a fight',
         note: 'against your own level, from the front',
         cards: [
-          plain('swing', 'sword', 'Your swing', big(words.made || 'bare hands'), words.swing),
-          plain(
-            'evade',
-            'swap',
-            'Evade',
-            guard.evadesAround ? 'From every side' : 'From the front',
-            percent(evade),
+          summed(
+            plain('swing', 'sword', 'Your swing', big(words.made || 'bare hands'), words.swing),
+            swingSums(combat, me),
           ),
-          plain('parry', 'spear', 'Parry', 'From the front', percent(parry)),
-          plain('block', 'shield', 'Block', 'From the front', percent(block)),
+          summed(
+            plain(
+              'evade',
+              'swap',
+              'Evade',
+              guard.evadesAround ? 'From every side' : 'From the front',
+              percent(evade),
+            ),
+            defenseSums(combat, me, 'evade'),
+          ),
+          summed(
+            plain('parry', 'spear', 'Parry', 'From the front', percent(parry)),
+            defenseSums(combat, me, 'parry'),
+          ),
+          summed(
+            plain('block', 'shield', 'Block', 'From the front', percent(block)),
+            defenseSums(combat, me, 'block'),
+          ),
           ...(armor
             ? [
-                plain(
-                  'armor',
-                  'armor',
-                  'Armor',
-                  big(armor.weight),
-                  percent(ARMOR[armor.weight].absorbs),
-                  [`Absorbs ${percent(ARMOR[armor.weight].absorbs)} of each blow`],
+                summed(
+                  plain(
+                    'armor',
+                    'armor',
+                    'Armor',
+                    big(armor.weight),
+                    percent(ARMOR[armor.weight].absorbs),
+                  ),
+                  armorSums(combat, me),
                 ),
               ]
             : []),
         ],
       },
     ];
+  }
+
+  /** What lies on the player now: what strengthens it, with what it adds, and all else by its sign. */
+  private lying(): Page[] {
+    const { me, of } = this;
+    const { combat } = this.host.fight;
+    const { time } = combat;
+    const gifts = [...me.charmed.strengths.held.values()].map((h): Entry => {
+      const { spell, by, until, felt } = h;
+      const { view, line, why } = giftSums(me, of, h);
+      const left = until - time;
+      const side =
+        h.does.holds !== undefined
+          ? `Held by ${by === PLAYER ? 'you' : combat.get(by).name}`
+          : left < Infinity
+            ? left > 90
+              ? `${Math.ceil(left / 60)} min`
+              : `${Math.ceil(left)} s`
+            : 'Until you fall';
+      return {
+        ...lookOf(`spell:${spell.id}`),
+        aim: 'none',
+        id: `on:${spell.id}`,
+        name: spell.name,
+        line,
+        side,
+        button: null,
+        later: !felt,
+        more: { lead: side, facts: [why].filter(Boolean), sums: [view], acts: [] },
+      };
+    });
+    const signs = signsOn(me, time)
+      .filter(({ id }) => id !== 'strong' && id !== 'haste')
+      .map(({ id, text }): Entry => ({
+        id: `on:sign.${id}`,
+        icon: `sign.${id}`,
+        tile: 'plain',
+        aim: 'none',
+        name: big(signName(id)),
+        line: '',
+        side: text,
+        button: null,
+        more: { lead: text, facts: [], acts: [] },
+      }));
+    const cards = [...signs, ...gifts];
+    return cards.length ? [{ name: 'On you now', folds: 'open', cards }] : [];
   }
 
   private inventory(): Page[] {
@@ -457,7 +559,7 @@ export class MainPages {
     const spec = {
       ...having.spec,
       spells: this.spells.map((s) => s.what),
-      styles: this.styles.map((s) => s.what),
+      styles: this.styles.filter((s) => this.inHand.has(s.what.line)).map((s) => s.what),
     };
     return bookOf({ ...having, spec });
   }
@@ -504,42 +606,86 @@ export class MainPages {
     ].filter((s) => s.cards.length > 0);
   }
 
+  /** The class's lines of blows, each to open and close: those of what is in the hands stand open. */
   private styled(): Page[] {
-    const { styles } = this;
-    const { equipment } = this.host.character();
-    if (casts(this.me.spec.spells)) return [{ name: 'No styles', cards: [] }];
-    const shots = this.spells.filter((s) => s.what.shot);
-    if (shots.length) return [{ name: 'Shots', cards: shots.map((s) => this.spell(s)) }];
-    if (!styles.length)
-      return [
-        {
-          name: 'No styles',
-          note: heldWeapons(equipment).length
-            ? 'your class trains none for what you hold'
-            : 'take a weapon in hand',
-          cards: [],
-        },
-      ];
+    const { styles, spells, of, inHand } = this;
+    const ranks = ranksAt(of);
+    const mine = CLASSES[of.class].lines.filter((l) => LINES[l].kind === 'styles' || l === 'parry');
+    if (!mine.length) return [{ name: 'No styles', note: 'your blows are spells', cards: [] }];
     const [, book] = this.book();
-    const slots = book.deeds.filter((d) => d.startsWith('slot:'));
-    const lines = [...new Set(styles.map((s) => s.what.line))];
+    const slots = (book?.deeds ?? []).filter(
+      (d) => d.startsWith('slot:') && has(this.deeds.having, d),
+    );
+    const shots = spells.filter((s) => s.what.shot);
+    const line = (l: LineId): Page => {
+      const { name } = LINES[l];
+      const own = styles.filter((s) => s.what.line === l);
+      const held = inHand.has(l);
+      const open = { folds: held ? ('open' as const) : ('closed' as const) };
+      if (l === 'parry')
+        return {
+          name,
+          folds: 'closed',
+          note: 'no styles',
+          cards: [this.parrying(ranks.parry ?? 0)],
+        };
+      if (l === 'bow')
+        return { name, ...open, note: 'shots', cards: shots.map((s) => this.spell(s)) };
+      if (!own.length) return { name, folds: 'closed', note: 'to come', cards: [] };
+      const learned = own.filter((s) => s.now).length;
+      const count = `${learned} of ${own.length}`;
+      return {
+        name,
+        ...open,
+        note: held ? count : `${count}, not in hand`,
+        cards: own.map((s) => this.style(s)),
+      };
+    };
+    const first = (l: LineId) => (inHand.has(l) ? 0 : l === 'parry' ? 2 : 1);
     return [
-      {
-        name: 'The best one now',
-        cards: slots.map((d) => this.card(d, { facts: [WHEN[d] ?? ''] })),
-      },
-      ...lines.map((line) => ({
-        name: LINES[line].name,
-        cards: styles.filter((s) => s.what.line === line).map((s) => this.style(s)),
-      })),
+      ...(slots.length && styles.some((s) => s.now && inHand.has(s.what.line))
+        ? [
+            {
+              name: 'The best one now',
+              cards: slots.map((d) => this.card(d, { facts: [WHEN[d] ?? ''] })),
+            },
+          ]
+        : []),
+      ...[...mine].sort((a, b) => first(a) - first(b)).map(line),
     ];
+  }
+
+  private parrying(rank: number): Entry {
+    const { combat } = this.host.fight;
+    const side = `Rank ${rank}`;
+    return {
+      id: 'parrying',
+      icon: LINE_ICONS.parry!,
+      tile: 'plain',
+      aim: 'none',
+      name: 'Parry',
+      line: 'Wards off blows from the front',
+      side,
+      button: null,
+      later: rank === 0,
+      more: {
+        lead: side,
+        facts: ['Works by itself with a weapon in hand'],
+        sums: defenseSums(combat, this.me, 'parry'),
+        acts: [],
+      },
+    };
   }
 
   private style({ at, now, what }: Learned<LineStyle>): Entry {
     const deed: Deed = `style:${what.id}`;
     const opens = openingWords(what);
     const does = effectWords(what);
-    const facts = now ? factsOf(this.deeds.view(deed, '').look.title) : does ? [big(does)] : [];
+    const held = this.inHand.has(what.line);
+    const facts =
+      now && held
+        ? factsOf(this.deeds.view(deed, '').look.title)
+        : [...(does ? [big(does)] : []), ...(held ? [] : [NOT_IN_HAND])];
     return this.card(deed, {
       name: what.name,
       line: [opens, does].filter(Boolean).join(' · '),
@@ -563,21 +709,40 @@ export class MainPages {
     });
   }
 
+  /** The spells by the line that gives them; the level's own, and what chooses for itself, come first. */
   private magic(): Page[] {
-    const spells = new Map(this.spells.map((s) => [`spell:${s.what.id}`, s]));
-    const chapters = this.book()
-      .filter((c) => c.name !== 'Always' && c.name !== 'Styles' && c.name !== 'Shots')
-      .map(({ name, deeds }) => ({
+    const { of } = this;
+    const spells = this.spells.filter((s) => !s.what.shot);
+    const { name, lines } = CLASSES[of.class];
+    if (!spells.length)
+      return [{ name: 'No magic', note: `${name.many} cast no spells`, cards: [] }];
+    const chooses = this.book()
+      .filter((c) => c.name !== 'Always' && c.name !== 'Styles')
+      .flatMap((c) => c.deeds.filter((d) => !d.startsWith('spell:')));
+    const by = new Map<LineId | null, Learned<Spell>[]>();
+    for (const s of spells) {
+      const line = spellLine(s.now ? of : { ...of, level: s.at }, s.what.id);
+      by.set(line, [...(by.get(line) ?? []), s]);
+    }
+    const ranks = ranksAt(of);
+    const section = (name: string, own: Learned<Spell>[], none: string): Page => {
+      const learned = own.filter((s) => s.now).length;
+      return {
         name,
-        cards: deeds.map((d) => {
-          const s = spells.get(d);
-          return s ? this.spell(s) : this.card(d);
-        }),
-      }));
-    const { class: id } = this.of;
-    return chapters.length
-      ? chapters
-      : [{ name: 'No magic', note: `${CLASSES[id].name.many} cast no spells`, cards: [] }];
+        folds: learned ? 'open' : 'closed',
+        note: own.length ? `${learned} of ${own.length}` : none,
+        cards: own.map((s) => this.spell(s)),
+      };
+    };
+    return [
+      ...(chooses.length
+        ? [{ name: 'The best one now', cards: chooses.map((d) => this.card(d)) }]
+        : []),
+      ...(by.has(null) ? [section('By level', by.get(null)!, '')] : []),
+      ...lines
+        .filter((l) => LINES[l].kind === 'spells')
+        .map((l) => section(LINES[l].name, by.get(l) ?? [], ranks[l] ? 'to come' : 'untrained')),
+    ];
   }
 
   private lines(): Page[] {
@@ -772,6 +937,11 @@ const factsOf = (title: string): string[] => {
 /** A bare figure of a spell's says what it is where there is room for it. */
 const asked = (fact: string): string =>
   /^[\d.]+ s$/.test(fact) ? `${fact} to cast` : /^\d+ m$/.test(fact) ? `Reaches ${fact}` : fact;
+
+/** Said of a style whose weapon is not in the hands. */
+export const NOT_IN_HAND = 'Not with what you hold now';
+/** Every line that has styles. */
+const STYLED = Object.keys(LINE_STYLES) as StyleLineId[];
 
 /** What each of the four buttons waits for. */
 const WHEN: Readonly<Partial<Record<Deed, string>>> = {
