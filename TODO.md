@@ -461,6 +461,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1599: `claude/quirky-noether-jmjqxs`, villages that live, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 - D-1582 to D-1589: `claude/dazzling-bohr-upjos0`, the fight in the walk (WP-3.22b), 2027-01-01.
+- WP-2.290 to WP-2.292, D-1600 to D-1606: `claude/dazzling-bohr-upjos0`, the left axe, the round map, and the interface after Niklas's walk, 2027-01-01.
 
 ## Known Gaps
 
