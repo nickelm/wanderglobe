@@ -18,6 +18,7 @@ import {
   pointAt,
 } from '../src/game/director';
 import { foeKind } from '../src/game/foes';
+import type { FoeKindId } from '../src/game/foes';
 import type { DirectorWorld, LaidRoads, LevelMap } from '../src/game/director';
 import { homesOf, marksOf, NO_HOME, simulateHistory, worldGiven } from '../src/history';
 import type { Homes } from '../src/history';
@@ -233,7 +234,7 @@ describe('the groups of the land (WP-3.22)', () => {
       const area = map.areas[index.at(...h.dir)]!;
       expect(h.level).toBeGreaterThanOrEqual(area.low);
       expect(h.level).toBeLessThanOrEqual(area.high);
-      const kind = foeKind(h.kind);
+      const kind = foeKind(h.kind as FoeKindId);
       if (h.people) expect(kind.peoples).toContain(h.people);
       expect(h.count).toBeLessThanOrEqual(4);
     }

@@ -1015,6 +1015,9 @@ async function main(): Promise<void> {
   /** Enters the walk: a save's challenge goes on where it stood; any other walk has none. */
   const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
     startWalk(dir, at, heading, feet);
+    // Until there is experience, one who begins is of the middle of the first levels (D-1588).
+    const begins = at?.game || query.has('level') ? null : levels.beginsAt(dir);
+    if (fight && begins !== null) fight.train({ ...fight.playerClass, level: begins });
     const { challenge: saved, vitals } = at?.game ?? {};
     if (saved && walk.events) challenge.play.resume(saved, walk.events, vitals);
     else challenge.play.walk(dir, at?.heading ?? heading ?? 0, vitals);
@@ -1376,6 +1379,7 @@ async function main(): Promise<void> {
           clear: true,
         });
       }),
+    populate: (haunts) => fight?.populate(haunts),
   });
   const nameCharacter = () => {
     const { name, people } = currentCharacter().appearance;

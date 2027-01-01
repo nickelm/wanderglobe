@@ -24,6 +24,9 @@ export { DIRECTOR_VERSION, HAUNTS, LEVELS, NO_AREA, RUN, START, WAY } from './nu
 export type * from './types';
 export { drawnWays } from './drawn';
 export type { LaidRoads, WayLine } from './drawn';
+export { placeAt } from './beat';
+export { FREKSOLM, SHEET, SheetHaunts, sheetOf } from './sheet';
+export type { Sheet, SheetPlace } from './sheet';
 export { campOn } from './camp';
 export type { CampGround } from './camp';
 export { Wake, WAKE } from './wake';

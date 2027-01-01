@@ -1,5 +1,4 @@
 /** What the groups of the land must keep (WP-3.22's done-when), for the test and the tool. */
-import type { FoeKindId } from '../foes';
 import { housesReach } from './haunts';
 import type { Haunt, Haunts } from './haunts';
 import { span } from './near';
@@ -55,7 +54,7 @@ export function checkHaunts(
     const mean = SIGHT.far / RUN / Math.max(1, seen.length);
     if (mean > SIGHT.every) fault(`a foe in sight only every ${minutes(mean)}`);
     if (longest > SIGHT.longest) fault(`${minutes(longest)} without a foe in sight`);
-    const kinds = new Map<FoeKindId, number>();
+    const kinds = new Map<Haunt['kind'], number>();
     let all = 0;
     let hard = 0;
     const met = new Set<string>();

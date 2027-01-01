@@ -15,3 +15,5 @@ export type {
 export { JATTEVARG, LEADER, WOLVES } from './numbers';
 export type { LeaderNumbers, WolfNumbers } from './numbers';
 export { followNight } from './night';
+export { BEAST_IDS, BEASTS, isBeast } from './beasts';
+export type { Beast, BeastId, Temper } from './beasts';

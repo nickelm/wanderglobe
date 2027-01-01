@@ -3,9 +3,10 @@
  * screen, the areas' titles while the hero walks, and the bands and the three ways on the world map.
  */
 import { KM, Vec3d } from '@nickelm/wanderglobe/core';
+import type { WorldSeed } from '@nickelm/wanderglobe/core';
 import type { WorldMapScene } from '@nickelm/wanderglobe/render';
 import type { OpenedWorld } from '@nickelm/wanderglobe/world';
-import { AreaIndex, Arrivals, pointAt } from '../../game/director';
+import { AreaIndex, Arrivals, pointAt, SheetHaunts, sheetOf } from '../../game/director';
 import type { Area, LevelMap } from '../../game/director';
 import type { Remains } from '../worldMarks';
 import { AreaTitle } from './areaTitle';
@@ -40,6 +41,8 @@ export interface LevelsHost {
   radius: number;
   /** Walks from a village's middle, turned toward `ahead`. */
   begin(spot: Vec3d, ahead: Vec3d): void;
+  /** Who lives round the starts that have a sheet (`SheetHaunts`), null where no world is open. */
+  populate(haunts: SheetHaunts | null): void;
 }
 
 export class WorldLevels {
@@ -53,6 +56,7 @@ export class WorldLevels {
   private time = 0;
   private looked = -Infinity;
   private here = -1;
+  private sheet: SheetHaunts | null = null;
   private readonly glide: MapGlide;
   private shown = recall();
 
@@ -96,6 +100,8 @@ export class WorldLevels {
       const { map } = levels;
       const now = { map, index: new AreaIndex(map.areas, { seed, radius, zones }), cells: null };
       this.now = now;
+      this.sheet = this.sheetIn(map, seed);
+      this.host.populate(this.sheet);
       const { names } = world.graphWorld.graph.settlements;
       this.screen.show(beginnings(map, remains.homes, names));
       this.draw();
@@ -115,11 +121,28 @@ export class WorldLevels {
   close(): void {
     this.world++;
     this.now = null;
+    this.sheet = null;
+    this.host.populate(null);
     this.arrivals.reset();
     this.here = -1;
     this.title.hide();
     this.screen.say('The realms of a world stand here once it is ready.');
     this.draw();
+  }
+
+  /** The level one begins at who begins to walk at `spot` (D-1588), or null where nobody lives yet. */
+  beginsAt(spot: Readonly<Vec3d>): number | null {
+    return this.sheet?.covers(spot) ? this.sheet.sheet.begins : null;
+  }
+
+  /** The sheet of the first start that has one: one area is built to the end first (P-093). */
+  private sheetIn(map: LevelMap, seed: WorldSeed): SheetHaunts | null {
+    const { radius } = this.host;
+    for (const way of map.ways) {
+      const sheet = sheetOf(seed, new Vec3d(...pointAt(way, 0)), radius);
+      if (sheet) return new SheetHaunts(sheet, radius);
+    }
+    return null;
   }
 
   /** The area the hero was told it is in, null out at sea or where nobody walks. */

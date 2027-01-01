@@ -39,8 +39,14 @@ export interface WolfHostOptions {
   relight?: Relight;
 }
 
+/** The bäckahäst's coat: a wet gray, paler at the mane. */
+const BACKAHAST_COAT = { main: 0xb9c0bd, light: 0xd9dedb };
+
 /** How a wolf is drawn: a varg as the figure is, a pack's leader as a jättevarg. */
-export function lookOf(w: Pick<Wolf, 'n' | 'leader'>): WolfLook {
+export function lookOf(
+  w: Pick<Wolf, 'n' | 'leader'> & { pack?: Pick<WolfPack, 'beast'> },
+): WolfLook {
+  if (w.pack?.beast === 'backahast') return { size: w.n.size, coat: BACKAHAST_COAT };
   return w.leader ? { size: w.n.size, coat: JATTEVARG_COAT } : { size: w.n.size };
 }
 
@@ -141,6 +147,12 @@ export class WolfHost implements SceneExtra {
     const e = this.entries.get(id);
     return e?.placed ? e.feet : undefined;
   };
+
+  /** Whom an animal attacks unasked now, null for one that is not here. */
+  temperOf(id: string): 'hostile' | 'neutral' | null {
+    const w = this.entries.get(id)?.wolf;
+    return w ? (this.rules.hunts(w.pack) ? 'hostile' : 'neutral') : null;
+  }
 
   /** Triangles of the wolves' figures. */
   get triangles(): number {
@@ -274,7 +286,7 @@ export class WolfHost implements SceneExtra {
   }
 
   private make(w: Wolf): void {
-    const view = this.factory();
+    const view = this.factory(w);
     const look = lookOf(w);
     view.look?.(look);
     this.opts.relight?.(view.root);

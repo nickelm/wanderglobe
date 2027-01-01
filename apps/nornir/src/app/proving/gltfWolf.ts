@@ -79,18 +79,38 @@ export interface WolfModel {
   clips: AnimationClip[];
   scale: number;
   triangles: number;
+  /** Seconds into its attack at which it strikes. */
+  snap: number;
   /** The file's size as fetched (bytes) and the time it took to fetch, unpack and parse (ms). */
   bytes: number;
   loadMs: number;
 }
 
-/** Fetches and parses the wolf; throws if a clip is missing. */
-export async function loadWolfModel(url: string): Promise<WolfModel> {
+/** What another animal of the pack has of its own. */
+export interface AnimalFile {
+  /** Nose to tail (m), at the size its look gives it. */
+  length: number;
+  /** Seconds into its attack at which it strikes. */
+  snap: number;
+}
+
+/** What the pack calls a hoofed animal's clips, where the wolf's are called otherwise. */
+const HOOFED: Readonly<Record<string, ClipName>> = {
+  Attack_Headbutt: 'Attack',
+  Idle_Headlow: 'Idle_2_HeadLow',
+};
+
+/** Fetches and parses the wolf, or another animal of its pack; throws if a clip is missing. */
+export async function loadWolfModel(
+  url: string,
+  { length, snap }: AnimalFile = { length: LENGTH, snap: ATTACK_SNAP },
+): Promise<WolfModel> {
   const t0 = performance.now();
   const res = await fetch(url);
   if (!res.ok) throw new Error(`The wolf model did not load: ${res.status} ${url}`);
   const packed = await res.arrayBuffer();
   const gltf = await new GLTFLoader().parseAsync(await unpacked(packed), '');
+  for (const c of gltf.animations) c.name = HOOFED[c.name] ?? c.name;
   const names = new Set(gltf.animations.map((c) => c.name));
   const missing = WOLF_CLIPS.filter((c) => !names.has(c));
   if (missing.length) throw new Error(`The wolf model lacks the clips ${missing.join(', ')}`);
@@ -108,7 +128,8 @@ export async function loadWolfModel(url: string): Promise<WolfModel> {
   return {
     scene,
     clips: gltf.animations,
-    scale: LENGTH / Math.max(size.z, 1e-3),
+    scale: length / Math.max(size.z, 1e-3),
+    snap,
     triangles,
     bytes: packed.byteLength,
     loadMs: performance.now() - t0,
@@ -152,6 +173,7 @@ export class GltfWolf implements WolfView {
   private readonly figure: Object3D;
   /** The scale that gives the figure a varg's length, and its size against a varg's. */
   private readonly unit: number;
+  private readonly snap: number;
   private size = 1;
   private base: AnimationAction | null = null;
   private baseName: ClipName | null = null;
@@ -168,6 +190,7 @@ export class GltfWolf implements WolfView {
     const figure = cloneSkinned(model.scene);
     this.figure = figure;
     this.unit = model.scale;
+    this.snap = model.snap;
     figure.scale.setScalar(model.scale);
     // Its +z is the page's forward, +x.
     figure.rotation.y = Math.PI / 2;
@@ -218,7 +241,7 @@ export class GltfWolf implements WolfView {
     switch (c.type) {
       case 'windup': {
         // The bite: _Attack_ timed so its snap lands at the wind-up's end.
-        this.playOnce('Attack', ATTACK_SNAP / Math.max(0.1, c.duration));
+        this.playOnce('Attack', this.snap / Math.max(0.1, c.duration));
         break;
       }
       case 'hit':
