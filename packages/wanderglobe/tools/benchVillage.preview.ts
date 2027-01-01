@@ -37,6 +37,8 @@ const STAND = 4;
 const TURN = 16;
 /** Out of the far side (m). */
 const BEYOND = 100;
+/** The eye stands so far out of the door it has come to (m). */
+const BACK = 7;
 /** Houses so near each other (m) are one cluster. */
 const CLUSTER = 60;
 /** A lane's end keeps so far from the house it leads to (m). */
@@ -113,7 +115,8 @@ it('lays out the village path', async () => {
       if (Math.hypot(x(i) - px, y(i) - py) < Math.hypot(x(best) - px, y(best) - py)) best = i;
     return best;
   };
-  const goal = nodeAt(door.x, door.y);
+  // Before the door, `BACK` m out of it: on the doorstep the door is all there is to see.
+  const goal = nodeAt(door.x + BACK * door.outX, door.y + BACK * door.outY);
   const fromDoor = ways(nodes, links, goal);
   const reached = Array.from({ length: count }, (_, i) => i).filter(
     (i) => fromDoor.dist[i]! < Infinity,
@@ -212,7 +215,7 @@ it('lays out the village path', async () => {
   };
   for (const i of [...inWay, ...toDoorWay.slice(1)]) go(x(i), y(i));
   // At the door, facing it; then all the way round.
-  const toDoor = Math.atan2(-door.outX, -door.outY);
+  const toDoor = Math.atan2(door.x - x(goal), door.y - y(goal));
   stand(STAND, { heading: toDoor });
   stand(TURN, { turn: 2 * Math.PI, pitch: 0.05 });
   for (const i of outWay.slice(1)) go(x(i), y(i));
@@ -296,6 +299,7 @@ it('lays out the village path', async () => {
   console.log(
     `houses ${houses.length}, net ${count} nodes, in ${inWay.length} nodes, out ${outWay.length}; ` +
       `the middle at ${(c0.lat / DEG).toFixed(4)}°, ${(c0.lon / DEG).toFixed(4)}°; ` +
-      `${wide} × ${high} m; the way's points keep ${tight.toFixed(1)} m from every house but the ${house.type}, at point ${where}`,
+      `${wide} × ${high} m; the stand ${Math.hypot(door.x - x(goal), door.y - y(goal)).toFixed(1)} m from the door; ` +
+      `the way's points keep ${tight.toFixed(1)} m from every house but the ${house.type}, at point ${where}`,
   );
 }, 3_600_000);
