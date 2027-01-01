@@ -316,8 +316,10 @@ export class SheetHaunts implements Pick<Haunts, 'near'> {
   /** The places one can find: those that stay, each ground once. */
   private get finds(): readonly SheetPlace[] {
     const { places } = this.sheet;
-    const within = (p: SheetPlace, q: SheetPlace) =>
-      Math.hypot(p.at[0] - q.at[0], p.at[1] - q.at[1]) < q.over;
+    const within = ({ at: p }: SheetPlace, { at: q, over }: SheetPlace) => {
+      const [e, n] = [p[0] - q[0], p[1] - q[1]];
+      return e * e + n * n < over * over;
+    };
     return places.filter((p, i) => !p.round && !places.slice(0, i).some((q) => within(p, q)));
   }
 
