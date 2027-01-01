@@ -17,7 +17,8 @@
  *   enough to hold them within a millionth; the result is projected onto the bounded
  *   curves (`bounded`), which keeps the grade exactly. The problem is convex: a damped
  *   Newton's method on the pentadiagonal Hessian converges in a few steps, each linear in
- *   the points (about a millisecond per thousand points).
+ *   the points (about a millisecond per thousand points). Where a point has a floor (beside a
+ *   river, WP-2.296), lying under it is a stiff penalty too, and the curves ease the road onto it.
  * - **Tunnels and gorges** (`linkProfile`). Designed first with each point's class grade;
  *   where the cut passes the class's tunnel threshold the points become a bore, whose cut
  *   costs nothing and whose grade may rise to TUNNEL_GRADE (D-104), and the profile is
@@ -47,6 +48,8 @@ export const PROFILE = {
   soft: 0.5,
   /** The stiffness of the grade bound and of the vertical curve. */
   stiffGrade: 1e9,
+  /** The stiffness of a point's floor: under the grade's, which wins where they part. */
+  stiffFloor: 1e3,
   stiffCurve: 1e11,
   /** Newton's method stops when no point moves more than this (m), or after `iterations`. */
   tolerance: 1e-3,
@@ -80,6 +83,8 @@ export interface ProfileProblem {
   figures: readonly RoadKindFigures[];
   /** Points in a bore: their cut costs nothing (1), and their preferred grade is the bound. */
   free?: ArrayLike<number>;
+  /** The least the design stands at (m), −Infinity where anything goes; none in a bore. */
+  floor?: ArrayLike<number>;
   startZ?: number;
   endZ?: number;
   /** A starting design; the bounded ground by default. */
@@ -220,6 +225,15 @@ export function optimizeProfile(p: ProfileProblem): ProfileResult {
       grad[i]! += a[i]! * (fill ? d1 : -d1);
       H0[i]! += a[i]! * d2;
     }
+    if (p.floor)
+      for (let i = 0; i < n; i++) {
+        const under = p.free?.[i] ? 0 : p.floor[i]! - x[i]!;
+        if (!(under > 0)) continue;
+        E += a[i]! * PROFILE.stiffFloor * under * under;
+        if (!hess) continue;
+        grad[i]! -= a[i]! * 2 * PROFILE.stiffFloor * under;
+        H0[i]! += a[i]! * 2 * PROFILE.stiffFloor;
+      }
     // Grades: the bound and the preferred grade.
     for (let j = 0; j < segments; j++) {
       const g = (x[j + 1]! - x[j]!) / d[j]!;
@@ -337,6 +351,8 @@ export interface LinkProfileProblem {
   tunnelCut: ArrayLike<number>;
   /** The crown's height over the floor (m) of a bore there. */
   crown: ArrayLike<number>;
+  /** The least the design stands at (`ProfileProblem.floor`). */
+  floor?: ArrayLike<number>;
   startZ?: number;
   endZ?: number;
 }
@@ -456,6 +472,7 @@ export function linkProfile(p: LinkProfileProblem): LinkProfile {
         grade: grade.slice(a, b + 1),
         figures: p.figures.slice(a, b + 1),
         free: m.subarray(a, b + 1),
+        floor: p.floor && (Array.prototype.slice.call(p.floor, a, b + 1) as number[]),
         // A window's ends hold the last design; the link's own ends as asked.
         startZ: a === 0 ? p.startZ : design[a],
         endZ: b === n - 1 ? p.endZ : design[b],

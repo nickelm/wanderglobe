@@ -287,7 +287,7 @@ describe('rivers', () => {
       segs.flatMap(([y0, y1]) => {
         const a = riverAt(y0);
         const b = riverAt(y1);
-        return [a.x, a.y, a.z, b.x, b.y, b.z, 40, 40, 95, 95];
+        return [a.x, a.y, a.z, b.x, b.y, b.z, 40, 40, 95, 95, 95, 95];
       }),
     ),
   };

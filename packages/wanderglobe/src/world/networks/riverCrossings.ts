@@ -13,6 +13,8 @@
  *   the deck's elevation, the water surface plus a clearance by class or the
  *   banks' height, whichever is higher; over the drawn ground the water is held
  *   to the drawn bed under the span (WP-2.111, D-666).
+ * - **Banks.** A road beside a river it does not cross keeps its bed off the bank and its design over
+ *   the water, by the nearest water's edge (`PlaneRivers.nearest`, WP-2.296; `keepOffBanks`, link.ts).
  */
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
@@ -23,8 +25,11 @@ import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { gnomonic } from './pieces';
 import type { ClassKey } from './link';
 
-/** Values per river segment sent to a worker: a.xyz, b.xyz, widthA, widthB, surfaceA, surfaceB. */
-export const TASK_RIVER_FIELDS = 10;
+/**
+ * Values per river segment sent to a worker, the index's own: a.xyz, b.xyz, widthA, widthB, surfaceA,
+ * surfaceB, and the surface stepped into pools and falls, which is the one drawn, at a and b.
+ */
+export const TASK_RIVER_FIELDS = 12;
 
 export interface TaskRivers {
   /** River index segment ids. */
@@ -149,6 +154,18 @@ export interface PlaneCrossing {
   span: number;
 }
 
+/** The river whose edge lies nearest a point of the plane. */
+export interface PlaneBank {
+  /** Index into the task's rivers, and where along that segment (0..1). */
+  river: number;
+  u: number;
+  /** Meters from the water's edge, negative in the channel. */
+  edge: number;
+  /** The unit direction from the channel's middle to the point. */
+  x: number;
+  y: number;
+}
+
 /** A task's rivers in one piece's gnomonic plane, bucketed for the router. */
 export class PlaneRivers {
   private readonly ax: Float64Array;
@@ -226,6 +243,34 @@ export class PlaneRivers {
     return false;
   }
 
+  /**
+   * The river with a surface whose edge lies nearest (x, y), or null with none in the point's bucket:
+   * every river within `CROSSING_TUNING.cell` m of the point is.
+   */
+  nearest(x: number, y: number): PlaneBank | null {
+    const l = this.cellOf(x, y);
+    if (!l) return null;
+    const d = this.rivers.data;
+    let best: PlaneBank | null = null;
+    for (const i of l) {
+      const o = i * TASK_RIVER_FIELDS;
+      if (d[o + 8]! >= NO_SURFACE || d[o + 9]! >= NO_SURFACE) continue;
+      const ex = this.bx[i]! - this.ax[i]!;
+      const ey = this.by[i]! - this.ay[i]!;
+      const px = x - this.ax[i]!;
+      const py = y - this.ay[i]!;
+      const l2 = ex * ex + ey * ey;
+      const u = l2 > 0 ? Math.min(1, Math.max(0, (px * ex + py * ey) / l2)) : 0;
+      const ox = px - u * ex;
+      const oy = py - u * ey;
+      const off = Math.sqrt(ox * ox + oy * oy);
+      const edge = off - 0.5 * (d[o + 6]! + (d[o + 7]! - d[o + 6]!) * u);
+      if (best && edge >= best.edge) continue;
+      best = { river: i, u, edge, x: off > 0 ? ox / off : 0, y: off > 0 ? oy / off : 0 };
+    }
+    return best;
+  }
+
   /** The first river the move from (x0, y0) to (x1, y1) crosses, or null. */
   crossing(x0: number, y0: number, x1: number, y1: number): PlaneCrossing | null {
     const l0 = this.cellOf(x0, y0);
@@ -284,4 +329,11 @@ export function riverSurface(rivers: TaskRivers, i: number, u: number): number |
   const b = rivers.data[o + 9]!;
   if (a >= NO_SURFACE || b >= NO_SURFACE) return null;
   return a + (b - a) * u;
+}
+
+/** The level task river `i`'s water is drawn at, at `u` along it (m): its surface in pools and falls. */
+export function drawnSurface(rivers: TaskRivers, i: number, u: number): number {
+  const o = i * TASK_RIVER_FIELDS;
+  const a = rivers.data[o + 10]!;
+  return a + (rivers.data[o + 11]! - a) * u;
 }
