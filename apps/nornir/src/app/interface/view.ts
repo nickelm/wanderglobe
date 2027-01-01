@@ -4,6 +4,7 @@
  * part of the interface imports the rules. What a player does goes back as a named action of the input
  * layer (`InputManager.ask`).
  */
+import type { ConId } from './con';
 import type { IconId } from './icons';
 import type { SlotLook } from './slot';
 
@@ -47,6 +48,8 @@ export interface SelfView extends UnitView {
 export interface TargetView extends UnitView {
   /** A word or two over its frame: how far, whom it fights, what keeps a blow from it. */
   readonly line: string;
+  /** How it compares with the player; null for a friend. */
+  readonly con: ConId | null;
 }
 
 export interface MemberView extends UnitView {
@@ -63,6 +66,8 @@ export interface PlateView {
   readonly side: 'enemy' | 'friend';
   /** Larger: one that leads others. */
   readonly chief: boolean;
+  /** How an enemy compares with the player; null for a friend. */
+  readonly con: ConId | null;
   readonly health: number;
   /** How far from the player (m). */
   readonly away: number;

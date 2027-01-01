@@ -10,7 +10,8 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CLASSES } from '../../game/classes';
 import type { Care } from '../../game/classes';
-import type { CombatEvent, Fighter } from '../../game/combat';
+import { conTo } from '../../game/combat';
+import type { CombatEvent, Fighter, SprintEnd } from '../../game/combat';
 import type { ProvingGround } from '../../game/proving';
 import { FRIEND_ACTIONS } from '../input/actions';
 import type { Action } from '../input/actions';
@@ -62,6 +63,13 @@ const HARMS: ReadonlySet<SignId> = new Set<SignId>([
 /** What stands over a head while it lasts. */
 const HOLDS: readonly SignId[] = ['sleep', 'stun', 'root'];
 const HELD = { sleep: 'Sleep', stun: 'Stun', root: 'Root' } as const;
+const SPRINT: Readonly<Record<'on' | SprintEnd, string>> = {
+  on: 'You sprint.',
+  asked: 'You run on.',
+  spent: 'You are out of breath.',
+  rested: 'You run on.',
+  death: '',
+};
 const LETTERS: Readonly<Record<Care, string>> = { guard: 'G', protect: 'P', intercept: 'I' };
 /** How far over the feet of a body a name stands, beside its height (m). */
 const OVER = 0.3;
@@ -132,6 +140,9 @@ export class GameInterface extends PlayerInterface {
       case 'root':
         if (ours(e.id) || ours(e.target)) this.say(`${HELD[e.type]} holds ${name(e.target)}.`);
         break;
+      case 'sprint':
+        if (e.id === PLAYER) this.say(SPRINT[e.on ? 'on' : e.how]);
+        break;
       case 'intercept':
         if (ours(e.id)) this.say(`${name(e.id)} takes the blow for ${name(e.friend)}.`);
         break;
@@ -187,7 +198,7 @@ export class GameInterface extends PlayerInterface {
     const enemy = me.target === null ? null : c.get(me.target);
     const friend = deeds.chosen === PLAYER ? me : deeds.picked;
     const targetOf = (f: Fighter | null, line: string): TargetView | null =>
-      f && { ...unit(f), line };
+      f && { ...unit(f), line, con: c.hostile(me, f) ? conTo(me, f) : null };
     const { one } = CLASSES[fight.playerClass.class].name;
     const swing = swingLook(c, PLAYER);
     const { assist } = group ?? {};
@@ -223,6 +234,7 @@ export class GameInterface extends PlayerInterface {
         name: f.name,
         side,
         chief: company.leads(f.id),
+        con: side === 'enemy' ? conTo(me, f) : null,
         health: unit(f).health,
         away,
         target,

@@ -304,6 +304,16 @@
   border-radius: 50%;
 }
 
+/* How an enemy compares with oneself: on a dark chip, so that its colors read on every skin. */
+.ni-con {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 1px 3px;
+  background: var(--shade);
+  border-radius: 3px;
+}
+
 /* ---- Oneself and the two targets ---- */
 
 .ni-targets {

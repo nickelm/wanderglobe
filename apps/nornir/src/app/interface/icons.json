@@ -284,5 +284,43 @@
   },
   "quiver": {
     "line": "M8 9h8l-1 12H9zM10 9V3M14 9V4M8 5l2-2 2 2M12 6l2-2 2 2M8 13h8"
+  },
+  "sprint": {
+    "line": "M13 4l7 8-7 8M5 4l7 8-7 8M2 9h3M1 12h4M2 15h3"
+  },
+  "con.gray": {
+    "line": "M5 12h14",
+    "name": "No match for you",
+    "color": "#d3d3d3"
+  },
+  "con.green": {
+    "line": "M5 6l7 6 7-6M5 13l7 6 7-6",
+    "name": "Much weaker than you",
+    "color": "#8fe884"
+  },
+  "con.blue": {
+    "line": "M5 9l7 6 7-6",
+    "name": "Weaker than you",
+    "color": "#9ccbff"
+  },
+  "con.yellow": {
+    "line": "M5 9h14M5 15h14",
+    "name": "Your equal",
+    "color": "#ffe57f"
+  },
+  "con.orange": {
+    "line": "M5 15l7-6 7 6",
+    "name": "Stronger than you",
+    "color": "#ffb469"
+  },
+  "con.red": {
+    "line": "M5 12l7-6 7 6M5 19l7-6 7 6",
+    "name": "Much stronger than you",
+    "color": "#ff9a8c"
+  },
+  "con.purple": {
+    "line": "M5 9l7-6 7 6M5 15l7-6 7 6M5 21l7-6 7 6",
+    "name": "Far too strong for you",
+    "color": "#e3b0ff"
   }
 }

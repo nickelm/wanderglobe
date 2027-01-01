@@ -1321,7 +1321,7 @@ describe('from the rules', () => {
       { type: 'hit', time: 0, id: 'w', target: 'player', ability: 'auto', amount: 20, health: 9 },
       drive,
     );
-    c.take({ type: 'death', time: 0, id: 'player', by: 'w' }, drive);
+    c.take({ type: 'death', time: 0, id: 'player', by: 'w', shares: { w: 1 } }, drive);
     expect(drive).toMatchObject({ stance: 'combat', drawn: true });
     expect(drive.events).toEqual([
       { type: 'draw' },

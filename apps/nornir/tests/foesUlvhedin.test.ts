@@ -236,8 +236,10 @@ describe('the bärsärk, beside it', () => {
           else expect(a.player.dead || f.fighter.dead).toBe(true);
         }
       }
+      // Who had what share of a fall (D-1581) came after these digests and changes no fight.
       const tell = [...a.events, ...a.foeEvents].map((e) => ({
         ...e,
+        ...('shares' in e ? { shares: undefined } : {}),
         time: e.time.toFixed(3),
         ...('health' in e ? { health: e.health.toFixed(2) } : {}),
       }));

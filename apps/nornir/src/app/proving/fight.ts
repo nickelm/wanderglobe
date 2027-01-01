@@ -257,6 +257,7 @@ export class ProvingFight {
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
+    if (pressed.has('sprint')) this.combat.sprint(PLAYER);
     // Quick Cast before the spell: both within one frame go together.
     const keys = PLACE_ACTIONS.flatMap((a, at) => (pressed.has(a) ? [at] : []));
     const quick = (at: number) => Number(this.hud.bars.on(at) === 'quick');
