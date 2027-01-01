@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { kitUrl } from '../src/render/common/kit/kitFiles';
 import { parseKit } from '../src/render/common/kit/kitGlb';
+import { SLOT_INDEX } from '../src/render/common/kit/kitGlb';
 import { RockKind } from '../src/world/geology/rocks';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { meshHouse } from '../src/world/settlements/grown/composeMesh';
@@ -64,6 +65,9 @@ function slabTops(slabs: readonly RoofSlab[]): Tops {
 
 const ROOFING = /eave|field|ridge$|lean-to-bay|porch-|dormer|hip-cone|chimney|smoke-hood/;
 
+/** The slots of a covering. */
+const COVERING = new Set([SLOT_INDEX.shingle, SLOT_INDEX.turf]);
+
 describe('the roofs of grown houses as slabs', () => {
   for (const id of [
     'norse-longhouses',
@@ -93,10 +97,11 @@ describe('the roofs of grown houses as slabs', () => {
         let beside = 0;
         for (let n = 0; n < 3; n++) {
           const b = build(type, n);
+          const whole = !!b.slabs;
           const m = meshHouse(
             {
               ...b,
-              parts: b.parts.filter((p) => ROOFING.test(p.part)),
+              parts: whole ? b.parts : b.parts.filter((p) => ROOFING.test(p.part)),
               faces: [],
               boxes: [],
               interior: null,
@@ -105,7 +110,11 @@ describe('the roofs of grown houses as slabs', () => {
             0,
             { kit },
           );
-          const drawn = drawnTops(m.position, m.index);
+          // A house held whole is one part: its covering is known by what it is made of.
+          const index = whole
+            ? m.index.filter((_, i) => COVERING.has(m.slot[m.index[i - (i % 3)]!]!))
+            : m.index;
+          const drawn = drawnTops(m.position, index);
           const tops = slabTops(houseRoofs(b));
           for (const [k, y] of drawn) {
             const t = tops.get(k);

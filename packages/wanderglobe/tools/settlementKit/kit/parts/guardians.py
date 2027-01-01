@@ -280,7 +280,8 @@ def guardian_mason(b):
 @fitted
 def guardian_hound(b):
     """The English realm's: a great hound at rest on a rough slab, a carving worn by rain, with
-    hanging ears and moss on its back. +z is its front."""
+    a broad head on a thick neck, a short snout, pricked ears and moss on its back: more wolf than
+    greyhound, so that nothing of it recalls a jackal. +z is its front."""
     T = 0.86
     limb_ = lambda p, q, r, s, key, **o: joint(b, p, q, r, s, key, T, cut=(8, o.pop("k", 3)), rough=0.03, **o)
     lump = lambda p, size, key, cut=(7, 4), tone=T: boulder(b, p, size, key, tone=tone, cut=cut, rough=0.035, low=0.8)
@@ -289,10 +290,10 @@ def guardian_hound(b):
     if b.lod < 2:
         boulder(b, (1.75, 0.05, 2.5), (0.6, 0.55, 0.5), "slab1")
         boulder(b, (-1.85, 0.05, -1.9), (0.7, 0.6, 0.6), "slab2")
-    rump, loin, chest, neck, head, nose = (0, 1.75, -1.75), (0, 1.8, -0.6), (0, 1.95, 0.75), (0, 2.9, 1.5), (0, 3.2, 1.85), (0, 2.68, 3.3)
+    rump, loin, chest, neck, head, nose = (0, 1.75, -1.75), (0, 1.8, -0.6), (0, 1.95, 0.75), (0, 2.9, 1.45), (0, 3.25, 1.8), (0, 2.93, 2.8)
     limb_(rump, loin, 0.88, 0.78, "back0")
     limb_(loin, chest, 0.8, 0.98, "back1")
-    limb_((0, 2.1, 0.85), neck, 0.84, 0.5, "neck")
+    limb_((0, 2.1, 0.85), neck, 0.98, 0.74, "neck")
     for s in (-1, 1):
         limb_((s * 0.62, 1.8, 0.8), (s * 0.78, 1.32, 0.95), 0.5, 0.36, f"fore{s}")
         limb_((s * 0.78, 1.3, 0.9), (s * 0.62, 1.28, 2.5), 0.34, 0.26, f"arm{s}", bulge=0)
@@ -307,29 +308,36 @@ def guardian_hound(b):
     d = (n - h) / np.linalg.norm(n - h)
     up = np.cross(d, (1, 0, 0))
     up = up / np.linalg.norm(up) * (1 if up[1] > 0 else -1)
-    lump(head, (0.52, 0.5, 0.66), "skull", (10, 6))
-    limb_(tuple(h + d * 0.4 - up * 0.06), tuple(n), 0.33, 0.23, "muzzle", bulge=0)
-    lump(tuple(n + d * 0.12 + up * 0.12), (0.16, 0.13, 0.13), "nose", tone=T * 0.6)
+    lump(head, (0.72, 0.58, 0.7), "skull", (10, 6))
+    limb_(tuple(h + d * 0.35 - up * 0.08), tuple(n), 0.43, 0.31, "muzzle", bulge=0)
+    lump(tuple(n + d * 0.14 + up * 0.14), (0.2, 0.15, 0.14), "nose", tone=T * 0.6)
     if b.lod < 2:
-        limb_(tuple(h + d * 0.2 - up * 0.24), tuple(n - d * 0.22 - up * 0.13), 0.3, 0.17, "jaw", bulge=0, k=2)
+        limb_(tuple(h + d * 0.15 - up * 0.3), tuple(n - d * 0.16 - up * 0.17), 0.4, 0.24, "jaw", bulge=0, k=2)
     for s in (-1, 1):
-        # A long flap hangs from the side of the skull beside the cheek, thin and broad below.
-        root = h + up * 0.3 - d * 0.16 + np.array((s * 0.42, 0, 0))
-        tip = root + np.array((s * 0.2, -0.95, 0.16))
+        if b.lod < 2:
+            limb_(tuple(h - up * 0.1 + d * 0.1 + np.array((s * 0.36, 0, 0))), tuple(h - up * 0.55 - d * 0.45 + np.array((s * 0.62, 0, 0))), 0.42, 0.3, f"ruff{s}", bulge=0, k=2)
+            lump(tuple(h + d * 0.44 + up * 0.3 + np.array((s * 0.26, 0, 0))), (0.25, 0.13, 0.2), f"brow{s}", (6, 4))
+        # A short ear, as thick as it is wide at its root, stands up and a little out; worn blunt.
+        root = h + np.array((s * 0.46, 0.26, -0.1))
+        tip = root + np.array((s * 0.2, 0.56, 0.04))
         rows = []
-        for t, wide_, thick in b.pick(((-0.04, 0.1, 0.09), (0.12, 0.2, 0.1), (0.45, 0.29, 0.08), (0.8, 0.27, 0.07), (1.0, 0.12, 0.05)), ((0, 0.16, 0.1), (0.5, 0.3, 0.08), (1.0, 0.13, 0.05)), ((0, 0.18, 0.1), (1.0, 0.24, 0.06))):
-            c = root * (1 - t) + tip * t + np.array((s * 0.16 * math.sin(math.pi * min(1, max(0, t))), 0, 0))
-            rows.append([tuple(c + np.array((thick * math.cos(q), 0, -wide_ * math.sin(q)))) for q in (TAU * j / 6 for j in range(6))])
-        rows = rows[::-1]
+        for t, wide_, thick in b.pick(((0, 0.36, 0.26), (0.4, 0.31, 0.21), (0.78, 0.2, 0.14), (1.0, 0.09, 0.07)), ((0, 0.36, 0.26), (0.6, 0.26, 0.17), (1.0, 0.09, 0.07)), ((0, 0.36, 0.26), (1.0, 0.12, 0.08))):
+            c = root * (1 - t) + tip * t
+            # Turned a little outward; its front is hollow.
+            ring = []
+            for q in (TAU * j / 6 for j in range(6)):
+                x, z = wide_ * math.cos(q), -thick * math.sin(q) * (0.25 if math.sin(q) < 0 else 1)
+                a = -s * 0.35
+                ring.append(tuple(c + np.array((x * math.cos(a) - z * math.sin(a), 0, x * math.sin(a) + z * math.cos(a)))))
+            rows.append(ring)
         face = unhewn(b, f"ear{s}")
-        b.grid(rows, "stone", lambda i, j, _: face(j / 6, i / (len(rows) - 1)), T * 0.9, 30, True)
+        b.grid(rows, "stone", lambda i, j, _: face(j / 6, i / (len(rows) - 1)), lambda x, y, z, c=root[2]: T * (0.68 if z > c + 0.02 else 0.95), 30, True)
         b.poly(rows[-1], "stone", lambda _: face(0.5, 1), T, 30)
-        b.poly(rows[0][::-1], "stone", lambda _: face(0.5, 0), T * 0.8, 30)
         if b.lod == 0:
-            lump(tuple(h + d * 0.42 + up * 0.17 + np.array((s * 0.3, 0, 0))), (0.09, 0.05, 0.12), f"eye{s}", (6, 4), T * 0.6)
+            lump(tuple(h + d * 0.58 + up * 0.13 + np.array((s * 0.34, 0, 0))), (0.11, 0.06, 0.09), f"eye{s}", (6, 4), T * 0.5)
     # A rough coat, worn down: locks that lie back along neck, back, flanks and haunches.
     spine = [np.array(p, float) for p in (neck, (0, 2.3, 0.95), chest, loin, rump)]
-    wide = (0.58, 0.82, 0.95, 0.8, 0.88)
+    wide = (0.82, 0.98, 0.98, 0.8, 0.88)
     r = b.rng("coat")
     hair = unhewn(b, "coat")
     for i in range(90):

@@ -404,6 +404,8 @@ describe('the path engine (WP-2.6: class-keyed routing, fords, the no-earthworks
         points: Float64Array.from([...longPts, ...stubPts]),
         pathClass: Uint8Array.from([PathClass.Footpath, PathClass.Footpath]),
       },
+      // No town on the ground: every road keeps its own ends (WP-2.255).
+      settlements: { cells: new Int32Array(0), points: new Float64Array(0) },
     } as unknown as WorldGraph;
     const tasks = linkTasks(graph, R, { paths: true });
     const pathTasks = tasks.filter((t) => t.network === NETWORK.Path);

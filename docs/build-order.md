@@ -5282,7 +5282,7 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 **Built and signed off 2026-12-29** (Niklas: "Yes. Signing off; merge to main.").
 
 - **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
-- **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
+- **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows showed the world outside behind thin leading (D-1392; lit panes since D-1534). Figures take the room's light. The bloom is weaker while the eye is indoors.
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
 - **Dark at night** (2026-12-29, after Niklas's test on the G14: "it should be the light sources making the light inside"). By night a room is lit by its flames alone, in pools with dark between them; by day it is as it was. Signed off 2026-12-29 (Niklas: "Guild hall now looks great").
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
@@ -5370,6 +5370,36 @@ World track (P-081, D-1467; Niklas, 2026-12-30: "Maybe ambient occlusion is need
 
 World track, at the next generator bump (D-1436), since it moves the laid roads. A road bends gently between its gates in a settlement, and the street with it. _Done when_ main streets wind on seeds 3 and 1983 and no house stands on the paving.
 
+**Built** 2027-01-01, with WP-2.279, at generator version 47. `TOWN_BEND` (`networks/link.ts`) lays two seeded sines across a road where a settlement holds it: 9 m either side in a village to 17 m in a city, none at the middle, at a river crossing, by open water or on a curve the road has already. Over 30 settlements of 100 to 12,300 people on seed 1983 (18 with a road of some length in them) the road is a street over its whole length in 17 and over 48 of 58 points at Olgael; a stretch of 200 m bows by 22 m at the median; of 13,525 houses none stands on the paving, no door is lost and no road meets a wall without a gate. On seed 3, over 32 settlements (23 with a road), it is the same: a street over at least nine tenths of the road's length in all 23, a bow of 22 m, no house of 11,761 on the paving. An older fault is mended with it (D-1532): a road that ends at the settlement's own point, as most do, was not followed by the street. Lamps and other things keep off the outer corner of a street's bend and its rounded end. Signed off 2027-01-01 (Niklas: "Yes, sign off on all of it and merge to main").
+
+### WP-2.279 Fields follow their country and stop at the settlement's edge
+
+World track (D-1399, D-1409), with WP-2.255 since both change the land. The fields round a settlement are those of its style region's kit or of its people's own; no hedge or wall of the fields stands within a settlement's outline. _Done when_ no settlement farms in a way its kit does not know, and the hedge at Thol Tho (seed 3) is gone.
+
+**Built** 2027-01-01. 510 of 16,171 settlements change their field system on seed 1983 and 3,562 of 12,864 on seed 3. Of the 92 towns with hedged or walled fields on the two seeds 24 had such boundaries inside their outline, 33 km together (Rosmaet 4.1 km, Makaabad 4.6 km); now none has. The regions are found once for the towns and the fields (0.2 s). Signed off 2027-01-01 (Niklas: "Yes, sign off on all of it and merge to main").
+
+### WP-2.238 Temples: the English and the Norse
+
+World track (P-077, D-1533), after WP-2.255 and WP-2.279 are signed off. A great house that the player enters, on or near the market of every place from 1,000 people, in `medieval-north` and `norse-longhouses`; its roof is open to the sky over the middle of the floor, with the signs of each aspect and stance under it, beds along the walls and posts for the healers. _Done when_ Niklas approves the looks from pictures, and every town of 1,000 on seeds 3 and 1983 has one that a body can enter.
+
+**Built** 2027-01-01. A temple is a house type that the kit holds whole: one part for the outside, one for the room (`temples.py`, `HouseRule.whole`, `grown/composeWhole.ts`). `services.ts` asks for one from 1,000 people on, as near the market as a lot with the room allows. Measured on all 12 recorded settlements of seed 1983 and 8 of seed 3 with 1,000 people and more, up to 12,300 (`tools/temples.preview.ts`): each has a temple, 18 to 62 m from its market, with a door that a body can walk to; no other door is lost; houses are 0.2% fewer over all. A man of 1.8 m and a troll of 3.2 m walk in and to both healers under all 21 faiths and the hearth (`tests/temple.test.ts`). `CityLayer.setFaith` takes what a town's people hold to and how they stand to it; until somebody says, a hearth burns. Plans change, the stored world does not, so the world version stays.
+
+Measured again on all 19 English places of 1,000 people and more of seed 1983 after the English peoples took their own style everywhere (`HISTORY_VERSION` 17, D-1530): each has a temple, 19 to 78 m from its market, and no door is lost. The same change moves or renames no place of this world. The windows of inns, guild halls and temples are lit panes since D-1534, and the hound of WP-2.274 has a short snout and pricked ears since D-1535. Signed off 2027-01-01 (Niklas: "Yes, sign off on all of it and merge to main").
+
+### WP-2.281 The realms' settlements in the desert
+
+World track (D-1536), after WP-2.238. The three realms build in their own style wherever they live (D-1469, D-1527, D-1530), and their villages in deserts stood on a lawn. Where a settlement lies in a desert it keeps its houses, and its ground is the desert's: dust over its yards and lanes, dry brush and stones, no gardens, hedges, orchards or flowers, acacias and palms where the desert is warm, and dried turf on its roofs. _Done when_ Niklas approves the looks from pictures of one settlement of each realm.
+
+**Built** 2027-01-01. On seed 1983 it changes 458 settlements of a hundred people and more, and the hamlets among them. No house, street or plot moves (`tests/desertTowns.test.ts`), so the generator's version stays at 47. A village on piles in a desert keeps what it had. Not measured: frame times on the G14. Signed off 2027-01-01 (Niklas: "Yes, signed off and please proceed to merge"), with the flags and the guardians by the people (D-1530).
+
+### WP-2.280 Temples: the Celtic
+
+World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done when_ as for WP-2.238.
+
+### WP-2.239 Temples: earthen courts and raised timber
+
+World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.
+
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
 World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.
@@ -5434,7 +5464,7 @@ World track (P-090, D-1528, D-1529). The bergrese who built the wall and stayed:
 
 ### WP-2.274 The English guardian at rest
 
-World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound with hanging ears, moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
+World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound (its ears pricked and its snout short since D-1535), moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
 
 **Built** 2027-01-01, signed off 2027-01-01. `guardian-hound` (5.0 × 5.1 × 7.8 m; 3526, 1448 and 779 triangles) joins the kit. Over 36 recorded settlements of the English peoples in `medieval-north` on seed 1983 each of the 12 villages has one and the city Laral Woda one at each of its three gates; the 23 hamlets have none, and no front door is shut. A village whose main way in has no room takes the next one (Snemblonem). No house stands between a guardian and its road: where houses line the road outside a gate, it stands by the road further out, as at two gates of Laral Woda; no Celtic or Norse guardian of the recorded settlements moved by that rule. **Next** (D-1530): English settlements in dry country and the wet tropics, which build in other packs and have no hound, take `medieval-north` too.
 

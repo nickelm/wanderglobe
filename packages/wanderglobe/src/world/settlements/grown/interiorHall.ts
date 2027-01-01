@@ -299,7 +299,7 @@ export function aisles(
 }
 
 /** A bowl of stone with a flame, on two cords from the beam. */
-function lamp(room: Room, x: number, beam: number, z: number): void {
+export function lamp(room: Room, x: number, beam: number, z: number, strength = 0.42): void {
   const y = beam - 0.85;
   room.box('lamp', 'stone', [x - 0.13, y, z - 0.13], [x + 0.13, y + 0.1, z + 0.13], {
     shade: 0.6,
@@ -321,7 +321,23 @@ function lamp(room: Room, x: number, beam: number, z: number): void {
     shade: 1.5,
     chamfer: 0,
   });
-  room.lights.push({ at: [x, y + 0.2, z], kind: 'lamp', strength: 0.42 });
+  room.lights.push({ at: [x, y + 0.2, z], kind: 'lamp', strength });
+}
+
+/** A lantern whose light stands at `y`, between an iron foot and cap; what holds it is the caller's. */
+export function lantern(room: Room, x: number, y: number, z: number): void {
+  room.box('lantern', 'pane', [x - 0.1, y + 0.02, z - 0.1], [x + 0.1, y + 0.29, z + 0.1], {
+    shade: 1.5,
+    chamfer: 0.03,
+  });
+  room.box('lantern foot', 'iron', [x - 0.12, y - 0.02, z - 0.12], [x + 0.12, y + 0.03, z + 0.12], {
+    shade: 0.8,
+    chamfer: 0,
+  });
+  room.box('lantern cap', 'iron', [x - 0.13, y + 0.28, z - 0.13], [x + 0.13, y + 0.36, z + 0.13], {
+    shade: 0.85,
+    chamfer: 0.03,
+  });
 }
 
 /** A bench along a wall from `a` to `b` (build-frame x), with a seat every meter or so. */

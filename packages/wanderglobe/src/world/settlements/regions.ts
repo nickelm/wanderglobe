@@ -234,11 +234,29 @@ class Joining {
   }
 }
 
+const made = new WeakMap<object, { at: number; regions: StyleRegions }>();
+
 /**
- * The style regions of a graph's settlements, by their biome and moisture. Region 0 has the most
- * people.
+ * A world's style regions, found once for its settlements where they stand: the towns and the
+ * fields ask. `biomeOf` and `moistureOf` give a settlement's climate; one world has one of each.
  */
 export function regionsOf(
+  graph: Pick<WorldGraph, 'settlements' | 'radius'>,
+  biomeOf: (i: number) => number,
+  moistureOf: (i: number) => number,
+): StyleRegions {
+  const { settlements } = graph;
+  // Loading a world moves some of them ashore.
+  const at = settlements.points.reduce((sum, v, k) => sum + v * ((k % 97) + 1), 0);
+  const known = made.get(settlements);
+  if (known?.at === at) return known.regions;
+  const regions = findRegions(graph, biomeOf, moistureOf);
+  made.set(settlements, { at, regions });
+  return regions;
+}
+
+/** Region 0 has the most people. */
+function findRegions(
   graph: Pick<WorldGraph, 'settlements' | 'radius'>,
   biomeOf: (i: number) => number,
   moistureOf: (i: number) => number,

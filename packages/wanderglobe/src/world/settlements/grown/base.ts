@@ -83,7 +83,7 @@ export function blocksOf(
   plots: readonly Plot[],
   heightAt: (plot: number) => number,
 ): { blocks: Block[]; parcels: Parcel[] } {
-  const surface = t.pack.massive ? bareOf : groundOf;
+  const surface = t.pack.massive || t.pack.plants?.dry ? bareOf : groundOf;
   const blocks: Block[] = [];
   const of = new Array<number>(plots.length).fill(-1);
   const add = (polygon: Poly, district: District, ground: Ground, mine: number[]): void => {
@@ -169,6 +169,7 @@ const KINDS: Record<HouseType, BuildingKind> = {
   shrine: BuildingKind.Landmark,
   hall: BuildingKind.Civic,
   guildhall: BuildingKind.Civic,
+  temple: BuildingKind.Landmark,
   storehouse: BuildingKind.Warehouse,
   gatehouse: BuildingKind.Civic,
 };
@@ -224,12 +225,13 @@ export function buildingOf(
 export function landmarksOf(t: Town, houses: readonly House[]): Landmark[] {
   const out: Landmark[] = [];
   let shrines = 0;
+  const temple = houses.some((h) => h.type === 'temple');
   houses.forEach((h, building) => {
     const hall = h.type === 'hall' || h.type === 'guildhall';
-    if (h.type !== 'shrine' && !hall) return;
+    if (h.type !== 'shrine' && h.type !== 'temple' && !hall) return;
     const kind = hall
       ? LandmarkKind.Hall
-      : shrines++ === 0 && t.peak >= 8000
+      : (temple ? h.type === 'temple' : shrines++ === 0) && t.peak >= 8000
         ? LandmarkKind.GreatTemple
         : LandmarkKind.Temple;
     out.push({
@@ -237,9 +239,16 @@ export function landmarksOf(t: Town, houses: readonly House[]): Landmark[] {
       x: h.x,
       y: h.y,
       size: Math.max(h.halfLength, h.halfWidth),
-      height: (hall ? 11 : 9) + 2 * (h.stories - 1),
+      height: (h.type === 'temple' ? 13 : hall ? 11 : 9) + 2 * (h.stories - 1),
       name:
-        h.name ?? (h.type === 'guildhall' ? 'the Guild Hall' : hall ? 'the Hall' : 'the Shrine'),
+        h.name ??
+        (h.type === 'guildhall'
+          ? 'the Guild Hall'
+          : hall
+            ? 'the Hall'
+            : h.type === 'temple'
+              ? 'the Temple'
+              : 'the Shrine'),
       building,
     });
   });

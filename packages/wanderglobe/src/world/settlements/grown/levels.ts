@@ -447,8 +447,10 @@ function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
     const h = d.house;
     const f = d.feet[0]!;
     const plinth = ruleOf(packOf(t.pack, h), h.type).plinth;
-    const doorX = f.x + (f.hv + 0.6) * f.uy;
-    const doorY = f.y - (f.hv + 0.6) * f.ux;
+    // Before the door, or before the stoop of a house that has a deep one.
+    const before = f.hv + (packOf(t.pack, h).houses[h.type]?.whole?.before ?? 0) + 0.6;
+    const doorX = f.x + before * f.uy;
+    const doorY = f.y - before * f.ux;
     const door = ground(doorX, doorY);
     let lo = Infinity;
     let hi = -Infinity;

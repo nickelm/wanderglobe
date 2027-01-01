@@ -116,21 +116,22 @@ describe('what is inside a house', () => {
 
 describe('a room as it is lit', () => {
   it.each(ROOMS)('has a hearth and windows in its walls: the %s (%i)', (type, seed) => {
-    const room = litRoomOf(build('medieval-north', type, seed))!;
+    const b = build('medieval-north', type, seed);
+    const room = litRoomOf(b)!;
     const box = room.rooms[0]!;
     expect(room.lights.filter((l) => l.kind === 'hearth')).toHaveLength(1);
-    expect(room.windows!.length).toBeGreaterThan(3);
-    for (const w of room.windows!) {
-      // On a long wall or at an end, within the house's lean.
+    // Each window is a pane on a long wall or at an end.
+    const panes = b.interior!.faces.filter((f) => f.slot === 'pane' && f.points.length === 12);
+    expect(panes.length).toBeGreaterThan(3);
+    for (const { points: p } of panes) {
+      const [x, y, z] = [0, 1, 2].map((k) => (p[k]! + p[k + 3]! + p[k + 6]! + p[k + 9]!) / 4);
       const past = Math.max(
-        Math.max(box.min[0] - w.at[0], w.at[0] - box.max[0]),
-        Math.max(box.min[2] - w.at[2], w.at[2] - box.max[2]),
+        Math.max(box.min[0] - x!, x! - box.max[0]),
+        Math.max(box.min[2] - z!, z! - box.max[2]),
       );
-      expect(Math.abs(past)).toBeLessThan(-ROOM_LOOK.wall[0]);
-      const size = (v: readonly number[]) => Math.hypot(...v);
-      expect(size(w.across)).toBeGreaterThan(0.2);
-      expect(size(w.up)).toBeGreaterThan(0.2);
-      expect(Math.abs(w.up[1])).toBeGreaterThan(0.95 * size(w.up));
+      expect(Math.abs(past)).toBeLessThan(0.1);
+      expect(y).toBeGreaterThan(0.4);
+      expect(y).toBeLessThan(box.max[1]);
     }
   });
 

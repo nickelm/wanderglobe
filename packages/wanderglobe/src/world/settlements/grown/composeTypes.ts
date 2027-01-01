@@ -12,6 +12,7 @@
  */
 import type { House, HouseState, HouseType } from './types';
 import type { PartClass } from './kitManifest';
+import type { RoofSlab } from './roofs';
 import type { RoofMaterial, Slot } from './stylePack';
 import type { Quat, V3, WarpParams } from './warp';
 
@@ -67,6 +68,8 @@ export interface PartPlacement {
   clip?: number[];
   /** A massive wall under a row of roof poles: the width of the bay they are laid out in (m). */
   poles?: number;
+  /** In a room: its panes are flames and embers. */
+  glow?: true;
   /** The point of a rigid part that stays on the bent wall or roof, in its own scaled frame. */
   about?: V3;
 }
@@ -182,10 +185,18 @@ export interface Interior {
    * the bed, the unit direction it is long in, how many burn on it and how far apart (m).
    */
   fire?: { at: V3; along: V3; count: number; apart: number };
-  /** Its windows are open holes: nothing of a pane is seen from inside. */
+  /** Its windows are hide stretched over bars, with no leading. */
   unglazed?: true;
   /** The rooms' boxes, for indoor light and dry air: min, max in the straight frame. */
   rooms: { min: V3; max: V3 }[];
+  /** The kit built it whole: what is inside is marked in the part itself. */
+  whole?: true;
+  /** An opening in the roof over the room's middle (half sizes, m): sky and rain come in by it. */
+  open?: { x: number; z: number };
+  /** The room's walls where its box has none: |x| · a + |z| · b < c. */
+  cut?: [number, number, number];
+  /** The color of its light (linear), where it is not a flame's. */
+  tint?: V3;
   /** What a body meets inside, in the straight frame (y is up). */
   solids: HouseSolid[];
   /** Places to stand or sit, for a game: before the bar, at a table, by the hearth, upstairs. */
@@ -209,6 +220,8 @@ export interface InteriorSpot {
     | 'racks'
     | 'practice post'
     | 'notice board'
+    /** Beside the beds of a temple. */
+    | 'healer'
     /** In the kitchen, between the table and the fire: the cook's place. */
     | 'cook';
   at: V3;
@@ -226,6 +239,8 @@ export interface HouseSolid {
   halfZ: number;
   base: number;
   top: number;
+  /** Turned about its own middle, as a part's `ry` turns it (rad); absent, square to the house. */
+  turn?: number;
 }
 
 /** A place at a house's front: the smith's by the anvil, and the customer's before it. */
@@ -277,6 +292,8 @@ export interface HouseBuild {
   clips: Clip[];
   /** The slopes of its roofs, for `roofs.ts`. */
   roofs: RoofPlane[];
+  /** Those of a house the kit holds whole, as the kit gives them. */
+  slabs?: RoofSlab[];
   warp: WarpParams;
   /** The house's color per slot (sRGB hex). */
   colors: Record<Slot, string>;

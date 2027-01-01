@@ -30,7 +30,7 @@ import { PathClass, RoadClass } from '../graph/graph';
 import type { Alignments } from './alignments';
 import type { ClassKey, LinkTask, Network } from './link';
 import { LINK_TUNING, NETWORK } from './link';
-import { trackEnds } from './trackEnds';
+import { roadTowns, trackEnds } from './trackEnds';
 
 /** Classes a road falls back to where its own finds no route: a pass road keeps its rank but climbs in hairpins. */
 const ROAD_FALLBACK: Partial<Record<ClassKey, readonly ClassKey[]>> = {
@@ -145,6 +145,8 @@ export function linkTasks(
     (k) => roadCls(graph.roads.roadClass[k]!),
     (k) => ROAD_FALLBACK[roadCls(graph.roads.roadClass[k]!)]!,
   );
+  const towns = roadTowns(graph, radius);
+  for (const t of tasks) t.towns = towns[t.line]!;
   if (opts?.paths)
     add(
       graph.paths,
