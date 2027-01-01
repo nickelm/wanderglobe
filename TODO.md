@@ -457,8 +457,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.279 to WP-2.281: `ccr-53dac411-bt2g4y`, fields that follow their region and keep off the towns (D-1399, D-1409), with WP-2.255 at generator 47, 2027-01-01.
 - D-1532 to D-1540: `ccr-53dac411-bt2g4y`, guardians of the villages, and what comes next in settlements, 2026-12-31.
 - WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
-- P-091, WP-3.25 to WP-3.27, D-1573 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
-- P-092, WP-3.28 to WP-3.30, D-1595 to D-1599: `claude/quirky-noether-jmjqxs`, villages that live: who lives there and what they do by the hour, 2027-01-01.
+- WP-3.27, D-1576 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
+- D-1599: `claude/quirky-noether-jmjqxs`, villages that live, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 - D-1582 to D-1589: `claude/dazzling-bohr-upjos0`, the fight in the walk (WP-3.22b), 2027-01-01.
 
@@ -695,9 +695,9 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.20** the level map (P-089, D-1550 to D-1553): signed off 2026-12-31 ([report](docs/history/levels.md)).
 - [x] **WP-3.21** the level map in the game (P-089, D-1554 to D-1557): signed off 2027-01-01 ([report](docs/history/levels.md)).
 - [x] **WP-3.22a** who lives where, and waking them round the hero (P-089, D-1558): signed off and merged 2027-01-01 ([report](docs/history/foes.md)). The fights in the walk come next, before riding (D-1559); a few beasts for the rain forest follow WP-3.22.
-- [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): written, waiting for Niklas ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
-- [ ] **P-092** villages that live: people with homes and days, gates that close at night (Niklas, 2027-01-01): written, waiting for Niklas ([proposal](apps/nornir/docs/proposals/P-092-villages-that-live.md)). WP-3.28 to WP-3.30.
-- [ ] **The English houses** (D-1530): the English peoples name `medieval-north`, `HISTORY_VERSION` 17, built 2027-01-01. The hound and the red flags follow on the settlements' side.
+- [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): decided 2027-01-01 (D-1573 to D-1575) ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
+- [ ] **P-092** villages that live: people with homes and days, gates that close at night (Niklas, 2027-01-01): decided 2027-01-01 (D-1595 to D-1598); next after WP-3.22c ([proposal](apps/nornir/docs/proposals/P-092-villages-that-live.md)). WP-3.28 to WP-3.30.
+- [x] **The English houses** (D-1530): the English peoples name `medieval-north`, `HISTORY_VERSION` 17, signed off 2027-01-01. The hound and the red flags follow on the settlements' side.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.

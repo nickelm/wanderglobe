@@ -9489,3 +9489,35 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (after Niklas's walk, 2027-01-01: "Effect is somewhat spoiled by a birch in the middle of the stone circle"). Stone circles and stone ships keep trees out of their inside and 2 m beyond, rune stones and shrines 4 m round them. Grass and flowers grow there as they would (`SiteClearing.grown`). Farms, halls, folds and towers keep the trees that grow in them.
 
 **Rationale.** A circle is read by its shape, which one trunk in the middle breaks. An overgrown farm is read by what grows in it.
+
+### D-1573 · 2027-01-01 · holds · A foe a guard has struck gives nothing
+
+**Decision** (P-091; Niklas, 2027-01-01: "Yes"). Once a guard on the road has struck a foe, its death gives neither experience nor loot, whoever lands the last blow.
+
+**Rationale.** If only the last blow counted, a guard could do most of the work for free.
+
+### D-1574 · 2027-01-01 · holds · The camp bonus is only ever a gain
+
+**Decision** (P-091; Niklas, 2027-01-01: "Yes"). A camp left alone for a while gives more experience. One hunted over and over gives the usual experience and never less.
+
+### D-1575 · 2027-01-01 · holds · Villages first, then guards, camps and patrols, and experience
+
+**Decision** (P-091, P-092; Niklas, 2027-01-01: "Good."). After the foes are in the walk (WP-3.22c): people in the villages (WP-3.28 to WP-3.30), guards on the roads (WP-3.25), camps and patrols (WP-3.24), experience (WP-3.23).
+
+### D-1595 · 2027-01-01 · holds · Villagers have homes and days
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes."). Everyone who lives in a village has a house, a bed, a trade and a timetable, all from the seed. Where someone is follows from the timetable and the clock alone.
+
+### D-1596 · 2027-01-01 · holds · Heroes cannot hurt villagers, foes can
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes (for players, but not mobs)"). No hero can attack a villager. A foe led into a village can, and the villagers run from it.
+
+**Open.** What becomes of a villager who is struck down. Recommendation for WP-3.30: they fall, neighbors carry them home, and they are back at work the next day; nobody of a village is lost for good to a passing wolf.
+
+### D-1597 · 2027-01-01 · holds · A town's guard always opens to its own realm
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes"). Gates close at night and in danger. A guard lets a hero of the realm in through the small door at any hour.
+
+### D-1598 · 2027-01-01 · holds · Children come after the grown-ups
+
+**Decision** (P-092; Niklas, 2027-01-01: "I guess so?", on the recommendation). Children need bodies of their own and come once the grown-ups work.

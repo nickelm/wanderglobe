@@ -1,6 +1,6 @@
 # P-091: Camps to hunt, patrols on the move, guards on the roads
 
-Status: open
+Status: in build order
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01 (below); builds on P-089 (WP-3.22), P-014, P-090 and D-1531
 Phase: 3, after the fights in the walk (WP-3.22b)
@@ -75,4 +75,4 @@ The guardians' rounds and the towns' own guards (D-1531) stay with the settlemen
 
 ## Decision
 
-Open. Niklas, 2027-01-01, on WP-3.26: "Yes".
+Niklas, 2027-01-01: yes to all three questions, and to the beasts of WP-3.26 (D-1573 to D-1575). The villages that live (P-092) come before the guards.

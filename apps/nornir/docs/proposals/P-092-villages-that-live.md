@@ -1,6 +1,6 @@
 # P-092: Villages that live
 
-Status: open
+Status: in build order
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01, after a walk on the G14, passed on by the world's session; builds on D-196, P-065 and WP-3.22a
 Phase: 3
@@ -40,7 +40,7 @@ Hours shift by person, by season and by people. Rain sends those without work ou
 
 **Gates.** A walled town closes its gates an hour after sunset and opens them at dawn. A guard opens the small door for anyone of the realm or its friends, so that a hero is never locked out of their own town. In a war or with a foe in sight the gates close by day too. Villages have no gates; there people run indoors and bar the door.
 
-**They notice.** People turn their heads, greet in their own language (P-071) and step aside. Nobody can hurt them, as in Dark Age of Camelot.
+**They notice.** People turn their heads, greet in their own language (P-071) and step aside. A hero cannot hurt them; a foe can (D-1596).
 
 ## Packages
 
@@ -67,4 +67,4 @@ WP-3.28 needs nothing that is not there. I recommend it directly after the foes 
 
 ## Decision
 
-Open.
+Niklas, 2027-01-01: yes to questions 1 and 3; to 2 "Yes (for players, but not mobs)"; to 4 "I guess so?" (D-1595 to D-1598). What becomes of a villager a foe has struck down is open and belongs to WP-3.30 (D-1596).
