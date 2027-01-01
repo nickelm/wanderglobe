@@ -473,6 +473,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.292: `claude/dazzling-bohr-upjos0`, the interface after Niklas's walk, 2027-01-01.
 - P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
 - WP-2.293 to WP-2.296, D-1617 to D-1624: `claude/vigilant-bohr-26kl2c`, the map's names and marks (WP-2.293), the grown trees in the villages (WP-2.294), ferns, flowers and the road under the river, 2027-01-01.
+- WP-2.299, D-1633 to D-1636: `claude/dazzling-bohr-upjos0`, falls, the captured cursor and the name over the head, 2027-01-01.
 
 ## Known Gaps
 
