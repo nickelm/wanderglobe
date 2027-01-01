@@ -6,6 +6,7 @@ import { span } from './near';
 import { HAUNTS, RUN } from './numbers';
 import type { LevelReport } from './check';
 import type { DirectorWorld, LevelMap } from './types';
+import type { WayLine } from './drawn';
 import { pointAt } from './way';
 
 export const SIGHT = {
@@ -20,7 +21,7 @@ export const SIGHT = {
 
 /** The groups one sees by day who runs a stretch of a way, and when (s). */
 export function seenOn(
-  way: LevelMap['ways'][number],
+  way: WayLine,
   haunts: Pick<Haunts, 'near'>,
   from = 0,
   to = SIGHT.far,
@@ -38,14 +39,17 @@ export function checkHaunts(
   world: Pick<DirectorWorld, 'homes' | 'graph' | 'radius'>,
   map: LevelMap,
   haunts: Haunts,
+  /** The ways as their roads are laid, where they are known. */
+  laid: readonly WayLine[] = map.ways,
 ): LevelReport {
   const faults: string[] = [];
   const lines: string[] = [];
   const { points, population } = world.graph.settlements;
-  for (const way of map.ways) {
+  for (const [i, way] of map.ways.entries()) {
+    const line = laid[i]!;
     const { name } = world.homes.homes[way.home]!;
     const fault = (what: string) => faults.push(`${name}: ${what}`);
-    const seen = seenOn(way, haunts);
+    const seen = seenOn(line, haunts);
     const times = [0, ...seen.map((s) => s.time), SIGHT.far / RUN];
     const longest = Math.max(...times.slice(1).map((t, i) => t - times[i]!));
     const mean = SIGHT.far / RUN / Math.max(1, seen.length);
@@ -55,8 +59,8 @@ export function checkHaunts(
     let all = 0;
     let hard = 0;
     const met = new Set<string>();
-    for (let s = 0; s <= way.length; s += 500)
-      for (const h of haunts.near(...pointAt(way, s), 1_500)) {
+    for (let s = 0; s <= line.length; s += 500)
+      for (const h of haunts.near(...pointAt(line, s), 1_500)) {
         if (met.has(h.id)) continue;
         met.add(h.id);
         all++;

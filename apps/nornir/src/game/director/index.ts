@@ -22,6 +22,8 @@ export type { Haunt, HauntBy } from './haunts';
 export type { LevelReport, Told } from './check';
 export { DIRECTOR_VERSION, HAUNTS, LEVELS, NO_AREA, RUN, START, WAY } from './numbers';
 export type * from './types';
+export { drawnWays } from './drawn';
+export type { LaidRoads, WayLine } from './drawn';
 export { campOn } from './camp';
 export type { CampGround } from './camp';
 export { Wake, WAKE } from './wake';

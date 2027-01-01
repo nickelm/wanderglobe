@@ -18,7 +18,8 @@ import type { AreaIndex } from './areas';
 import { cellCenter } from './cells';
 import { Near, span } from './near';
 import { along, HAUNTS, LEVELS } from './numbers';
-import type { DirectorWorld, LevelMap, Way } from './types';
+import type { WayLine } from './drawn';
+import type { DirectorWorld, LevelMap } from './types';
 import { cellAt, pointAt } from './way';
 
 /** What a group lives by. */
@@ -114,7 +115,7 @@ export class Haunts {
     private readonly map: LevelMap,
     private readonly index: Pick<AreaIndex, 'at'>,
     /** The ways as their roads are drawn, where the host knows them; the graph's lines otherwise. */
-    lines: readonly Pick<Way, 'points' | 'at' | 'length'>[] = map.ways,
+    lines: readonly WayLine[] = map.ways,
   ) {
     const { seed, radius, graph, zones, sights } = world;
     this.rolls = rng(seed, 'nornir-haunts');
@@ -144,7 +145,7 @@ export class Haunts {
   }
 
   /** Sets the groups beside a way. */
-  private along(line: Pick<Way, 'points' | 'at' | 'length'>, way: number): void {
+  private along(line: WayLine, way: number): void {
     const { every, waver, off } = HAUNTS.road;
     const { radius } = this.world;
     for (let k = 0; (k + 1) * every <= line.length; k++) {

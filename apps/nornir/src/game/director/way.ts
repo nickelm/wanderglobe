@@ -24,8 +24,13 @@ export function cellAt(n: number, x: number, y: number, z: number): number {
 /** The point of a way at a distance `s` (m) along it. */
 export function pointAt(way: Pick<Way, 'points' | 'at'>, s: number): [number, number, number] {
   const { points: p, at } = way;
+  // The first point at or beyond it, by halves: a laid road has thousands.
   let i = 1;
-  while (i < at.length - 1 && at[i]! < s) i++;
+  for (let end = at.length - 1; i < end;) {
+    const middle = (i + end) >> 1;
+    if (at[middle]! < s) i = middle + 1;
+    else end = middle;
+  }
   const t = Math.min(1, Math.max(0, (s - at[i - 1]!) / (at[i]! - at[i - 1]! || 1)));
   const q = [0, 1, 2].map((k) => p[3 * i - 3 + k]! * (1 - t) + p[3 * i + k]! * t);
   const l = Math.sqrt(q[0]! * q[0]! + q[1]! * q[1]! + q[2]! * q[2]!);
