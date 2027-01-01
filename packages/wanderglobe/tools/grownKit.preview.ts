@@ -392,6 +392,12 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
       60,
     );
     more[`${name}stairs`] = see([last.x + out * 3, 1.7, last.z + 2.2], [last.x, 1.3, last.z], 65);
+    // Each lantern and what it hangs from: `innlantern0`, …
+    b.interior.boxes
+      .filter((q) => q.what === 'lantern')
+      .forEach(({ at: [x, y, z] }, k) => {
+        more[`${name}lantern${k}`] = see([x - out * 2.2, 1.7, z + (k ? -2 : 1.6)], [x, y, z], 62);
+      });
     const pane = b.interior.faces.find((f) => f.slot === 'pane' && f.points[2]! > 4)?.points;
     if (pane) {
       const x = (pane[0]! + pane[3]!) / 2;
