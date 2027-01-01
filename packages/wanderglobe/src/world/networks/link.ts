@@ -1569,16 +1569,17 @@ function wander(
     );
   };
   const k = Math.max(1, Math.round(WANDER_FADE.smooth / Math.max(1, s[1]! - s[0]!)));
-  // Where the shift would take a road over a bank, none for the fade's length either way.
+  // Where the shift would take a road onto or over a bank, none for the fade's length either way.
   if (banks && !banks.empty) {
     const over = points.map((p, i) => {
       if (mask[i]! <= 0) return false;
       const off = shift(i);
       normal(i, nrm);
       const steps = Math.ceil(Math.abs(off) / WANDER_FADE.bank);
+      const own = banks.at(p)?.edge ?? Infinity;
       for (let j = 1; j <= steps; j++) {
         const b = banks.at(side(p, nrm, (off * j) / steps));
-        if (b && b.edge < bankClear(b.width)) return true;
+        if (b && b.edge < Math.min(own, bankClear(b.width))) return true;
       }
       return false;
     });

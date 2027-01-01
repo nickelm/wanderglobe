@@ -100,7 +100,7 @@ export class Banks {
 /**
  * Moves the line `points` (arc lengths `s`) off the banks of the rivers it does not cross there,
  * until its bed, `bed(i)` m to either side, lies `bankClear` m off the water's edge. A point
- * moves straight away from the water; its neighbors within the ease go as far the same way, and two
+ * moves straight away from the water; its dry neighbors within the ease go as far the same way, and two
  * running means over half of that bring the shift in and out without a kink. So a hairpin moves as a
  * whole, where a shift along its normals would fold it. Where the line has moved, the routed line's
  * corners are rounded too, so the road takes the river's curve. `crossings` are where it crosses,
@@ -174,14 +174,14 @@ export function keepOffBanks(
 /** A vector at each point, by its parts. */
 type Field = [Float64Array, Float64Array, Float64Array];
 
-/** At each of `n` points the longest vector of `v` within `k` of it. */
+/** At each of `n` points its own vector of `v`, or the longest within `k` of it where it has none. */
 function widest(v: ReadonlyMap<number, Vec3d>, n: number, k: number): Field {
   const out: Field = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
   const longest = new Float64Array(n);
   for (const [i, d] of v) {
     const length = d.length();
     for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) {
-      if (length <= longest[j]!) continue;
+      if (j !== i && (v.has(j) || length <= longest[j]!)) continue;
       longest[j] = length;
       [out[0][j], out[1][j], out[2][j]] = [d.x, d.y, d.z];
     }
