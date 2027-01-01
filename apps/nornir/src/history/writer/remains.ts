@@ -125,6 +125,7 @@ export const REMAINS: Record<RemainKind, Kind> = {
     lasts: 'long',
     radius: 6,
     build(m) {
+      m.open(4);
       m.upright(0, 0, PI / 2, 0.8, 0.4, m.r.range(1.5, 2.1));
       m.boulder(-1.4, 0.7, 0.8);
       m.boulder(1.4, 0.7, 0.8);
@@ -219,6 +220,7 @@ export const REMAINS: Record<RemainKind, Kind> = {
     radius: 18,
     build(m) {
       const half = m.r.range(9, 14);
+      m.open(0.27 * half + 2, 0.75 * half);
       const n = Math.round(half);
       for (let k = 0; k <= n; k++) {
         const y = -half + (2 * half * k) / n;
@@ -235,6 +237,7 @@ export const REMAINS: Record<RemainKind, Kind> = {
     lasts: 'long',
     radius: 5,
     build(m) {
+      m.open(4);
       m.upright(0, 0, PI / 2, m.r.range(1, 1.5), 0.4, m.r.range(2, 3));
       m.rubble(0, 0, 1.6, 3);
     },
@@ -259,6 +262,7 @@ export const REMAINS: Record<RemainKind, Kind> = {
     radius: 14,
     build(m) {
       const far = m.r.range(7, 11);
+      m.open(far + 2);
       const n = 9 + 2 * m.r.int(3);
       for (let k = 0; k < n; k++) {
         const a = (k / n) * 2 * PI;
@@ -315,6 +319,7 @@ export interface RemainSite {
         radius: number;
         operators: EditOperator[];
         stones: Stone[];
+        clear: Mason['clear'];
         look: MarkLook;
       }
     | string
@@ -516,6 +521,7 @@ export class RemainsField {
             source: { kind: 'site', ref: x.ref, part },
           })),
           stones,
+          clear: m.clear,
           look: {
             ...x.look,
             moss: x.look.moss * lerp(T.open, 1, clamp01(ground.forest(center) / 0.3)),

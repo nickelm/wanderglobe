@@ -259,7 +259,7 @@ export interface Clearing {
   /** Roads and pavement (no buildings either), as opposed to built-up areas. */
   paved: boolean;
   /**
-   * A bridge's footprint (WP-2.101b): trees keep off it, the ground cover does not (`keepsOff`
+   * A bridge's footprint (WP-2.101b), or what a site keeps free of trees alone: trees keep off it, the ground cover does not (`keepsOff`
    * with a cover class lets it stand), so grass grows between the piers.
    */
   under?: boolean;
@@ -1085,7 +1085,8 @@ export class InfraScene {
 
   /** Keeps trees off a host's sites (`LaidSite.clear`); the caller has them placed anew. */
   keepClear(lines: readonly SiteClearing[]): void {
-    for (const { a, b, reach } of lines) this.clear(new Vec3d(...a), new Vec3d(...b), reach, true);
+    for (const { a, b, reach, grown } of lines)
+      this.clear(new Vec3d(...a), new Vec3d(...b), reach, true, grown);
   }
 
   /** Adds a clearing that lies on no segment. */

@@ -9501,3 +9501,41 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (Niklas, 2026-12-30: "Yes", and after his runs "Please go ahead and merge to main"; 2026-12-31: "It plays very well. 28 fps common but very good. No stutter."). The kernel of the fine terrain tiles (`detailKernel.ts`) is D-565's flat walk everywhere: one call into the edit stack, in a loop over the fifteen queries of a vertex's stencil, with the same arithmetic and the same heights to the bit (`tests/gpu/detailKernel.test.ts`); `?detailWgsl=current` gives the text as it was. In Nornir the fine tiles wait for that kernel and the CPU builds none meanwhile (`TerrainRenderer.detailWaits`, `?detailWait=0` as before): the compile begins with the build, the tiles from level 5 down stay coarse until it is there, and an arrival's cover stays with "Preparing the ground for this machine…" and the time it has taken. The tools, the tests and a kernel made again (a change of the fine relief) keep the CPU's tiles. The data tiles' kernel and the bare ground's two stay as they are (Niklas, 2026-12-31: "Perhaps keep them as they are?").
 
 **Rationale.** On the G14 (Chrome on Direct3D, seed 1983, 2026-12-30) the kernel took 450.9, 544.5 and 433.5 s to compile; it was 1.5 s on 2026-12-13 (D-565). Until it was there the CPU built every tile below the bake and every tile with edits on the page's own thread, which stood for up to 43.3 s at a time: the minutes at 1 to 3 frames a second after "Walk here". Direct3D's compiler inlines every call. The walk of the edits was called from many places, so each feature added to the edits since D-565 multiplied through them: 38,057 statements inlined, against 5,407 for the flat walk, which compiled in 27.2 s there and in 13.3 to 48.6 s beside a loading, with nothing waiting for it. The tools run on Vulkan, which does not inline so, and never showed it; `tools/kernelText.preview.ts` now counts what an inlining compiler is given for the fine tiles', the data tiles' and the bare ground's kernels. By that count the data tiles' kernel is 8,634 statements and the bare ground's at level 6, whose every operation the exact rewrite makes a call (D-1010), 23,131; they compile in 15 to 26 s, and the build waited 0.0 to 1.1 s for them. Folding their calls would save at most some 28% of the bare ground's and 40% of the data tiles', and the data tiles' kernel is not exact: another text may move drawn heights by fractions of a millimeter, the roads with them, which would take a new `GENERATOR_VERSION` and new digests.
+
+### D-1504 · 2027-01-01 · holds · No tree stands among the stones of an old holy place
+
+**Decision** (after Niklas's walk, 2027-01-01: "Effect is somewhat spoiled by a birch in the middle of the stone circle"). Stone circles and stone ships keep trees out of their inside and 2 m beyond, rune stones and shrines 4 m round them. Grass and flowers grow there as they would (`SiteClearing.grown`). Farms, halls, folds and towers keep the trees that grow in them.
+
+**Rationale.** A circle is read by its shape, which one trunk in the middle breaks. An overgrown farm is read by what grows in it.
+
+### D-1573 · 2027-01-01 · holds · A foe a guard has struck gives nothing
+
+**Decision** (P-091; Niklas, 2027-01-01: "Yes"). Once a guard on the road has struck a foe, its death gives neither experience nor loot, whoever lands the last blow.
+
+**Rationale.** If only the last blow counted, a guard could do most of the work for free.
+
+### D-1574 · 2027-01-01 · holds · The camp bonus is only ever a gain
+
+**Decision** (P-091; Niklas, 2027-01-01: "Yes"). A camp left alone for a while gives more experience. One hunted over and over gives the usual experience and never less.
+
+### D-1575 · 2027-01-01 · holds · Villages first, then guards, camps and patrols, and experience
+
+**Decision** (P-091, P-092; Niklas, 2027-01-01: "Good."). After the foes are in the walk (WP-3.22c): people in the villages (WP-3.28 to WP-3.30), guards on the roads (WP-3.25), camps and patrols (WP-3.24), experience (WP-3.23).
+
+### D-1595 · 2027-01-01 · holds · Villagers have homes and days
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes."). Everyone who lives in a village has a house, a bed, a trade and a timetable, all from the seed. Where someone is follows from the timetable and the clock alone.
+
+### D-1596 · 2027-01-01 · holds · Heroes cannot hurt villagers, foes can
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes (for players, but not mobs)"). No hero can attack a villager. A foe led into a village can, and the villagers run from it.
+
+**Open.** What becomes of a villager who is struck down. Recommendation for WP-3.30: they fall, neighbors carry them home, and they are back at work the next day; nobody of a village is lost for good to a passing wolf.
+
+### D-1597 · 2027-01-01 · holds · A town's guard always opens to its own realm
+
+**Decision** (P-092; Niklas, 2027-01-01: "Yes"). Gates close at night and in danger. A guard lets a hero of the realm in through the small door at any hour.
+
+### D-1598 · 2027-01-01 · holds · Children come after the grown-ups
+
+**Decision** (P-092; Niklas, 2027-01-01: "I guess so?", on the recommendation). Children need bodies of their own and come once the grown-ups work.
