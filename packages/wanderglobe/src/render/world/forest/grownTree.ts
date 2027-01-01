@@ -347,9 +347,14 @@ export interface GrownPlant {
   corner: { position: V3; normal: V3; card: V4; offset: V4; color: V4; uv: V2; wind: V4 };
   /** A card's own axis across (unit). */
   axis: V3;
-  /** The sprays' atlas, `LEAF_GRID` tiles a side as the leaves', and its tile of a bare twig. */
+  /**
+   * The sprays' atlas, `LEAF_GRID` tiles a side as the leaves', and its tile of a bare twig; null where
+   * the leaves stay and wither, as a fern's.
+   */
   atlas: DataTexture;
-  bare: number;
+  bare: number | null;
+  /** What its living leaves' color is multiplied with, by the climate's texel. */
+  tint?: (climate: V4) => V3;
   /**
    * How far toward the sun its light is looked up (m): past the plant itself, so that the trees shade
    * it and its own leaves, thinner than the shadow map's texels, do not go in and out of their shadow.
@@ -558,11 +563,13 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
   const temperature = land.surfaceTemperature(climateHere, rawHere, up as V3);
   // Bare, a card shows the twigs' tile in place of its own; its corner is in the sign of `card.w`.
   const leafUv = own?.uv ?? (attribute('leafUv', 'vec2') as V2);
-  const twigTile = plant?.bare ?? TWIG_TILE;
+  const twigTile = (plant ? plant.bare : TWIG_TILE) ?? TWIG_TILE;
   const twig = vec2(twigTile % LEAF_GRID, Math.floor(twigTile / LEAF_GRID))
     .add(vec2(step(0, card.w), step(0.7, abs(card.w))))
     .div(LEAF_GRID);
-  const uv = varying(mix(leafUv, twig, step(0.5, plant ? leafless() : bare))) as V2;
+  const uv = varying(
+    plant?.bare === null ? leafUv : mix(leafUv, twig, step(0.5, plant ? leafless() : bare)),
+  ) as V2;
   const atlas = plant?.atlas ?? leafTexture();
   const cut = texture(atlas, uv).a;
   m.maskShadowNode = onCard.lessThan(0.5).or(cut.greaterThan(LEAF_CUT)) as Node<'bool'>;
@@ -626,6 +633,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
           vec3(...GROWN_LOOK.tint).mul(leaf.x.mul(LEAF_SPRAY_TONE)),
         ),
       );
+      if (plant?.tint) albedo.mulAssign(plant.tint(climateHere));
       const lx = leaf.y.mul(2).sub(1);
       const ly = leaf.z.mul(2).sub(1);
       lightNormal.assign(

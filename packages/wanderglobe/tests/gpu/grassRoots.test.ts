@@ -42,15 +42,18 @@ describe.skipIf(!gpu)('grass roots', () => {
       { slope: 0, color: [0.12, 0.2, 0.05] },
       { slope: 1.7, color: [0.12, 0.2, 0.05] },
       { slope: 0, color: [0.35, 0.12, 0.05] },
+      // A village's green on trodden ground, and where a stream runs through it.
+      { slope: 0, color: [0.35, 0.12, 0.05], green: 1 },
+      { slope: 0, color: [0.35, 0.12, 0.05], green: 1, grows: 0 },
     ];
     const set = (name: string, k: number, v: number[]) =>
       probe.gpu.inputs[name]!.array.set(v, k * 4);
     cases.forEach((c, k) => {
       set('pos', k, [k * 3, 0, 0, 500]);
-      set('up', k, [0, 1, 0, 1]);
+      set('up', k, [0, 1, 0, c.grows ?? 1]);
       set('color', k, [...c.color, 0]);
       set('landform', k, [0.2, 0, 0, 0]);
-      set('slope', k, [c.slope, 0, 0, 0]);
+      set('slope', k, [c.slope, 0, 0, c.green ?? 0]);
       set('wrapped', k, [100 + k * 3, 200, 300, 0]);
     });
     for (const v of Object.values(probe.gpu.inputs)) v.needsUpdate = true;
@@ -68,6 +71,9 @@ describe.skipIf(!gpu)('grass roots', () => {
     expect(albedo[1]).toBeGreaterThan(albedo[0]!);
     expect(albedo[7]).toBeLessThan(0.2);
     expect(albedo[11]).toBeLessThan(0.4);
+    // A green is grass whatever its ground, but never in the water.
+    expect(albedo[15]).toBeGreaterThan(0.9);
+    expect(albedo[19]).toBeLessThan(0.05);
     // 40 °C colder: snow, and no grass through it.
     terrain.land.temperatureOffset.value = -40;
     await head.renderer.computeAsync(kernel);

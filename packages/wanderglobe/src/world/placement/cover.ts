@@ -30,6 +30,15 @@ const TALUS_REACH = 2;
 /** Half the length of the kinds that lie along the ground, at scale 1 (m), and the steepest they lie. */
 const LYING: Partial<Record<CoverKind, number>> = { 'cover-log-3': 1.5, 'cover-log-6': 3 };
 const LYING_MOST = 0.5;
+/** What lies on the slope as it is, leaned both ways, and how far it reaches at scale 1 (m). */
+const RESTS: Partial<Record<CoverKind, number>> = {
+  'cover-boulder-small': 0.35,
+  'cover-boulder': 0.85,
+  'cover-boulder-large': 1.5,
+  'cover-boulder-lichen': 0.85,
+  'cover-slab': 0.9,
+};
+const RESTS_MOST = 0.8;
 /** What an item's frame is turned from, as its shader has it. */
 const AXIS = new Vec3d(0.0001, 1, 0.0002);
 
@@ -324,6 +333,25 @@ export function* coverPlanter(
     const over = hp - (a + b) / 2;
     return { lean, h: (a + b) / 2 + (over > 0 ? 0.6 : 0.3) * over };
   };
+  /** How the ground under something `far` m wide to each side leans along its own x and z. */
+  const rests = (far: number, angle: number): readonly [number, number] => {
+    const t0 = p.clone().cross(AXIS).normalize();
+    const t1 = p.clone().cross(t0);
+    const slope = (c: number, s: number): number => {
+      along.copy(t0).scale(c).addScaled(t1, s);
+      const on = (u: number) =>
+        at.facet(
+          end
+            .copy(p)
+            .addScaled(along, u / R)
+            .normalize(),
+        );
+      const rise = (on(far) - on(-far)) / (2 * far);
+      return Math.max(-RESTS_MOST, Math.min(RESTS_MOST, rise));
+    };
+    const [c, s] = [exact.cos(angle), exact.sin(angle)];
+    return [slope(c, s), slope(s, -c)];
+  };
   const cellM = sampleM;
   for (let b = 0; b < span; b++) {
     for (let a = 0; a < span; a++) {
@@ -411,6 +439,12 @@ export function* coverPlanter(
           it.lean = [lie.lean, 0];
           hp = lie.h;
           // The ground's facet under its middle is the one its roots read.
+          at.facet(p);
+        }
+        // Nor does a rock: level, the far one of a pair would stand in the air.
+        const far = (RESTS[it.kind] ?? 0) * it.scale;
+        if (far > 0) {
+          it.lean = rests(far, it.angle);
           at.facet(p);
         }
         put(it, p, hp, cell);

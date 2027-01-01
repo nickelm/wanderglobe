@@ -25,6 +25,8 @@ export { WorldMapScene } from './map/mapScene';
 export type { WorldMapSceneOptions } from './map/mapScene';
 export type { MapWash } from './map/mapWash';
 export type { GameLine } from './map/overlays/gameLines';
+export type { GamePlace } from './map/overlays/placeMarks';
+export type { PlaceShield } from './map/overlays/mapOverlayModel';
 export { showWorld } from './showWorld';
 export type { ShownWorld } from './showWorld';
 export { settleBanks } from './common/terrain/settleBanks';
