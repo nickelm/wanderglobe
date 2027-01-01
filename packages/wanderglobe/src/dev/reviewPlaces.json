@@ -3,63 +3,23 @@
   "places": [
     {
       "seed": "1983",
-      "package": "WP-3.21",
-      "date": "2026-12-31",
-      "name": "Freksolm: where Taureem begins",
-      "look": "The Norse realm's start, turned toward its way. Choosing Taureem on the start screen (M) begins here; the area's name and levels show after three seconds. Look for the inn, the smithy and the shrine.",
+      "package": "WP-3.38",
+      "date": "2027-01-01",
+      "name": "Freksolm: the well, where a fallen hero wakes",
+      "look": "This is a visit and teaches nothing. To climb, make a hero on the start screen (M) and choose Taureem: it begins at level 1 here. Strike a fox on the road northwest; the message says what it taught. Fall, and you wake facing this well with all you had.",
       "eye": {
-        "lat": 51.323069,
-        "lon": 113.841423,
+        "lat": 51.323315,
+        "lon": 113.841673,
         "height": 1.8,
-        "heading": 109.0,
+        "heading": 32.4,
         "pitch": 0.0
       },
       "clock": {
-        "day": 200,
+        "day": 46,
         "hour": 10
       },
       "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.21",
-      "date": "2026-12-31",
-      "name": "Carthe Narrol: where Meigaruan begins",
-      "look": "The Celtic realm's start, turned toward its way. Look for the inn, the smithy and the shrine.",
-      "eye": {
-        "lat": -22.409163,
-        "lon": -53.789063,
-        "height": 1.8,
-        "heading": 220.3,
-        "pitch": 0.0
-      },
-      "clock": {
-        "day": 200,
-        "hour": 10
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.21",
-      "date": "2026-12-31",
-      "name": "Solbolcrof: where Traleth begins",
-      "look": "The English realm's start. Walk the way ahead for a few kilometers: a title at each new area, never two within 20 seconds.",
-      "eye": {
-        "lat": -13.910484,
-        "lon": 146.601563,
-        "height": 1.8,
-        "heading": 118.7,
-        "pitch": 0.0
-      },
-      "clock": {
-        "day": 20,
-        "hour": 10
-      },
-      "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -71,8 +31,8 @@
         "lat": 29.088091,
         "lon": -96.987107,
         "height": 2.7,
-        "heading": 132.0,
-        "pitch": 0.0
+        "heading": 132,
+        "pitch": 0
       },
       "clock": {
         "day": 145,
@@ -91,7 +51,7 @@
         "lon": -96.97777,
         "height": 2.7,
         "heading": 238.3,
-        "pitch": 0.0
+        "pitch": 0
       },
       "clock": {
         "day": 145,
@@ -208,7 +168,7 @@
         "lat": -31.939101,
         "lon": -60.901318,
         "height": 7,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -3.44
       },
       "clock": {
@@ -748,26 +708,12 @@
       "seed": "1983",
       "package": "WP-2.155",
       "date": "2026-12-31",
-      "name": "mesa country: from 300 m",
-      "look": "Buttes in a loose line before the mesas. Look for twins, and for skirts that do not meet the plain softly.",
-      "cam": "-17.495240,149.360058,396.70,90.00,-2.70,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 16.0
-      },
-      "view": "cam",
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.155",
-      "date": "2026-12-31",
       "name": "mesa country: from 3 km",
       "look": "The whole country with a road along it. Fly toward it and look for forms that pop or slide at the foot as their ground refines.",
       "cam": "-18.985727,148.752977,3100.00,45.00,-11.00,42.0",
       "clock": {
         "day": 100,
-        "hour": 16.0
+        "hour": 16
       },
       "view": "cam",
       "settled": "any"
@@ -800,265 +746,6 @@
       "view": "cam",
       "settled": "given",
       "history": "nornir-16"
-    },
-    {
-      "seed": "4",
-      "package": "WP-2.155",
-      "date": "2026-12-31",
-      "name": "mesa country: from 300 m",
-      "look": "A denser country than seed 1983's. Look for repeated outlines.",
-      "cam": "-16.318648,-77.100402,340.80,120.00,-2.70,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 16.0
-      },
-      "view": "cam",
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.255",
-      "date": "2027-01-01",
-      "name": "the street to a gate of Karveg",
-      "look": "The road from outside bends between the houses and leads to the gate, where the guardian sits. Before, it ran straight into the wall.",
-      "eye": {
-        "lat": 41.83479,
-        "lon": 170.07068,
-        "height": 1.9,
-        "heading": 227.16,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.255",
-      "date": "2027-01-01",
-      "name": "Karveg from above its gate",
-      "look": "The curve of the road, with houses along both sides of it.",
-      "eye": {
-        "lat": 41.83786,
-        "lon": 170.07607,
-        "height": 60,
-        "heading": 238.18,
-        "pitch": -24.1
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.255",
-      "date": "2027-01-01",
-      "name": "the street of Paelchy",
-      "look": "Houses, hedges and a lamp stand along the road, which bends out of sight. Before, it ran over the grass behind them.",
-      "eye": {
-        "lat": -24.80487,
-        "lon": -55.88371,
-        "height": 1.9,
-        "heading": 252.55,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.255",
-      "date": "2027-01-01",
-      "name": "the street of Platholt",
-      "look": "The dirt road is the main street, and the houses face it.",
-      "eye": {
-        "lat": -45.88273,
-        "lon": 115.78466,
-        "height": 1.9,
-        "heading": 284.59,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.255",
-      "date": "2027-01-01",
-      "name": "the street of Revres",
-      "look": "Walk along it to the market: one street, no second road beside it.",
-      "eye": {
-        "lat": 43.53604,
-        "lon": -159.72092,
-        "height": 1.9,
-        "heading": 217.58,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.279",
-      "date": "2027-01-01",
-      "name": "Rosmaet from the south",
-      "look": "Hedges and walls of the fields end at the edge of the town; 4 km of them stood among its houses before.",
-      "eye": {
-        "lat": 41.395,
-        "lon": 116.3635,
-        "height": 150,
-        "heading": 0,
-        "pitch": -17.2
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.238",
-      "date": "2027-01-01",
-      "name": "the temple of Rosmaet",
-      "look": "The same house in a city of 12,000, on its market.",
-      "town": "temple door",
-      "eye": {
-        "lat": 41.50866,
-        "lon": 116.36921,
-        "height": 1.7,
-        "heading": 94.1,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.238",
-      "date": "2027-01-01",
-      "name": "the temple of Laral Woda",
-      "look": "The English temple, eight walls of stone under an open crown. Walk in.",
-      "town": "temple door",
-      "eye": {
-        "lat": -47.24133,
-        "lon": 123.55237,
-        "height": 1.7,
-        "heading": 214.0,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.238",
-      "date": "2027-01-01",
-      "name": "inside the temple of Laral Woda",
-      "look": "Beds along the walls, and windows that glow by day without a view of the town. Come back after dark: the fire lights the room and the panes are dark.",
-      "town": "temple room",
-      "eye": {
-        "lat": -47.24305,
-        "lon": 123.55066,
-        "height": 1.7,
-        "heading": 214.0,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.238",
-      "date": "2027-01-01",
-      "name": "the temple of Dondres",
-      "look": "The Norse temple, by the market. Walk up the steps and in.",
-      "town": "temple door",
-      "eye": {
-        "lat": 21.01948,
-        "lon": 114.25704,
-        "height": 1.7,
-        "heading": 9.72,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.238",
-      "date": "2027-01-01",
-      "name": "inside the temple of Dondres",
-      "look": "Look up: the roof is open. A fire burns in the middle, since nobody has said what this town believes in.",
-      "town": "temple room",
-      "eye": {
-        "lat": 21.02153,
-        "lon": 114.25741,
-        "height": 1.7,
-        "heading": 9.72,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.274",
-      "date": "2027-01-01",
-      "name": "the hound of Platholt, with his new head",
-      "look": "Short snout, blunt ears that stand up, broad head and thick neck. He should look like a wolf, not like a jackal. Summer here.",
-      "eye": {
-        "lat": -45.869579,
-        "lon": 115.801936,
-        "height": 1.8,
-        "heading": 268.39,
-        "pitch": 5.73
-      },
-      "clock": {
-        "day": 352,
-        "hour": 10.5
-      },
-      "settled": "given",
-      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -1102,60 +789,220 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.281",
-      "date": "2027-01-01",
-      "name": "Satholow, an English village in the desert",
-      "look": "The green is bare, trodden ground with one acacia, and dust in the land’s own red lies over yards and lanes. No lawn, hedge or flower bed; sheds have roofs of dried turf.",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Freksolm: where Taureem begins",
+      "look": "The Norse realm's start, turned toward its way. Choosing Taureem on the start screen (M) begins here; the area's name and levels show after three seconds. Look for the inn, the smithy and the shrine.",
       "eye": {
-        "lat": -24.652435,
-        "lon": 107.221256,
+        "lat": 51.323069,
+        "lon": 113.841423,
         "height": 1.8,
-        "heading": 72.09,
-        "pitch": 1.15
+        "heading": 109,
+        "pitch": 0
       },
       "clock": {
-        "day": 172,
-        "hour": 10.5
+        "day": 200,
+        "hour": 10
       },
       "settled": "given",
       "history": "nornir-17"
     },
     {
       "seed": "1983",
-      "package": "WP-2.281",
-      "date": "2027-01-01",
-      "name": "Dedond, a Norse village in the desert",
-      "look": "Longhouses under dried turf on pale sand. Dry bushes and stones lie about; nothing is sown.",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Carthe Narrol: where Meigaruan begins",
+      "look": "The Celtic realm's start, turned toward its way. Look for the inn, the smithy and the shrine.",
       "eye": {
-        "lat": 25.172952,
-        "lon": 122.697956,
+        "lat": -22.409163,
+        "lon": -53.789063,
         "height": 1.8,
-        "heading": 210.5,
-        "pitch": 1.15
+        "heading": 220.3,
+        "pitch": 0
       },
       "clock": {
-        "day": 172,
-        "hour": 10.5
+        "day": 200,
+        "hour": 10
       },
       "settled": "given",
       "history": "nornir-17"
     },
     {
       "seed": "1983",
-      "package": "WP-2.281",
-      "date": "2027-01-01",
-      "name": "Crauveig, a Celtic village in the desert",
-      "look": "Round thatched houses on red sand, with the lanterns of the green hanging in an acacia.",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Solbolcrof: where Traleth begins",
+      "look": "The English realm's start. Walk the way ahead for a few kilometers: a title at each new area, never two within 20 seconds.",
       "eye": {
-        "lat": 26.901027,
-        "lon": -56.606778,
+        "lat": -13.910484,
+        "lon": 146.601563,
         "height": 1.8,
-        "heading": 186.88,
-        "pitch": 1.15
+        "heading": 118.7,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 20,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the foxes by the road",
+      "look": "Seven foxes of level 1. They leave you alone until you strike one; each comes back four minutes after it fell. Walk here from the village's middle: 350 m northwest.",
+      "eye": {
+        "lat": 51.340289,
+        "lon": 113.802993,
+        "height": 1.8,
+        "heading": 308.2,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the deer's clearing",
+      "look": "Two herds of four hinds and a stag of level 3. Strike a hind: she fights, the others run and come back. Strike the stag to see its antlers used.",
+      "eye": {
+        "lat": 51.393001,
+        "lon": 113.859837,
+        "height": 1.8,
+        "heading": 32,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the aurochs' pasture",
+      "look": "Five aurochs of level 3, slow and tough, far to the west. A road leads most of the way.",
+      "eye": {
+        "lat": 51.331121,
+        "lon": 113.634295,
+        "height": 1.8,
+        "heading": 301,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the wolves' wood",
+      "look": "Four pairs of vargar of level 4. By day they leave you alone; after dark they come. Turn the clock to see both.",
+      "eye": {
+        "lat": 51.401022,
+        "lon": 113.680136,
+        "height": 1.8,
+        "heading": 320.2,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the bäckahäst at the bend",
+      "look": "A pale horse alone by the river, level 5. It does nothing until it is struck.",
+      "eye": {
+        "lat": 51.286431,
+        "lon": 113.779155,
+        "height": 1.8,
+        "heading": 249.4,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 18
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the robbers' camp",
+      "look": "Five rövare and their leader round a fire, the first foes here that attack unasked. Look for the smoke over the trees on the way.",
+      "eye": {
+        "lat": 51.367218,
+        "lon": 114.155975,
+        "height": 1.8,
+        "heading": 71.6,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.291a",
+      "date": "2027-01-01",
+      "name": "the main window at Denog Erthin",
+      "look": "Open it with ?class=lightTank&level=30 in the address. P, then Strength, Your swing or Evade: the right side takes the number apart. L: a heading opens and closes its line; the axe in hand is open. With ?class=shaman, B shows the spells by line.",
+      "eye": {
+        "lat": 35.9605,
+        "lon": -74.846,
+        "height": 1.8,
+        "heading": 0,
+        "pitch": 0
       },
       "clock": {
         "day": 172,
-        "hour": 10.5
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.299",
+      "date": "2027-01-01",
+      "name": "the cliff that cost nothing",
+      "look": "Walk south over the edge, or jump: 68 m down a steep face, which cost nothing before and now kills; aslant it costs most of your health. A bank of some meters stays free. Turn the camera in the middle of the screen: no words from the browser. Your name is larger.",
+      "eye": {
+        "lat": -25.200667,
+        "lon": 101.299483,
+        "height": 1.8,
+        "heading": 181.7,
+        "pitch": -14.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
       },
       "settled": "given",
       "history": "nornir-17"
@@ -1178,7 +1025,7 @@
         "hour": 11
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -1190,8 +1037,8 @@
         "lat": 29.078377,
         "lon": -96.969829,
         "height": 1.7,
-        "heading": 20.0,
-        "pitch": -10.0
+        "heading": 20,
+        "pitch": -10
       },
       "clock": {
         "day": 200,
@@ -1210,7 +1057,7 @@
         "lon": 146.549057,
         "height": 1.7,
         "heading": 291.13,
-        "pitch": -5.0
+        "pitch": -5
       },
       "clock": {
         "day": 145,
@@ -1228,12 +1075,69 @@
         "lat": 42.964298,
         "lon": 89.415712,
         "height": 1.7,
-        "heading": 40.0,
-        "pitch": -5.0
+        "heading": 40,
+        "pitch": -5
       },
       "clock": {
         "day": 200,
         "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "A cool meadow in summer",
+      "look": "Daisies with drifts of purple spikes and buttercups, near enough to see each head lean in the wind. Walk on and watch the heads give way to flecks of the same colors on the slopes beyond. Move the clock half a year: nothing flowers.",
+      "eye": {
+        "lat": -39.521308,
+        "lon": 146.82686,
+        "height": 1.7,
+        "heading": 0,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 342,
+        "hour": 10
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "A warm meadow in summer",
+      "look": "Poppies and cornflowers in drifts. Look along the slope from standing height, then from the free camera some 15 m up: the color should go on past the last heads, at about 58 m, with no line.",
+      "eye": {
+        "lat": -7.840468,
+        "lon": 144.751561,
+        "height": 1.7,
+        "heading": 180,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 340,
+        "hour": 10
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "Bluebells in a leafy wood in spring",
+      "look": "Blue on the floor of a leafy wood for a few weeks before summer. Six weeks later (day 112) they are gone.",
+      "eye": {
+        "lat": 44.289734,
+        "lon": 84.14008,
+        "height": 1.7,
+        "heading": 135,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 68,
+        "hour": 10
       },
       "settled": "any"
     },
@@ -1280,7 +1184,7 @@
       "package": "WP-2.294",
       "date": "2027-01-01",
       "name": "Carthe Narrol’s great oak at dusk",
-      "look": "Six lamps hang from the underside of the oak’s leaves with air about them, none inside the crown; small lights lie on its leaves.",
+      "look": "Six lamps hang round the rim of the oak’s crown, two of them on this side, with air about them and none inside the leaves. The small lights of the trees about it lie on their leaves.",
       "eye": {
         "lat": -22.420335,
         "lon": -53.793153,

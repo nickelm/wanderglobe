@@ -152,15 +152,13 @@ import {
   saveWorldKey,
 } from './saves';
 import type { SaveEntry, SaveRecord } from './saves';
-import { defaultGameState } from '../game/save';
-import type { GameState } from '../game/save';
+import { defaultGameState, fullVitals } from '../game/save';
+import type { GameState, VitalsRecord } from '../game/save';
 import { CombatDrive } from '../game/animation';
 import { playerOf, recordOf } from '../game/character/player';
-import { peopleById } from '../game/character/peoples';
 import {
   characterIsMade,
   currentCharacter,
-  onCharacterChange,
   recallCharacter,
   rememberSaved,
   setCurrentCharacter,
@@ -188,7 +186,7 @@ import { FixedStep } from './input/fixedStep';
 import { InputManager, stillOf } from './input/inputManager';
 import { FreeCamera, parseCam, viewQuery } from './freeCamera';
 import { ChaseControls } from './input/chaseControls';
-import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
+import { OrientationHud, headingOf, hudCopyBlock, hudModes, pitchOf } from './hud';
 import type { HudSnapshot } from './hud';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
@@ -212,8 +210,16 @@ import {
 } from '@nickelm/wanderglobe/reference';
 import { CharacterController } from '../game/character/controller';
 import { parseBodyGoto, bodyGoto, troubleGround, TroubleLog } from '../game/character/trouble';
-import { downloadJson, troubleReview } from './troubleReport';
+import { downloadJson, downloadText, troubleReview } from './troubleReport';
 import { ChallengeGame, PLAYER, slotOf } from './challenge';
+import { Heroes } from './hero';
+import { byTheWell } from './hero/byTheWell';
+import { CLOCK_STORE, WorldClocks } from './hero/worldClock';
+import { COPY_STORE, HERO_STORE, HeroStore } from './hero/store';
+import { heroWords } from './hero/heroBox';
+import { NOTE_STORE, Notes } from './notes';
+import { LEARNED_VERSION, nearest, placeWords, townNear, trainingOf } from '../game/hero';
+import type { HeroRecord, Realm } from '../game/hero';
 import { classOf, levelOf } from './proving/classRow';
 import { ClassStore } from './proving/classStore';
 import { foesOf } from './proving/provingFoes';
@@ -247,6 +253,8 @@ interface SavedPlace {
   clear?: boolean;
   /** A save's health and challenge (WP-2.125a); a walk afresh without it. */
   game?: GameState;
+  /** The hero's own way (WP-3.37): its beginning in a realm, or on from where it was. */
+  journey?: { realm?: Realm; anew?: boolean };
 }
 
 /** Where the walk starts once the terrain is ready: a URL's spot, or a save's place. */
@@ -283,7 +291,7 @@ function storeFollow(v: ViewGuiParams['cameraFollow']): void {
 const UI_KEYS =
   '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · left drag orbits · right drag looks · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback<br>' +
   '<kbd>P I K L B N G</kbd> the main window · <kbd>M</kbd> world map · <kbd>Alt M</kbd> round map · <kbd>Alt I</kbd> skin and size · <kbd>Alt K</kbd> move the windows · <kbd>Alt B</kbd> quickbinds<br>' +
-  '<kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>F9</kbd> fly · <kbd>Alt O</kbd> places · <kbd>H</kbd> coordinates · <kbd>Alt P</kbd> copy the view · <kbd>Ctrl S</kbd> save · <kbd>F1</kbd> hides this';
+  '<kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>F9</kbd> fly · <kbd>Alt O</kbd> places · <kbd>H</kbd> coordinates · <kbd>Alt P</kbd> copy the view · <kbd>Ctrl S</kbd> save · <kbd>F2</kbd> a note · <kbd>F1</kbd> hides this';
 /** The map camera's altitude over a spot when the map opens. */
 const MAP_ALTITUDE = 350 * KM * PLANET_SCALE;
 
@@ -728,6 +736,7 @@ async function main(): Promise<void> {
     window,
     element: renderer.domElement,
     document,
+    screen: window.screen,
   });
   input.enabled = false;
   /** The free camera (WP-2.22) on the observer; bookmarks live in the browser, per world. */
@@ -823,6 +832,11 @@ async function main(): Promise<void> {
   if (ui) {
     const classes = new ClassStore(browserStorage);
     fight = new WorldFight({
+      onJourney: () => heroes.keeper.onJourney,
+      rose: (level) => {
+        notify(`Level ${level}`);
+        heroes.keeper.soon();
+      },
       globe,
       renderer,
       radius,
@@ -859,6 +873,7 @@ async function main(): Promise<void> {
       lastPlace = walkerPlace();
       // Whoever leaves for the map may close the page there: the challenge is written now.
       if (challenge.playing) void saveGame(undefined, true);
+      void heroes.keeper.keep();
       // The view the map marks (WP-2.88): the free camera's or the character's.
       mapFrom = was === 'fly' || was === 'walk' ? was : null;
       const here = viewOnMap();
@@ -908,7 +923,7 @@ async function main(): Promise<void> {
         hero.visible = true;
         loadHero();
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save · <kbd>F2</kbd> a note';
         if (ui) helpKeys.innerHTML = UI_KEYS;
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
@@ -968,7 +983,11 @@ async function main(): Promise<void> {
     // A challenge comes back from its slot, not from a place in the URL.
     if (challenge.playing) url.searchParams.set('challenge', '');
     else if (shown) url.searchParams.delete('challenge');
-    if (viewParams.mode !== 'map' && !challenge.playing) {
+    // A hero on its way comes back from its own record.
+    const { hero, keeper } = heroes;
+    if (keeper.onJourney) url.searchParams.set('hero', hero!.id);
+    else if (shown) url.searchParams.delete('hero');
+    if (viewParams.mode !== 'map' && !challenge.playing && !keeper.onJourney) {
       url.searchParams.set('lat', (walker.place.lat / DEG).toFixed(4));
       url.searchParams.set('lon', (walker.place.lon / DEG).toFixed(4));
       url.searchParams.set('tod', String(start.options.timeOfDay));
@@ -1014,8 +1033,18 @@ async function main(): Promise<void> {
   const askedLevel = query.has('foeLevel') ? levelOf(query.get('foeLevel')) : null;
   /** Enters the walk: a save's challenge goes on where it stood; any other walk has none. */
   const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
+    // `?class=` and `?level=` try something: they never touch the player's own.
+    const tried = ['class', 'level', 'line'].some((k) => query.has(k));
+    const journey = heroes.hero && !tried ? at?.journey : undefined;
+    if (journey) heroes.arm();
+    else heroes.visit();
     startWalk(dir, at, heading, feet);
-    const { challenge: saved, vitals } = at?.game ?? {};
+    const known = at?.game || heroes.hero?.training || query.has('level');
+    const begins = known ? null : levels.beginsAt(dir);
+    if (fight && begins !== null) fight.train({ ...fight.playerClass, level: begins });
+    if (journey && shown) fight?.learning.begin(String(shown.params.seed), heroes.hero?.learned);
+    const { challenge: saved } = at?.game ?? {};
+    const vitals = journey ? vitalsOf(heroes.hero?.place) : at?.game?.vitals;
     if (saved && walk.events) challenge.play.resume(saved, walk.events, vitals);
     else challenge.play.walk(dir, at?.heading ?? heading ?? 0, vitals);
     fight?.groups.ahead(
@@ -1024,8 +1053,16 @@ async function main(): Promise<void> {
       at?.heading ?? heading ?? 0,
       askedLevel ?? fight.playerClass.level,
     );
+    if (journey) heroes.setOut(journey.realm, journey.anew);
     writeUrl();
   };
+  /** A hero's health and vigor, whose record has the shares of them that are left. */
+  const vitalsOf = (place: HeroRecord['place']): VitalsRecord | undefined =>
+    place && {
+      ...fullVitals(),
+      health: place.health * challenge.play.player.full,
+      vigor: place.vigor * fullVitals().vigor,
+    };
 
   // ---- Saves (./saves.ts, SaveStore, in the world database's `saves` store)
   const saves = new SaveStore();
@@ -1192,6 +1229,7 @@ async function main(): Promise<void> {
   };
   /** Loads a save: its world from the cache or its seed, then the walk where it stood. */
   const loadSave = async (id: string) => {
+    heroes.visit(true);
     const read = await saves.load(id).catch((err: unknown) => {
       console.warn('Could not read the save', err);
       return null;
@@ -1222,11 +1260,26 @@ async function main(): Promise<void> {
       notify('The world is generated anew since: its challenge begins afresh.');
     }
     const dir = position.normalize();
+    await openAt(sv, { dir, at }, { id: sv.id, name: sv.name });
+  };
+  /** Opens a stored place's world, unless it is there, and walks to `walk` in it. */
+  const openAt = async (
+    sv: Pick<SaveRecord, 'world' | 'weather'>,
+    walk: PendingWalk | null,
+    save: { id: string; name: string } | null = null,
+  ) => {
     start.setWeather(sv.weather);
     const key = saveWorldKey(sv);
     if (shown?.key === key && globe.terrainReady) {
-      currentSave = { id: sv.id, name: sv.name };
-      enterWalk(dir, at);
+      currentSave = save;
+      if (walk) enterWalk(walk.dir, walk.at);
+      return;
+    }
+    // It is being built already: the walk begins as soon as it stands.
+    if (building === key) {
+      pendingWalk = walk;
+      currentSave = save;
+      notify('Once the world is ready…');
       return;
     }
     const p = sv.world.params;
@@ -1242,7 +1295,7 @@ async function main(): Promise<void> {
     start.seed = worldParams.seed;
     start.setHistory(!!sv.world.history);
     gui.refresh();
-    await regenerate({ params: p, walk: { dir, at }, save: { id: sv.id, name: sv.name } });
+    await regenerate({ params: p, walk, save });
   };
 
   // ---- The character (P-051): made or changed in the creator, over the page
@@ -1279,10 +1332,8 @@ async function main(): Promise<void> {
    * the creator does not open, the default adventurer walks.
    */
   const withCharacter = async (enter: () => void) => {
-    if (!query.has('dev')) {
-      await recalled;
-      if (!characterIsMade() && (await changeCharacter('Enter the world')) === 'back') return;
-    }
+    await heroes.ready;
+    if ((!query.has('dev') || heroes.hero) && !(await heroes.walks())) return;
     enter();
   };
 
@@ -1292,6 +1343,7 @@ async function main(): Promise<void> {
       void (async () => {
         if (!shown || !globe.terrainReady) return;
         trip.cancel();
+        heroes.visit();
         const { play } = challenge;
         if (!play.attempt) {
           const slot = slotOf(shown.key);
@@ -1350,7 +1402,6 @@ async function main(): Promise<void> {
           );
         });
       },
-      character: () => void changeCharacter('Keep'),
       weatherChanged: (preset) => {
         weatherFeed.preset = preset;
         atmosphere.weather = preset;
@@ -1364,25 +1415,106 @@ async function main(): Promise<void> {
     map,
     offer: start.realms,
     radius,
-    begin: (spot, ahead) =>
-      void withCharacter(() => {
+    begin: (spot, ahead, realm) => {
+      const enter = async () => {
+        // One clock for all who play in a world; the first to come sets it.
+        const time = (await clocks.at(worldParams.seed).catch(() => null)) ?? chosenTime(spot);
         if (!globe.terrainReady) return;
         trip.cancel();
-        const time = chosenTime(spot);
         enterWalk(spot, {
           heading: headingOf(spot, ahead.clone().sub(spot)),
           time,
           feet: Infinity,
           clear: true,
+          journey: { realm },
         });
-      }),
+      };
+      void withCharacter(() => void enter());
+    },
+    populate: (haunts) => fight?.populate(haunts),
   });
-  const nameCharacter = () => {
-    const { name, people } = currentCharacter().appearance;
-    start.setCharacter(`${name} · ${peopleById(people)?.name ?? people}`);
-  };
-  onCharacterChange(nameCharacter);
-  if (characterIsMade()) nameCharacter();
+  /** The time each world has come to (WP-3.38). */
+  const clocks = new WorldClocks();
+  /** The player's heroes (P-097): the one that walks is kept as it goes, apart from any world. */
+  const heroes = new Heroes(
+    new HeroStore(),
+    clocks,
+    {
+      box: start.heroes,
+      look: () => {
+        const at = currentPlace();
+        const { player } = challenge.play;
+        if (!at || !shown || challenge.playing || player.dead || player.inCombat) return null;
+        const dir = at.dir.clone().normalize();
+        const p = dir.clone().scale(radius + at.feet);
+        const near = benchWorld && nearest(benchWorld.graph.settlements, dir, radius);
+        const { params, tectonicN, globalN, history } = shown;
+        return {
+          ...(fight
+            ? {
+                training: trainingOf(fight.playerClass),
+                learned: { v: LEARNED_VERSION, ...fight.learning.learned },
+                bars: { v: 1, ...fight.hud.bars.store.all },
+              }
+            : {}),
+          place: {
+            v: 1,
+            world: {
+              params: { ...params, seed: String(params.seed) },
+              tectonicN,
+              globalN,
+              generatorVersion: GENERATOR_VERSION,
+              ...(history ? { history } : {}),
+            },
+            position: [p.x, p.y, p.z],
+            heading: at.heading,
+            ...(near ? { near } : {}),
+            time: gameTime,
+            weather: weatherFeed.preset,
+            health: player.health / player.full,
+            vigor: player.vigor / fullVitals().vigor,
+          },
+        };
+      },
+      train: (training, bars) => {
+        if (!fight) return;
+        fight.hud.bars.store.all = bars ?? { sets: {}, hidden: [] };
+        const { class: id, level, trains } = training ?? fight.playerClass;
+        fight.train({ class: id, level, trains });
+      },
+      before: () =>
+        fight
+          ? { training: trainingOf(fight.playerClass), bars: { v: 1, ...fight.hud.bars.store.all } }
+          : {},
+      creator: (accept) => changeCharacter(accept),
+      enter: ({ place }, anew) => {
+        if (!place) return;
+        const { time, heading, position } = place;
+        const at = new Vec3d(...position);
+        const feet = at.length() - radius;
+        void openAt(
+          {
+            world: place.world as unknown as SaveRecord['world'],
+            weather: place.weather as WeatherPreset,
+          },
+          anew ? null : { dir: at.normalize(), at: { heading, time, feet, journey: {} } },
+        );
+        // The new world may be on the screen already.
+        if (anew && shown && benchWorld) heroes.wake(benchWorld.graph.settlements, levels.starts);
+      },
+      put: (dir, { place }) =>
+        enterWalk(dir, {
+          heading: 0,
+          time: place!.time,
+          feet: Infinity,
+          clear: true,
+          journey: { anew: true },
+        }),
+      save: (name, text) => downloadText(name, text),
+      say: notify,
+    },
+    recalled,
+  );
   start.options.weather = weatherPreset;
   // The world's history settles it unless the address says no (`?history=0`, the engine's own towns);
   // a benchmark path says which of the two it was laid out on.
@@ -1417,6 +1549,12 @@ async function main(): Promise<void> {
       writeUrl();
     },
     save: () => void saveGame(undefined, true),
+    wakes: () => {
+      if (!heroes.keeper.onJourney || !benchWorld) return null;
+      const { spot } = walker;
+      const village = levels.villageAt(spot) ?? townNear(benchWorld.graph.settlements, spot);
+      return village && byTheWell(village, globe.cities.townsNear(village.dir, 500), radius);
+    },
     start: startChallenge,
     body: fight,
     lineElsewhere: ui !== null,
@@ -1481,6 +1619,11 @@ async function main(): Promise<void> {
       if (!fair()) stepRate(e.code === 'Period' ? 1 : -1);
       return;
     }
+    if (e.code === 'F2' && !e.repeat && shown) {
+      e.preventDefault();
+      notes.begin();
+      return;
+    }
     if (ui && e.code === 'F1' && viewParams.mode === 'walk') {
       e.preventDefault();
       keysListed = !keysListed;
@@ -1494,7 +1637,8 @@ async function main(): Promise<void> {
     }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
       e.preventDefault();
-      if (viewParams.mode !== 'map') void saveGame();
+      if (heroes.keeper.onJourney) void heroes.keep();
+      else if (viewParams.mode !== 'map') void saveGame();
       return;
     }
     // Movement, the free camera (F9, V) and the map (M) are the input layer's actions.
@@ -1503,6 +1647,8 @@ async function main(): Promise<void> {
   // ---- World generation
   const worldgen = new WorldgenClient();
   let generation = 0;
+  /** The key of the world being built or loaded, null once it is shown. */
+  let building: string | null = null;
   let globalWorld: GlobalWorld | null = null;
   let synth: OpenedWorld['synth'] | null = null;
   let stations: ObserverStation[] = [];
@@ -1666,12 +1812,21 @@ async function main(): Promise<void> {
     : null;
   /** Brings the character under the free camera (T): on the highest floor there, a tunnel's from inside its bore. */
   const standUnderCamera = () => {
+    if (heroes.keeper.onJourney) notice('A visit from here: your hero stays where you left it');
+    heroes.visit();
     putWalker(globe.observer.spot, globe.observer.heading, globe.observer.altitude);
     standWalker();
     teleported = true;
   };
   // The world cache, which creates the saves' store with it in a new database (WP-2.116).
-  const store = new WorldStore(indexedDB, [SAVE_STORE, MARK_STORE]);
+  const store = new WorldStore(indexedDB, [
+    SAVE_STORE,
+    MARK_STORE,
+    HERO_STORE,
+    COPY_STORE,
+    NOTE_STORE,
+    CLOCK_STORE,
+  ]);
   /** The ruins and mounds of the worlds' histories (P-079). */
   const marks = new WorldMarks();
   globe.sites.onRefused = (site, why) =>
@@ -1705,12 +1860,13 @@ async function main(): Promise<void> {
    */
   const regenerate = async (from?: {
     params: PlanetParams;
-    walk: PendingWalk;
-    save: { id: string; name: string };
+    walk: PendingWalk | null;
+    save: { id: string; name: string } | null;
   }) => {
+    heroes.worldGoes(from !== undefined);
     const token = ++generation;
     lastVisit?.remove();
-    pendingWalk = from?.walk ?? (pendingWalk?.at ? null : pendingWalk);
+    pendingWalk = from ? from.walk : pendingWalk?.at ? null : pendingWalk;
     shown = null;
     walked = false;
     lastPlace = null;
@@ -1730,6 +1886,7 @@ async function main(): Promise<void> {
     told = start.options.history;
     const history = told ? historyKey() : undefined;
     const key = worldKey(params, resolution, worldParams.globalResolution, undefined, history);
+    building = key;
     globe.terrainReady = false;
     heights = null;
     walk.close();
@@ -1899,11 +2056,16 @@ async function main(): Promise<void> {
         `World ${worldParams.seed} is ready${mark}. Choose a realm, or click the map and Walk here.`,
       );
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
+      building = null;
       laying = w.paths ?? null;
       challenge.open(w, params.seed);
       // The history's ruins, mounds and old roads, laid as the player comes near (P-079).
       const left = history ? marks.of(w, () => shown?.key !== w.key) : null;
-      void levels.open(w, left);
+      const { settlements } = w.graphWorld.graph;
+      heroes.wake(settlements, null);
+      void levels.open(w, left).then(() => {
+        if (shown?.key === w.key) heroes.wake(settlements, levels.starts);
+      });
       if (left)
         void left
           .then(({ marks: found, roads, land, aqueducts }) => {
@@ -2290,12 +2452,15 @@ async function main(): Promise<void> {
     else audio.resume();
   };
   document.addEventListener('visibilitychange', () => {
+    // A browser may end a hidden page without another word.
+    if (document.hidden) heroes.leaving();
     holdAudio();
     governor.hold(performance.now());
   });
   // The page closing (D-642): let go of everything at once and wait for nothing — the frame
   // loop, the build in progress and its workers, the audio, the world cache.
   onPageClose(window, [
+    ['hero', () => heroes.leaving()],
     ['frame loop', () => renderer.setAnimationLoop(null)],
     [
       'build',
@@ -2375,6 +2540,7 @@ async function main(): Promise<void> {
       hero,
       challenge,
       fight,
+      heroes,
       weatherFeed,
       renderScale,
       governor,
@@ -2423,7 +2589,15 @@ async function main(): Promise<void> {
     lastVisit = showLastVisit(start.el, last, held ? cached : null, () => void regenerate());
     if (held) start.setStatus(`World ${worldParams.seed} is not loaded yet.`);
     else void regenerate();
-  } else void regenerate();
+  } else {
+    // `?hero=`: the page was loaded again on a hero's way, which goes on.
+    const on = query.get('hero');
+    if (on !== null && !benchPaths) {
+      await heroes.ready;
+      if (heroes.keeper.hero) await heroes.goOn(on);
+    }
+    if (!building) void regenerate();
+  }
 
   // ---- The terrain benchmark
   const bench =
@@ -2523,6 +2697,33 @@ async function main(): Promise<void> {
         : '',
     };
   };
+  /** F2: a note with a picture and the place (P-097). */
+  let heard = false;
+  const notes = new Notes({
+    device: gpu.device,
+    canvas: renderer.domElement,
+    told: () => {
+      const { hero } = heroes;
+      const at = viewParams.mode === 'fly' ? globe.observer.spot : currentPlace()?.dir;
+      const near = at && benchWorld && nearest(benchWorld.graph.settlements, at, radius);
+      return {
+        view: hudCopyBlock(hudState(true)),
+        where: [levels.area?.name, near && placeWords({ near })].filter(Boolean).join(', '),
+        hour: formatLocalDate(gameTime, cameraLon(), orbitParams, calendar),
+        hero: hero ? `${heroWords(hero).who}${heroes.keeper.onJourney ? '' : ' (on a visit)'}` : '',
+      };
+    },
+    listen: (on) => {
+      if (on) {
+        heard = input.enabled;
+        input.releaseAll();
+        input.enabled = false;
+      } else input.enabled = heard;
+    },
+    save: downloadText,
+    say: notify,
+    box: start.notes,
+  });
   /** Copies the view block and toasts how it went. */
   const copyTheView = () => {
     void hud
@@ -2641,7 +2842,7 @@ async function main(): Promise<void> {
     if (intent.pressed.has('places') && !fair()) panel.toggle();
     if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding;
     if (viewParams.mode === 'walk') ui?.act(intent.pressed);
-    reads = ui?.reading === true;
+    reads = ui?.reading === true || notes.open;
     if (reads) input.halt();
     if (viewParams.mode !== 'walk' || reads) actionMenu.open = false;
     else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
@@ -2668,6 +2869,7 @@ async function main(): Promise<void> {
       freeLine.textContent = touch ? free.briefStatus() : free.status();
     }
     walkedTime = reads ? 0 : Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
+    if (viewParams.mode === 'walk' && !document.hidden) heroes.keeper.play(Math.min(dt, 1));
     /** Whether the hero waits for the ground, under the cover or before the first tiles. */
     let standing = false;
     if (viewParams.mode === 'walk') {
@@ -2823,6 +3025,7 @@ async function main(): Promise<void> {
     }
     visit.frame();
     drawn?.();
+    notes.drawn();
     bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;

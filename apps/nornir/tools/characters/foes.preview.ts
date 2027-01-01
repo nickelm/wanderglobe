@@ -101,7 +101,12 @@ import {
   provingSight,
 } from '../../src/game/proving';
 import type { PoolPiece } from '../../src/game/proving';
+import { ANIMAL_ASSETS } from '../models/animals';
 import { WOLF_ASSETS } from '../models/wolf';
+import { FILES, fileOf } from '../../src/app/proving/animals';
+import type { WolfModel } from '../../src/app/proving/gltfWolf';
+import { BEAST_IDS } from '../../src/game/wolves';
+import type { BeastId } from '../../src/game/wolves';
 import { openAssets, openStage } from './figureStage';
 
 const env = process.env;
@@ -180,13 +185,19 @@ it('draws the first foes', async () => {
 
   // Quaternius's wolf, read from the repository, or the blocky stand-in.
   let wolf: WolfViewFactory = () => new BlockyWolf();
+  const beasts = new Map<BeastId, WolfModel>();
   if (env.WOLF !== 'blocky') {
     const file = Uint8Array.from(readFileSync(join(WOLF_ASSETS, basename(WOLF_MODEL_PATH))));
     const real = globalThis.fetch;
     globalThis.fetch = () => Promise.resolve(new Response(Uint8Array.from(file)));
     try {
       const model = await loadWolfModel('wolf');
-      wolf = () => new GltfWolf(model);
+      for (const id of BEAST_IDS) {
+        const bytes = Uint8Array.from(readFileSync(join(ANIMAL_ASSETS, basename(FILES[id].file))));
+        globalThis.fetch = () => Promise.resolve(new Response(Uint8Array.from(bytes)));
+        beasts.set(id, await loadWolfModel(id, fileOf(id)));
+      }
+      wolf = (w) => new GltfWolf((w.pack.beast && beasts.get(w.pack.beast)) ?? model);
     } catch (e) {
       console.warn('The wolf could not be read; the blocky one stands in.', e);
     } finally {
@@ -805,6 +816,38 @@ it('draws the first foes', async () => {
       }
       await write('dozen-spots', tiles, notes);
       p.close();
+    },
+
+    async animals() {
+      // Each animal beside the människa: as it grazes, and as it attacks who struck it (WP-3.22c).
+      const s = ground.layout.spawn;
+      const calm: Buffer[] = [];
+      const angry: Buffer[] = [];
+      const notes: string[] = [];
+      for (const beast of BEAST_IDS) {
+        const p = await open(s.x, s.y, 0);
+        const pack = p.wolves.rules.spawn(ground.direction(s.x + 2.2, s.y + 2.5), 1, {
+          beast,
+          range: 1,
+        });
+        const w = pack.wolves[0]!;
+        await p.dressed();
+        w.controller.heading = 1.2;
+        p.run(1.2);
+        const view: View = {
+          eye: [s.x + 1, s.y - 7.5, 1.7],
+          at: [s.x + 1.2, s.y + 1, 0.9],
+          fov: 36,
+        };
+        calm.push(await p.shoot(view));
+        p.combat.pose(PLAYER, p.player.feet, 0);
+        p.tick([{ type: 'hit', time: p.combat.time, id: PLAYER, target: w.id } as CombatEvent]);
+        p.until('an attack', () => p.events.some((e) => e.type === 'hit' && e.id === w.id), 12);
+        angry.push(await p.shoot(view));
+        notes.push(`${w.fighter.spec.name}: ${w.n.size} of a wolf's size`);
+        p.close();
+      }
+      await write('animals', [...calm, ...angry], notes, BEAST_IDS.length);
     },
 
     async shape() {

@@ -28,6 +28,7 @@ interface Group {
 }
 function land(haunts: Haunt[], answer: (h: Haunt) => Unmade | null = () => null) {
   const groups = new Map<string, Group>();
+  const moved = new Map<string, Haunt['dir']>();
   let asked = 0;
   const host: WakeHost<Group> = {
     spawn: (h) => {
@@ -39,6 +40,7 @@ function land(haunts: Haunt[], answer: (h: Haunt) => Unmade | null = () => null)
       return g;
     },
     dismiss: (g) => void groups.delete(g.id),
+    move: (g, dir) => void moved.set(g.id, dir),
     living: (g) => g.living,
     fighting: (g) => g.fighting,
   };
@@ -50,7 +52,7 @@ function land(haunts: Haunt[], answer: (h: Haunt) => Unmade | null = () => null)
   const stay = (m: number, seconds: number) => {
     for (const end = time + seconds; time < end; time += 0.25) wake.step(time, ...at(m));
   };
-  return { groups, wake, stay, asked: () => asked };
+  return { groups, moved, wake, stay, asked: () => asked };
 }
 
 describe('waking and putting away', () => {

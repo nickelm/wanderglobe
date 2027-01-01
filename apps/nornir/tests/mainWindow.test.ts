@@ -6,7 +6,7 @@ import { ICONS } from '../src/app/interface/icons';
 import { Bag } from '../src/app/proving/bag';
 import { Deeds } from '../src/app/proving/deedView';
 import { itemFacts, itemLook, kindOf } from '../src/app/proving/itemLook';
-import { MainPages } from '../src/app/proving/mainPages';
+import { MainPages, NOT_IN_HAND } from '../src/app/proving/mainPages';
 import { has, isDeed, itemDeed, itemOf, NO_BARS, put, readBars } from '../src/game/bars';
 import { defaultPlayer } from '../src/game/character/player';
 import type { PlayerCharacter } from '../src/game/character/player';
@@ -42,6 +42,25 @@ function window_(id: ClassId, level: number, trains?: string) {
     refuse: (text) => said.push(text),
   });
   let character: PlayerCharacter = defaultPlayer();
+  // In the hands as in the fight.
+  const { equipment } = character;
+  const { mainHand, offHand: _, ...rest } = equipment.items;
+  const type = HELD[id] ?? 'sword';
+  const shield = ITEM_TYPES.find((t) => t.slot === 'offHand')!;
+  if (mainHand)
+    character = {
+      ...character,
+      equipment: {
+        ...equipment,
+        items: {
+          ...rest,
+          mainHand: { ...mainHand, type } as Item,
+          ...(id === 'tank' || id === 'priest'
+            ? { offHand: { ...mainHand, id: 'a-shield', slot: 'offHand', type: shield.id } as Item }
+            : {}),
+        },
+      },
+    };
   const bag = new Bag({ character: () => character, change: (c) => (character = c) });
   bag.fill(stubPartCatalog());
   deeds.bag = bag;
@@ -93,9 +112,26 @@ describe('the seven pages', () => {
     const { pages, deeds } = window_(id, 20);
     for (const tab of ['abilities', 'styles', 'magic'].map((t) => tabOf(t)))
       for (const c of cardsOf(pages, tab)) {
-        if (c.button) expect(has(deeds.having, c.button as never), c.id).toBe(true);
+        if (c.button && !pages.more(c.id)!.facts.includes(NOT_IN_HAND))
+          expect(has(deeds.having, c.button as never), c.id).toBe(true);
         if (c.later) expect(c.button, c.id).toBeFalsy();
       }
+  });
+
+  it('has a section for each line of blows, and that of the weapon in hand stands open', () => {
+    const { pages } = window_('lightTank', 50);
+    const folds = pages.page(tabOf('styles')).filter((s) => s.folds);
+    expect(folds.map((s) => s.name)).toEqual(['Sword', 'Axe', 'Hammer', 'Left axe', 'Parry']);
+    expect(folds.filter((s) => s.folds === 'open').map((s) => s.name)).toEqual(['Sword']);
+    expect(folds.at(-1)).toMatchObject({ note: 'no styles', cards: [{ id: 'parrying' }] });
+    const magic = window_('shaman', 50).pages.page(tabOf('magic'));
+    expect(magic.map((s) => s.name)).toEqual([
+      'The best one now',
+      'By level',
+      'Mending',
+      'Augmentation',
+      'Subterranean',
+    ]);
   });
 
   it('marks the bag, and nothing else, as a sample', () => {

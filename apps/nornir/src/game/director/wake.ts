@@ -2,8 +2,10 @@
  * Brings the groups of the land to life round the hero and puts them away behind it (WP-3.22). It knows
  * nothing of bodies: a host makes a group of a haunt and answers for it.
  */
+import type { Triple } from '../../history/homes';
 import type { Haunt, Haunts } from './haunts';
 import { span } from './near';
+import { placeAt } from './beat';
 
 export const WAKE = {
   /** A group comes to life this near (m) and is put away this far. */
@@ -15,6 +17,8 @@ export const WAKE = {
   /** How often the land is asked (s), and how soon again about ground that was not there yet. */
   every: 0.5,
   wait: 2,
+  /** And about a stretch of its round on which one that roams finds no ground. */
+  round: 20,
   /** The most fighters alive at once: each costs its rules and its figure. */
   most: 14,
 };
@@ -25,6 +29,8 @@ export type Unmade = 'wait' | 'never';
 export interface WakeHost<G extends object> {
   spawn(haunt: Haunt): G | Unmade;
   dismiss(group: G): void;
+  /** The home of one that roams is here now. */
+  move(group: G, dir: Triple): void;
   /** How many of it still stand, and whether it is in a fight. */
   living(group: G): number;
   fighting(group: G): boolean;
@@ -53,7 +59,8 @@ export class Wake<G extends object> {
     if (time - this.asked < WAKE.every) return;
     this.asked = time;
     const { host, awake } = this;
-    const away = (h: Haunt): number => span(...h.dir, x, y, z) * this.radius;
+    const at = (h: Haunt): Triple => placeAt(h, time, this.radius);
+    const away = (h: Haunt): number => span(...at(h), x, y, z) * this.radius;
     let alive = 0;
     for (const [id, { haunt, group }] of awake) {
       const living = host.living(group);
@@ -64,18 +71,22 @@ export class Wake<G extends object> {
       } else if (away(haunt) > WAKE.far && !host.fighting(group)) {
         host.dismiss(group);
         awake.delete(id);
-      } else alive += living;
+      } else {
+        alive += living;
+        if (haunt.beat) host.move(group, at(haunt));
+      }
     }
     for (const [id, until] of this.rests) if (until <= time) this.rests.delete(id);
     const next = this.haunts
       .near(x, y, z, WAKE.near)
-      .filter((h) => !awake.has(h.id) && !this.rests.has(h.id) && this.back(h, time, away(h)))
+      .filter((h) => !awake.has(h.id) && !this.rests.has(h.id))
+      .filter((h) => away(h) <= WAKE.near && this.back(h, time, away(h)))
       .sort((a, b) => away(a) - away(b));
     for (const haunt of next) {
       const size = haunt.count + (haunt.kind === 'jattevarg' ? 1 : 0);
       if (alive + size > WAKE.most) continue;
-      const group = host.spawn(haunt);
-      if (group === 'never') this.rests.set(haunt.id, Infinity);
+      const group = host.spawn(haunt.beat ? { ...haunt, dir: at(haunt) } : haunt);
+      if (group === 'never') this.rests.set(haunt.id, haunt.beat ? time + WAKE.round : Infinity);
       else if (group === 'wait') this.rests.set(haunt.id, time + WAKE.wait);
       else {
         awake.set(haunt.id, { haunt, group });
@@ -87,7 +98,7 @@ export class Wake<G extends object> {
   private back(h: Haunt, time: number, distance: number): boolean {
     const at = this.beaten.get(h.id);
     if (at === undefined) return true;
-    if (time - at < WAKE.again || distance < WAKE.sight) return false;
+    if (time - at < (h.again ?? WAKE.again) || distance < (h.unseen ?? WAKE.sight)) return false;
     this.beaten.delete(h.id);
     return true;
   }

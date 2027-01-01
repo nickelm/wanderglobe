@@ -226,9 +226,18 @@ export interface SettlementInput {
   /** Bearings (rad, counterclockwise from east) of the tracks that leave it (D-140). */
   ways?: number[];
   /** Rivers with their half-widths (m) and their water's level (m) where it is known, and coasts as polylines. */
-  rivers: { points: number[]; halfWidth: number; level?: number }[];
-  /** Small streams: streets and plots run over them, but no building stands in one. */
-  brooks?: { points: number[]; halfWidth: number }[];
+  rivers: {
+    points: number[];
+    halfWidth: number;
+    level?: number;
+    /** The same at each end (m). */
+    levels?: [number, number];
+  }[];
+  /**
+   * Small streams, with their water's level at each end (m) where they have water: streets and
+   * plots run over them, but no building stands in one.
+   */
+  brooks?: { points: number[]; halfWidth: number; levels?: [number, number] }[];
   coasts: Polyline[];
   port: boolean;
   /** What a city is known for, a good no neighboring city shares (`specialties.ts`). */

@@ -22,6 +22,9 @@ npm-debug.log*
 Thumbs.db
 desktop.ini
 
+# Python's cache beside the settlement kit's scripts
+__pycache__/
+
 # Offline tool output (the engine's tools write to packages/wanderglobe/tools/out/)
 **/tools/out/
 

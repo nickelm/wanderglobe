@@ -67,30 +67,45 @@ const hasTwo = (made?: SwingMade): boolean => (made?.weapons.length ?? 0) > 1;
 const bothHands = (made?: SwingMade): boolean =>
   made?.weapons.length === 1 && 'bothHands' in WEAPONS[made.weapons[0]];
 
-/** The chance to evade a blow struck with `by`; nothing for teeth. */
-export function evadeChance({ evade = 0, dexterity = 50, quickness = 50 }: Guard, by?: SwingMade) {
-  if (evade <= 0) return 0;
-  const { rank, most } = DEFENSE.evade;
-  return (
-    share(rank * evade + from(dexterity + quickness), most) * (hasTwo(by) ? DEFENSE.twoWeapons : 1)
-  );
+/** What a chance to defend oneself is made of (fractions), before whoever strikes counts. */
+export interface DefenseAccount {
+  base: number;
+  rank: number;
+  /** By dexterity, and quickness too for evading; under 0 for a clumsy one. */
+  attributes: number;
+  /** No more than this, whatever the three come to. */
+  most: number;
+  /** All of it, as the rules have it. */
+  total: number;
 }
+
+/** Takes one way to defend oneself apart; null for who has it not. */
+export function explainDefense(
+  how: 'evade' | 'parry' | 'block',
+  { evade = 0, parry, block, dexterity = 50, quickness = 50 }: Guard,
+): DefenseAccount | null {
+  const ranks = how === 'evade' ? evade || undefined : how === 'parry' ? parry : block?.rank;
+  if (ranks === undefined || (how === 'evade' && ranks < 0)) return null;
+  const { most, rank: each } = DEFENSE[how];
+  const base = how === 'evade' ? 0 : DEFENSE[how].base;
+  const rank = each * ranks;
+  const attributes = from(how === 'evade' ? dexterity + quickness : 2 * dexterity);
+  return { base, rank, attributes, most, total: share(base + rank + attributes, most) };
+}
+const chance = (how: 'evade' | 'parry' | 'block', guard: Guard): number =>
+  explainDefense(how, guard)?.total ?? 0;
+
+/** The chance to evade a blow struck with `by`; nothing for teeth. */
+export const evadeChance = (guard: Guard, by?: SwingMade): number =>
+  chance('evade', guard) * (hasTwo(by) ? DEFENSE.twoWeapons : 1);
 
 /** The chance to parry a blow, with `attackers` at one. */
-export function parryChance({ parry, dexterity = 50 }: Guard, by?: SwingMade, attackers = 1) {
-  if (parry === undefined) return 0;
-  const p = DEFENSE.parry;
-  const chance = share(p.base + p.rank * parry + from(2 * dexterity), p.most);
-  return (chance * (bothHands(by) ? p.bothHands : 1)) / Math.max(1, attackers);
-}
+export const parryChance = (guard: Guard, by?: SwingMade, attackers = 1): number =>
+  (chance('parry', guard) * (bothHands(by) ? DEFENSE.parry.bothHands : 1)) / Math.max(1, attackers);
 
 /** The chance to block a blow of one of those the shield can stop. */
-export function blockChance({ block, dexterity = 50 }: Guard, by?: SwingMade) {
-  if (!block) return 0;
-  const b = DEFENSE.block;
-  const chance = share(b.base + b.rank * block.rank + from(2 * dexterity), b.most);
-  return chance * (hasTwo(by) ? DEFENSE.twoWeapons : 1);
-}
+export const blockChance = (guard: Guard, by?: SwingMade): number =>
+  chance('block', guard) * (hasTwo(by) ? DEFENSE.twoWeapons : 1);
 
 /** What an armor of a level weighs in the damage formula. */
 const armorOf = (weight: ArmorId, level: number, over: ArmorOver = NONE): number =>

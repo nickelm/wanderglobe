@@ -904,9 +904,24 @@
   white-space: nowrap;
 }
 
-/* One's own is a name alone: the health stands in one's frame. */
+.ni-plate-under {
+  display: flex;
+  justify-content: center;
+  font-size: 0.8em;
+  line-height: 1.2;
+  white-space: pre;
+  text-shadow: var(--lit);
+}
+
+.ni-plate-under:empty {
+  display: none;
+}
+
+/* One's own is a name alone, and larger: the health stands in one's frame. */
 .ni-plate[data-kind='self'] {
   color: var(--words);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .ni-plate[data-kind='self'] :is(.ni-side, .ni-bar) {
@@ -969,6 +984,17 @@
 /* Of one whose name is off, only what holds it. */
 .ni-plate.ni-bare > :not(.ni-effects) {
   display: none;
+}
+
+/* ---- A drag turns the view: no cursor, and nothing under it lights up (`inputManager.ts`) ---- */
+
+.turning,
+.turning * {
+  cursor: none !important;
+}
+
+.turning .ni * {
+  pointer-events: none !important;
 }
 
 /* ---- The round map ---- */
@@ -1812,6 +1838,30 @@
   font-size: 20px;
 }
 
+.ni-section-name.ni-fold {
+  font-family: var(--font-title);
+  font-size: 20px;
+  width: 100%;
+  padding: 4px 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ni-fold-mark {
+  align-self: center;
+  width: 11px;
+  height: 11px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.ni-fold[aria-expanded='true'] .ni-fold-mark {
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
 .ni-section-note {
   color: var(--soft);
   font-family: var(--font);
@@ -2000,6 +2050,32 @@
   margin-top: 12px;
   font-size: 18px;
   font-weight: 500;
+}
+
+.ni-sum {
+  align-self: stretch;
+  margin-top: 16px;
+  font-size: 17px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ni-sum-head,
+.ni-sum-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 3px 0;
+}
+
+.ni-sum-head {
+  border-bottom: 1px solid var(--soft);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.ni-sum-row span:last-child {
+  white-space: nowrap;
 }
 
 .ni-more-acts {

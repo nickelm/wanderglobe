@@ -81,6 +81,15 @@ export interface GroundOptions {
   skipped?: string[];
 }
 
+/** The order in which benches paint: from the lowest up, and then those that lie over the others. */
+export const benchOrder = (benches: readonly Bench[]): number[] =>
+  benches
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const [p, q] = [benches[a]!, benches[b]!];
+      return Number(p.over ?? false) - Number(q.over ?? false) || p.z - q.z || a - b;
+    });
+
 /** The height of a bench at (x, y): `z` at the mean of its ring's corners, tilted from there. */
 export function benchHeight(b: Bench, x: number, y: number): number {
   const [cx, cy] = middle(b.ring);
@@ -112,7 +121,7 @@ export function groundOperators(
   const { benches, streets, stairs } = plan.grown;
 
   // Benches, from the lowest up: a step's ramp always lies on the lower one.
-  const order = benches.map((_, i) => i).sort((a, b) => benches[a]!.z - benches[b]!.z || a - b);
+  const order = benchOrder(benches);
   order.forEach((i, k) => {
     const b = benches[i]!;
     const why = free.area(b.ring) ?? (b.z < GROUND.shore ? 'under the shore' : null);

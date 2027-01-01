@@ -512,6 +512,49 @@
       "interior": "guild hall",
       "kitchen": 3.6
     },
+    "temple": {
+      "length": [16, 16],
+      "width": [16, 16],
+      "stories": [1, 1],
+      "ground": 4,
+      "upper": 2.2,
+      "plinth": 0.4,
+      "ridge": "across",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "stone",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "wide",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-great",
+      "window": "window-small",
+      "extras": [],
+      "windows": 1,
+      "lit": 1,
+      "late": 0.1,
+      "whole": {
+        "part": "temple-grove",
+        "inside": "temple-grove-room",
+        "before": 2.6,
+        "room": {
+          "x": 7.75,
+          "z": 7.75,
+          "top": 9.1,
+          "cut": [0.7071, 0.7071, 7.75]
+        },
+        "open": {
+          "x": 2.6,
+          "z": 2.6
+        }
+      }
+    },
     "storehouse": {
       "length": [8.4, 14.4],
       "width": [6, 7.8],

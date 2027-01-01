@@ -129,6 +129,8 @@ export interface Bench {
   z: number;
   /** Slope kept, m per m east and north. */
   tilt: [number, number];
+  /** It lies over every other bench, whatever its height: under a house a higher one ran into. */
+  over?: true;
 }
 
 /** A dry-stone retaining wall: its face line, with the uphill ground on the left. */
@@ -243,6 +245,8 @@ export interface House {
    * Absent, as deep into the ground as every slope needs.
    */
   footing?: number;
+  /** The level of the water (m) behind a mill, in which its wheel stands. */
+  water?: number;
   /** The side whose ground lies lowest, where an exposed lower story has its door; absent, the back. */
   lowSide?: 'front' | 'back' | 'left' | 'right';
   /** Stories above the ground floor's level, the attic not counted. */

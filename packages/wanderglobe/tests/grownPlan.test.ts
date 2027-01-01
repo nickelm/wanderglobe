@@ -4,6 +4,7 @@ import { defaultPast, finishedGround, growSettlement } from '../src/world/settle
 
 import { patchWater } from '../src/world/settlements/grown/groundPatch';
 import { PACKS } from '../src/world/settlements/grown/packs';
+import { hasRoom } from '../src/world/settlements/grown/stylePack';
 import type { GrownPlan, SettlementPast } from '../src/world/settlements/grown/types';
 import { checkPlan } from '../tools/grownChecks';
 import { bay, hillside, made, place, plain, recorded, river, valley } from './grownSites';
@@ -32,6 +33,7 @@ const sites: [string, () => Site, number][] = [
       place('river', 700, river(), { rivers: [{ points: [70, -500, 70, 500], halfWidth: 26 }] }),
     SEED,
   ],
+  ['a town on a hillside of 20%', () => place('steep', 2500, hillside(0.2)), 2],
   ['a hamlet', () => place('hamlet', 40, plain(), { arterials: [] }), SEED],
   ['Krunness, a hill village', () => recorded(840), SEED],
   ['Bedeirstad, by a bay', () => recorded(386), SEED],
@@ -93,12 +95,27 @@ describe.each(sites.map((s) => [s[0]]))('%s', (name) => {
     }
   });
 
+  it('lets no hill come in over the floor of a room', () => {
+    const { site, plan } = planOf(name);
+    const ground = finishedGround(plan, site.patch);
+    for (const h of plan.grown.houses) {
+      if (!hasRoom((PACKS[h.pack ?? plan.grown.pack] ?? NORTH).houses[h.type])) continue;
+      const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+      for (const a of [-0.9, 0, 0.9])
+        for (const b of [-0.9, 0, 0.9]) {
+          const [u, v] = [a * h.halfLength, b * h.halfWidth];
+          expect(ground(h.x + u * c - v * s, h.y + u * s + v * c)).toBeLessThan(h.floorZ + 0.1);
+        }
+    }
+  });
+
   it('sets every floor over the finished ground', () => {
     const { site, plan } = planOf(name);
     const ground = finishedGround(plan, site.patch);
     for (const h of plan.grown.houses) {
       expect(h.lowZ).toBeLessThanOrEqual(h.floorZ);
-      expect(h.floorZ - h.lowZ).toBeLessThan(3.6);
+      // A mill's wall goes down to the bed of its stream.
+      expect(h.floorZ - h.lowZ).toBeLessThan(h.water === undefined ? 3.6 : 4.6);
       const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
       // Before the door, or before the temple's stoop.
       const before = NORTH.houses[h.type]?.whole?.before ?? 0;

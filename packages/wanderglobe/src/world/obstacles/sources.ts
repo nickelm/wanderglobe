@@ -19,7 +19,7 @@ import type { FloorContext } from '../placement/floor';
 import type { CoverGround, PlacementGround } from '../placement/ground';
 import { plantTrees, TREE_SPLIT, TREE_TILE_LEVEL } from '../placement/trees';
 import type { TreeContext, TreeKind, TreeSpacing } from '../placement/trees';
-import { treeShaper } from '../placement/treeShapes';
+import { treeFoot, treeShaper } from '../placement/treeShapes';
 import type { GrownShapes } from '../placement/treeShapes';
 import { SettlementFrame } from '../settlements/frame';
 import type { PackedPlan } from '../settlements/pack';
@@ -119,7 +119,9 @@ export function plantedTrees(
   grown?: GrownShapes,
 ): ObstacleSource {
   const placed = new Map<string, PlacedTrees>();
-  const shaped = grown ? { ...ctx, shape: treeShaper(grown, canopySeed(seed)) } : ctx;
+  const shaped = grown
+    ? { ...ctx, shape: treeShaper(grown, canopySeed(seed)), foot: treeFoot(grown) }
+    : ctx;
   return treeSource((tile, i, j) => {
     const id = `${tileKeyString(tile)}/${i}${j}`;
     let p = placed.get(id);

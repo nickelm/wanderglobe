@@ -32,6 +32,7 @@ import {
   grownShapes,
   shapeAt,
   shapeScale,
+  treeFoot,
   treeShaper,
   TREE_SHAPES,
 } from '../src/world/placement/treeShapes';
@@ -110,6 +111,28 @@ function shares(p: ReturnType<typeof placeTrees>, variant: string): number[] {
 }
 
 describe('the shapes of the grown trees', () => {
+  it('keeps a tree’s whole foot off a way, and lets the slim ones stand nearer', () => {
+    // A way along the plane x = m, whose clearing ends where the plane is.
+    const origin = placeTrees(t, wood, opts, seed, shaped).origin;
+    const off = (d: Readonly<Vec3d>) => Math.abs(d.x * PLANET_RADIUS - origin.x);
+    const clear = (d: Readonly<Vec3d>, extra = 0) => off(d) < 1 + extra;
+    const count = (p: ReturnType<typeof placeTrees>) =>
+      [...p.shapes!.values()].reduce((n, s) => n + s.length, 0);
+    const foot = treeFoot(shapes);
+    const held = placeTrees(t, wood, opts, seed, { ...shaped, clear, foot });
+    expect(count(held)).toBeGreaterThan(0);
+    expect(count(held)).toBeLessThan(count(placeTrees(t, wood, opts, seed, { ...shaped, clear })));
+    for (const [key, list] of held.lists) {
+      const kind = key.split('/')[0] as TreeKind;
+      if (!shapes[kind]) continue;
+      held.shapes!.get(key)!.forEach((shape, i) => {
+        const wide = foot(kind, shape, list[i * INSTANCE_FLOATS + 7]!);
+        expect(wide).toBeGreaterThan(0.1);
+        expect(Math.abs(list[i * INSTANCE_FLOATS]!)).toBeGreaterThan(1 + wide - 0.01);
+      });
+    }
+  });
+
   it('reads the kit by its ids and leaves out what it does not know', () => {
     const s = grownShapes([
       { id: 'oak-old', about: { height: 16, spread: 10, girth: 1 } },

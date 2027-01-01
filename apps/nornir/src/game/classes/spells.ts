@@ -287,6 +287,24 @@ export const isSpell = (id: string): id is SpellId =>
     Object.hasOwn(all, id),
   );
 
+/** The line whose ranks give one of a class a spell; null where it comes with the level. */
+export function spellLine(of: Build, id: SpellId): LineId | null {
+  if (id === GIVING.id) return 'binding';
+  if (id in SPELLS) return SPELLS[id as StrikeId].line ?? null;
+  if (id in CHARMS) return CHARMS[id as CharmId].line ?? null;
+  if (id in STRENGTHS) return STRENGTHS[id as StrengthId].line ?? null;
+  if (id in ILLS) return ILLS[id as IllId].line ?? null;
+  if (id in HOLD_SPELLS) return HOLD_SPELLS[id as HoldId].of[of.class]?.line ?? null;
+  if (id in SHOTS) return 'bow';
+  if (!isHealer(of.class)) return 'companion';
+  const { base, raises, line, shaman } = HEALS[id as HealId];
+  if (raises) return null;
+  // One that the level gives becomes the line's once its rank is as far.
+  const own = of.class === 'priest' ? line : shaman;
+  const rank = of.level < LEVELS.classAt ? 0 : (ranksAt(of).healing ?? 0);
+  return base && !(own && rank >= own.from) ? null : 'healing';
+}
+
 /** The share of its time a cast takes with that much dexterity. */
 export function dexterityFactor(dexterity: number): number {
   const { plain, per, most } = CASTING.dexterity;

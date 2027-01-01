@@ -120,6 +120,8 @@ export interface LaidSite {
    * `fade` m farther out. The fields do not read it yet (P-083).
    */
   wild?: { reach: number; fade: number };
+  /** How full of daisies its radius is in their season, where the climate lets them grow: 0 to 1, none by itself. */
+  flowers?: number;
   /** Trees that stand there by the host's will. The world view does not draw them yet (P-083). */
   trees?: readonly SiteTree[];
   /** Sites that only this one could name, such as the parts of a line it has found: held from now on. */

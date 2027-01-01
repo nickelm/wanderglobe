@@ -472,6 +472,8 @@ export class WorldScene {
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
     this.sites = new SiteLayer(this.terrain, this.lighting);
+    this.sites.onFlowers = (key, { dir, radius, flowers: strength = 0 }) =>
+      this.grass.flowers.setSpot(key, { at: new Vec3d(...dir), radius, strength, sort: 'daisy' });
     // Trees and the shell over them leave the ground a site keeps clear, and what grows low there too.
     this.sites.onClear = (lines) => {
       this.terrain.currentWorld?.infra?.keepClear(lines);
@@ -1119,6 +1121,7 @@ export class WorldScene {
         aboveGround,
         { view: this.weatherView, gameTime: this.gameTime, dt: effectDt },
         this.renderer,
+        cull,
       );
       // Settlements from their plans replace the town scatter where they draw.
       this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;
