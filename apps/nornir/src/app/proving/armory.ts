@@ -2,7 +2,7 @@
  * Arms the starting sets do not have, for trying every weapon class on the proving ground
  * (P-051): the panel's _Weapon_ button goes on to them after the starting ones, and
  * `?weapon=maul` begins with one. Two names with a dot between them are a weapon in each hand,
- * the right one's first: `?weapon=sword.dagger`, and so any two of one hand's. Made by the item
+ * the right one's first: `?weapon=sword.axe`, and so any two of one hand's. Made by the item
  * generator, the same ones every time.
  */
 import { rng } from '@nickelm/wanderglobe/core';
@@ -30,7 +30,7 @@ export const ARMORY = [
   'maul',
   'orb',
   'tome',
-  'sword.dagger',
+  'sword.axe',
   'mace.axe',
   'mace.shield',
   'spear',

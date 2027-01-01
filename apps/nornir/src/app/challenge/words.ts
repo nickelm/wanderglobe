@@ -67,12 +67,17 @@ export interface CardText {
 const tally = (r: Readonly<ChallengeRecord>) =>
   `Attempt ${r.attempt}.` + (r.best === undefined ? '' : ` Best time: ${timeText(r.best)}.`);
 
-/** What a card says. `to` is where the character stands to the goal. */
-export function cardText(card: Card, attempt: Attempt | null, to: ToGoal | null): CardText {
+/** What a card says. `to` is where the character stands to the goal; `killer` who killed it, if not a fall. */
+export function cardText(
+  card: Card,
+  attempt: Attempt | null,
+  to: ToGoal | null,
+  killer: string | null = null,
+): CardText {
   if (card === 'fallen' || !attempt || !to)
     return {
       title: 'You died',
-      lines: ['The fall killed you.'],
+      lines: [killer ? `${killer} killed you.` : 'The fall killed you.'],
       go: 'Rise where the walk began',
     };
   const r = attempt.record;

@@ -92,6 +92,7 @@ const LOOKS: Readonly<Record<string, Row>> = {
   buffs: ['gift', 'gold', F],
   rally: ['horn', 'gold', F],
   surge: ['chevrons', 'red', S],
+  sprint: ['sprint', 'gold', S],
   free: ['brokenChain', 'gold', S],
   target: ['aim', 'plain', N],
   face: ['eye', 'plain', E],

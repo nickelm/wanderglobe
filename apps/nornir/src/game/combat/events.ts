@@ -50,7 +50,16 @@ export type RefusalReason =
 
 /** An action the player asks for: an ability, Tab, or a selection. */
 export type CombatAction =
-  AbilityId | LineStyleId | Care | SpellId | 'quickCast' | 'surge' | 'breakFree' | 'tab' | 'select';
+  | AbilityId
+  | LineStyleId
+  | Care
+  | SpellId
+  | 'quickCast'
+  | 'surge'
+  | 'sprint'
+  | 'breakFree'
+  | 'tab'
+  | 'select';
 
 /** What may be held for the next swing: one of the two styles, or one of a line's. */
 export type HeldStyle = StyleId | LineStyleId;
@@ -113,6 +122,9 @@ export type HeldHow =
   | 'revive'
   /** The rule changed (`Combat.setStyles`). */
   | 'mode';
+
+/** How a sprint ended: as asked, out of endurance, by standing still, or as its runner fell. */
+export type SprintEnd = 'asked' | 'spent' | 'rested' | 'death';
 
 /** How a fighter's target changed. */
 export type TargetHow =
@@ -229,6 +241,9 @@ export type CombatEvent =
     }
   /** Its _Charge_ begins or is over (WP-2.205): it runs faster, and nothing holds it. */
   | { type: 'surge'; time: number; id: string; on: boolean; duration: number }
+  /** It sprints from now (D-1580), or no longer, and why. */
+  | { type: 'sprint'; time: number; id: string; on: true }
+  | { type: 'sprint'; time: number; id: string; on: false; how: SprintEnd }
   /** It cares for a friend from now, or no longer (WP-2.198). */
   | { type: 'care'; time: number; id: string; care: Care; friend: string; on: boolean }
   /** It took a blow of `from` that was meant for `friend`: the `hit` comes next, on it. */
@@ -298,7 +313,17 @@ export type CombatEvent =
       text: string;
     }
   | { type: 'combat'; time: number; id: string; on: boolean }
-  | { type: 'death'; time: number; id: string; by: string | null }
+  /**
+   * It fell, by the blow of `by`. `shares`: who took its health since it was whole, each with the share
+   * of what they took between them (D-1581: what a kill is worth goes by it).
+   */
+  | {
+      type: 'death';
+      time: number;
+      id: string;
+      by: string | null;
+      shares: Readonly<Record<string, number>>;
+    }
   /** Stood up again, by its host or by a spell of `by`. */
   | { type: 'revive'; time: number; id: string; by?: string; spell?: SpellId };
 
@@ -379,6 +404,7 @@ function actionName(a: CombatAction): string {
   if (a === 'tab') return 'Tab';
   if (a === 'select') return 'Selection';
   if (a === 'surge') return 'Charge';
+  if (a === 'sprint') return 'Sprint';
   if (a === 'breakFree') return 'Break free';
   if (a === 'quickCast') return 'Quick Cast';
   if (a === 'guard' || a === 'protect' || a === 'intercept') return a[0].toUpperCase() + a.slice(1);

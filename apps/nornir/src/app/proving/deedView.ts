@@ -334,6 +334,8 @@ export class Deeds {
         return void c.quicken(id);
       case 'surge':
         return void c.surge(id);
+      case 'sprint':
+        return void c.sprint(id);
       case 'free':
         return void c.breakFree(id);
       case 'target':
@@ -457,6 +459,15 @@ export class Deeds {
         return run > 0
           ? plain('Charge', look, run, lasts)
           : plain('Charge', look, me.surgeAt - c.time, c.surgeWait(id));
+      }
+      case 'sprint': {
+        const { speed, costs } = c.n.sprint;
+        const share = Math.round(100 * (speed - 1));
+        return plain('Sprint', {
+          held: me.sprinting,
+          short: !me.sprinting && c.checkSprint(id) !== null,
+          title: said('Sprint', `+${share}% speed · ${costs} endurance a second while you run`),
+        });
       }
       case 'free': {
         const { waits } = c.n.free;

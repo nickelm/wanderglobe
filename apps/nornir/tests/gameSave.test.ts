@@ -167,10 +167,10 @@ describe('the game field and its versions', () => {
     const newer = readGameState({ version: 2, vitals: { v: 1, health: 10, vigor: 0 } });
     expect(newer.game.vitals).toEqual({ v: 1, health: 10, vigor: 0 });
     expect(newer.notes[0]).toMatch(/newer version \(2\)/);
-    // Out-of-range numbers are clamped to what the player can have.
+    // Out-of-range numbers are clamped; the most health is the class's, which the page knows.
     expect(
       readGameState({ version: 1, vitals: { v: 1, health: 1e9, vigor: -4 } }).game.vitals,
-    ).toEqual({ v: 1, health: COMBAT.player.health, vigor: 0 });
+    ).toEqual({ v: 1, health: 1e9, vigor: 0 });
   });
 });
 

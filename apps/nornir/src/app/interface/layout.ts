@@ -55,9 +55,13 @@ export interface Layout {
   readonly names: { readonly enemies: boolean; readonly friends: boolean };
   /** Whether the second and the third bar show; their keys work all the same. */
   readonly bars: { readonly ctrl: boolean; readonly alt: boolean };
+  /** How far out the round map is, in doublings: 0 as designed, below it closer. */
+  readonly zoom: number;
 }
 
 export const SIZES = { least: 0.7, most: 1.6 };
+/** How close and how far the round map goes (`Layout.zoom`). */
+export const ZOOMS = { least: -2, most: 3 };
 /** The screen that the design is drawn for; on a smaller one all is drawn smaller, down to `least`. */
 export const SCREEN = { width: 1280, height: 700, least: 0.7 };
 
@@ -87,6 +91,7 @@ export const DEFAULT_LAYOUT: Layout = {
   },
   names: { enemies: true, friends: true },
   bars: { ctrl: true, alt: true },
+  zoom: 0,
 };
 
 /** The sizes of the whole interface that a player may choose, over what the screen gives it. */
@@ -146,6 +151,12 @@ export const placedAt = (
   y: hang(corner.y, own.height, screen.height, scale),
 });
 
+/** The layout with its round map a step closer (-1) or farther out (1), as far as it goes. */
+export const zoomed = (l: Layout, by: number): Layout => ({
+  ...l,
+  zoom: clamp(l.zoom + by, ZOOMS.least, ZOOMS.most),
+});
+
 /** The layout with something of a window changed. */
 export const withWindow = (l: Layout, id: WindowId, change: Partial<Place>): Layout => ({
   ...l,
@@ -160,7 +171,7 @@ const yes = (x: unknown, or: boolean): boolean => (typeof x === 'boolean' ? x : 
 
 /** Reads a layout from JSON; whatever is missing or cannot be is as in the default one. */
 export function readLayout(raw: unknown): Layout {
-  const { windows, names, bars } = record(raw);
+  const { windows, names, bars, zoom } = record(raw);
   const d = DEFAULT_LAYOUT;
   const hangOf = (x: unknown, or: Hang): Hang => {
     const { from, off } = record(x);
@@ -185,5 +196,6 @@ export function readLayout(raw: unknown): Layout {
     windows: Object.fromEntries(WINDOW_IDS.map((id) => [id, place(id)])) as Layout['windows'],
     names: { enemies: yes(n.enemies, true), friends: yes(n.friends, true) },
     bars: { ctrl: yes(b.ctrl, true), alt: yes(b.alt, true) },
+    zoom: Math.round(number(zoom, ZOOMS.least, ZOOMS.most, d.zoom)),
   };
 }

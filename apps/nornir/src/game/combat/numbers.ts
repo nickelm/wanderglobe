@@ -53,6 +53,14 @@ export const COMBAT = {
   globalCooldown: 1.5,
   /** Vigor, the slice's one resource (D-707): never lost by keeping out of a fight. */
   vigor: { max: 100, regen: 10 },
+  /**
+   * The sprint (D-1580, D-1582), OpenDAoC's figures: so many times as fast on top of whatever else
+   * hastens or hampers one. While one moves, no endurance comes back and `costs` a second go, so that a
+   * full measure lasts 19 s. It needs `least` to begin, ends at `ends`, and after `rests` s of standing.
+   */
+  sprint: { speed: 1.3, costs: 5, least: 10, ends: 5, rests: 6 },
+  /** A foe that has neither struck nor been struck for so long gives up its chase (s; D-1580). */
+  chase: { quits: 25 },
   /** The player's body. */
   player: {
     health: 600,

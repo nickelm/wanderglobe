@@ -17,7 +17,8 @@ import {
   loadWolfModel,
   WOLF_MODEL_PATH,
 } from '../src/app/proving/gltfWolf';
-import { lookOf, packOf, ProvingWolves } from '../src/app/proving/provingWolves';
+import { packOf, ProvingWolves } from '../src/app/proving/provingWolves';
+import { lookOf } from '../src/app/proving/wolfHost';
 import { JATTEVARG_COAT } from '../src/app/proving/wolfView';
 import type { WolfPose, WolfView } from '../src/app/proving/wolfView';
 import { Combat } from '../src/game/combat';
@@ -200,15 +201,15 @@ describe('the jättevarg: the host', () => {
 
   it('starts a pack under a leader at the den and gives each figure its look', () => {
     const { wolves, looks } = host();
-    wolves.spawn(2, { leader: true });
+    wolves.put(2, { leader: true });
     expect(wolves.rules.all.map((w) => w.fighter.name)).toEqual(['Varg', 'Varg', 'Jättevarg']);
     expect(wolves.entries.size).toBe(3);
     expect(looks).toEqual([{ size: 1 }, { size: 1 }, { size: 1.8, coat: JATTEVARG_COAT }]);
     // The buttons' packs replace it; a pack without a leader has none.
-    wolves.spawn(3);
+    wolves.put(3);
     expect(wolves.rules.all.map((w) => w.fighter.name)).toEqual(['Varg', 'Varg', 'Varg']);
     // The page's reset keeps the leader.
-    wolves.spawn(2, { leader: true });
+    wolves.put(2, { leader: true });
     wolves.reset();
     expect(wolves.rules.all.map((w) => w.leader)).toEqual([false, false, true]);
     expect(wolves.entries.size).toBe(3);
@@ -222,7 +223,7 @@ describe('the jättevarg: the host', () => {
 
   it('hangs the target’s ring 1.8 times as wide under the leader', () => {
     const { wolves } = host();
-    wolves.spawn(2, { leader: true });
+    wolves.put(2, { leader: true });
     const lead = wolves.entries.get('wolf-0-lead')!;
     const varg = wolves.entries.get('wolf-0-0')!;
     for (const [e, size] of [
@@ -240,7 +241,7 @@ describe('the jättevarg: the host', () => {
 
   it('gives a click a shape 1.8 times as long and as high', () => {
     const { ground, wolves } = host();
-    wolves.spawn(2, { leader: true });
+    wolves.put(2, { leader: true });
     wolves.frame(1 / 60, []);
     // Seen from the east, level: north to the right, up on the screen, a pixel a centimeter.
     const project = (p: { x: number; y: number; z: number }) => {

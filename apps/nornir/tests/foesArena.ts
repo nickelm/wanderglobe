@@ -7,7 +7,7 @@
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../src/game/character/controller';
-import { Combat } from '../src/game/combat';
+import { Combat, isGray } from '../src/game/combat';
 import type { LineStyle } from '../src/game/classes';
 import type { Guard } from '../src/game/rules';
 import type { CombatEvent, CombatNumbers, Fighter, StyleId, StyleMode } from '../src/game/combat';
@@ -324,7 +324,9 @@ export function scriptedFight(
   if (opts.lines) a.combat.teach('player', opts.lines);
   a.foes.night = opts.night ?? false;
   a.place(0, 0, 0);
-  a.spawn(kind, 0, opts.off ?? 12, spawn);
+  const { foes } = a.spawn(kind, 0, opts.off ?? 12, spawn);
+  // Gray foes begin nothing (D-1581): the player does.
+  if (isGray(a.player, foes[0].fighter)) a.foes.engage(foes[0], 'player');
   const script = fightBack(a, opts);
   let lowest = a.player.health;
   const each = () => {

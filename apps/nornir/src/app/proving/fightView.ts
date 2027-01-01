@@ -17,14 +17,11 @@ import {
   BoxGeometry,
   Color,
   CylinderGeometry,
-  DoubleSide,
   Group,
   IcosahedronGeometry,
   Matrix4,
   Mesh,
-  MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
-  RingGeometry,
   Vector3,
 } from 'three/webgpu';
 import type { BufferGeometry } from 'three/webgpu';
@@ -34,6 +31,7 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import type { Combat, CombatEvent, Fighter } from '../../game/combat';
 import type { ProvingDummy } from '../../game/proving';
 import type { SceneExtra } from './scene';
+import { TargetRing } from './targetRing';
 
 /** The dummies' colors (sRGB): straw, timber, leather; the post and the foot are timber. */
 const LOOKS = [
@@ -44,7 +42,6 @@ const LOOKS = [
 const POST = 0x6b4f32;
 const FOOT = 0x574029;
 const ROPE = 0xd9cba0;
-const AMBER = 0xffb347;
 
 /** A lean on a spring: it follows `target`, and an impulse throws it (rad, rad/s). */
 class Spring {
@@ -137,7 +134,7 @@ export class FightView implements SceneExtra {
   /** The player's fall onto its back (0 standing, 1 down). */
   playerFall = 0;
   private playerWindup: Windup | null = null;
-  private readonly ring: Mesh;
+  private readonly ring = new TargetRing();
   /** The root of a fighter drawn elsewhere (a wolf, WP-2.127), for the target's ring. */
   rootOf: ((id: string) => Group | undefined) | null = null;
 
@@ -150,21 +147,6 @@ export class FightView implements SceneExtra {
       this.dummies.set(d.spec.id, v);
       this.group.add(v.root);
     });
-    this.ring = new Mesh(
-      new RingGeometry(0.55, 0.68, 32),
-      new MeshBasicNodeMaterial({
-        color: new Color(AMBER),
-        transparent: true,
-        opacity: 0.9,
-        depthWrite: false,
-        side: DoubleSide,
-        fog: false,
-      }),
-    );
-    this.ring.rotation.x = -Math.PI / 2;
-    this.ring.position.y = 0.03;
-    this.ring.renderOrder = 3;
-    this.ring.visible = false;
   }
 
   /** Reads the rules' events: wind-ups, blows, falls. */
@@ -252,16 +234,10 @@ export class FightView implements SceneExtra {
       for (const m of v.materials) m.emissive.setScalar(0.55 * v.flash);
     }
     // The ring at the target's foot: a dummy's, or another figure's (a wolf's, `rootOf`).
-    const target =
-      player.target === null
-        ? null
-        : (this.dummies.get(player.target)?.root ?? this.rootOf?.(player.target) ?? null);
-    if (target) {
-      if (this.ring.parent !== target) target.add(this.ring);
-      this.ring.visible = true;
-    } else {
-      this.ring.visible = false;
-    }
+    const { target } = player;
+    this.ring.show(
+      target === null ? null : (this.dummies.get(target)?.root ?? this.rootOf?.(target)),
+    );
   }
 
   /** The player's lean for the scene's figure (rad, forward positive): fallen, face down ahead. */
