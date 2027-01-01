@@ -9896,3 +9896,21 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 ### D-1656 · 2027-01-01 · holds · Living towns with a temple have a graveyard
 
 **Decision** (Niklas, 2027-01-01: "graveyards should also exist in living towns _with_ a temple (not just ruins)"). Until now only ruins have them (WP-3.19). The graveyard belongs to the temple's ground in the town's plan, so that no house, street or wall stands on it, and the game can ask for its middle as it does in a ruin. A living town tends its graves: the stones stand, the grass is short, and no tree lies dead. A place without a temple has none, and its people wake at the stone. The plan is the engine's, so the world track builds the graveyard and WP-3.40 uses it.
+
+### D-1657 · 2027-01-01 · holds · A new hero chooses its class as it is made
+
+**Question** (Niklas, 2027-01-01, on the live site: "I actually can't make a warrior. It is berserker by default and I can't change this."). P-097 has a viking choose its class at level 5, and that choice is not built. The walk took whatever class the proving ground had last, or the berserker.
+
+**Decision** (the historian's, to let him play; his eye is open on it). The creator's first page is the class, all eight of them, the warrior first. Below level 5 the page comes back with _Edit_, so a class is settled at 5, as P-097 has it (and his "Class is fixed"). A new hero carries its class's arms: sword and shield for a warrior, two axes for a berserker. The choice at level 5 itself may take the page's place later.
+
+### D-1658 · 2027-01-01 · holds · Plain labels for the heroes' list
+
+**Decision** (Niklas, 2027-01-01: 'I dislike the "looks", "let go", "earlier" buttons... We need more normal labels, and also maybe icons'). New hero, Import, Deleted heroes; Play, Edit (Appearance from level 5 on), Export, Log book, Backups, Delete, Restore. Icons come with the start screen's own redesign (P-094), which replaces this list.
+
+### D-1659 · 2027-01-01 · holds · A hero enters its realm at the bind stone
+
+**Decision** (Niklas, 2027-01-01: "Should probably spawn in by the bindstone the first time you join"). Part of WP-3.40. Until the stone is there a new hero begins in the middle of its village, where the stone will stand (D-1653).
+
+### D-1660 · 2027-01-01 · holds · Enter copies a note
+
+**Decision** (the historian's, after Niklas's "it said 'Noted.' and nothing happened"). Enter used to keep a note in the browser and only Ctrl Enter copied it. Enter does both now, and the line says that the note is not sent by itself: one pastes it into the chat.

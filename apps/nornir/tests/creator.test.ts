@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rng } from '@nickelm/wanderglobe/core';
 import { GENERATOR_VERSION, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/world';
 import { colorWord, FACE_WORDS, PEOPLE_WORDS, placeWord } from '../src/app/character/creatorWords';
-import { CreatorState } from '../src/app/character/creatorState';
+import { CLASS_ARMS, CreatorState } from '../src/app/character/creatorState';
+import { CLASS_IDS } from '../src/game/classes';
 import { DEFAULT_PROFILE, migrateSave, SAVE_FORMAT, SaveStore } from '../src/app/saves';
 import type { SaveRecord } from '../src/app/saves';
 import {
@@ -504,5 +505,20 @@ describe('the character in the store', () => {
     const bare = recordOf({ appearance, equipment: { v: 1, items: {}, drawn: false } });
     expect(playerOf(bare).equipment.items).toEqual({});
     expect(playerOf({ ...bare, equipment: null })).toEqual(found);
+  });
+});
+
+describe('the class a new hero chooses', () => {
+  it('has arms there are, and leaves alone what the player picked', () => {
+    const ids = STARTING_ARMS.map((a) => a.id);
+    for (const id of CLASS_IDS) expect(ids).toContain(CLASS_ARMS[id]);
+    const state = creator();
+    state.armFor('tank', null);
+    expect(state.start!.arms).toBe('shield');
+    state.armFor('lightTank', 'tank');
+    expect(state.start!.arms).toBe('dual');
+    state.setStart({ arms: 'axe' });
+    state.armFor('tank', 'lightTank');
+    expect(state.start!.arms).toBe('axe');
   });
 });

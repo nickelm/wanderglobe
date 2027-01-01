@@ -19,6 +19,7 @@ import {
 import type { Appearance, AvailableParts } from '../../game/character/appearance';
 import { defaultPlayer } from '../../game/character/player';
 import type { PlayerCharacter } from '../../game/character/player';
+import type { ClassId } from '../../game/classes';
 import { peopleById } from '../../game/character/peoples';
 import type { BodyFrame, People } from '../../game/character/peoples';
 import {
@@ -44,6 +45,18 @@ interface Snapshot {
   start: StartingChoice | null;
   gear: Equipment;
 }
+
+/** What a new hero of a class carries (`STARTING_ARMS`), unless the player picks something else. */
+export const CLASS_ARMS: Readonly<Record<ClassId, string>> = {
+  tank: 'shield',
+  lightTank: 'dual',
+  mage: 'staff',
+  summoner: 'staff',
+  priest: 'staff',
+  shaman: 'staff',
+  archer: 'bow',
+  assassin: 'sword',
+};
 
 /** The most steps back. */
 const UNDO_STEPS = 100;
@@ -258,6 +271,13 @@ export class CreatorState {
     const old = this.now.start ?? defaultStart();
     const start = { ...old, ...patch, dyes: { ...old.dyes, ...patch.dyes } };
     this.take({ ...this.now, ...this.dress(start, this.now.gear, this.people) }, null);
+  }
+
+  /** Another class: its arms in hand, if what is there was the last one's or the plain start's. */
+  armFor(id: ClassId, was: ClassId | null): void {
+    const { start } = this.now;
+    const plain = [defaultStart().arms, ...(was ? [CLASS_ARMS[was]] : [])];
+    if (start && plain.includes(start.arms)) this.setStart({ arms: CLASS_ARMS[id] });
   }
 
   /** Somebody else of the same people, with other clothes. A name typed by hand stays. */

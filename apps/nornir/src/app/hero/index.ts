@@ -8,7 +8,9 @@ import { GENERATOR_VERSION } from '@nickelm/wanderglobe/world';
 import { defaultPlayer, playerOf, recordOf } from '../../game/character/player';
 import type { PlayerCharacter } from '../../game/character/player';
 import type { Pack } from '../../game/finds';
-import { wakesAt } from '../../game/hero';
+import { LEVELS } from '../../game/classes';
+import type { ClassId } from '../../game/classes';
+import { trainingOf, wakesAt } from '../../game/hero';
 import type { BarsPart, HeroRecord, Realm, Start, Towns, TrainingPart } from '../../game/hero';
 import { historyKey } from '../../history/version';
 import {
@@ -17,12 +19,21 @@ import {
   onCharacterChange,
   setCurrentCharacter,
 } from '../character/current';
+import { firstLine } from '../proving/classRow';
 import { HeroBox } from './heroBox';
 import { HeroKeeper, worldIsNew } from './keeper';
 import type { Look } from './keeper';
 import { LastWords } from './lastWord';
 import type { HeroStore } from './store';
 import type { WorldClocks } from './worldClock';
+
+/** The class the creator begins with, and who hears which it became. */
+export interface ClassAsked {
+  class: ClassId;
+  chose(id: ClassId): void;
+}
+/** What the creator offers first: dependable, and the first to be played (P-097). */
+const FIRST_CLASS: ClassId = 'tank';
 
 export interface HeroesHost {
   /** The start screen's box for them. */
@@ -37,8 +48,8 @@ export interface HeroesHost {
   train(training: TrainingPart | null, bars: BarsPart | null): void;
   /** What the browser had of a class and bars before there were heroes. */
   before(): { training?: TrainingPart; bars?: BarsPart };
-  /** Opens the creator on the current character. */
-  creator(accept: string): Promise<'taken' | 'back' | 'failed'>;
+  /** Opens the creator on the current character; asks for a class only where one may be chosen. */
+  creator(accept: string, of?: ClassAsked): Promise<'taken' | 'back' | 'failed'>;
   /** Opens the hero's world and puts it at its place, or leaves it to `wake` where that world is new. */
   enter(hero: HeroRecord, anew: boolean): void;
   /** Puts the hero down at a village's middle. */
@@ -161,9 +172,10 @@ export class Heroes {
     const guest = this.guest;
     this.guest = true;
     if (was) setCurrentCharacter(defaultPlayer());
-    const r = await this.host.creator(accept);
+    let id = FIRST_CLASS;
+    const r = await this.host.creator(accept, { class: id, chose: (c) => (id = c) });
     if (r === 'taken') {
-      await this.keeper.make(recordOf(currentCharacter()));
+      await this.keeper.make(recordOf(currentCharacter()), { training: this.trained(id, 1) });
       this.guest = false;
       await this.list();
     } else {
@@ -174,7 +186,21 @@ export class Heroes {
   }
 
   private async looks(): Promise<void> {
-    if (await this.walks()) await this.host.creator('Keep');
+    if (!(await this.walks())) return;
+    const { hero } = this;
+    const { class: was, level } = hero?.training ?? { class: FIRST_CLASS, level: 1 };
+    let id = was;
+    const may =
+      level < LEVELS.classAt ? { class: was, chose: (c: ClassId) => (id = c) } : undefined;
+    if ((await this.host.creator('Save', may)) !== 'taken' || id === was) return;
+    await this.keeper.become(this.trained(id, level));
+    // Who stands in the world already is of it at once.
+    if (this.keeper.onJourney) this.arm();
+    await this.list();
+  }
+
+  private trained(id: ClassId, level: number): TrainingPart {
+    return trainingOf({ class: id, level, trains: firstLine(id) });
   }
 
   /** Plays a hero from where it stands; one that has not begun is chosen only. */

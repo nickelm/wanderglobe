@@ -1,5 +1,5 @@
 /** The heroes on the start screen (WP-3.37, P-097): who there is, going on, making another, files and copies. */
-import { CLASSES } from '../../game/classes';
+import { CLASSES, LEVELS } from '../../game/classes';
 import { peopleById } from '../../game/character/peoples';
 import { pagesOf, placeWords } from '../../game/hero';
 import type { HeroRead, HeroRecord } from '../../game/hero';
@@ -75,12 +75,12 @@ export class HeroBox {
     });
     const row = el('div', 'wg-row');
     row.append(
-      button('Make a hero', () => on.make()),
-      button('From a file', () => this.file.click(), 'Reads a hero that was saved to a file'),
+      button('New hero', () => on.make()),
+      button('Import', () => this.file.click(), 'Reads a hero that was saved to a file'),
       button(
-        'Bring one back',
+        'Deleted heroes',
         () => void this.show('gone'),
-        'Heroes that were let go, to bring one of them back',
+        'Heroes you deleted, to restore one of them',
       ),
       this.file,
     );
@@ -105,19 +105,31 @@ export class HeroBox {
     if (h.ok) {
       const { who, where } = heroWords(h.hero);
       text.append(el('div', '', who), el('div', 'wg-note', where));
-      const play = button(h.hero.place ? 'Go on' : 'Choose', () => this.on.goOn(h.id));
+      const level = h.hero.training?.level ?? 1;
+      const play = button(h.hero.place ? 'Play' : 'Select', () => this.on.goOn(h.id));
       if (chosen && h.hero.place) play.className = 'wg-primary';
       if (h.hero.place || !chosen) go.append(play);
-      if (chosen) go.append(button('Looks', () => this.on.looks()));
+      if (chosen)
+        go.append(
+          button(
+            level < LEVELS.classAt ? 'Edit' : 'Appearance',
+            () => this.on.looks(),
+            level < LEVELS.classAt ? 'Name, class and appearance' : 'Name and appearance',
+          ),
+        );
       go.append(
-        button('File', () => this.on.save(h.id), 'Saves the hero to a file'),
+        button('Export', () => this.on.save(h.id), 'Saves the hero to a file'),
         ...(h.hero.log?.evenings.length
           ? [button('Log book', () => this.pages(h.hero), 'What this hero has done')]
           : []),
-        button('Earlier', () => void this.show(h.id), 'Earlier states of this hero'),
+        button(
+          'Backups',
+          () => void this.show(h.id),
+          'Earlier states of this hero, to go back to one',
+        ),
       );
     } else text.append(el('div', '', h.name), el('div', 'wg-note', h.reason));
-    go.append(this.twice('Let go', 'Let go?', () => this.on.remove(h.id)));
+    go.append(this.twice('Delete', 'Delete?', () => this.on.remove(h.id)));
     row.append(go);
     return row;
   }
@@ -145,7 +157,7 @@ export class HeroBox {
     if (this.open !== now) return;
     if (copies.length === 0)
       this.more.append(
-        el('div', 'wg-note', now === 'gone' ? 'None was let go.' : 'No earlier states yet.'),
+        el('div', 'wg-note', now === 'gone' ? 'No deleted heroes.' : 'No backups yet.'),
       );
     for (const c of copies) {
       const row = el('div', 'wg-save-row');
@@ -167,7 +179,7 @@ export class HeroBox {
       const back = () => this.on.restore(c);
       row.append(
         text,
-        now === 'gone' ? button('Bring back', back) : this.twice('Go back', 'Go back?', back),
+        now === 'gone' ? button('Restore', back) : this.twice('Restore', 'Restore?', back),
       );
       this.more.append(row);
     }
