@@ -1299,7 +1299,7 @@ function windows(room: Room, levels: readonly Rect[], inner: Rect): void {
         shade: 0.75,
         chamfer: 0,
       });
-    // An open window has two bars and no pane.
+    // Hide stretched over two bars, where there is no glass.
     if (d.rule.longFire)
       for (const k of [-1, 1]) {
         const c = onRun(run, s + (k * w) / 3 - 0.03, p.at[1], -0.02);

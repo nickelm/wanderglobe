@@ -5249,7 +5249,7 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 **Built and signed off 2026-12-29** (Niklas: "Yes. Signing off; merge to main.").
 
 - **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
-- **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
+- **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows showed the world outside behind thin leading (D-1392; lit panes since D-1534). Figures take the room's light. The bloom is weaker while the eye is indoors.
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
 - **Dark at night** (2026-12-29, after Niklas's test on the G14: "it should be the light sources making the light inside"). By night a room is lit by its flames alone, in pools with dark between them; by day it is as it was. Signed off 2026-12-29 (Niklas: "Guild hall now looks great").
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
@@ -5423,7 +5423,7 @@ World track (P-090, D-1528, D-1529). The bergrese who built the wall and stayed:
 
 ### WP-2.274 The English guardian at rest
 
-World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound with hanging ears, moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
+World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound (its ears pricked and its snout short since D-1535), moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
 
 **Built** 2027-01-01, signed off 2027-01-01. `guardian-hound` (5.0 × 5.1 × 7.8 m; 3526, 1448 and 779 triangles) joins the kit. Over 36 recorded settlements of the English peoples in `medieval-north` on seed 1983 each of the 12 villages has one and the city Laral Woda one at each of its three gates; the 23 hamlets have none, and no front door is shut. A village whose main way in has no room takes the next one (Snemblonem). No house stands between a guardian and its road: where houses line the road outside a gate, it stands by the road further out, as at two gates of Laral Woda; no Celtic or Norse guardian of the recorded settlements moved by that rule. **Next** (D-1530): English settlements in dry country and the wet tropics, which build in other packs and have no hound, take `medieval-north` too.
 

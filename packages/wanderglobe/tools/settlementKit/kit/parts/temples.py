@@ -323,15 +323,6 @@ def hall_room():
     return out + [solid((0, 1.6, -HALF + 0.18), (w, 4.2, 0.18))]
 
 
-def panes(at, half, rise):
-    """Anchors for the windows one looks out of: of each its middle and one side's, and its half height."""
-    out = {"pane-rise": (0, rise, 0)}
-    for k, (x, y, z, a) in enumerate(at):
-        out[f"pane-{k}"] = (x, y, z)
-        out[f"pane-{k}-side"] = (x + half * math.cos(a), y, z - half * math.sin(a))
-    return out
-
-
 @part("temple-long", "prop", (14.0, 11.8, 24.4), (6400, 2400, 420), ground=0.0, pose="ground",
       anchors={"door": (0, FLOOR, HALF), **{f"lamp-{k}": (s * 2.13, 2.15, HALF + 2.13) for k, s in enumerate((-1, 1))}}, opening=(2 * DOOR[0], DOOR[1]), solids=hall_outside(), roofs=hall_roofs())
 @fitted
@@ -354,8 +345,7 @@ def temple_long(b):
 
 @part("temple-long-room", "prop", (11.2, 9.4, 20.0), (5600, 1800, 420), ground=0.0, pose="ground",
       anchors={"sign": (0, FLOOR, 0), "healer-0": (1.5, FLOOR, 4.7), "healer-0-to": (0.6, FLOOR, 6.7), "healer-1": (-1.4, FLOOR, -5.1), "healer-1-to": (-0.9, FLOOR, -3.1),
-               **{f"lamp-{k}": (0.56 * bow(z) * s - 0.42 * s, 4.9, z) for k, (s, z) in enumerate(((1, 8.4), (-1, 8.4), (1, -8.4), (-1, -8.4)))},
-               **panes([(s * (0.56 * bow(z) - 0.17), 4.7, z, math.pi / 2) for s in (-1, 1) for z in LIGHTS], 0.3, 0.25)},
+               **{f"lamp-{k}": (0.56 * bow(z) * s - 0.42 * s, 4.9, z) for k, (s, z) in enumerate(((1, 8.4), (-1, 8.4), (1, -8.4), (-1, -8.4)))}},
       solids=hall_room())
 @fitted
 def temple_long_room(b):
@@ -463,8 +453,7 @@ def temple_crown(b):
 
 @part("temple-crown-room", "prop", (15.2, 10.4, 15.2), (4600, 1600, 420), ground=0.0, pose="ground",
       anchors={"sign": (0, BASE, 0), "healer-0": (0, BASE, -4.9), "healer-0-to": (0, BASE, -2.9), "healer-1": (-1.55, BASE, 5.5), "healer-1-to": (0.5, BASE, 5.5),
-               **{f"lamp-{k}": (x, 4.7, z) for k in range(4) for x, z in (turned_to(EIGHTH * (2 * k + 0.5), 0, 4.1),)},
-               **panes([(*(lambda p: (p[0], 2.5, p[1]))(turned_to(EIGHTH * k, 0, AP - 0.67)), EIGHTH * k) for k in range(1, 8)], 0.95, 0.62)},
+               **{f"lamp-{k}": (x, 4.7, z) for k in range(4) for x, z in (turned_to(EIGHTH * (2 * k + 0.5), 0, 4.1),)}},
       solids=crown_room())
 @fitted
 def temple_crown_room(b):

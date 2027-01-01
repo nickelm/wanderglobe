@@ -129,7 +129,6 @@ describe.each(WITH)('the temple of %s', (id) => {
     const { b } = temple(id);
     const room = litRoomOf(b)!;
     expect(room.marked).toBe(true);
-    expect(room.windows!.length).toBeGreaterThan(3);
     const { min, max } = room.rooms[0]!;
     const { open, cut = [0, 0, 1] } = b.interior!;
     const shelters = sheltersOf(b);

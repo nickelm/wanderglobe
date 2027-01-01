@@ -8621,7 +8621,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.226). Do these choices, made while building, hold? **As built.** 13% of the sky's light is left in a room, down from 45%, so that the fire reads at noon. A hearth in a room one can enter burns at every hour. Chimneys rest: about a tenth of the hearths are out at a time, on cycles of 8 to 15 minutes. From inside, a window shows the world as it is, behind lozenge leading. The inn's stair is boarded up like the guild hall's, since Gauthur, where the open space was seen, has only an inn. **Recommendation.** Yes to all; the room's darkness is one number (`ROOM_LOOK.sky`).
 
-**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
+**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended. The windows are lit panes since D-1534.
 
 ### D-1390 · 2026-12-29 · holds · The classes have the original's names
 
@@ -9421,6 +9421,18 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (P-077). Niklas: "Agree with your recommendations. Thanks. Please proceed!" Places from 1,000 people get a temple, and villages keep the shrine. Every temple has a roof open to the sky over the middle of its floor, and what stands under it follows the town's faith. Healing, the cure of D-1349 and the bind point come first and cost nothing. A death takes no constitution yet. On 2027-01-01 Niklas approved, from pictures, the looks of the English and the Norse temple, the middles for each aspect, and the three settings for how a people stands to it ("Yes to both, build the temples into the towns").
 
 **Rationale.** One sign that holds in every style lets the player know a temple on a continent never seen before. Sickness, graves and lost experience may be enough to lose; constitution is decided after they have been played together.
+
+### D-1534 · 2027-01-01 · holds · Windows are lit panes from both sides
+
+**Decision.** Niklas, 2027-01-01, after walking the towns: "Yes to close windows (even if the temple has an open roof, which is fine)." In inns, guild halls and temples one no longer looks out through a window. It is a pane from inside as from outside: bright by day, dark at night, in lozenge leading, or of hide over two bars in a longhouse. The opening in a temple's roof stays. This replaces the windows of D-1392; the rest of it holds.
+
+**Rationale.** A window that was a pane from the street and a hole from the room did not match itself. The world behind it was cut out of the walls pixel by pixel, in every fragment of a town; that work is gone.
+
+### D-1535 · 2027-01-01 · holds · The English guardian looks more like a wolf
+
+**Decision.** Niklas, 2027-01-01: "And yes about the hound", on the recommendation: a shorter snout and pricked ears, with a broad head and a thick neck. This replaces the hanging ears of P-090.
+
+**Rationale.** The ears hung so that nobody would see Egypt's jackal in it. Breadth of head and neck, blunt ears and a rough slab keep that distance as well, and a guardian should look awake.
 
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 

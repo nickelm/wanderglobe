@@ -6,29 +6,26 @@
  *   the hearth's flickering, and little of the sky's, which its roof keeps out; outside the box
  *   nothing changes, so no light leaks through the walls. A figure in it takes the same
  *   (`lightFigure`).
- * - **Windows.** While the eye is in the room, what the house has outside a window is let go along
- *   the lines of sight through it (`lookOut`), and the panes with it but for their leading, so one
- *   sees the world itself. From outside a window is as it was.
+ * - **Windows.** A window is a lit pane, from inside as from outside: bright by day and dark by
+ *   night, in its leading (`leading`).
  */
 import { MathUtils, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   abs,
   clamp,
-  cross,
-  Discard,
   dot,
   float,
+  floor,
   fract,
   fwidth,
   If,
-  int,
   length,
-  Loop,
   max,
   mix,
   normalize,
   select,
+  sin,
   smoothstep,
   uniform,
   uniformArray,
@@ -39,7 +36,6 @@ import type { Vec3d } from '../../../core/vec3d';
 import type { SettlementFrame } from '../../../world/settlements/frame';
 import type { HouseBuild, Interior } from '../../../world/settlements/grown/composeTypes';
 import type { House } from '../../../world/settlements/grown/types';
-import { warpPoint } from '../../../world/settlements/grown/warp';
 import type { V3 as Point } from '../../../world/settlements/grown/warp';
 import { along, planBasis } from '../../common/kit/cellMesh';
 import type { IndoorLight } from '../infra/tunnelLayer';
@@ -70,11 +66,10 @@ export const ROOM_LOOK = {
   open: { under: 0.85, round: 0.3, reach: 5 },
   /** Slack round the room's box (m): the house leans, its outer walls stand 0.32 m off. */
   slack: 0.12,
-  /** What a house has from this far inside the room's walls, which lean, to this far outside (m)
-   * is let go behind a window. */
-  wall: [-0.4, 1.1] as const,
-  /** The leading of a pane one sees through: its lattice (m) and a bar's share of it. */
+  /** The leading of a pane seen from the room: its lattice (m) and a bar's share of it. */
   lead: [0.36, 0.06] as const,
+  /** How far its pieces of glass differ in brightness, as a share. */
+  glass: 0.36,
   /** The largest share a bar widens to where the pane is far off or seen along. */
   leadMost: 0.3,
   /** How much brighter than outdoors a thing must be to bloom while the eye is in the room. */
@@ -82,9 +77,6 @@ export const ROOM_LOOK = {
   /** A figure takes the room's light whole from this deep inside its box (m). */
   step: 0.7,
 } as const;
-
-/** The most windows one can look out of; the nearest where a room has more. */
-export const ROOM_WINDOWS = 32;
 
 /** How the light falls at a share `night` of the night (0 to 1), from `ROOM_LOOK`'s two ends. */
 export function lightFall(night: number) {
@@ -113,28 +105,13 @@ export type LitRoom = Pick<
 > & {
   /** The kit built it whole: only what is marked as inside is lit by it, whatever its box holds. */
   marked?: boolean;
-  /** The panes, as they hang in the bent house: the middle and half its width and height. */
-  windows?: { at: Point; across: Point; up: Point }[];
 };
 
-/** The room of a composed house, its windows found among its faces. */
+/** The room of a composed house. */
 export function litRoomOf(b: HouseBuild): LitRoom | null {
   if (!b.interior) return null;
-  const { rooms, lights, faces, fire, unglazed, open, cut, tint } = b.interior;
-  const marked = b.interior.windows !== undefined;
-  const panes = faces
-    .filter((f) => f.slot === 'pane' && f.points.length === 12)
-    .map((f) => {
-      const p = [0, 3, 6, 9].map((k) =>
-        warpPoint(b.warp, f.points[k]!, f.points[k + 1]!, f.points[k + 2]!, [0, 0, 0]),
-      );
-      // Corners run round: a, along to b, up, and back.
-      const mix = (w: readonly number[]) =>
-        [0, 1, 2].map((c) => p.reduce((n, q, i) => n + q[c]! * w[i]!, 0) / 4) as Point;
-      return { at: mix([1, 1, 1, 1]), across: mix([-1, 1, 1, -1]), up: mix([-1, -1, 1, 1]) };
-    });
-  const windows = b.interior.windows ?? panes;
-  return { rooms, lights, windows, fire, unglazed, open, cut, tint, marked };
+  const { rooms, lights, fire, unglazed, open, cut, tint, whole } = b.interior;
+  return { rooms, lights, fire, unglazed, open, cut, tint, marked: !!whole };
 }
 
 /** A box no rain or snow falls in (build frame, m; from its floor to its ceiling). */
@@ -285,14 +262,7 @@ export class RoomLight {
   /** 1 while the eye is in the room. */
   readonly eyeIn = uniform(0);
   private readonly strength = uniform(ROOM_LOOK.strength as number);
-  /**
-   * Three a window: its middle about the eye, and its width and height as vectors that measure
-   * 1 at its edges.
-   */
-  private readonly panes = Array.from({ length: ROOM_WINDOWS * 3 }, () => new Vector4());
-  private readonly windows = uniformArray(this.panes, 'vec4');
-  private readonly windowCount = uniform(0, 'int');
-  /** 1 where the windows are leaded, 0 where they are open holes. */
+  /** 1 where the windows are leaded, 0 where hide is stretched over bars. */
   private readonly leaded = uniform(1);
   /** How the light falls now: the half distance squared, steepness, wrap, even (`ROOM_LOOK`). */
   private readonly fall = uniform(new Vector4(2.1 ** 2, 1, 0.4, 0.06));
@@ -322,7 +292,7 @@ export class RoomLight {
   ): void {
     const box = room?.rooms[0];
     this.on.value = box && house && frame ? 1 : 0;
-    this.eyeIn.value = this.windowCount.value = 0;
+    this.eyeIn.value = 0;
     const f = lightFall(night);
     this.fall.value.set(f.half ** 2, f.fall, f.wrap, f.even);
     this.strength.value = f.strength;
@@ -350,24 +320,8 @@ export class RoomLight {
       if (l) put(l.at[0], l.at[1], l.at[2], v);
       v.w = (l?.strength ?? 0) * (l?.kind === 'hearth' ? burning : 1);
     });
-    if (this.depth(ORIGIN) <= 0) return;
-    this.eyeIn.value = 1;
     this.leaded.value = room.unglazed ? 0 : 1;
-    const open = (room.windows ?? []).map((w) => {
-      const at = place(...w.at);
-      return { w, at, d: at[0] ** 2 + at[1] ** 2 + at[2] ** 2 };
-    });
-    if (open.length > ROOM_WINDOWS) open.sort((a, b) => a.d - b.d);
-    this.windowCount.value = Math.min(open.length, ROOM_WINDOWS);
-    open.slice(0, ROOM_WINDOWS).forEach(({ w, at }, k) => {
-      this.panes[k * 3]!.set(...at, 0);
-      for (const [i, half] of [w.across, w.up].entries()) {
-        const p = place(w.at[0] + half[0], w.at[1] + half[1], w.at[2] + half[2]);
-        const v = [p[0] - at[0], p[1] - at[1], p[2] - at[2]] as const;
-        const q = v[0] ** 2 + v[1] ** 2 + v[2] ** 2 || 1;
-        this.panes[k * 3 + 1 + i]!.set(v[0] / q, v[1] / q, v[2] / q, 0);
-      }
-    });
+    if (this.depth(ORIGIN) > 0) this.eyeIn.value = 1;
   }
 
   /** How deep inside the room a point about the eye lies (m); under 0 outside it, or with none. */
@@ -416,57 +370,28 @@ export class RoomLight {
   }
 
   /**
-   * Lets the fragment at `relative` go where the eye, in the room, looks out through a window: the
-   * wall, the panes and the shutters outside it, and of the pane itself (`within`, 1 on it) all but
-   * its leading. What a room built whole has inside (`roofed`) stays. In uniform control flow, before the surface is shaded.
+   * The leading of a pane by its `uv` (m), a lattice of lozenges: 1 on a bar, and how bright the
+   * piece of glass between them is, about 1. In uniform control flow.
    */
-  lookOut(relative: V3, within: F, roofed: F, uv: Node<'vec2'>): void {
+  leading(uv: Node<'vec2'>): { bar: F; tone: F } {
     const [size, bar] = ROOM_LOOK.lead;
-    // A lattice of lozenges, its bars never thinner than a pixel: far off they would shimmer.
-    const across = uv.x.add(uv.y).div(size).toVar();
-    const along = uv.x.sub(uv.y).div(size).toVar();
-    const wide = (q: F): F =>
-      clamp(fwidth(q).mul(1.2), bar, ROOM_LOOK.leadMost).mul(this.leaded) as F;
-    const [barA, barB] = [wide(across as F).toVar(), wide(along as F).toVar()];
-    If(this.eyeIn.greaterThan(0.5), () => {
-      If(within.greaterThan(0.5), () => {
-        If(fract(across).greaterThanEqual(barA).and(fract(along).greaterThanEqual(barB)), () => {
-          Discard();
-        });
-      }).Else(() => {
-        const d = relative.sub(this.center);
-        const past = max(
-          abs(dot(d, this.axes[0]!)).sub(this.half.x),
-          abs(dot(d, this.axes[2]!)).sub(this.half.z),
-        );
-        const [from, to] = ROOM_LOOK.wall;
-        // A room built whole has windows that stand in from its box: what is outside is not marked.
-        const whole = this.marked.greaterThan(0.5);
-        const behind = select(whole, roofed.lessThan(0.5), past.greaterThan(from));
-        If(behind.and(past.lessThan(to)), () => {
-          Loop(this.windowCount, ({ i }) => {
-            const k = int(i).mul(3);
-            const at = this.windows.element(k) as unknown as Node<'vec4'>;
-            const across = this.windows.element(k.add(1)) as unknown as Node<'vec4'>;
-            const up = this.windows.element(k.add(2)) as unknown as Node<'vec4'>;
-            const n = cross(across.xyz, up.xyz);
-            // Where the line of sight meets the window's plane, as a share of the way here.
-            const t = dot(n, at.xyz).div(dot(n, relative));
-            const q = relative.mul(t).sub(at.xyz);
-            If(
-              t
-                .greaterThan(0)
-                .and(t.lessThan(0.9999))
-                .and(abs(dot(q, across.xyz)).lessThan(1))
-                .and(abs(dot(q, up.xyz)).lessThan(1)),
-              () => {
-                Discard();
-              },
-            );
-          });
-        });
-      });
-    });
+    const on = (q: F): F => {
+      // A bar is never thinner than a pixel: far off it would shimmer.
+      const pixel = fwidth(q).toVar();
+      const half = clamp(pixel.mul(1.2), bar, ROOM_LOOK.leadMost).div(2);
+      const off = abs(fract(q.add(0.5)).sub(0.5));
+      return smoothstep(half.sub(pixel.div(2)), half.add(pixel.div(2)), off).oneMinus() as F;
+    };
+    const across = uv.x.add(uv.y).div(size).toVar() as unknown as F;
+    const along = uv.x.sub(uv.y).div(size).toVar() as unknown as F;
+    // Each piece was blown and cut by hand.
+    const own = fract(
+      sin(floor(across).mul(12.9898).add(floor(along).mul(78.233))).mul(43758.5453),
+    );
+    return {
+      bar: max(on(across), on(along)).mul(this.leaded) as F,
+      tone: own.sub(0.5).mul(ROOM_LOOK.glass).mul(this.leaded).add(1) as F,
+    };
   }
 
   /** (warm light on a surface of `normal` at `relative`, xyz; the outdoors' share, w). */

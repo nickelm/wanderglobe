@@ -4,7 +4,8 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/grownKit.preview.ts
  *   env: SHOTS (all: sheet,row,close,ground,low,shade,night,vista,smoke), W × H (960 × 544), POST=0,
- *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
+ *        KIT=0 (boxes only), PARTS=a,b@60 (the sheet's parts, turned by degrees),
+ *        SHEET=x,y,up,x,y,up (its eye and what it looks at),
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
  *        street in its own kit and its neighbors' (`GUESTS`, grownSites.ts), `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
  *        PACK=earthen-courts (another pack: one street of all its house types on bare earth, with
@@ -553,7 +554,8 @@ it('renders the kit', async () => {
     let x = 0;
     let y = 0;
     let tall = 0;
-    for (const id of wanted) {
+    for (const want of wanted) {
+      const [id = '', turned = 0] = want.split('@');
       const part = found.kit.get(id);
       if (!part) continue;
       const b = part.bounds;
@@ -569,7 +571,7 @@ it('renders the kit', async () => {
         x: x - b[0]!,
         y: y + b[5]!,
         z: roll(x, y) + 0.05 - Math.min(0, b[1]!),
-        angle: 0,
+        angle: (Number(turned) * Math.PI) / 180,
         stretch: 1,
         scale: 1,
         grade: 0,
@@ -580,10 +582,11 @@ it('renders the kit', async () => {
     }
     stage.layer.setRanges({ near: 200 });
     stage.layer.setPlan(0, stage.frame, planOfParts({ houses: [], props }, PACK), roll);
+    const see = (process.env.SHEET ?? '').split(',').map(Number);
     await shoot('sheet', {
       sun: [42, 215],
-      from: [8.5, -10 - y * 0.4, 6 + y * 0.6],
-      to: [8.5, y * 0.45, 0.8],
+      from: see.length === 6 ? [see[0]!, see[1]!, see[2]!] : [8.5, -10 - y * 0.4, 6 + y * 0.6],
+      to: see.length === 6 ? [see[3]!, see[4]!, see[5]!] : [8.5, y * 0.45, 0.8],
       fov: 55,
     });
     stage.layer.setRanges({ near: GROWN_RANGES.near });

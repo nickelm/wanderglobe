@@ -185,12 +185,12 @@ export interface Interior {
    * the bed, the unit direction it is long in, how many burn on it and how far apart (m).
    */
   fire?: { at: V3; along: V3; count: number; apart: number };
-  /** Its windows are open holes: nothing of a pane is seen from inside. */
+  /** Its windows are hide stretched over bars, with no leading. */
   unglazed?: true;
   /** The rooms' boxes, for indoor light and dry air: min, max in the straight frame. */
   rooms: { min: V3; max: V3 }[];
-  /** The windows of a room the kit built whole: the middle, half the width and half the height. */
-  windows?: { at: V3; across: V3; up: V3 }[];
+  /** The kit built it whole: what is inside is marked in the part itself. */
+  whole?: true;
   /** An opening in the roof over the room's middle (half sizes, m): sky and rain come in by it. */
   open?: { x: number; z: number };
   /** The room's walls where its box has none: |x| · a + |z| · b < c. */

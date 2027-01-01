@@ -73,7 +73,7 @@ Each realm could have a guardian of its own. The stock of P-054 and P-055 alread
 The two sketched so far rest in plain sight too, as things that belong at a village's edge:
 
 - **The bergrese** sits bowed with its arms on its knees and is a heap of boulders with turf and two small pines on its back; its mason's maul lies before it. Awake it stands about 9 m tall, with a beard of moss and pale eyes, and fights with the maul: a squared block of stone on a pole.
-- **The hound** lies on a rough slab of rock and is a worn carving with moss on it. Awake it is black and shaggy, about 5 m tall, with amber eyes. Its ears hang: an upright-eared black hound on a plinth would be Egypt's.
+- **The hound** lies on a rough slab of rock and is a worn carving with moss on it. Awake it is black and shaggy, about 5 m tall, with amber eyes. Its ears stand up (D-1535; at first they hung), on a broad head with a short snout and a thick neck: a slender black hound on a plinth would be Egypt's.
 
 The Norse farm also keeps its vårdträd, as a tree that stands. A walking one there would blend two sources.
 

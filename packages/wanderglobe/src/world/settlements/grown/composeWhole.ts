@@ -225,13 +225,6 @@ function inside(
     const l = Math.sqrt(dx * dx + dz * dz);
     room.spots.push({ what: 'healer', at, facing: [dx / l, 0, dz / l] });
   }
-  const rise = own.anchors['pane-rise']?.[1] ?? 0;
-  const windows: NonNullable<Interior['windows']> = [];
-  for (let k = 0; own.anchors[`pane-${k}`]; k++) {
-    const at = on(own.anchors[`pane-${k}`])!;
-    const side = on(own.anchors[`pane-${k}-side`])!;
-    windows.push({ at, across: [side[0] - at[0], 0, side[2] - at[2]], up: [0, rise, 0] });
-  }
   return {
     faces: room.faces,
     boxes: room.boxes,
@@ -239,7 +232,7 @@ function inside(
     lights: room.lights,
     ...(fire ? { fire } : {}),
     rooms: [{ min: [-x, 0, -z], max: [x, top, z] }],
-    windows,
+    whole: true,
     open: whole.open,
     ...(cut ? { cut } : {}),
     // Ice lights the room pale, whatever burns beside it.
