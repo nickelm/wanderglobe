@@ -680,6 +680,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.20** the level map (P-089, D-1550 to D-1553): signed off 2026-12-31 ([report](docs/history/levels.md)).
 - [x] **WP-3.21** the level map in the game (P-089, D-1554 to D-1557): signed off 2027-01-01 ([report](docs/history/levels.md)).
 - [x] **WP-3.22a** who lives where, and waking them round the hero (P-089, D-1558): signed off and merged 2027-01-01 ([report](docs/history/foes.md)). The fights in the walk come next, before riding (D-1559); a few beasts for the rain forest follow WP-3.22.
+- [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): written, waiting for Niklas ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
+- [ ] **The English houses** (D-1530): the English peoples name `medieval-north`, `HISTORY_VERSION` 17, built 2027-01-01. The hound and the red flags follow on the settlements' side.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.
