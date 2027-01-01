@@ -232,7 +232,7 @@ def bush(key, leaf, reach=(0.16, 0.6), tall=(1.0, 0.7), droop=0.25, spray_len=0.
 PLANTS = {
     "sapling-fir": {
         "slim": lambda k: fir(k),
-        "broad": lambda k: fir(k, stem=1.38, low=0.2, wide=0.74, slim=0.62, rise=(0.16, 0.9), sink=0.3, lean=0.1),
+        "broad": lambda k: fir(k, stem=1.38, low=0.24, wide=0.74, slim=0.62, rise=(0.26, 0.9), sink=0.3, lean=0.1),
     },
     "sapling-broad": {
         "tall": lambda k: leafy(k, "broad"),
@@ -378,8 +378,9 @@ def form(plant, key, k):
             nrm = unit(unit(rel + 1e-6) * 0.5 + UP * 0.5 + face * np.sign(face[1] + 1e-6) * 0.34)
             up = np.clip(at[:, 1] / top, 0, 1)
             lead = np.array([0, 0, 1.0, 1.0])
-            ramp = 0.16 + 0.26 * np.clip(far, 0, 1.1) + 0.14 * up + (0.3 if needles else 0.2) * lead + 0.1 * s.value
-            see = 0.12 + 0.38 * smooth(0.2, 0.95, far) + 0.16 * up + 0.12 * lead
+            # A fir's greens are the darkest, and it stands in the deepest shade: lighter, or it is a black shape.
+            ramp = (0.34 if needles else 0.16) + 0.26 * np.clip(far, 0, 1.1) + 0.14 * up + (0.3 if needles else 0.2) * lead + 0.1 * s.value
+            see = (0.4 if needles else 0.12) + 0.38 * smooth(0.2, 0.95, far) + 0.16 * up + 0.12 * lead
             x, y = s.tile % GRID, s.tile // GRID
             uv = np.array([((x + u) / GRID, (y + v) / GRID) for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))])
             rows.append(dict(
