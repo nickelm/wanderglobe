@@ -53,7 +53,7 @@ describe.skipIf(!gpu)('the grown undergrowth (GPU)', () => {
     // Nothing of the old look shows while the new one is made.
     expect(inside.drawn.some((d) => KINDS.includes(d.kind))).toBe(false);
     while (!layer.undergrowth) await new Promise((r) => setTimeout(r, 5));
-    expect(inside.drawn.filter((d) => KINDS.includes(d.kind))).toHaveLength(8);
+    expect(inside.drawn.filter((d) => KINDS.includes(d.kind))).toHaveLength(11);
     // A sample of each material is there to compile before a world is open.
     expect(layer.sample(head.renderer).length).toBeGreaterThanOrEqual(4);
 

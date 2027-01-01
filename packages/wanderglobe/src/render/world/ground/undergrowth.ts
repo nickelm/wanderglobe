@@ -332,7 +332,7 @@ function fernYear({ land, climate, stand }: UndergrowthDeps): Node<'vec2'> {
     const gone = down.mul(step(fract(stand.turn.mul(13.7)), FERN_YEAR.gone));
     // The first snow covers what lies there.
     const cold = land.surfaceTemperature(here, stand.raw, up).add(land.snowLineShift({ up }));
-    const snow = smoothstep(0.5, -2, cold);
+    const snow = smoothstep(1, -1, cold);
     return vec2(mix(float(1), FERN_YEAR.left, down), gone.oneMinus().mul(snow.oneMinus()));
   })() as unknown as Node<'vec2'>;
 }

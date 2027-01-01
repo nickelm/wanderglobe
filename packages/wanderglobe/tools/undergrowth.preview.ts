@@ -6,7 +6,7 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/undergrowth.preview.ts
  *   env: KIT=<file.glb> another build of the tree kit, W, H, OUT (default tools/out/undergrowth),
- *        LOOK=today,grown, KINDS=fern,… for the rows, SHOTS (below; `all`), IDS=sapling-fir-slim,…
+ *        LOOK=today,grown, KINDS=fern,… for the rows and BLINK, SHOTS (below; `all`), IDS=sapling-fir-slim,…
  *        for the shot `each`, AT=x,y,z,x,y,z[,fov] the shot `at`, WIND (m/s), TIME (s), FAR=1 the
  *        far forms everywhere, BLINK=40 frames of a walk through the thicket (or SPOTS=ferns, open)
  *        at a time of BLINK_STEP m (0.03) a frame, in a wind of 9 m/s, near and far forms changing
@@ -374,7 +374,9 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
         const spots = SPOTS[(env.SPOTS as 'thicket') ?? 'thicket']();
         plant(
           layer,
-          spots.filter(([, x, y]) => clear(x, y)),
+          spots.filter(
+            ([kind, x, y]) => clear(x, y) && (!only || only.some((k) => KIND_OF[k] === kind)),
+          ),
         );
         const last: Float32Array[] = [];
         const way = [to[0] - from[0], to[1] - from[1]] as const;
