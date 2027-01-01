@@ -327,7 +327,7 @@ export function* boundaryChunkSteps(
       }
       // Far: a block per four stretches, begun anew after each gap, so that the line has the same
       // gaps in both forms and none opens where the near kit takes over.
-      for (let k = 0, e = 0; k + 1 < n; k = e) {
+      for (let k = 0, e: number; k + 1 < n; k = e) {
         e = k + 1;
         if (!shown[k]) continue;
         let sum = crest[k]!;

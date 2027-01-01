@@ -268,7 +268,8 @@ it('walks toward the fields’ boundaries', { timeout: 3_600_000 }, async () => 
   // How often each stretch comes, goes and comes again on the way.
   let flickers = 0;
   for (const line of seen.values()) {
-    const shown = [...line].map((c) => c === 'n' || c === 'f');
+    // Only '.' is a stretch not drawn: '?' is one on ground no drawn leaf gives a height for.
+    const shown = [...line].map((c) => c !== '.');
     let goes = 0;
     for (let k = 1; k < shown.length; k++) if (shown[k - 1] && !shown[k]) goes++;
     if (goes > 0) flickers++;
