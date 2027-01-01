@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { simplify, STRUCTURE } from '../src/world/networks/alignment';
-import { BANK_TUNING, Banks, fillOver, keepOffBanks } from '../src/world/networks/banks';
+import { BANK_TUNING, bankClear, Banks, fillOver, keepOffBanks } from '../src/world/networks/banks';
 import { alignLink, CROSSING_FIELDS, NETWORK, planLink } from '../src/world/networks/link';
 import type { LinkTask } from '../src/world/networks/link';
 import { FORMATION_HALF_WIDTH, gnomonic } from '../src/world/networks/pieces';
@@ -149,7 +149,7 @@ describe('a road along a bank', () => {
     const points = straight();
     expect(leastEdge(points, at)).toBeLessThan(0);
     expect(keepOffBanks(points, s, () => 4.5, [], banks(), R)).toBe(true);
-    expect(leastEdge(points, at)).toBeGreaterThan(4.5 + BANK_TUNING.clear - 1);
+    expect(leastEdge(points, at)).toBeGreaterThan(4.5 + bankClear(60) - 1);
     expect(tightest(points)).toBeGreaterThan(BANK_TUNING.bend / 2);
     // Far from the river no point moves, to the bit.
     const before = straight();

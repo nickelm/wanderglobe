@@ -6,13 +6,14 @@
  */
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
+import { CHANNEL_PROTECTION } from '../edits/channels';
 import type { gnomonic } from './pieces';
 import { drawnSurface } from './riverCrossings';
 import type { PlaneBank, PlaneRivers } from './riverCrossings';
 
 export const BANK_TUNING = {
-  /** From the water's edge to the edge of a road's bed (m). */
-  clear: 8,
+  /** The most that a road's bed is kept off the water's edge (m; `bankClear`). */
+  clear: 25,
   /** The line moves over at least this length (m) and no tighter than about this radius (m). */
   ease: 60,
   bend: 250,
@@ -40,6 +41,16 @@ const smooth = (e0: number, e1: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
+
+/**
+ * How far off the edge of a river `width` m wide a road's bed is kept (m): past the bank where no
+ * edit may raise the ground (`CHANNEL_PROTECTION`), and so none of the road's fill is built.
+ */
+export const bankClear = (width: number): number =>
+  Math.min(
+    BANK_TUNING.clear,
+    Math.max(CHANNEL_PROTECTION.minBank, CHANNEL_PROTECTION.bankShare * width),
+  );
 
 /** The rivers along a whole link: its pieces' planes, each asked for the points near it. */
 export class Banks {
@@ -88,7 +99,7 @@ export class Banks {
 
 /**
  * Moves the line `points` (arc lengths `s`) off the banks of the rivers it does not cross there,
- * until its bed, `bed(i)` m to either side, lies `BANK_TUNING.clear` m off the water's edge. A point
+ * until its bed, `bed(i)` m to either side, lies `bankClear` m off the water's edge. A point
  * moves straight away from the water; its neighbors within the ease go as far the same way, and two
  * running means over half of that bring the shift in and out without a kink. So a hairpin moves as a
  * whole, where a shift along its normals would fold it. Where the line has moved, the routed line's
@@ -130,7 +141,7 @@ export function keepOffBanks(
     let most = 0;
     for (let i = 1; i + 1 < n; i++) {
       const b = banks.at(points[i]!);
-      const short = b ? Math.min(bed(i) + T.clear - b.edge, T.most) : 0;
+      const short = b ? Math.min(bed(i) + bankClear(b.width) - b.edge, T.most) : 0;
       if (!b || short <= T.least || free(i) <= 0) continue;
       // Where the line runs at the river rather than along it, moving it back is no help.
       const away = b.away();

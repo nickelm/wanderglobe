@@ -159,7 +159,8 @@ export interface PlaneBank {
   /** Index into the task's rivers, and where along that segment (0..1). */
   river: number;
   u: number;
-  /** Meters from the water's edge, negative in the channel. */
+  /** The river's width there (m), and the meters from the water's edge, negative in the channel. */
+  width: number;
   edge: number;
   /** The unit direction from the channel's middle to the point. */
   x: number;
@@ -264,9 +265,10 @@ export class PlaneRivers {
       const ox = px - u * ex;
       const oy = py - u * ey;
       const off = Math.sqrt(ox * ox + oy * oy);
-      const edge = off - 0.5 * (d[o + 6]! + (d[o + 7]! - d[o + 6]!) * u);
+      const width = d[o + 6]! + (d[o + 7]! - d[o + 6]!) * u;
+      const edge = off - 0.5 * width;
       if (best && edge >= best.edge) continue;
-      best = { river: i, u, edge, x: off > 0 ? ox / off : 0, y: off > 0 ? oy / off : 0 };
+      best = { river: i, u, width, edge, x: off > 0 ? ox / off : 0, y: off > 0 ? oy / off : 0 };
     }
     return best;
   }

@@ -66,7 +66,7 @@ import type { WorldSeed } from '../../core/rng';
 import { crossingCost, CROSSING_TUNING, PlaneRivers, riverSurface, spanOf } from './riverCrossings';
 import { TASK_RIVER_FIELDS } from './riverCrossings';
 import type { TaskRivers } from './riverCrossings';
-import { BANK_TUNING, Banks, fillOver, keepOffBanks, waterBeside } from './banks';
+import { BANK_TUNING, bankClear, Banks, fillOver, keepOffBanks, waterBeside } from './banks';
 import { COVER_WATER, coverForest } from './tileHeights';
 import { channelDepth } from '../riverIndex';
 import { ROAD_KINDS, ROUTE_CLASSES } from './router';
@@ -1578,7 +1578,7 @@ function wander(
       const steps = Math.ceil(Math.abs(off) / WANDER_FADE.bank);
       for (let j = 1; j <= steps; j++) {
         const b = banks.at(side(p, nrm, (off * j) / steps));
-        if (b && b.edge < BANK_TUNING.clear) return true;
+        if (b && b.edge < bankClear(b.width)) return true;
       }
       return false;
     });
