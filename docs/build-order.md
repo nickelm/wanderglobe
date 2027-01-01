@@ -4172,7 +4172,7 @@ The ferns are calmer than today's. The bushes are not at a walk's pace: painted 
 
 **Open questions.**
 
-1. Open land's bushes now turn orange and red in the fall with the trees, where they stayed green. Recommended: keep it, since they stand at the wood's edge beside trees that turn. `evergreen` in `GROWN_PLANTS.shrub` takes it back.
+1. Open land's bushes now turn orange and red in the fall with the trees, where they stayed green. Recommended: keep it, since they stand at the wood's edge beside trees that turn. `evergreen` in `GROWN_PLANTS.shrub` takes it back. **Decided** 2027-01-01: they turn (D-1618).
 2. Ferns still cast no shadow in the objects' shadow map, as before. Recommended: leave it, since a hollow would add its ferns to every shadow pass.
 3. If the dry bushes shimmer on the G14, paint their leaves (`openKit.ts`, the `dry` tiles) a third larger.
 
@@ -4199,7 +4199,7 @@ World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01
 
 World track, on `claude/vigilant-bohr-26kl2c` (Niklas, 2027-01-01: "I think overall there are too many labels shown; it gets too cluttered", "We should do a better job of marking the important towns and villages"). Fewer names and larger, a yellow dot for each city, town and village, and shields that a game sets on places of its own (`setGamePlaces`). Files: `src/render/map/labels/`, `src/render/map/overlays/`, `mapScene.ts`.
 
-**Built** 2027-01-01. Round Freksolm on seed 1983 a view that named 518 places names some 40, in type a quarter to a half larger; hamlets have no name. Dots shrink toward the horizon, and the night leaves marks their color. `visual-style.md` (Labels, and Places in Part II) has the figures; `tools/labelSheet.preview.ts` draws the names without a GPU. Niklas on its frames: "The new map looks good, the shields and place names too."
+**Built** 2027-01-01. Round Freksolm on seed 1983 a view that named 518 places names some 40, in type a quarter to a half larger; hamlets have no name. Dots shrink toward the horizon, and the night leaves marks their color. `visual-style.md` (Labels, and Places in Part II) has the figures; `tools/labelSheet.preview.ts` draws the names without a GPU. Niklas on its frames: "The new map looks good, the shields and place names too." Its rules are D-1617; the realms' first villages have their shields since the same evening (`apps/nornir/src/app/levels/shields.ts`).
 
 ### WP-2.296 Roads that keep out of rivers
 

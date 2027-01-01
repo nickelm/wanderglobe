@@ -472,16 +472,16 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 - WP-2.292: `claude/dazzling-bohr-upjos0`, the interface after Niklas's walk, 2027-01-01.
 - P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
-- WP-2.293 to WP-2.296, D-1617 to D-1624: `claude/vigilant-bohr-26kl2c`, the map's names and marks (WP-2.293), the grown trees in the villages (WP-2.294), ferns, flowers and the road under the river, 2027-01-01.
+- WP-2.293 to WP-2.296, D-1619 to D-1624: `claude/vigilant-bohr-26kl2c`, the map's names and marks (WP-2.293), the grown trees in the villages (WP-2.294), ferns, flowers and the road under the river, 2027-01-01.
 
 ## Known Gaps
 
 - **Niklas on the map, G14, 2027-01-01** (`main`, after the start view's fix: 120 frames a second, "wow!"; the labels are razor sharp).
   - [x] _Too many labels, and small._ Some 40 names in a view where there were 518, and larger (WP-2.293, on `claude/vigilant-bohr-26kl2c`). Niklas, that evening, on its frames: "The new map looks good, the shields and place names too."
-  - [ ] _The towns that matter have no mark_, and the village a hero begins in is not on the map at all. A yellow dot, or an icon in the realm's color and shape: the engine draws both (WP-2.293), and the history session says which places are a realm's.
+  - [x] _The towns that matter have no mark_, and the village a hero begins in is not on the map at all. A yellow dot, or an icon in the realm's color and shape: the engine draws both (WP-2.293), and the history session says which places are a realm's.
   - [ ] _A map while the ground settles_: an overhead view round the hero with the landmarks and settlements marked. Niklas, that evening: "make it look like parchment? If not too costly. And maybe 5 km square or so, so fairly detailed." The world map's closest view stands 100 km up, so this is a picture of its own, drawn once from what is at hand: roads, paths, rivers, water, woods, relief, houses and names. The world track draws it (WP-2.295); the class and interface session shows it while the ground settles.
 - **Niklas on the work branch, G14, 2027-01-01, evening.** The ferns look good; the open land's bushes may turn orange and red, the dry land's stay green. Order agreed after the batch of hedges, ferns, flowers and map: roads out of rivers (WP-2.296), village trees with the temple (WP-2.294), the parchment map (WP-2.295).
-  - [ ] _The starting village has no mark_ on the start view: villages get a dot from some 200 km down, and the view stands at 260. The shield of the history session shows it.
+  - [x] _The starting village has no mark_ on the start view: it has its realm's shield and its name there now, whether or not the levels show.
   - [ ] _The name over the hero_ a little larger, with a last name, a title and room for a guild; and _a list of the keys_ in the interface (to the class and interface session).
   - [ ] _A mill some 5 m from its stream_; the mill itself is "really cool!" at 35.958268, -74.849534 on seed 1983 (to the settlements session).
   - [ ] _The ford beside that mill_: a street through the water where a bridge might stand, and grass grows in the water on the road's verges (world track).

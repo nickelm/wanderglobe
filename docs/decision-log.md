@@ -9706,3 +9706,15 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1608 · 2027-01-01 · holds · When the old places get their names
 
 **Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.
+
+### D-1617 · 2027-01-01 · holds · The map names few places, and marks those that matter
+
+**Question** (WP-2.293). The map named every place that fitted, in small type. How many names should it show, and how does it mark towns and the realms' villages?
+
+**Decision** (Niklas, 2027-01-01: "too many labels shown; it gets too cluttered"; on the frames: "The new map looks good, the shields and place names too"). Some 40 names stand in a view that held 518, in type a quarter to a half larger, and hamlets have none. Each city, town and village has a yellow dot. The village a realm begins in has a shield in its realm's shape and color, at every height.
+
+### D-1618 · 2027-01-01 · holds · Open land's bushes turn in the fall
+
+**Question** (WP-2.160a, 1). Do the bushes of open land turn with the trees, where they stayed green all year?
+
+**Decision** (Niklas, 2027-01-01: "Yes to make them turn orange and red. (Unless there are evergreen bushes too.)"). They turn orange and red. The gray-green bushes of dry land are evergreen and keep their color.
