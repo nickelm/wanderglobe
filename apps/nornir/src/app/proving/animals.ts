@@ -17,7 +17,7 @@ export const FILES: Readonly<Record<BeastId, AnimalFile & { file: string }>> = {
   rav: { file: ANIMAL_FILES.rav, length: 1.2, snap: 0.55 },
   hind: { file: ANIMAL_FILES.hind, length: 1.9, snap: 0.4 },
   kronhjort: { file: ANIMAL_FILES.kronhjort, length: 2.2, snap: 0.4 },
-  uroxe: { file: ANIMAL_FILES.tjur, length: 2.9, snap: 0.5 },
+  uroxe: { file: ANIMAL_FILES.tjur, length: 2.9, snap: 0.53 },
   backahast: { file: ANIMAL_FILES.hast, length: 2.5, snap: 0.5 },
 };
 

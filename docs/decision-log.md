@@ -9590,3 +9590,23 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1601 · 2027-01-01 · holds · The round map goes closer and farther out
 
 **Decision** (Niklas, 2027-01-01: "Should be able to zoom the map in and out"). Six steps, each twice the last: in the world 6, 12, 24 (as before), 48, 96 and 192 km from edge to edge, on the proving ground 30 m to 960 m. The wheel over the map, two buttons beside it, or Alt with = and with −. A layout keeps its step. The world map itself has the wheel already. **Found on the way**: the picture leaned as the world map leans at its lowest height, so the round map showed more land than it said, and it slid by a wrong measure as one walked; it is drawn straight down now.
+
+### D-1576 · 2027-01-01 · holds · One starting area first
+
+**Decision** (P-093; Niklas, 2027-01-01: "Yes to all three, start the animals and camps around Freksolm"). Freksolm of seed 1983 is built to the end before any other place: its animals and camps, then its people, errands and guards, each walked and signed off. Nobody lives anywhere else in the walk until then. What lives there is on one sheet (`game/director/sheet.ts`), laid by hand to find the rules by which the director will lay the others; `Haunts`, which fills the whole world by rule (WP-3.22a), waits. **Meanwhile** a new walk from Freksolm begins at level 3, from where its foxes are green and its robbers red, and not at the 5 that D-1588 would give, from where the foxes would be gray. An address with `?level=` and a save keep their own.
+
+### D-1577 · 2027-01-01 · holds · A temper: who attacks unasked
+
+**Decision** (P-093; Niklas: yes to "neutral means that they never attack first"). Every group is hostile, neutral or neutral by day (`Temper`). A neutral one never looks for anybody and fights back when struck; a herd of hinds is shy besides, so the one struck fights and the others run and come back. The vargar of a starting area hunt after dark alone; elsewhere they are as they were. Below level 5 nothing at Freksolm attacks first by day. The rules know it (`hunts`, `temperOf`); the sign at the name comes with WP-2.291.
+
+### D-1578 · 2027-01-01 · holds · One that roams is a camp whose place moves
+
+**Decision** (Niklas, 2027-01-01: "a roaming animal may just be a single animal with a very large camp region"). A roaming animal goes a closed round through the land at 0.6 m/s and grazes within a few meters of where it is. Its place follows from the time alone (`placeAt`), so nobody computes it while the hero is far, it has gone on meanwhile, and it can be tracked. Three roam at Freksolm: a stag, a fox and two wolves. The patrols on the roads (P-091) will use the same rule. **Instead of** a wide range round a fixed place, in which an animal would be anywhere or nowhere and would leave its range's middle as soon as one looked.
+
+### D-1579 · 2027-01-01 · holds · Herbs and ore grow where the land has them; tracking is a hunter's skill
+
+**Decision** (Niklas, 2027-01-01: "herbs and mine and other resources should occur naturally"; "WoW has 'track animals' as a skill, which could be used for hunting"). What one can gather follows from the land: herbs from biome, soil and water, ore from the rock. No sheet names a spot for them; P-093's two marked places become the land's answer there. Tracking shows the animals near, those that roam too, on the round map. Neither is built; both belong to the proposal on gathering and crafting.
+
+### D-1599 · 2027-01-01 · open · Snow for the Norse, and a calendar that moves
+
+**Question** (Niklas, 2027-01-01: "I'd like the Norse player to see snow pretty soon since the realm is Midgard"; "we could randomize time and date (or progress it automatically from when you created the world on a speeded calendar; we discussed 10x)"). **What the code has.** Every world opens in mid-August and its clock runs at one second a second, so nobody sees a winter. Freksolm's coldest month has a mean of −1 °C, and the ground is white from −5 °C: midwinter there gives a dusting. Along the realm's road late January has −4 °C at 26 km, −5 at 38, −6 at 51 and −15 at 155 km. **Recommended**: (1) the calendar runs ten times as fast as the day, counted from the world's making, so that a year takes 36.5 days while a day stays a day; (2) a new world begins on a random day; (3) cold spells, which lower the air by some 4 °C for a few days and turn Freksolm white several times a winter. All three are the engine's (the first is D-159's) and belong to the world track.

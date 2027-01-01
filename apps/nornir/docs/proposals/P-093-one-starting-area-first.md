@@ -1,6 +1,6 @@
 # P-093: One starting area first
 
-Status: open
+Status: in build order
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01 (below); reorders P-091 and P-092, narrows P-089's WP-3.22c
 Phase: 3
@@ -111,4 +111,4 @@ Experience (WP-3.23) comes between steps 1 and 3, when there is something to ear
 
 ## Decision
 
-Open.
+Approved 2027-01-01 (Niklas: "Yes to all three, start the animals and camps around Freksolm"; "Your initial plans are good"). Freksolm is first (D-1576), neutral means never to attack first (D-1577), and the rest of the world waits. He added that animals should roam between the camps (D-1578), that herbs and ore occur naturally and that hunters could track animals (D-1579), and that he wants the Norse player to see snow soon (D-1599, open). All five animals of the pack turned out to have every motion, so none needs work in Blender.

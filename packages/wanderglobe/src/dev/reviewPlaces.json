@@ -19,7 +19,7 @@
         "hour": 10
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -39,7 +39,7 @@
         "hour": 10
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -59,7 +59,7 @@
         "hour": 10
       },
       "settled": "given",
-      "history": "nornir-16"
+      "history": "nornir-17"
     },
     {
       "seed": "1983",
@@ -1174,6 +1174,126 @@
       },
       "settled": "given",
       "history": "nornir-16"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the foxes by the road",
+      "look": "Seven foxes of level 1. They leave you alone until you strike one; each comes back four minutes after it fell. Walk here from the village's middle: 350 m northwest.",
+      "eye": {
+        "lat": 51.340289,
+        "lon": 113.802993,
+        "height": 1.8,
+        "heading": 308.2,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the deer's clearing",
+      "look": "Two herds of four hinds and a stag of level 3. Strike a hind: she fights, the others run and come back. Strike the stag to see its antlers used.",
+      "eye": {
+        "lat": 51.393001,
+        "lon": 113.859837,
+        "height": 1.8,
+        "heading": 32.0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the aurochs' pasture",
+      "look": "Five aurochs of level 3, slow and tough, far to the west. A road leads most of the way.",
+      "eye": {
+        "lat": 51.331121,
+        "lon": 113.634295,
+        "height": 1.8,
+        "heading": 301.0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the wolves' wood",
+      "look": "Four pairs of vargar of level 4. By day they leave you alone; after dark they come. Turn the clock to see both.",
+      "eye": {
+        "lat": 51.401022,
+        "lon": 113.680136,
+        "height": 1.8,
+        "heading": 320.2,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the bäckahäst at the bend",
+      "look": "A pale horse alone by the river, level 5. It does nothing until it is struck.",
+      "eye": {
+        "lat": 51.286431,
+        "lon": 113.779155,
+        "height": 1.8,
+        "heading": 249.4,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 18
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the robbers' camp",
+      "look": "Five rövare and their leader round a fire, the first foes here that attack unasked. Look for the smoke over the trees on the way.",
+      "eye": {
+        "lat": 51.363207,
+        "lon": 114.123886,
+        "height": 1.8,
+        "heading": 73.1,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

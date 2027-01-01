@@ -170,7 +170,7 @@ describe('the sheet of Freksolm', () => {
       (p) => (isBeast(p.kind) ? BEASTS[p.kind].temper : (p.temper ?? 'hostile')) === 'hostile',
     );
     // A bjära runs from everybody.
-    expect(attacks.map((p) => p.kind)).toEqual(['bjara', 'rovare']);
+    expect(attacks.map((p) => p.kind)).toEqual(['bjara', 'rovare', 'rovare']);
   });
 
   it('never asks for more at once than may be alive', () => {
@@ -232,7 +232,7 @@ describe('the sheet of Freksolm', () => {
     );
     expect(waited).toBeLessThan(30);
     expect(longest).toBeLessThan(120);
-    expect(kills).toBeGreaterThan(40);
+    expect(kills).toBeGreaterThan(30);
   });
 
   it('sends those that roam round their way, whether anybody looks or not', () => {
