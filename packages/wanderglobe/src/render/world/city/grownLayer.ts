@@ -102,7 +102,7 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
-import { BANNERS, dyedPack, flaggedPack, isFlag, stepsOn } from './dyes';
+import { BANNERS, driedPack, dyedPack, flaggedPack, isFlag, stepsOn } from './dyes';
 import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail, type SkinName } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
@@ -506,7 +506,7 @@ export class GrownLayer {
     const reach = Math.sqrt((box[2]! - cx) ** 2 + (box[3]! - cy) ** 2) + 30;
     const [ox, oy, oz] = planPoint(frame, cx, cy, z);
     const kit = this.kitSet(pack?.kit ?? '');
-    const dyed = flaggedPack(dyedPack(plan, pack), flag);
+    const dyed = driedPack(plan, flaggedPack(dyedPack(plan, pack), flag));
     const context: HouseContext = {
       pack: dyed,
       stone: g.past.stone,
@@ -591,7 +591,10 @@ export class GrownLayer {
   private guestsOf(s: PlanState, own: HouseContext): PlanState | null {
     const first = s.plan.grown.houses.find((h) => h.pack);
     if (!first) return null;
-    const pack = flaggedPack(dyedPack(s.plan, packOf(own.pack, first)), own.flag);
+    const pack = driedPack(
+      s.plan,
+      flaggedPack(dyedPack(s.plan, packOf(own.pack, first)), own.flag),
+    );
     const kit = this.kitSet(pack?.kit ?? '');
     const context: HouseContext = { ...own, pack, kit: kit.library };
     const { drifts: _, ...source } = s.source;

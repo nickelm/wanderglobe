@@ -462,8 +462,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1453 to D-1455: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, 2026-12-29.
 - D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 - D-1504 to D-1506: `claude/quirky-noether-jmjqxs`, spare, from WP-3.19, 2026-12-30.
-- WP-2.281: `ccr-53dac411-bt2g4y`, world track, 2027-01-01.
-- D-1536 to D-1540: `ccr-53dac411-bt2g4y`, guardians of the villages, and what comes next in settlements, 2026-12-31.
+- D-1537 to D-1540: `ccr-53dac411-bt2g4y`, guardians of the villages, and what comes next in settlements, 2026-12-31.
 - WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - WP-3.27, D-1576 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
 - D-1599: `claude/quirky-noether-jmjqxs`, villages that live, 2027-01-01.
@@ -718,6 +717,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1589, D-1600, D-1601): signed off 2027-01-01. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
 - [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): decided 2027-01-01 (D-1573 to D-1575) ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
 - [ ] **P-092** villages that live: people with homes and days, gates that close at night (Niklas, 2027-01-01): decided 2027-01-01 (D-1595 to D-1598); next after WP-3.22c ([proposal](apps/nornir/docs/proposals/P-092-villages-that-live.md)). WP-3.28 to WP-3.30.
+- [ ] **WP-2.281** the realms' settlements in the desert (D-1536): their houses on the desert's ground. Waits for Niklas's look at the pictures.
 - [x] **The English houses** (D-1530): the English peoples name `medieval-north`, `HISTORY_VERSION` 17, signed off 2027-01-01. The hound and the flags go by the people's pack since the change after WP-2.238.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).

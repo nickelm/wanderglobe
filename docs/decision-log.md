@@ -9436,6 +9436,14 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Rationale.** The ears hung so that nobody would see Egypt's jackal in it. Breadth of head and neck, blunt ears and a rough slab keep that distance as well, and a guardian should look awake.
 
+### D-1536 · 2027-01-01 · open · What a realm's settlement is like in a desert
+
+**Question.** On seed 1983, 458 settlements of a hundred people and more that belong to the three realms stand in deserts, warm and cold. Their people build as they do at home, and until WP-2.281 they also had lawns, flower beds, hedges and birches there. What should change with the land, and what stays with the people?
+
+**Recommendation.** The houses, the layout, the flag and the guardian stay the people's. The ground goes by the land, as it does for the earthen settlements: the dust's tone comes from the ground the place stands on, and nothing is sown or hedged. Warm deserts have acacias and palms; cold ones keep the one tree of a green and have no others. Turf on a roof dries to the color of straw. Deserts are the five desert biomes; savanna and shrubland stay green, since grass grows there.
+
+**Today.** Built so on the branch, for Niklas to judge from pictures.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.

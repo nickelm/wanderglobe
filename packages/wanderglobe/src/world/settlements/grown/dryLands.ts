@@ -19,6 +19,10 @@ const DESERTS: ReadonlySet<number> = new Set([
   Biome.FogDesert,
 ]);
 
+/** The desert a place lies in, for what its people keep round their houses; none elsewhere. */
+export const desertAt = (biome: number): 'warm' | 'cold' | undefined =>
+  DESERTS.has(biome) ? (biome === Biome.ColdDesert ? 'cold' : 'warm') : undefined;
+
 /** Whether a place is dry land: desert, savanna, and grass and scrub where little rain falls. */
 export function dryLand(biome: number, moisture: number): boolean {
   if (DESERTS.has(biome) || biome === Biome.Savanna) return true;

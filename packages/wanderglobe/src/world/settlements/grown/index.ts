@@ -22,6 +22,7 @@ import { kitId } from './grammarParts';
 import { boathouses, housed, housesFor, settle } from './growth';
 import { markBacks } from './backs';
 import { buildHouses, buildYards } from './houses';
+import { inDesert } from './desert';
 import { dressGreen, dressGround } from './dressing';
 import { cutTerraces, finishedGround, setFloors } from './levels';
 import { onLine } from './lines';
@@ -231,9 +232,10 @@ export function growSettlement(
   input: SettlementInput,
   patch: GroundPatch,
   seed: WorldSeed,
-  pack: StylePack,
+  asked: StylePack,
   opts: GrowOptions = {},
 ): GrownPlan {
+  const pack = inDesert(asked, input.desert);
   // Where the ground under it has turned out dry, it is a village as any other.
   if (onPiles(input) && patchWater(patch, 0, 0))
     return growOnPiles(input, patch, seed, pack, told(opts.past, input));
@@ -420,7 +422,7 @@ export function growSettlement(
   if (life.guardians.length) plan.grown.guardians = life.guardians;
   if (life.floors.length) plan.grown.floors = life.floors;
   plan.grown.trodden = [...game.trodden, ...life.worn];
-  if (pack.massive) {
+  if (pack.massive || pack.plants?.dry) {
     const dust = rng(seed, 'settlements/grown/dressing').fork(input.key);
     plan.grown.dressing = dressGround(plan, builds, life.room, ground, dust);
   } else if (pack.damp) {

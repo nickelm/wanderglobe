@@ -8,7 +8,7 @@ import { rng } from '../src/core/rng';
 import { Biome } from '../src/world/biomes';
 import { SETTLEMENT_PILES } from '../src/world/graph/graph';
 import type { WorldGraph } from '../src/world/graph/graph';
-import { dryLand } from '../src/world/settlements/grown/dryLands';
+import { desertAt, dryLand } from '../src/world/settlements/grown/dryLands';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import { kitForClimate, REGION_KITS } from '../src/world/settlements/regionKits';
 import { BORDER, regionPacks } from '../src/world/settlements/regionPacks';
@@ -275,10 +275,13 @@ describe('a people that names its pack', () => {
   });
 
   it('has no houses of its neighbors’, and they are as they were', () => {
+    const own = { pack: 'norse-longhouses', people: 'norse-longhouses' };
     for (const i of all(w))
       expect(packs.of(i)).toEqual(
-        theirs(i) ? { pack: 'norse-longhouses', people: 'norse-longhouses' } : before.of(i),
+        // In a desert it says so, for the ground about its houses (WP-2.281).
+        theirs(i) ? { ...own, desert: desertAt(w.biome(i)) } : before.of(i),
       );
+    expect(all(w).some((i) => theirs(i) && packs.of(i).desert)).toBe(true);
     expect(all(w).filter((i) => theirs(i) && before.of(i).guests).length).toBeGreaterThan(5);
   });
 

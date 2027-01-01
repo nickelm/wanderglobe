@@ -6,7 +6,7 @@
  */
 import { SETTLEMENT_PILES } from '../graph/graph';
 import type { WorldGraph } from '../graph/graph';
-import { earthenAt } from './grown/dryLands';
+import { desertAt, earthenAt } from './grown/dryLands';
 import { packForStyle } from './grown/packs';
 import { REGION_KITS } from './regionKits';
 import { regionsOf } from './regions';
@@ -24,7 +24,7 @@ export const BORDER = {
 export interface RegionPacks {
   regions: StyleRegions;
   /** What settlement `i`'s input takes from its people or its region; nothing where its style says the same. */
-  of(i: number): Pick<SettlementInput, 'pack' | 'people' | 'guests'>;
+  of(i: number): Pick<SettlementInput, 'pack' | 'people' | 'desert' | 'guests'>;
   /** The kit its region waits for, or null. */
   waits(i: number): string | null;
   /** How far inside its region it lies (m), as far as `BORDER.depth`: half the way over the border. */
@@ -95,12 +95,14 @@ function makePacks(
       const style = styles[i]!;
       const taken = (pack: string) =>
         packForStyle(style as SettlementInput['style'])?.id === pack ? {} : { pack };
-      if (named) return { ...people, ...taken(named) };
+      const waste = desertAt(biomeOf(i));
+      const desert = waste ? { desert: waste } : {};
+      if (named) return { ...people, ...desert, ...taken(named) };
       const { pack } = kitOf(i);
       // Until its region's kit is built, a settlement is what its style and climate make it.
       if (!pack)
-        return earthenAt(style, biomeOf(i), moistureOf(i)) ? { pack: 'earthen-courts' } : {};
-      const own = taken(pack);
+        return earthenAt(style, biomeOf(i), moistureOf(i)) ? { pack: 'earthen-courts' } : desert;
+      const own = { ...desert, ...taken(pack) };
       const { distance, neighbor } = inside(i);
       if (neighbor < 0) return own;
       return {

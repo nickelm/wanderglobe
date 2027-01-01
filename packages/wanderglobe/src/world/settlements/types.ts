@@ -212,6 +212,8 @@ export interface SettlementInput {
    * the sign of a realm, for its flags and its guardian (D-1530). Absent for a people of none.
    */
   people?: string;
+  /** It stands in a desert, warm or cold: bare ground about its houses, whoever builds them. */
+  desert?: 'warm' | 'cold';
   /**
    * Houses of a neighboring region's among its own (WP-2.211): their pack's id, their share of its
    * houses, and the unit direction (east, north) those neighbors live in.

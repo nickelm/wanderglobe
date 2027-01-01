@@ -64,3 +64,13 @@ export function dyedPack<P extends StylePack | null>(plan: GrownPlan, pack: P): 
     },
   };
 }
+
+/** Turf that the sun has dried (sRGB). */
+const DRY_TURF = ['#93804A', '#9E8B52', '#8A7646'];
+
+/** A pack whose sods are dry where a plan's ground is a dry land's (WP-2.281). */
+export function driedPack<P extends StylePack | null>(plan: GrownPlan, pack: P): P {
+  const { dressing } = plan.grown;
+  if (!pack?.palette.turf || !dressing || dressing.damp) return pack;
+  return { ...pack, palette: { ...pack.palette, turf: DRY_TURF } };
+}
