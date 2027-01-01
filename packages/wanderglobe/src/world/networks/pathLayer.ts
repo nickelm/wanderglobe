@@ -45,6 +45,8 @@ export const PATH_LAYER = {
   /** ...and behind the walk, where a game draws beside the calls. */
   walkTiles: 48,
   walkBatch: 2,
+  /** The longest that tiles nobody waits for wait for `spare` (ms): a hidden page draws no frame. */
+  sparing: 400,
   /** How often a path is tried before it is given up for the visit. */
   tries: 2,
 } as const;
@@ -147,6 +149,11 @@ export class PathLayer {
    * cover hides both.
    */
   yields = false;
+  /**
+   * Whether what is drawn beside the laying has had its frames since the last tiles: asked before
+   * those nobody waits for, which then come `walkBatch` a call. Null where nothing is drawn.
+   */
+  spare: (() => boolean) | null = null;
   private readonly paths: readonly LinkTask[];
   private readonly byId: Map<number, LinkTask>;
   /** The links laid that `o.record` lacks, by id; let go once the whole record is packed. */
@@ -192,10 +199,16 @@ export class PathLayer {
       async (keys) => {
         while (!this.over && (this.yields || !this.hurried) && this.hold?.())
           await new Promise((r) => setTimeout(r, 50));
+        const asked = performance.now();
+        while (!this.over && !this.waited && this.spare?.() === false) {
+          if (performance.now() - asked > PATH_LAYER.sparing) break;
+          await new Promise((r) => setTimeout(r, 8));
+        }
         return o.synthesize(keys);
       },
       () => (this.hurried ? PATH_LAYER.allTiles : PATH_LAYER.walkTiles),
-      () => (this.hurried ? PATH_LAYER.allBatch : PATH_LAYER.walkBatch),
+      () =>
+        this.hurried && (this.waited || !this.spare) ? PATH_LAYER.allBatch : PATH_LAYER.walkBatch,
       new Calls(),
     );
     for (let id = roads; id < o.record.count; id++) this.mark(id);

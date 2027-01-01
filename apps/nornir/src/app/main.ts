@@ -197,6 +197,7 @@ import { remainsOn } from '../history/writer/remains';
 import { aqueductSites } from '../history/writer/aqueducts';
 import { sitesOf } from '../history/writer/sites';
 import { WorldLevels } from './levels';
+import { MapPace } from './mapPace';
 import { MARK_STORE, WorldMarks } from './worldMarks';
 import { historyKey } from '../history/version';
 import { StartScreen } from './startScreen';
@@ -983,6 +984,8 @@ async function main(): Promise<void> {
   // ---- Saves (./saves.ts, SaveStore, in the world database's `saves` store)
   const saves = new SaveStore();
   /** The world on screen: its key and what built it, once its terrain is ready. */
+  /** What lays the open world's footpaths, game trails and tracks. */
+  let laying: OpenedWorld['paths'] = null;
   let shown: {
     key: string;
     params: PlanetParams;
@@ -1843,6 +1846,7 @@ async function main(): Promise<void> {
         `World ${worldParams.seed} is ready${mark}. Choose a realm, or click the map and Walk here.`,
       );
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
+      laying = w.paths ?? null;
       challenge.open(w, params.seed);
       // The history's ruins, mounds and old roads, laid as the player comes near (P-079).
       const left = history ? marks.of(w, () => shown?.key !== w.key) : null;
@@ -2478,7 +2482,34 @@ async function main(): Promise<void> {
   let last = performance.now();
   let lastClockText = 0;
   const here = new Vec3d();
+  // What holds the page's thread for longer than 50 ms, where the browser tells (Chrome).
+  let heldMs = 0;
+  try {
+    new PerformanceObserver((list) => {
+      for (const task of list.getEntries()) heldMs += task.duration;
+    }).observe({ type: 'longtask' });
+  } catch {
+    heldMs = NaN;
+  }
+  const mapPace = new MapPace({
+    done: () => engine.gpu.device.queue.onSubmittedWorkDone(),
+    beside: (ms) => {
+      const held = Number.isFinite(heldMs) ? `${Math.round((100 * heldMs) / ms)}%` : 'unknown';
+      heldMs *= 0;
+      const size = renderer.getDrawingBufferSize(new Vector2());
+      const { pending, drawn: tiles } = map.relief.stats;
+      const busy = [
+        laying?.busy && `${laying.unlaid().length} footpaths and tracks still to lay`,
+        pending > 0 && `${pending} map tiles loading`,
+        globe.groundCompiling && 'the ground compiling',
+      ].filter(Boolean);
+      return `${size.x}×${size.y} (${Math.round(renderScale.scale * 100)}%), ${tiles} tiles; long tasks of the page ${held}; behind it ${busy.join(', ') || 'nothing'}`;
+    },
+    say: (line) => console.info(line),
+  });
+  let wasOnMap = false;
   await engine.start((now) => {
+    const began = performance.now();
     const frameMs = now - last;
     last = now;
     // Nothing to draw before the first world: the map without one loses the device on lavapipe.
@@ -2694,7 +2725,10 @@ async function main(): Promise<void> {
       const v = viewOnMap();
       map.setHere(v?.dir ?? null, v?.heading);
       map.render(dt);
+      if (wasOnMap && shown) mapPace.frame(frameMs, performance.now() - began);
+      wasOnMap = true;
     } else {
+      wasOnMap = false;
       carryLight(dt);
       globe.render(dt);
       // The map's here-mark follows the active camera's ground place, as the map view's
