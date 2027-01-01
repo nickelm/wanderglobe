@@ -10,9 +10,11 @@ import { labelFontUrls } from '../src/render/map/labels/fontFiles';
 import {
   bandsFor,
   buildLabels,
-  HAMLET_LABEL_SCALE,
   peakText,
+  resizePlaces,
+  samePlaces,
   settlementImportance,
+  withPlaces,
 } from '../src/render/map/labels/labelModel';
 import type { MapLabel } from '../src/render/map/labels/labelModel';
 import {
@@ -23,7 +25,11 @@ import {
   perspectiveView,
   placeLabels,
   AREA_MIN_PX,
+  LABEL_AIR,
   LABEL_BUDGET,
+  LABEL_LEAST,
+  LABEL_ROOM,
+  SETTLEMENT_ROOM,
 } from '../src/render/map/labels/labelPlacement';
 import type { LabelView, Placement } from '../src/render/map/labels/labelPlacement';
 import { LABEL_STYLES } from '../src/render/map/labels/labelStyles';
@@ -161,25 +167,6 @@ describe('label placement', () => {
     expect(placeLabels(atlas, small, near).size).toBe(1);
   });
 
-  it('names a hamlet only where the map is fine enough (HAMLET_LABEL_SCALE)', () => {
-    const hamlet = label(0, {
-      style: 'hamlet',
-      importance: 0.15,
-      text: 'Oskel',
-      maxScale: HAMLET_LABEL_SCALE,
-    });
-    const at = (metersPerPx: number): LabelView => ({
-      ...flatView(),
-      pixelsPerMeter: () => 1 / metersPerPx,
-    });
-    expect(placeLabels(atlas, [hamlet], at(HAMLET_LABEL_SCALE * 0.8)).size).toBe(1);
-    expect(placeLabels(atlas, [hamlet], at(HAMLET_LABEL_SCALE * 1.5)).size).toBe(0);
-    // Hidden (0 px per m): no label.
-    expect(placeLabels(atlas, [hamlet], { ...flatView(), pixelsPerMeter: () => 0 }).size).toBe(0);
-    // Villages, towns and cities carry no limit: they show across the Region band.
-    expect(placeLabels(atlas, [label(1, { style: 'village' })], at(400)).size).toBe(1);
-  });
-
   it('prefers the zone nearer the center among equals', () => {
     const view: LabelView = { ...flatView(), pixelsPerMeter: () => 1 / KM };
     const zones = Array.from({ length: LABEL_BUDGET.area + 4 }, (_, i) =>
@@ -211,8 +198,7 @@ describe('label placement', () => {
       );
     }
     const placed = placeLabels(atlas, labels, flatView());
-    expect(placed.size).toBeGreaterThan(20);
-    expect(placed.size).toBeLessThan(labels.length);
+    expect(placed.size).toBe(Math.max(LABEL_LEAST, Math.round((800 * 600) / LABEL_ROOM)));
     assertNoOverlap(placed, labels);
     for (const p of placed.values()) {
       for (const q of p.quads) {
@@ -221,6 +207,75 @@ describe('label placement', () => {
       }
     }
   }, 120_000);
+
+  it('leaves room between settlements, air between names, and the other places’ marks clear', () => {
+    const labels = Array.from({ length: 60 }, (_, i) =>
+      label(i, {
+        anchor: dir(((i * 7) % 20) - 10, ((i * 11) % 60) - 30),
+        style: i % 6 === 0 ? 'town' : 'village',
+        importance: i % 6 === 0 ? 0.6 : 0.3,
+        text: `Osk ${i}`,
+        mark: 8,
+        gap: 6,
+      }),
+    );
+    const view = flatView(1600, 900);
+    const placed = [...placeLabels(atlas, labels, view)];
+    expect(placed.length).toBeGreaterThan(5);
+    const spot = (id: number) => view.project(labels[id]!.anchor, 0)!;
+    const room = (id: number) => SETTLEMENT_ROOM[labels[id]!.style]!;
+    const boxes = placed.map(([id, { quads }]) => {
+      const { size, haloWidth } = LABEL_STYLES[labels[id]!.style];
+      const b = quads.map((q) => glyphBounds(q, size, haloWidth));
+      return [
+        Math.min(...b.map((x) => x[0])),
+        Math.min(...b.map((x) => x[1])),
+        Math.max(...b.map((x) => x[2])),
+        Math.max(...b.map((x) => x[3])),
+      ] as const;
+    });
+    placed.forEach(([a], i) => {
+      placed.slice(0, i).forEach(([b], j) => {
+        const [p, q] = [spot(a), spot(b)];
+        expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeGreaterThanOrEqual(room(a));
+        const [m, n] = [boxes[i]!, boxes[j]!];
+        const across = Math.max(m[0] - n[2], n[0] - m[2]);
+        const down = Math.max(m[1] - n[3], n[1] - m[3]);
+        expect(across >= LABEL_AIR[0] || down >= LABEL_AIR[1], `${a} and ${b}`).toBe(true);
+      });
+      const m = boxes[i]!;
+      for (const l of labels) {
+        if (l.id === a) continue;
+        const [x, y] = spot(l.id);
+        expect(x > m[0] && x < m[2] && y > m[1] && y < m[3], `${a} over ${l.id}`).toBe(false);
+      }
+    });
+  });
+
+  it('names a game’s places in every band, before all else and in place of the settlement', () => {
+    const own = [label(0, { settlement: 7, text: 'Kessar' }), label(1, { text: 'Oskel' })];
+    const all = withPlaces(
+      own,
+      [{ at: dir(0, 0), name: 'Kessar', shield: 'shield-round', color: 0x2f62b5, settlement: 7 }],
+      () => 0,
+    );
+    expect(all.map((l) => l.id)).toEqual([0, 1]);
+    expect(all.map((l) => l.style)).toEqual(['town', 'place']);
+    expect(all[1]!.bands).toEqual(['globe', 'continent', 'region']);
+    expect([...placeLabels(atlas, all, flatView()).keys()]).toEqual([1]);
+  });
+
+  it('knows the same places with another shield, and gives their names its room', () => {
+    const place = { at: dir(0, 0), name: 'Kessar', shield: 'shield-round', color: 1 } as const;
+    const all = withPlaces([label(0, {})], [place], () => 0);
+    const larger = [{ ...place, size: 40, color: 2 }];
+    expect(samePlaces([place], larger)).toBe(true);
+    expect(samePlaces([place], [{ ...place, name: 'Oskel' }])).toBe(false);
+    expect(samePlaces([place], [])).toBe(false);
+    resizePlaces(all, larger);
+    expect(all[0]!.gap).toBe(4);
+    expect(all[1]!.gap).toBe(22);
+  });
 
   it('lets the more important of two labels on one spot win', () => {
     const a = label(0, { importance: 0.3, text: 'Minor' });
@@ -289,7 +344,7 @@ describe('band content tables', () => {
     expect(bandsFor('peak', 0.4)).toEqual(['region']);
     expect(bandsFor('peak', 0.6)).toEqual(['continent', 'region']);
     expect(bandsFor('town', 0.65)).toEqual(['region']);
-    expect(bandsFor('hamlet', 0.15)).toEqual(['region']);
+    expect(bandsFor('hamlet', 0.15)).toEqual([]);
     // Kinds rank above each other; within a kind, the larger first.
     expect(settlementImportance(10_000)).toBeGreaterThan(settlementImportance(9_900));
     expect(settlementImportance(1_000)).toBeGreaterThan(settlementImportance(990));

@@ -20,14 +20,16 @@
  * | city | – | all | all |
  * | town | – | – | all |
  * | village | – | – | all |
- * | hamlet | – | – | where the map shows HAMLET_LABEL_SCALE or finer |
+ * | hamlet | – | – | – |
  *
  * Settlement labels rank by kind, then population within it (`settlementImportance`):
  * every city above every town, every town above every village, every village above every
- * hamlet.
+ * hamlet. The map names no hamlet: some hundreds lie in one view (Niklas, 2027-01-01).
  * | road (pass and coast road names) | – | – | all |
  */
 import type { ZoneRecord } from '../../../world/zones';
+import { PLACE_SIZE, TOWN_DOT } from '../overlays/placeMarks';
+import type { GamePlace } from '../overlays/placeMarks';
 import {
   FeatureKind,
   featureAnchor,
@@ -41,6 +43,7 @@ import {
 import type { Point, SettlementKind, WorldGraph } from '../../../world/graph/graph';
 import { routeLabel } from '../../../world/graph/routes';
 import { smoothPolyline } from '../infra/infraModel';
+import { ZOOM_BANDS } from '../zoomBands';
 import type { ZoomBand } from '../zoomBands';
 import type { LabelStyleId } from './labelStyles';
 
@@ -71,8 +74,56 @@ export interface MapLabel {
   group?: LabelGroup;
   /** Size across (m) of a land area: its name shows only where it spans AREA_MIN_PX on screen. */
   extent?: number;
-  /** The coarsest map scale (m per CSS px at the anchor) the label shows at: hamlets near the floor. */
-  maxScale?: number;
+  /** Width (px) of the mark at the anchor, which the other labels leave free. */
+  mark?: number;
+  /** The settlement it names. */
+  settlement?: number;
+}
+
+/** What a place's label leaves free for a shield `size` px high. */
+const roomOf = (size: number) => ({ gap: size / 2 + 2, mark: size + 4 });
+
+/** The labels of the same places as before, which end `labels`, with their shields' sizes as now. */
+export function resizePlaces(labels: readonly MapLabel[], places: readonly GamePlace[]): void {
+  places.forEach(({ size = PLACE_SIZE }, k) =>
+    Object.assign(labels[labels.length - places.length + k]!, roomOf(size)),
+  );
+}
+
+/** Whether two lists name the same places: their shields may differ. */
+export const samePlaces = (a: readonly GamePlace[], b: readonly GamePlace[]): boolean =>
+  a.length === b.length &&
+  a.every(
+    (p, k) =>
+      p.name === b[k]!.name &&
+      p.settlement === b[k]!.settlement &&
+      p.at.every((v, i) => v === b[k]!.at[i]),
+  );
+
+/**
+ * The world's labels with a game's places added, each in place of its settlement's own. A label's
+ * `id` is its index.
+ */
+export function withPlaces(
+  labels: readonly MapLabel[],
+  places: readonly GamePlace[],
+  heightAt: (p: Readonly<Point>) => number,
+): MapLabel[] {
+  const taken = new Set(places.map((p) => p.settlement ?? -1));
+  const own = labels.filter((l) => l.settlement === undefined || !taken.has(l.settlement));
+  const added = places.map(({ at, name, size = PLACE_SIZE }, k): MapLabel => ({
+    id: 0,
+    text: name,
+    style: 'place',
+    importance: 2 - k / (places.length + 1),
+    placement: 'point',
+    anchor: [...at],
+    height: Math.max(0, heightAt(at)),
+    path: null,
+    ...roomOf(size),
+    bands: ZOOM_BANDS,
+  }));
+  return [...own, ...added].map((l, id) => ({ ...l, id }));
 }
 
 export type LabelGroup = 'area' | 'peak';
@@ -116,15 +167,8 @@ export const BAND_TABLE: Record<string, Row> = {
   city: { continent: 0, region: 0 },
   town: { region: 0 },
   village: { region: 0 },
-  hamlet: { region: 0 },
   road: { region: 0 },
 };
-/**
- * Hamlets are named only where the map shows this many meters per CSS pixel or fewer:
- * near the zoom floor, where the hamlets of a valley lie some 30 px apart.
- */
-export const HAMLET_LABEL_SCALE = 140;
-
 /** Importance range of each kind's labels and the populations it spans (log scale). */
 const KIND_IMPORTANCE: Record<SettlementKind, { lo: number; hi: number; pop: [number, number] }> = {
   city: { lo: 0.7, hi: 0.95, pop: [10_000, 100_000] },
@@ -327,6 +371,7 @@ export function buildLabels(
   for (let i = 0; i < s.cells.length; i++) {
     const pop = s.population[i]!;
     const cls = settlementKind(pop);
+    if (cls === 'hamlet') continue;
     const importance = settlementImportance(pop);
     const bands = bandsFor(cls, importance);
     if (bands.length === 0) continue;
@@ -340,10 +385,11 @@ export function buildLabels(
       anchor,
       height: Math.max(0, heightAt(anchor)),
       path: null,
-      // Beside the settlement glyph.
+      // Beside the settlement's dot.
       gap: SETTLEMENT_GAP[cls],
       bands,
-      ...(cls === 'hamlet' ? { maxScale: HAMLET_LABEL_SCALE } : {}),
+      settlement: i,
+      ...(TOWN_DOT[cls] ? { mark: TOWN_DOT[cls].size + 3 } : {}),
     });
   }
   // The names of pass and coast roads, along the road; roads carry no numbers.
@@ -371,8 +417,8 @@ export function buildLabels(
   return out;
 }
 
-/** Gap (px) between a settlement's anchor and its label, clearing its glyph. */
-const SETTLEMENT_GAP: Record<string, number> = { city: 9, town: 6, village: 4, hamlet: 3 };
+/** Gap (px) between a settlement's anchor and its label, clearing its dot. */
+const SETTLEMENT_GAP: Record<string, number> = { city: 9, town: 7, village: 5 };
 
 /** A route's polylines joined end to end into one smoothed path. */
 function routePath(graph: WorldGraph, i: number): Float64Array {

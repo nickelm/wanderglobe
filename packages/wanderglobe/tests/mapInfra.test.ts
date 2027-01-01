@@ -16,7 +16,7 @@ import {
   smoothPolyline,
 } from '../src/render/map/infra/infraModel';
 import { urbanTexels } from '../src/render/map/infra/urbanTexture';
-import { buildLabels, HAMLET_LABEL_SCALE } from '../src/render/map/labels/labelModel';
+import { buildLabels } from '../src/render/map/labels/labelModel';
 import type { MapLabel } from '../src/render/map/labels/labelModel';
 import { HERE_MARK, hereMark, MARK_SHAPES } from '../src/render/map/overlays/mapOverlayModel';
 import { buildWorld } from '../src/world/worldBuild';
@@ -78,29 +78,28 @@ describe('map infrastructure on a generated world', () => {
     }
   });
 
-  it('labels settlements by kind, hamlets only near the floor, and routes', () => {
+  it('labels settlements by kind, the hamlets not at all, and routes', () => {
     const labels = buildLabels(w.graph, () => 0);
     const cities = labels.filter((l) => l.style === 'city');
     expect(cities.length).toBeGreaterThan(0);
-    // Every settlement has a label in its kind's style; only hamlets carry a scale limit.
+    // Every settlement but the hamlets has a label in its kind's style, and a mark.
     const s = w.graph.settlements;
     const byKind = new Map<string, MapLabel[]>();
     for (const l of labels) {
-      if (!['city', 'town', 'village', 'hamlet'].includes(l.style)) continue;
+      if (l.settlement === undefined) continue;
       byKind.set(l.style, [...(byKind.get(l.style) ?? []), l]);
     }
-    for (const kind of ['city', 'town', 'village', 'hamlet'] as const) {
+    expect(byKind.has('hamlet')).toBe(false);
+    for (const kind of ['city', 'town', 'village'] as const) {
       const n = Array.from(s.population).filter((p) => settlementKind(p) === kind).length;
       expect(byKind.get(kind)?.length ?? 0, kind).toBe(n);
-      for (const l of byKind.get(kind) ?? [])
-        expect(l.maxScale, kind).toBe(kind === 'hamlet' ? HAMLET_LABEL_SCALE : undefined);
+      for (const l of byKind.get(kind) ?? []) expect(l.mark, kind).toBeGreaterThan(0);
     }
-    // Every city above every town, every town above every village, every village above every hamlet.
+    // Every city above every town, every town above every village.
     const lo = (k: string) => Math.min(...byKind.get(k)!.map((l) => l.importance));
     const hi = (k: string) => Math.max(...byKind.get(k)!.map((l) => l.importance));
     expect(lo('city')).toBeGreaterThan(hi('town'));
     expect(lo('town')).toBeGreaterThan(hi('village'));
-    expect(lo('village')).toBeGreaterThan(hi('hamlet'));
     const roads = labels.filter((l) => l.layer === 'roads');
     expect(roads.length).toBeGreaterThan(0);
     for (const l of roads) {

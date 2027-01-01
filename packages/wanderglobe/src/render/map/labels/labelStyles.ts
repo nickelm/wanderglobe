@@ -22,10 +22,10 @@ export type LabelStyleId =
   | 'landformSmall'
   | 'peak'
   | 'island'
+  | 'place'
   | 'city'
   | 'town'
   | 'village'
-  | 'hamlet'
   | 'road';
 
 export interface LabelStyle {
@@ -52,7 +52,7 @@ const WATER_HALO = 0xe6eff2;
 export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   ocean: {
     font: 'serifItalic',
-    size: 22,
+    size: 28,
     tracking: 0.3,
     uppercase: false,
     color: WATER,
@@ -62,7 +62,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   sea: {
     font: 'serifItalic',
-    size: 17,
+    size: 22,
     tracking: 0.15,
     uppercase: false,
     color: WATER,
@@ -72,7 +72,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   water: {
     font: 'serifItalic',
-    size: 14,
+    size: 17,
     tracking: 0.02,
     uppercase: false,
     color: WATER,
@@ -82,7 +82,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   river: {
     font: 'serifItalic',
-    size: 13,
+    size: 16,
     tracking: 0.04,
     uppercase: false,
     color: WATER,
@@ -92,7 +92,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   continent: {
     font: 'sans',
-    size: 19,
+    size: 25,
     tracking: 0.4,
     uppercase: true,
     color: LANDFORM,
@@ -102,7 +102,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   landform: {
     font: 'sans',
-    size: 13,
+    size: 16,
     tracking: 0.2,
     uppercase: true,
     color: LANDFORM,
@@ -112,7 +112,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   landformSmall: {
     font: 'sans',
-    size: 11,
+    size: 13.5,
     tracking: 0.16,
     uppercase: true,
     color: LANDFORM,
@@ -122,7 +122,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   peak: {
     font: 'sans',
-    size: 11,
+    size: 13.5,
     tracking: 0.02,
     uppercase: false,
     color: LANDFORM,
@@ -132,7 +132,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   island: {
     font: 'sans',
-    size: 12,
+    size: 15,
     tracking: 0.12,
     uppercase: true,
     color: LANDFORM,
@@ -140,9 +140,20 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
     haloWidth: 1.8,
     haloOpacity: 0.7,
   },
+  // A place the game marks (`GamePlace`): above every other name.
+  place: {
+    font: 'sansBold',
+    size: 20,
+    tracking: 0.02,
+    uppercase: false,
+    color: SETTLEMENT,
+    halo: HALO,
+    haloWidth: 2.4,
+    haloOpacity: 0.95,
+  },
   city: {
     font: 'sansBold',
-    size: 14,
+    size: 20,
     tracking: 0.02,
     uppercase: false,
     color: SETTLEMENT,
@@ -152,7 +163,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   town: {
     font: 'sans',
-    size: 12,
+    size: 16.5,
     tracking: 0.02,
     uppercase: false,
     color: SETTLEMENT,
@@ -162,7 +173,7 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
   },
   village: {
     font: 'sans',
-    size: 10.5,
+    size: 14,
     tracking: 0.02,
     uppercase: false,
     color: SETTLEMENT,
@@ -170,19 +181,9 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
     haloWidth: 1.6,
     haloOpacity: 0.8,
   },
-  hamlet: {
-    font: 'sans',
-    size: 9.5,
-    tracking: 0.02,
-    uppercase: false,
-    color: 0x3c3f44,
-    halo: HALO,
-    haloWidth: 1.5,
-    haloOpacity: 0.8,
-  },
   road: {
     font: 'sans',
-    size: 10.5,
+    size: 13,
     tracking: 0.04,
     uppercase: false,
     color: 0x5a3e2b,
