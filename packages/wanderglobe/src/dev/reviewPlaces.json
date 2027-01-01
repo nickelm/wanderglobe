@@ -1236,6 +1236,66 @@
         "hour": 11
       },
       "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.296",
+      "date": "2027-01-01",
+      "name": "the road that ran under the river",
+      "look": "Walk on along the road: it stays dry and keeps to the bank of the river on the right, where it used to go under the water some 200 m ahead. No kink where it turns off its old line.",
+      "eye": {
+        "lat": 51.374904,
+        "lon": 113.867359,
+        "height": 1.7,
+        "heading": 62.7,
+        "pitch": -4.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.296",
+      "date": "2027-01-01",
+      "name": "a paved road round a river's bend",
+      "look": "The road takes the bend of the river on the right, a strip of grass and trees between them. It used to cut through the water's edge.",
+      "eye": {
+        "lat": 25.594734,
+        "lon": -65.057161,
+        "height": 1.7,
+        "heading": 0.7,
+        "pitch": -4.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.296",
+      "date": "2027-01-01",
+      "name": "a cart road along a river, from above",
+      "look": "From 30 m up: the road curves with the bank on the left and leaves it smoothly. Nothing of it is in the water.",
+      "eye": {
+        "lat": 43.877973,
+        "lon": 100.659378,
+        "height": 30,
+        "heading": 41.7,
+        "pitch": -13.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }
