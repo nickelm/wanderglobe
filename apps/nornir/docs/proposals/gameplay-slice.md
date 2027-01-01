@@ -108,7 +108,7 @@ Nornir's `CharacterController`, cut from today's controller by WP-2.115 and movi
 | Fall   | `KinematicBody` reports the height of a fall when it lands (WP-2.115) and its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall | The engine reports, the game rules                                                                                 |
 | Swim   | surface only, above 1.1 m of water; no breath, no currents; out at a bank up to 0.6 m high                                                                                                                         | Basic, as the brief asks                                                                                           |
 
-Since WP-2.260 slopes change no speed, ground too steep stops the character, and a landing counts square into the ground (D-1484, D-1485).
+Since WP-2.260 slopes change no speed, ground too steep stops the character, and a landing counts square into the ground (D-1484, D-1485). Since WP-2.299 a cliff is one fall to its foot (D-1633).
 
 The numbers are tuning values for feel; WP-2.132 checks them against the test route and the walkability field, which must use the same limits.
 

@@ -19,8 +19,9 @@
  * - **Water** (D-702). Water over 1.1 m deep is swum at its surface (`swimGround`), by a body of
  *   its own size from its own depth on; how fast one crosses it goes by the depth alone; the banks are left by the slope rule, and where an edge stands close over the water, Jump lifts the
  *   swimmer onto it.
- * - **Falls** (D-701). A landing is kept (`lastFall`) with the speed square into the
- *   ground (`into`), so a run down a slope lands softly; `fallHarm` gives what it costs.
+ * - **Falls** (D-701, `fall.ts`). A landing is kept (`lastFall`) with the speed that counts (`into`):
+ *   a run down a slope lands softly, and a cliff is one fall to its foot, slid or dropped (D-1633);
+ *   `fallHarm` gives what it costs.
  *
  * What it is doing reads from `state` (or `sliding`, `swimming`, `airborne`), `velocity`, `climb`,
  * `landed` and `lastFall`.
@@ -28,6 +29,7 @@
 import { KinematicBody } from '@nickelm/wanderglobe/body';
 import type {
   BodyColumn,
+  BodyFall,
   BodyGate,
   BodyGround,
   BodyObstacles,
@@ -38,7 +40,8 @@ import type {
 } from '@nickelm/wanderglobe/body';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
-import { CHARACTER_TUNING, slideGain, speedInto } from './movement';
+import { Fall } from './fall';
+import { CHARACTER_TUNING, slideGain } from './movement';
 import type { CharacterTuning, Landing } from './movement';
 import { swimGround } from './swimGround';
 
@@ -149,6 +152,7 @@ export class CharacterController {
   pace = 1;
   private tune: CharacterTuning = CHARACTER_TUNING;
   private readonly foot: Footing = { slope: 0, down: new Vec3d() };
+  private readonly fall = new Fall();
   /** The slide's speed down the fall line and across it, to its right (m/s, along the ground's plan). */
   private readonly slide = { down: 0, across: 0, still: 0, wedged: false };
 
@@ -246,6 +250,7 @@ export class CharacterController {
     this.velocity.forward = this.velocity.right = 0;
     this.landed = null;
     this.endSlide();
+    this.fall.end();
     this.body.place(dir, feet);
     if (!this.body.waiting) this.putDown();
   }
@@ -314,8 +319,9 @@ export class CharacterController {
     move.set(0, 0, 0);
     if (dist > 0) move.addScaled(fwd, df).addScaled(right, dr);
     this.long = dist;
+    const was = body.height;
     const r = body.step(move, dt, dist);
-    if (r.landed) this.lastFall = this.landed = { ...r.landed, into: this.into(r.landed.speed) };
+    if (r.landed) this.touch(r.landed);
     if (r.blocked !== null && r.blocked !== 'unknown') {
       if (!(walks && t.deflect && this.alongWall(dist, dt))) v.forward = v.right = 0;
     } else if (r.blocked !== null) v.forward = v.right = 0;
@@ -334,17 +340,46 @@ export class CharacterController {
       this.walked += r.moved;
     }
     this.readState(dt);
+    this.follow(was - body.height, dt);
   }
 
-  /** The part of a landing's `speed` that goes square into the ground it came down on (m/s). */
-  private into(speed: number): number {
-    const { body, foot, velocity: v } = this;
+  /** The body came down on something. */
+  private touch(f: Readonly<BodyFall>): void {
+    const { body, foot, velocity: v, tune: t } = this;
     // A deck, a roof or a stone has a slope of its own and no fall line to read: the whole speed.
-    const c = body.ground.layers!(body.spot, body.height, this.tune.stepHeight);
-    if (!c || c.floor < body.height - 1e-3) return speed;
-    this.footing(body.spot, body.height);
-    const down = v.forward * foot.down.dot(fwd) + v.right * foot.down.dot(right);
-    return speedInto(speed, foot.slope, down);
+    const c = body.ground.layers!(body.spot, body.height, t.stepHeight);
+    let slope = 0;
+    let down = 0;
+    if (c && c.floor >= body.height - 1e-3) {
+      this.footing(body.spot, body.height);
+      slope = foot.slope;
+      down = v.forward * foot.down.dot(fwd) + v.right * foot.down.dot(right);
+    }
+    this.tell(f, this.fall.touch(f.height, slope, down, t));
+  }
+
+  /** A landing that counts for a free fall of `height` (m), less what the fall was counted for before. */
+  private tell(f: Readonly<BodyFall>, height: number): void {
+    const { fall } = this;
+    const speed = (h: number) => Math.sqrt(2 * this.tune.gravity * h);
+    this.lastFall = this.landed = { ...f, into: speed(height), before: speed(fall.paid) };
+    fall.paid = Math.max(fall.paid, height);
+  }
+
+  /** The fall goes on in the air and down a face; where the character stands or swims, it is over. */
+  private follow(down: number, dt: number): void {
+    const { body, fall, tune: t } = this;
+    if (this.airborne) {
+      const c = body.column(body.spot, body.height, t.stepHeight);
+      if (c) fall.air(body.height - c.floor, dt);
+      return;
+    }
+    if (this.sliding) return fall.slide(down, this.foot.slope, t);
+    // The end of a slide that was half a fall: no landing of the body's, but one all the same.
+    const speed = Math.sqrt(2 * t.gravity * fall.carried);
+    if (!this.landed && speed > t.fallSafe && fall.carried > fall.paid)
+      this.tell({ speed, height: fall.carried, depth: body.last.depth }, fall.carried);
+    fall.end();
   }
 
   /** What the body does after its step: in the air, afloat, on a slope that does not hold it, or on its feet. */

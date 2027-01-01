@@ -5143,11 +5143,27 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 ### WP-2.291 The main window tells more, and the messages sort themselves
 
-**Status 2027-01-01: a built, waits for sign-off; b and c planned**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
+**Status 2027-01-01: a signed off 2027-01-01; b next, then c**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
 
 - **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
 - **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
 - **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+
+### WP-2.299 Falls, the cursor and one's own name
+
+**Status 2027-01-01: signed off** (D-1633 to D-1635). Three points from Niklas's play that are felt at every step, before WP-2.291b.
+
+- **Falls.** A cliff is one fall to its foot, slid, hopped or dropped, and a slope at the foot no longer softens it (`game/character/fall.ts`).
+- **The cursor.** A drag hides it; the browser's lock, and with it the browser's words, comes at the screen's edge alone.
+- **One's own name** is larger, with room for a last name, a title and a guild.
+
+**Done when** a fall from 25 m kills on any ground, the cliff of Niklas's report kills straight down, a run and a jump down any slope one can climb cost nothing, and a drag in the middle of the screen brings no words.
+
+### WP-2.292 Worlds and heroes, the first screens
+
+**Status 2027-01-01: planned**, after WP-2.291 (P-094, D-1636). In parts, each with its own sign-off: the worlds, with a small globe each; the heroes of a world, without a limit to their number, as they stand in the record (D-1611); entering a world, in full screen, with the map round the hero while the ground settles (the picture is WP-2.295's, world track); the creator, which shows the starting attributes and gives out the free points. It takes the place of today's list (`app/hero/heroBox.ts`).
+
+**Done when** a player opens the page, chooses or makes a world and a hero, and walks, without seeing the explorer's screen of today.
 
 ### WP-2.190 Grown settlements
 
