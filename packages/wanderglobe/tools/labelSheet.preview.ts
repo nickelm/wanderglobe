@@ -78,6 +78,7 @@ it('draws the names of the map', { timeout: 900_000 }, () => {
   const [lat, lon] = process.env.AT?.includes(',')
     ? process.env.AT.split(',').map((v) => Number(v) * DEG)
     : [Math.asin(main[1]!), Math.atan2(main[0]!, main[2]!)];
+  console.log(`over ${(lat! / DEG).toFixed(4)},${(lon! / DEG).toFixed(4)}`);
   cam.lat = lat!;
   cam.lon = lon!;
   mkdirSync(OUT, { recursive: true });
