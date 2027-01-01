@@ -3,66 +3,6 @@
   "places": [
     {
       "seed": "1983",
-      "package": "WP-3.21",
-      "date": "2026-12-31",
-      "name": "Freksolm: where Taureem begins",
-      "look": "The Norse realm's start, turned toward its way. Choosing Taureem on the start screen (M) begins here; the area's name and levels show after three seconds. Look for the inn, the smithy and the shrine.",
-      "eye": {
-        "lat": 51.323069,
-        "lon": 113.841423,
-        "height": 1.8,
-        "heading": 109.0,
-        "pitch": 0.0
-      },
-      "clock": {
-        "day": 200,
-        "hour": 10
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.21",
-      "date": "2026-12-31",
-      "name": "Carthe Narrol: where Meigaruan begins",
-      "look": "The Celtic realm's start, turned toward its way. Look for the inn, the smithy and the shrine.",
-      "eye": {
-        "lat": -22.409163,
-        "lon": -53.789063,
-        "height": 1.8,
-        "heading": 220.3,
-        "pitch": 0.0
-      },
-      "clock": {
-        "day": 200,
-        "hour": 10
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.21",
-      "date": "2026-12-31",
-      "name": "Solbolcrof: where Traleth begins",
-      "look": "The English realm's start. Walk the way ahead for a few kilometers: a title at each new area, never two within 20 seconds.",
-      "eye": {
-        "lat": -13.910484,
-        "lon": 146.601563,
-        "height": 1.8,
-        "heading": 118.7,
-        "pitch": 0.0
-      },
-      "clock": {
-        "day": 20,
-        "hour": 10
-      },
-      "settled": "given",
-      "history": "nornir-16"
-    },
-    {
-      "seed": "1983",
       "package": "WP-2.158",
       "date": "2026-12-31",
       "name": "a wood that rolls: a mossy knoll",
@@ -748,20 +688,6 @@
       "seed": "1983",
       "package": "WP-2.155",
       "date": "2026-12-31",
-      "name": "mesa country: from 300 m",
-      "look": "Buttes in a loose line before the mesas. Look for twins, and for skirts that do not meet the plain softly.",
-      "cam": "-17.495240,149.360058,396.70,90.00,-2.70,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 16.0
-      },
-      "view": "cam",
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.155",
-      "date": "2026-12-31",
       "name": "mesa country: from 3 km",
       "look": "The whole country with a road along it. Fly toward it and look for forms that pop or slide at the foot as their ground refines.",
       "cam": "-18.985727,148.752977,3100.00,45.00,-11.00,42.0",
@@ -800,20 +726,6 @@
       "view": "cam",
       "settled": "given",
       "history": "nornir-16"
-    },
-    {
-      "seed": "4",
-      "package": "WP-2.155",
-      "date": "2026-12-31",
-      "name": "mesa country: from 300 m",
-      "look": "A denser country than seed 1983's. Look for repeated outlines.",
-      "cam": "-16.318648,-77.100402,340.80,120.00,-2.70,55.0",
-      "clock": {
-        "day": 100,
-        "hour": 16.0
-      },
-      "view": "cam",
-      "settled": "any"
     },
     {
       "seed": "1983",
@@ -914,6 +826,186 @@
       "clock": {
         "day": 172,
         "hour": 10.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Freksolm: where Taureem begins",
+      "look": "The Norse realm's start, turned toward its way. Choosing Taureem on the start screen (M) begins here; the area's name and levels show after three seconds. Look for the inn, the smithy and the shrine.",
+      "eye": {
+        "lat": 51.323069,
+        "lon": 113.841423,
+        "height": 1.8,
+        "heading": 109.0,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Carthe Narrol: where Meigaruan begins",
+      "look": "The Celtic realm's start, turned toward its way. Look for the inn, the smithy and the shrine.",
+      "eye": {
+        "lat": -22.409163,
+        "lon": -53.789063,
+        "height": 1.8,
+        "heading": 220.3,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.21",
+      "date": "2026-12-31",
+      "name": "Solbolcrof: where Traleth begins",
+      "look": "The English realm's start. Walk the way ahead for a few kilometers: a title at each new area, never two within 20 seconds.",
+      "eye": {
+        "lat": -13.910484,
+        "lon": 146.601563,
+        "height": 1.8,
+        "heading": 118.7,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 20,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the foxes by the road",
+      "look": "Seven foxes of level 1. They leave you alone until you strike one; each comes back four minutes after it fell. Walk here from the village's middle: 350 m northwest.",
+      "eye": {
+        "lat": 51.340289,
+        "lon": 113.802993,
+        "height": 1.8,
+        "heading": 308.2,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the deer's clearing",
+      "look": "Two herds of four hinds and a stag of level 3. Strike a hind: she fights, the others run and come back. Strike the stag to see its antlers used.",
+      "eye": {
+        "lat": 51.393001,
+        "lon": 113.859837,
+        "height": 1.8,
+        "heading": 32.0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the aurochs' pasture",
+      "look": "Five aurochs of level 3, slow and tough, far to the west. A road leads most of the way.",
+      "eye": {
+        "lat": 51.331121,
+        "lon": 113.634295,
+        "height": 1.8,
+        "heading": 301.0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the wolves' wood",
+      "look": "Four pairs of vargar of level 4. By day they leave you alone; after dark they come. Turn the clock to see both.",
+      "eye": {
+        "lat": 51.401022,
+        "lon": 113.680136,
+        "height": 1.8,
+        "heading": 320.2,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the bäckahäst at the bend",
+      "look": "A pale horse alone by the river, level 5. It does nothing until it is struck.",
+      "eye": {
+        "lat": 51.286431,
+        "lon": 113.779155,
+        "height": 1.8,
+        "heading": 249.4,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 18
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.22c",
+      "date": "2027-01-01",
+      "name": "Freksolm: the robbers' camp",
+      "look": "Five rövare and their leader round a fire, the first foes here that attack unasked. Look for the smoke over the trees on the way.",
+      "eye": {
+        "lat": 51.367218,
+        "lon": 114.155975,
+        "height": 1.8,
+        "heading": 71.6,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
       },
       "settled": "given",
       "history": "nornir-17"

@@ -4,6 +4,7 @@
  * "Walk here" button that lights once a spot on the map has been clicked, the world's places
  * (the sightseeing registry, `places.ts`) to start the walk at instead, and the saves: a list
  * to load or delete from, and a name and a Save button for the walk in progress.
+ * The heroes have a box of their own (`hero/`, P-097).
  * Above them stand the realms a hero can begin in (`levels/`, P-089). The screen only reports choices;
  * the app acts.
  */
@@ -45,8 +46,6 @@ export interface StartScreenEvents {
   /** Walk from in front of a place, facing it. */
   walkAt(place: Place): void;
   weatherChanged(preset: WeatherPreset): void;
-  /** Change the character, or make the first one. */
-  character(): void;
   /** Save the walk in progress under this name. */
   save(name: string): void;
   /** Load a save: its world, then the walk where it stood. */
@@ -64,6 +63,10 @@ export class StartScreen {
   readonly offer: HTMLDivElement;
   /** The realms to begin in (`levels/`). */
   readonly realms: HTMLDivElement;
+  /** The heroes (`hero/`). */
+  readonly heroes: HTMLDivElement;
+  /** The player's notes (`notes/`). */
+  readonly notes: HTMLDivElement;
   readonly options: StartOptions = { timeOfDay: 10, weather: 'live', history: true };
   private readonly seedInput: HTMLInputElement;
   private readonly status: HTMLDivElement;
@@ -96,13 +99,10 @@ export class StartScreen {
       </div>
       <div class="wg-row"><label><input type="checkbox" class="wg-history" checked> Towns, roads and names from the world's own history</label></div>
       <div class="wg-status wg-note"></div>
+      <h2>Your heroes</h2>
+      <div class="wg-heroes-box"></div>
       <h2>Begin here</h2>
       <div class="wg-begin"></div>
-      <h2>Character</h2>
-      <div class="wg-row">
-        <div class="wg-character wg-save-text"></div>
-        <button class="wg-character-change"></button>
-      </div>
       <h2>Hour and weather</h2>
       <div class="wg-row">
         <label>Time of day <input type="range" class="wg-tod" min="0" max="24" step="0.25"> <span class="wg-tod-label"></span></label>
@@ -115,18 +115,22 @@ export class StartScreen {
       <div class="wg-row"><button class="wg-primary wg-walk" disabled>Walk here</button></div>
       <div class="wg-note">Or start at a place: the walk begins in front of it, facing it.</div>
       <div class="wg-start-places"></div>
-      <h2>Saves</h2>
+      <h2>Notes</h2>
+      <div class="wg-notes"></div>
+      <h2>Saved walks</h2>
       <div class="wg-saves"></div>
       <div class="wg-row">
         <label>Name <input type="text" class="wg-save-name" size="18" maxlength="60" spellcheck="false"></label>
         <button class="wg-save" disabled>Save</button>
       </div>
-      <div class="wg-save-note wg-note">Walk first: a save keeps where you stand. <b>Ctrl S</b> saves while walking.</div>
+      <div class="wg-save-note wg-note">Walk first: a saved walk is a place to come back to. Your hero is kept by itself.</div>
       <div class="wg-note">Walking: <b>W A S D</b> move, mouse looks (click to capture, Esc frees), <b>Shift</b> runs.
       <b>V</b> toggles the free camera (R/F climb and descend, Q/E turn), <b>C</b> changes your character, <b>M</b> returns to the map.</div>`;
     const q = <T extends Element>(s: string) => el.querySelector(s) as T;
     this.offer = q<HTMLDivElement>('.wg-offer');
     this.realms = q<HTMLDivElement>('.wg-begin');
+    this.heroes = q<HTMLDivElement>('.wg-heroes-box');
+    this.notes = q<HTMLDivElement>('.wg-notes');
     this.seedInput = q<HTMLInputElement>('.wg-seed');
     this.seedInput.value = seed;
     this.status = q<HTMLDivElement>('.wg-status');
@@ -149,10 +153,6 @@ export class StartScreen {
       if (e.key === 'Enter') save();
     });
     this.events = events;
-    this.characterLine = q<HTMLDivElement>('.wg-character');
-    this.characterButton = q<HTMLButtonElement>('.wg-character-change');
-    this.characterButton.addEventListener('click', () => events.character());
-    this.setCharacter(null);
     this.setSaves([]);
     const generate = () => events.generate(this.seedInput.value.trim() || '1');
     q<HTMLButtonElement>('.wg-generate').addEventListener('click', generate);
@@ -191,15 +191,6 @@ export class StartScreen {
   }
 
   private readonly events: StartScreenEvents;
-  private readonly characterLine: HTMLDivElement;
-  private readonly characterButton: HTMLButtonElement;
-
-  /** Who walks: a name and a people in words, or null before the player has made anyone. */
-  setCharacter(who: string | null): void {
-    this.characterLine.textContent = who ?? 'You make one before the first walk.';
-    this.characterLine.classList.toggle('wg-note', who === null);
-    this.characterButton.textContent = who === null ? 'Make one now' : 'Change';
-  }
 
   /** The world's places to start at (empty until its roads are aligned). */
   setPlaces(places: readonly Place[], elsewhere: () => [number, boolean, string]): void {
@@ -218,7 +209,7 @@ export class StartScreen {
     if (saves.length === 0) {
       const none = document.createElement('div');
       none.className = 'wg-note';
-      none.textContent = 'No saves yet.';
+      none.textContent = 'None yet.';
       this.saveList.appendChild(none);
       return;
     }
@@ -268,7 +259,7 @@ export class StartScreen {
   setSaveable(where: string | null, name?: string): void {
     this.saveButton.disabled = where === null;
     this.saveNote.textContent =
-      where ?? 'Walk first: a save keeps where you stand. Ctrl S saves while walking.';
+      where ?? 'Walk first: a saved walk is a place to come back to. Your hero is kept by itself.';
     if (
       name !== undefined &&
       (this.saveName.value === '' || this.saveName.value === this.suggested)
