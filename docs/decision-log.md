@@ -9924,3 +9924,9 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 ### D-1662 · 2027-01-01 · holds · A quest's ground is shown on the map
 
 **Decision** (Niklas, 2027-01-01: "if you get a quest, there should be a highlighted region on your map to show where to find mobs to kill etc. Similar to WoW"). An errand that asks for a kind of animal or for goods marks the grounds of the sheet where they are found, on the world's map and on the round one. The sheet has each ground's middle and width already. For the errands of WP-3.31.
+
+### D-1663 · 2027-01-01 · open · Parchment maps of settlements, and where one gets them
+
+**Question** (Niklas, 2027-01-01: the parchment map "should also be available in a settlement or other point of interest ... zoomed in enough to show the smithy and guild house and maybe the nearby environs. Perhaps you can later acquire this parchment from a local mapmaker or mayor or something (explorer/historian route)"). **Today** WP-2.295 plans one picture, about 5 km square round the hero, for the time in which the ground settles. Nothing draws a settlement close up; its plan names its smithy, guild house, temple, well and the rest.
+
+**Recommendation:** yes, as a second scale of the same drawing: a sheet of the settlement, its houses, streets, walls and named places, with a strip of the land round it. The map of one's first village is in one's pack from the start, since it is there to help. Elsewhere a mapmaker or the village's head has it, for coins or an errand; a ruin's map, with its old name and its lost quarters, is a find for those who seek the past (P-082). A map once owned belongs to the hero's record. The drawing is the world track's with WP-2.295, who sells it comes with the villagers (WP-3.28), and it should be settled together with the fog of war, which is still to be discussed.
