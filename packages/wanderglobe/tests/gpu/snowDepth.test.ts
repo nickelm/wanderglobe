@@ -12,6 +12,7 @@ import { LandShading } from '../../src/render/world/terrain/landShading';
 import {
   hash3,
   snowDepthAt,
+  townsNear,
   snowParamsOf,
   SNOW_DEPTH_MAX,
 } from '../../src/render/world/terrain/snowDepth';
@@ -98,6 +99,27 @@ describe('the snow depth twin on the CPU', () => {
     for (const p of samples(50)) expect(snowDepthAt(p, off)).toBe(0);
     for (const p of samples(50)) expect(snowDepthAt({ ...p, distance: 1300 }, s)).toBe(0);
   });
+
+  it('lies flat in a village, whose own ground is drawn over the snow', () => {
+    const land = new LandShading();
+    const R = land.radius.value;
+    const deep = samples(400).filter((p) => snowDepthAt(p, snowParamsOf(land)) > 0.05);
+    expect(deep.length).toBeGreaterThan(10);
+    for (const { dir, ...rest } of deep) {
+      const list = new Float32Array([dir.x, dir.y, dir.z, 0, 0, 120, 0, 0]);
+      const eye = { x: dir.x * R, y: dir.y * R, z: dir.z * R };
+      townsNear([new Float32Array(8), list], eye, R, land.snowTowns);
+      const s = snowParamsOf(land);
+      expect(snowDepthAt({ dir, ...rest }, s)).toBe(0);
+      // And as deep as ever a few hundred meters away.
+      const [town] = land.snowTowns;
+      town!.x += 400 / R;
+      town!.y += 400 / R;
+      const far = snowDepthAt({ dir, ...rest }, s);
+      townsNear([], eye, R, land.snowTowns);
+      expect(far).toBe(snowDepthAt({ dir, ...rest }, s));
+    }
+  });
 });
 
 describe.skipIf(!gpu)('the snow depth twin against the vertex stage (TSL on Dawn)', () => {
@@ -106,6 +128,9 @@ describe.skipIf(!gpu)('the snow depth twin against the vertex stage (TSL on Dawn
     land.seasonPhase.value = 0.9;
     land.temperatureOffset.value = -2;
     const pts = samples(4096);
+    // Two towns as large as countries, so that samples lie in them, at their edges and beyond.
+    land.snowTowns[0]!.set(0, Math.sin(1.2), Math.cos(1.2), 0.15 * land.radius.value);
+    land.snowTowns[3]!.set(Math.cos(1), -Math.sin(1), 0, 0.2 * land.radius.value);
     const n = pts.length;
     const data = new Float32Array(n * 20);
     pts.forEach((p, k) => {

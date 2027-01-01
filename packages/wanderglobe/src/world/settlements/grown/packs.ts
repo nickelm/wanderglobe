@@ -77,6 +77,10 @@ export function kitOf(pack: StylePack): KitManifest | null {
   return pack.kit === null ? null : (KITS[pack.kit] ?? null);
 }
 
+/** The names of the kit files a pack's settlements are drawn with (`render/common/kit/kitFiles.ts`). */
+export const packFiles = ({ kit, kitFiles = [] }: Pick<StylePack, 'kit' | 'kitFiles'>): string[] =>
+  kit === null ? [] : [kit, ...kitFiles.map((f) => `${kit}.${f}`)];
+
 /** One house as it is built: by the settlement's pack, or by its own. */
 export function buildHouse(house: House, own: StylePack, stone: RockKind): HouseBuild {
   const pack = packOf(own, house);

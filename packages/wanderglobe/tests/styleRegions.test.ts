@@ -237,11 +237,11 @@ describe('what a settlement takes from its region', () => {
       const nearest = others.reduce((a, k) => (apart(i, k) < apart(i, a) ? k : a));
       expect(guests!.pack).toBe(REGION_KITS[kit(nearest)]!.pack);
       expect(guests!.share).toBeCloseTo(BORDER.share * (1 - d / BORDER.depth), 6);
-      expect(Math.hypot(...guests!.toward)).toBeCloseTo(1, 9);
+      expect(Math.hypot(...guests!.toward!)).toBeCloseTo(1, 9);
       const { neighbor } = packs.inside(i);
       // Toward the neighbors: this world's border runs from west to east.
       const north = w.lat(neighbor) - w.lat(i);
-      if (Math.abs(north) > 1) expect(Math.sign(guests!.toward[1])).toBe(Math.sign(north));
+      if (Math.abs(north) > 1) expect(Math.sign(guests!.toward![1])).toBe(Math.sign(north));
     }
     expect(near).toBeGreaterThan(5);
   });

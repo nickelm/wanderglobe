@@ -7,6 +7,7 @@
  */
 import { resolve } from 'node:path';
 import { Vec3d } from '../src/core/vec3d';
+import type { Alignments } from '../src/world/networks/alignments';
 import { setHostOldWays } from './hostOldWays';
 import type { WorldScene } from '../src/render/world/worldScene';
 import type { SettlementList } from '../src/world/graph/graph';
@@ -47,10 +48,11 @@ export const townsOf = (s: Pick<SettlementList, 'population' | 'points'>): SiteT
     radius: builtUpRadius(people),
   }));
 
-/** Gives the scene the sites of `SITES`, where it is set, once its world is. */
+/** Gives the scene the sites of `SITES`, where it is set, once its world is; `today`: its roads and tracks. */
 export async function setHostSites(
   scene: WorldScene,
   settlements: Pick<SettlementList, 'population' | 'points'>,
+  today: readonly Alignments[] = [],
 ): Promise<void> {
   if (!process.env.SITES) return;
   scene.sites.setTowns(townsOf(settlements));
@@ -59,5 +61,5 @@ export async function setHostSites(
     await readMore(process.env.SITES, townsOf(settlements), (key) => scene.sites.answer(key)),
   );
   scene.sites.setField(await readField(process.env.SITES, (key) => scene.sites.answer(key)));
-  await setHostOldWays(scene);
+  await setHostOldWays(scene, today);
 }

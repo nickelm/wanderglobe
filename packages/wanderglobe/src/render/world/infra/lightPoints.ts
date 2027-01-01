@@ -8,7 +8,9 @@
  *   matrix's right and up axes, at the anchor's world size but never under
  *   LIGHT_MIN_PIXELS across; held at that size, a light dims with the square
  *   root of the area ratio, between constant brightness and constant total
- *   flux, so distant rows stay visible without turning into blobs.
+ *   flux, so distant rows stay visible without turning into blobs. The small
+ *   lights of a tree's crown hang by the hundred: they are held at
+ *   SMALL_MIN_PIXELS and dim with the area itself, as light does.
  * - Additive, with a bright core and a soft halo; dimmed by the air's
  *   transmittance between the light and the camera. Lights come on as the sun
  *   sets (`lightsOn`), fully at a sun elevation of −2°.
@@ -31,6 +33,7 @@ import {
   Fn,
   max,
   min,
+  mix,
   modelWorldMatrix,
   normalize,
   screenSize,
@@ -48,6 +51,9 @@ type V3 = Node<'vec3'>;
 export const LIGHT_FLOATS = 14;
 /** Smallest drawn diameter (device pixels). */
 export const LIGHT_MIN_PIXELS = 6;
+/** The same for a small light, one of many, and the sizes (m) between small and single. */
+export const SMALL_MIN_PIXELS = 2.4;
+const SMALL: [number, number] = [0.6, 1.2];
 
 /** World diameter (m) and linear color of each emissive kind. */
 export const LIGHT_KINDS: Record<string, { size: number; color: [number, number, number] }> = {
@@ -105,17 +111,18 @@ export function lightPointMaterial(
     // Meters per device pixel at that distance.
     const focal = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y;
     const pixel = dist.mul(2).div(focal.mul(screenSize.y));
-    const size = max(color.w, pixel.mul(LIGHT_MIN_PIXELS));
-    const area = min(color.w.div(size), 1);
+    const single = smoothstep(SMALL[0], SMALL[1], color.w);
+    const size = max(color.w, pixel.mul(mix(SMALL_MIN_PIXELS, LIGHT_MIN_PIXELS, single)));
+    const held = min(color.w.div(size), 1);
+    // `held` is a diameter's share: itself the square root of the area's.
+    const share = mix(held.mul(held), held.sqrt(), single);
     // Camera-facing: the camera's right and up axes in world space.
     const right = cameraWorldMatrix.mul(vec4(1, 0, 0, 0)).xyz;
     const camUp = cameraWorldMatrix.mul(vec4(0, 1, 0, 0)).xyz;
     const ap = lighting.atmosphere.aerialPerspective(world as V3, 6);
     const fade = smoothstep(range, range.mul(0.85), dist);
     const on = lightsOn(up as V3, lighting.sunDirection);
-    vColor.assign(
-      color.xyz.mul(ap.transmittance).mul(area.sqrt()).mul(on).mul(fade).mul(brightness),
-    );
+    vColor.assign(color.xyz.mul(ap.transmittance).mul(share).mul(on).mul(fade).mul(brightness));
     vCorner.assign(corner);
     return center
       .add(right.mul(corner.x.mul(size).mul(0.5)))

@@ -31,8 +31,8 @@
         "lat": 29.088091,
         "lon": -96.987107,
         "height": 2.7,
-        "heading": 132.0,
-        "pitch": 0.0
+        "heading": 132,
+        "pitch": 0
       },
       "clock": {
         "day": 145,
@@ -51,7 +51,7 @@
         "lon": -96.97777,
         "height": 2.7,
         "heading": 238.3,
-        "pitch": 0.0
+        "pitch": 0
       },
       "clock": {
         "day": 145,
@@ -168,7 +168,7 @@
         "lat": -31.939101,
         "lon": -60.901318,
         "height": 7,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -3.44
       },
       "clock": {
@@ -713,7 +713,7 @@
       "cam": "-18.985727,148.752977,3100.00,45.00,-11.00,42.0",
       "clock": {
         "day": 100,
-        "hour": 16.0
+        "hour": 16
       },
       "view": "cam",
       "settled": "any"
@@ -797,8 +797,8 @@
         "lat": 51.323069,
         "lon": 113.841423,
         "height": 1.8,
-        "heading": 109.0,
-        "pitch": 0.0
+        "heading": 109,
+        "pitch": 0
       },
       "clock": {
         "day": 200,
@@ -818,7 +818,7 @@
         "lon": -53.789063,
         "height": 1.8,
         "heading": 220.3,
-        "pitch": 0.0
+        "pitch": 0
       },
       "clock": {
         "day": 200,
@@ -838,7 +838,7 @@
         "lon": 146.601563,
         "height": 1.8,
         "heading": 118.7,
-        "pitch": 0.0
+        "pitch": 0
       },
       "clock": {
         "day": 20,
@@ -877,7 +877,7 @@
         "lat": 51.393001,
         "lon": 113.859837,
         "height": 1.8,
-        "heading": 32.0,
+        "heading": 32,
         "pitch": 0
       },
       "clock": {
@@ -897,7 +897,7 @@
         "lat": 51.331121,
         "lon": 113.634295,
         "height": 1.8,
-        "heading": 301.0,
+        "heading": 301,
         "pitch": 0
       },
       "clock": {
@@ -1023,6 +1023,360 @@
       "clock": {
         "day": 172,
         "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.64c",
+      "date": "2027-01-01",
+      "name": "the hedge over the hill",
+      "look": "Walk 400 m west, toward the hill. The hedge over its crest stays in view the whole way; it used to go at 450 m and come back closer by.",
+      "eye": {
+        "lat": -45.83,
+        "lon": 115.657,
+        "height": 1.8,
+        "heading": 270,
+        "pitch": 2
+      },
+      "clock": {
+        "day": 352,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160a",
+      "date": "2027-01-01",
+      "name": "tall ferns in a hollow of a leafy wood",
+      "look": "Each frond arches as one smooth strip with painted leaflets, in three shapes: tall ones here, shuttlecocks and low loose ones farther on. Walk round and through them: nothing flashes, and nothing jumps at 22 m.",
+      "eye": {
+        "lat": 29.078377,
+        "lon": -96.969829,
+        "height": 1.7,
+        "heading": 20,
+        "pitch": -10
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160a",
+      "date": "2027-01-01",
+      "name": "bushes on an open hillside by a river",
+      "look": "No bush shows a flat face, near or far. Walk toward one from 80 m: its simpler forms change at 60 m and 22 m. Press the free camera up to some 7 m to see them from above.",
+      "eye": {
+        "lat": -13.918622,
+        "lon": 146.549057,
+        "height": 1.7,
+        "heading": 291.13,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160a",
+      "date": "2027-01-01",
+      "name": "gray-green bushes in dry land",
+      "look": "Lower, more open bushes with small leaves, gray green against the pale grass, out to the edge of the wood.",
+      "eye": {
+        "lat": 42.964298,
+        "lon": 89.415712,
+        "height": 1.7,
+        "heading": 40,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "A cool meadow in summer",
+      "look": "Daisies with drifts of purple spikes and buttercups, near enough to see each head lean in the wind. Walk on and watch the heads give way to flecks of the same colors on the slopes beyond. Move the clock half a year: nothing flowers.",
+      "eye": {
+        "lat": -39.521308,
+        "lon": 146.82686,
+        "height": 1.7,
+        "heading": 0,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 342,
+        "hour": 10
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "A warm meadow in summer",
+      "look": "Poppies and cornflowers in drifts. Look along the slope from standing height, then from the free camera some 15 m up: the color should go on past the last heads, at about 58 m, with no line.",
+      "eye": {
+        "lat": -7.840468,
+        "lon": 144.751561,
+        "height": 1.7,
+        "heading": 180,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 340,
+        "hour": 10
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.160b",
+      "date": "2027-01-01",
+      "name": "Bluebells in a leafy wood in spring",
+      "look": "Blue on the floor of a leafy wood for a few weeks before summer. Six weeks later (day 112) they are gone.",
+      "eye": {
+        "lat": 44.289734,
+        "lon": 84.14008,
+        "height": 1.7,
+        "heading": 135,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 68,
+        "hour": 10
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis: the great fire",
+      "look": "The Norse burn one every night in the open middle, with logs to sit on. It sinks to embers after midnight: set the clock to 03:30 to see them.",
+      "eye": {
+        "lat": 57.905596,
+        "lon": 95.052764,
+        "height": 1.7,
+        "heading": 53.1,
+        "pitch": -1.5
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis: a basket of fire at the way in",
+      "look": "A fire on a post beside each way in to a Norse village, until dawn. The light on the snow is warm; it was violet before.",
+      "eye": {
+        "lat": 57.909473,
+        "lon": 94.985897,
+        "height": 1.8,
+        "heading": 76.9,
+        "pitch": 0.9
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Girbis by night from the hill",
+      "look": "Red, wavering fires and few lamps: a Norse village. Compare it with Blorcrof.",
+      "eye": {
+        "lat": 57.906397,
+        "lon": 95.037666,
+        "height": 5,
+        "heading": 88.6,
+        "pitch": -3.5
+      },
+      "clock": {
+        "day": 355,
+        "hour": 21
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Blorcrof: lamps at the way in",
+      "look": "The English set a pair of lamps at each way in and a lamp every 30 m along the main street.",
+      "eye": {
+        "lat": -29.717521,
+        "lon": 159.91766,
+        "height": 1.9,
+        "heading": 105.6,
+        "pitch": 1.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 23
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.297",
+      "date": "2027-01-01",
+      "name": "Blorcrof by night from the hill",
+      "look": "A string of small warm points along each street: an English village.",
+      "eye": {
+        "lat": -29.716374,
+        "lon": 159.915417,
+        "height": 30,
+        "heading": 103.8,
+        "pitch": -5.8
+      },
+      "clock": {
+        "day": 172,
+        "hour": 23
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Satholow: earth among timber",
+      "look": "Three of four ordinary houses are earthen; the inn and the hall keep their timber. Low walls of earth stand where fences stood.",
+      "eye": {
+        "lat": -24.66206,
+        "lon": 107.214584,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Satholow: a lane between the two",
+      "look": "The daub of the timbered houses has the color of the clay beside them, and the dust at the walls' feet that of the ground.",
+      "eye": {
+        "lat": -24.656216,
+        "lon": 107.224797,
+        "height": 1.8,
+        "heading": 40.2,
+        "pitch": 1.2
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Dedond: longhouses and earthen houses",
+      "look": "A Norse village in hot desert.",
+      "eye": {
+        "lat": 25.160861,
+        "lon": 122.683285,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Crauveig: round roofs and earthen houses",
+      "look": "A Celtic village in red rock desert; the pavilions and the inn keep their wood.",
+      "eye": {
+        "lat": 26.892873,
+        "lon": -56.613769,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.306",
+      "date": "2027-01-01",
+      "name": "Farv Klaaren: stone and turf in the cold",
+      "look": "No wood and no warmth: the people's own houses in stone under turf, with dry-stone walls.",
+      "eye": {
+        "lat": 36.015374,
+        "lon": -173.333771,
+        "height": 26,
+        "heading": 48.2,
+        "pitch": -10.7
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.304",
+      "date": "2027-01-01",
+      "name": "Denog Erthin: the mill wheel",
+      "look": "The wheel turns with the stream, its paddles as fast as the water under them, and stands still at an abandoned mill.",
+      "eye": {
+        "lat": 35.9546,
+        "lon": -74.84864,
+        "height": 1.7,
+        "heading": 289.64,
+        "pitch": -3
+      },
+      "clock": {
+        "day": 172,
+        "hour": 10.5
       },
       "settled": "given",
       "history": "nornir-17"

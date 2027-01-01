@@ -1,6 +1,6 @@
 # P-098: Night light by culture
 
-Status: in build order
+Status: done
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01, on a walk at night: "I wonder if we should have some equivalent of the multicolored lights to light the way at night even more for Alb and Mid villages. Maybe there are big bonfires around a mid village, and more regular lamps in an Albion one?"
 Phase: 2

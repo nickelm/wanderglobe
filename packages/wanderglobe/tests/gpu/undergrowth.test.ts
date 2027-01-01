@@ -1,5 +1,5 @@
 /**
- * The forest floor's saplings and bushes as grown plants (WP-2.159), drawn by the floor's layer with
+ * The forest floor's saplings, bushes and ferns as grown plants (WP-2.159, WP-2.160a), drawn by the floor's layer with
  * the pipelines compiled beside the page, as the app does: none is left out for good, each kind shows
  * in its near and its far form, and the layer without the kit draws the specs it drew.
  */
@@ -19,7 +19,7 @@ import { headlessRenderer } from './renderer';
 
 const gpu = await testGpu();
 const SIZE = 128;
-const KINDS: ItemKind[] = ['floor-sapling-fir', 'floor-sapling-leaf', 'floor-bush'];
+const KINDS: ItemKind[] = ['floor-sapling-fir', 'floor-sapling-leaf', 'floor-bush', 'floor-fern'];
 
 interface Inside {
   chunks: Map<string, object>;
@@ -53,7 +53,7 @@ describe.skipIf(!gpu)('the grown undergrowth (GPU)', () => {
     // Nothing of the old look shows while the new one is made.
     expect(inside.drawn.some((d) => KINDS.includes(d.kind))).toBe(false);
     while (!layer.undergrowth) await new Promise((r) => setTimeout(r, 5));
-    expect(inside.drawn.filter((d) => KINDS.includes(d.kind))).toHaveLength(8);
+    expect(inside.drawn.filter((d) => KINDS.includes(d.kind))).toHaveLength(11);
     // A sample of each material is there to compile before a world is open.
     expect(layer.sample(head.renderer).length).toBeGreaterThanOrEqual(4);
 

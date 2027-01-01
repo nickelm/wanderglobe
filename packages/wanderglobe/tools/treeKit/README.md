@@ -55,7 +55,21 @@ Triangles may be 250 near and 60 far. Three things differ from the trees:
 - **A spray hangs at its foot.** `_OFFSET` runs from there over `reach` (0.8 m), and the engine turns the card round that point, so it stays on its branch.
 - **Their leaves have an atlas of their own** (`src/workers/sprayKit.ts`, 3 × 3 tiles of 256 texels), painted by the trees' painter in the trees' leaf shapes: two sprays of a broad leaf, one of birch, one of hazel, two boughs of a young fir, two for the far form, and a bare twig for winter. `under.py` `TILES` and `SPRAY_SHEET` name the same places.
 
-`npx vitest run --config vitest.tools.config.ts tools/undergrowth.preview.ts` draws them on a stage by the floor's own layer, beside the specs they replace.
+## Ferns and the open land's bushes
+
+They came with WP-2.160a, into the same file. Both have a third form, `_lod2`, since open land shows them farther than the forest floor does and stood there with some 36 triangles each.
+
+| Kind        | Shapes                 | Near, to 22 m | Far | From 60 m | Height       |
+| ----------- | ---------------------- | ------------- | --- | --------- | ------------ |
+| `fern`      | shuttle, loose, tall   | 184           | 60  | 24        | 0.4 to 0.8 m |
+| `shrub`     | round, spreading, tall | 244           | 51  | 28        | 1.1 to 1.5 m |
+| `shrub-dry` | round, spreading       | 245           | 51  | 28        | 1.1 to 1.2 m |
+
+- **A fern** (`grow/ferns.py`) is a ring of fronds from one root. A frond is a strip along its midrib, which leaves the root at `rise` and bends over by `bend`, the later the larger `late` is. `_OFFSET` runs from the midrib to the strip's edge, and the fourth number of `_CARD` is ±0.2, which tells the engine's reader that it is a strip: the engine turns it round its midrib. The far forms take some of the near one's fronds, wider.
+- **A bush of open land** (`mound` in `grow/under.py`) is a few lumps that grow into one another, with sprays spread evenly over them, and a few round ones inside so that one does not look through. Its far forms lay fewer, larger rounds of leaves over the same lumps.
+- **Their atlas** is `src/workers/openKit.ts` (3 × 3 tiles): three fronds, a twig and a cushion of small leaves, two twigs and a cushion of dry country's, and the bare twig. A frond's tile is laid on a strip some four times as long as wide, so its leaflets are painted that much thicker.
+
+`npx vitest run --config vitest.tools.config.ts tools/undergrowth.preview.ts` draws them all on a stage by the floor's own layer, beside the specs they replace; with `LAND=open`, by the open land's.
 
 ## Another kind, another age
 

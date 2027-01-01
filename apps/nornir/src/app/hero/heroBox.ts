@@ -1,7 +1,7 @@
 /** The heroes on the start screen (WP-3.37, P-097): who there is, going on, making another, files and copies. */
 import { CLASSES } from '../../game/classes';
 import { peopleById } from '../../game/character/peoples';
-import { placeWords } from '../../game/hero';
+import { pagesOf, placeWords } from '../../game/hero';
 import type { HeroRead, HeroRecord } from '../../game/hero';
 import type { HeroCopy } from './store';
 
@@ -58,7 +58,7 @@ export class HeroBox {
   private readonly list = el('div', 'wg-heroes');
   private readonly more = el('div', 'wg-hero-more');
   private readonly file = el('input');
-  /** The hero whose copies are shown, or 'gone' for those let go. */
+  /** The hero whose copies are shown, `log` and one whose book is, or 'gone' for those let go. */
   private open: string | null = null;
 
   constructor(
@@ -111,12 +111,28 @@ export class HeroBox {
       if (chosen) go.append(button('Looks', () => this.on.looks()));
       go.append(
         button('File', () => this.on.save(h.id), 'Saves the hero to a file'),
+        ...(h.hero.log?.evenings.length
+          ? [button('Log book', () => this.pages(h.hero), 'What this hero has done')]
+          : []),
         button('Earlier', () => void this.show(h.id), 'Earlier states of this hero'),
       );
     } else text.append(el('div', '', h.name), el('div', 'wg-note', h.reason));
     go.append(this.twice('Let go', 'Let go?', () => this.on.remove(h.id)));
     row.append(go);
     return row;
+  }
+
+  /** The first pages of one's log book under the list, closed by a second click. */
+  private pages({ id, log }: HeroRecord): void {
+    const key = `log ${id}`;
+    this.open = this.open === key ? null : key;
+    this.more.replaceChildren();
+    if (!this.open || !log) return;
+    for (const { title, rows } of pagesOf(log)) {
+      const page = el('dl', 'wg-hero-log');
+      for (const { what, said } of rows) page.append(el('dt', '', what), el('dd', '', said));
+      this.more.append(el('div', 'wg-hero-log-title', title), page);
+    }
   }
 
   /** The copies of one under the list, closed by a second click. */

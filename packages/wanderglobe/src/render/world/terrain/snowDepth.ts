@@ -109,6 +109,8 @@ export interface SnowParams {
   snowLine?: number;
   radius?: number;
   fieldSeed?: number;
+  /** `snowTowns`: the settlements near the eye. */
+  towns?: readonly { x: number; y: number; z: number; w: number }[];
 }
 
 /** The uniforms' values now. */
@@ -124,6 +126,7 @@ export function snowParamsOf(land: LandShading, out: Partial<SnowParams> = {}): 
   out.snowLine = SNOW_LINE_ON.value;
   out.radius = land.radius.value;
   out.fieldSeed = land.fieldSeed.value;
+  out.towns = land.snowTowns;
   return out as SnowParams;
 }
 
@@ -228,9 +231,48 @@ export function snowDepthAt(p: SnowDepthPoint, s: SnowParams): number {
   const settled = smoothstep(SNOW_DEPTH.settled[1], SNOW_DEPTH.settled[0], p.settled);
   const cap = SNOW_DEPTH.seasonal + (1e3 - SNOW_DEPTH.seasonal) * lasting;
   let d = Math.max(Math.min(amount, cap), 0) * cover * settled * fade;
+  if (d > 0)
+    for (const town of s.towns ?? []) {
+      if (!(town.w > 0)) continue;
+      const [a, b, c2, e] = SNOW_DEPTH.town;
+      const away = Math.hypot(ux - town.x, uy - town.y, uz - town.z) * R;
+      d *= smoothstep(town.w * a + b, town.w * c2 + e, away);
+    }
   if (d > 0 && p.roadGap) d *= smoothstep(SNOW_DEPTH.road[0], SNOW_DEPTH.road[1], p.roadGap());
   return d;
 }
+
+/**
+ * Puts the settlements nearest the eye into `out` (`LandShading.snowTowns`): `lists` hold 8 numbers
+ * each, a unit direction first and the built-up radius (m) sixth (`InfraScene.lights`, `hamlets`).
+ */
+export function townsNear(
+  lists: readonly Float32Array[],
+  eye: { x: number; y: number; z: number },
+  radius: number,
+  out: { set(x: number, y: number, z: number, w: number): unknown }[],
+): void {
+  const found: { d: number; list: Float32Array; o: number }[] = [];
+  for (const list of lists)
+    for (let o = 0; o + 8 <= list.length; o += 8) {
+      const r = list[o + 5]!;
+      const d = Math.hypot(
+        eye.x - list[o]! * radius,
+        eye.y - list[o + 1]! * radius,
+        eye.z - list[o + 2]! * radius,
+      );
+      if (d < SNOW_DEPTH.range[1] + 2 * r + 2 * TOWN_STEP) found.push({ d: d - r, list, o });
+    }
+  found.sort((a, b) => a.d - b.d);
+  out.forEach((v, k) => {
+    const f = found[k];
+    if (f) v.set(f.list[f.o]!, f.list[f.o + 1]!, f.list[f.o + 2]!, f.list[f.o + 5]!);
+    else v.set(0, 0, 0, 0);
+  });
+}
+
+/** The eye goes this far (m) before the settlements near it are looked up again. */
+export const TOWN_STEP = 50;
 
 /** The deepest the drawn snow can be (m): the most `snowDepthAt` returns. */
 export const SNOW_DEPTH_MAX = SNOW_DEPTH.deep + SNOW_DEPTH.drift;

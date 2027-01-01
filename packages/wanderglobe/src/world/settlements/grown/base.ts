@@ -188,16 +188,14 @@ export function buildingOf(
   const pack = packOf(t.pack, h);
   const rule = pack.houses[h.type];
   const wall = rule ? rule.ground + rule.upper * Math.max(0, h.stories - 1) : 2.6 * h.stories;
-  const roof = rule?.roof.find(([, upTo]) => h.wealth <= upTo)?.[0] ?? rule?.roof[0]?.[0];
+  const roof =
+    h.stuff?.roof ?? rule?.roof.find(([, upTo]) => h.wealth <= upTo)?.[0] ?? rule?.roof[0]?.[0];
+  const walls = h.stuff?.wall ?? rule?.walls[0]?.part;
   const pitch = (roof && pack.roofs[roof]?.pitch) ?? 0.85;
   const span = h.gableFront ? h.halfLength : h.halfWidth;
   const [c, s] = [exact.cos(pitch), exact.sin(pitch)];
   const slot =
-    rule?.walls[0]?.part === 'stone'
-      ? 'stone'
-      : pack.massive || rule?.walls[0]?.part === 'plaster'
-        ? 'plaster'
-        : 'board';
+    walls === 'stone' ? 'stone' : pack.massive || walls === 'plaster' ? 'plaster' : 'board';
   const cover = roof === 'thatch' || roof === 'turf' ? roof : 'shingle';
   const pick = (list: string[] | undefined): string | undefined => list?.[h.seed % list.length];
   // The box's length axis is the ridge.

@@ -1,6 +1,6 @@
 # P-099: Houses of the stuff at hand
 
-Status: in build order
+Status: done
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01, in Satholow: "It looks good. But maybe we need to mix in some earthen houses too. My question is: how do these people get all this wood?" The same day in Dedond, "maybe again need some earthen houses to be realistic", and in Crauveig, "lots of wood and in a desert; may need to mix in earthen houses too".
 Phase: 2
@@ -24,6 +24,8 @@ Seed 1983 has 15,993 places that do not build in earth already. Forest cover is 
 | Under 5%               | 1,167  | about 750 in cold desert and tundra, about 420 in warm, dry land |
 | 5 to 15%               | 850    | mostly tundra, cold desert and savanna                           |
 | Over 15%               | 13,976 | everywhere else                                                  |
+
+As built (WP-2.306), over all 16,171 settlements of seed 1983: 14,303 are unchanged, 547 take earthen houses (358 in full, 189 in part) and 1,321 stone and turf (672 in full, 649 in part).
 
 So the question touches about one place in eight.
 

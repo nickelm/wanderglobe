@@ -5,6 +5,7 @@
  */
 import { GameStore } from '@nickelm/wanderglobe/world';
 import type { GameStoreSpec } from '@nickelm/wanderglobe/world';
+import type { LogPage } from '../../game/hero';
 
 export const NOTE_STORE: GameStoreSpec = { name: 'notes', keyPath: 'id' };
 export const NOTE_VERSION = 1;
@@ -57,8 +58,12 @@ const plain = (text: string): string => text.replace(/[&<>"]/g, (c) => SIGN[c]);
 /** What holds the notes as data in the page. */
 const DATA = 'nornir-notes';
 
-/** The notes as one page. */
-export function notesPage(notes: readonly Note[], app: string): string {
+/** The notes as one page, with what the hero's log book has to say of the time (WP-3.39). */
+export function notesPage(
+  notes: readonly Note[],
+  app: string,
+  log: readonly LogPage[] = [],
+): string {
   const one = (n: Note, k: number) => {
     const link = n.view.slice(n.view.indexOf('?'));
     return `<article>
@@ -71,12 +76,15 @@ export function notesPage(notes: readonly Note[], app: string): string {
 ${n.picture ? `<img src="${plain(n.picture)}" alt="">` : ''}
 </article>`;
   };
+  const told = ({ title, rows }: LogPage) => `<h2>${plain(title)}</h2>
+<dl>${rows.map((r) => `<dt>${plain(r.what)}</dt><dd>${plain(r.said)}</dd>`).join('')}</dl>`;
   // Without the pictures, which stand in the page; `<` is written so that no text ends the script.
   const data = JSON.stringify(notes.map(({ picture: _, ...n }) => n)).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Notes from Nornir</title>
 <style>body{font:16px/1.5 system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}img{max-width:100%}h2{margin:2rem 0 0}p{margin:.25rem 0}</style>
 <h1>Notes from Nornir</h1>
+${log.map(told).join('\n')}
 ${notes.map(one).join('\n')}
 <script type="application/json" id="${DATA}">${data}</script>
 </html>

@@ -75,6 +75,12 @@ export function bankfullDepth(qbf: number): number {
   return HYDRAULICS.depthCoefficient * exact.pow(qbf, HYDRAULICS.depthExponent);
 }
 
+/** The depth (m) of a plain channel `width` m wide. */
+export function depthOfWidth(width: number): number {
+  const { widthCoefficient: a, widthExponent: b } = HYDRAULICS;
+  return bankfullDepth(exact.pow(width / a, 1 / b));
+}
+
 /** The height (m) of the floodplain over the mean water. */
 export function bankHeight(qbf: number): number {
   return HYDRAULICS.bankCoefficient * exact.pow(qbf, HYDRAULICS.bankExponent);

@@ -51,12 +51,12 @@ import {
   KitStage,
   planOfParts,
   planPoint,
-  readKit,
   record,
   roll,
   stageStreet,
   stageTown,
 } from './grownKit.scene';
+import { readKit } from './kitDisk';
 import { scarred } from './grownScars';
 import { loadSite, sitePack } from './grownSites';
 import { carryBefore } from './carried';

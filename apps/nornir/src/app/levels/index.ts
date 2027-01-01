@@ -15,6 +15,7 @@ import { beginnings, BeginHere } from './beginHere';
 import { levelWash, lineOf } from './levelWash';
 import { MapGlide } from './mapGlide';
 import type { GlobeFocus } from './mapGlide';
+import { placesOf } from './shields';
 import { levelsOf } from './worldLevels';
 
 /** How often the hero's place is looked up (s). */
@@ -36,7 +37,9 @@ const recall = (): boolean => {
 };
 
 export interface LevelsHost {
-  map: Pick<WorldMapScene, 'setWash' | 'setGameLines'> & { readonly orbit: GlobeFocus };
+  map: Pick<WorldMapScene, 'setWash' | 'setGameLines' | 'setGamePlaces'> & {
+    readonly orbit: GlobeFocus;
+  };
   /** The start screen's box for the realms. */
   offer: HTMLElement;
   radius: number;
@@ -229,5 +232,6 @@ export class WorldLevels {
     const on = this.shown ? this.now : null;
     this.host.map.setWash(on?.cells ? levelWash(on.map.areas, on.cells) : null);
     this.host.map.setGameLines(on ? on.map.ways.map(lineOf) : []);
+    this.host.map.setGamePlaces(placesOf(this.now?.starts ?? []));
   }
 }

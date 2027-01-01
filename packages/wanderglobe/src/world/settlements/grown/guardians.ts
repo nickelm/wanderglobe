@@ -45,7 +45,7 @@ const POST = {
 };
 
 /** Where a way leaves: a point on it, the unit vector outward, half its width, a gate's name. */
-interface Leaves {
+export interface Leaves {
   x: number;
   y: number;
   ox: number;
@@ -94,7 +94,7 @@ function outward(line: ArrayLike<number>, x: number, y: number, ox: number, oy: 
 }
 
 /** The ways in, the most used first. */
-function leaves(l: Life): Leaves[] {
+export function leaves(l: Life): Leaves[] {
   const { wall, streets, grown: g } = l.plan;
   if (!wall)
     return waysOut(l)

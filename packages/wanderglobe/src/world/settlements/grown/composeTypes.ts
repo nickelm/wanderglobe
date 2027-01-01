@@ -72,6 +72,8 @@ export interface PartPlacement {
   glow?: true;
   /** The point of a rigid part that stays on the bent wall or roof, in its own scaled frame. */
   about?: V3;
+  /** It turns about its own z (rad/s, counterclockwise seen from its front): a mill's wheel. */
+  spin?: number;
 }
 
 /** A half space that is kept: n · p ≤ d in the straight build frame. */

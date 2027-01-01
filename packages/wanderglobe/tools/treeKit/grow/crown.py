@@ -15,6 +15,8 @@ TILES = {"oak": (0, 1), "broad": (2, 3), "birch": (4, 5), "fir": (6,), "pine": (
 #: The largest side of a card (m): its corner must fit in a byte (export.py REACH).
 WIDEST = 3.5
 UP = np.array([0, 1.0, 0])
+#: A card's leaves fill a disc of this share of its side, and how far two that touch lie over each other (m).
+LEAFY, TOUCH = 0.4, 0.16
 
 
 def ellipse(mass, habit, p):
@@ -81,12 +83,44 @@ def cards(tree, key, form):
     if not tree.masses:
         return []
     out = fans(tree, key) if tree.boughs else cushions(tree, key)
+    if not tree.boughs and tree.habit.leaf != "pine":  # a pine's pads stand apart
+        out = join(out)
     if form == 1:
         out = gather(tree, out, key)
     # From the crown's outside in, so that what is drawn first hides the most.
     mid, half = bounds(tree)
     out.sort(key=lambda c: (-round(float(np.linalg.norm((c["center"] - mid) / half)), 6), tuple(np.round(c["center"], 6))))
     return out
+
+
+def join(cs):
+    """Draws in the leaves that hang in the air by themselves until they touch the next ones: up to
+    three cards together with no end of wood among them. A mass that stands apart on its limb stays."""
+    for _ in range(6):
+        at, r = np.array([c["center"] for c in cs]), LEAFY * np.array([c["side"] for c in cs])
+        way = at[None] - at[:, None]
+        gap = np.linalg.norm(way, axis=2) - (r[:, None] + r[None])
+        group = np.arange(len(cs))
+        # Each card takes the least number it can reach through cards that touch.
+        while True:
+            least = np.where(gap < 0, group[None], len(cs)).min(1)
+            if (least == group).all():
+                break
+            group = least
+        sizes = np.bincount(group)
+        moved = False
+        for g in np.nonzero(sizes)[0]:
+            own = group == g
+            if g == sizes.argmax() or sizes[g] > 3 or any(cs[i]["end"] for i in np.nonzero(own)[0]):
+                continue
+            i, k = np.unravel_index(np.argmin(np.where(own[:, None] & ~own[None], gap, np.inf)), gap.shape)
+            step = unit(way[i, k]) * (gap[i, k] + TOUCH)
+            for n in np.nonzero(own)[0]:
+                cs[n]["center"], cs[n]["at"] = cs[n]["center"] + step, cs[n]["at"] + step
+            moved = True
+        if not moved:
+            break
+    return cs
 
 
 def cushions(tree, key):

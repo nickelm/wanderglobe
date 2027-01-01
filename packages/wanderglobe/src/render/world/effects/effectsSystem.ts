@@ -30,7 +30,7 @@ import { Debris } from './debris';
 import { Emitter, seededRandom } from './emitters';
 import type { EmitterSource, WorldSpawn } from './emitters';
 import { FlashLights } from './flashLights';
-import { HearthFire } from './hearthFire';
+import { Flames, HearthFire, OPEN_FIRE, OPEN_FIRES } from './hearthFire';
 import type { CardOverlay } from './overlayCards';
 import { PuffPool, POOL_CAPACITY } from './pool';
 import { PuffBuffers } from './puffCompute';
@@ -97,6 +97,8 @@ export class EffectsSystem implements EffectSink {
   readonly chimneys: ChimneySmoke;
   /** The fire in the hearth of the room near the eye. */
   readonly hearth: HearthFire;
+  /** The fires in the open of the villages near, at night. */
+  readonly openFires: Flames;
   /** The post pipeline whose overlay the soft cards go to; null draws them in the scene. */
   overlay: CardOverlay | null = null;
   readonly stats: EffectsStats = {
@@ -162,6 +164,7 @@ export class EffectsSystem implements EffectSink {
     this.debris = new Debris(this.group, lighting);
     this.chimneys = new ChimneySmoke(lighting, this.group);
     this.hearth = new HearthFire(this.group);
+    this.openFires = new Flames(this.group, OPEN_FIRE, OPEN_FIRES, 'open fires', false);
   }
 
   /** The distance from the planet's center of the ground under a world point. */
@@ -495,6 +498,7 @@ export class EffectsSystem implements EffectSink {
       overlay: this.overlay,
     });
     this.hearth.update(f.eye, now, this.overlay, this.enabled);
+    this.openFires.update(f.eye, now, this.overlay, this.enabled);
     const pixel = f.pixelAngle ?? 0.0012;
     this.minAngle.value = pixel * 0.9;
     this.geometry.instanceCount = this.pool.highWater;
@@ -540,5 +544,6 @@ export class EffectsSystem implements EffectSink {
     this.debris.dispose();
     this.chimneys.dispose();
     this.hearth.dispose();
+    this.openFires.dispose();
   }
 }
