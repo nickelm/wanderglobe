@@ -1,15 +1,17 @@
 /**
  * The forest floor's saplings, bushes and ferns on a stage, as the specs draw them and as grown plants
- * (WP-2.159, WP-2.160a), and with LAND=open the open land's bushes and ferns; drawn by the floor's own layer (`GroundCoverLayer`): to PNGs, with their triangles and
- * draws, and how much they blink as the eye walks.
+ * (WP-2.159, WP-2.160a), and with LAND=open the open land's bushes and ferns; drawn by the floor's own
+ * layer (`GroundCoverLayer`): to PNGs, with their triangles and draws, and how much they blink as the
+ * eye walks.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/undergrowth.preview.ts
  *   env: KIT=<file.glb> another build of the tree kit, W, H, OUT (default tools/out/undergrowth),
- *        LOOK=today,grown, KINDS=fern,… for the rows, SHOTS (below; `all`), IDS=sapling-fir-slim,… for the shot `each`,
- *        AT=x,y,z,x,y,z[,fov] the shot `at`, WIND (m/s), TIME (s), FAR=1 the far forms everywhere,
- *        BLINK=40 frames of a walk through the thicket at a time of BLINK_STEP m (0.03) a frame, in a
- *        wind of 9 m/s, BESIDE=1 compiles pipelines beside the page as the app does, ATLAS=1 the
- *        painted sprays alone, ATLAS=open the ferns' fronds and the open land's sprays.
+ *        LOOK=today,grown, KINDS=fern,… for the rows, SHOTS (below; `all`), IDS=sapling-fir-slim,…
+ *        for the shot `each`, AT=x,y,z,x,y,z[,fov] the shot `at`, WIND (m/s), TIME (s), FAR=1 the
+ *        far forms everywhere, BLINK=40 frames of a walk through the thicket (or SPOTS=ferns, open)
+ *        at a time of BLINK_STEP m (0.03) a frame, in a wind of 9 m/s, near and far forms changing
+ *        as it goes, BESIDE=1 compiles pipelines beside the page as the app does, ATLAS=1 the painted
+ *        sprays alone, ATLAS=open the ferns' fronds and the open land's sprays.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -381,7 +383,7 @@ it('draws the undergrowth', { timeout: 3_600_000 }, async () => {
           const go = [(way[0] / l) * step * i, (way[1] / l) * step * i] as const;
           const at: P3 = [from[0] + go[0], from[1] + go[1], from[2]];
           stage.look(at, [to[0] + go[0], to[1] + go[1], to[2]], 55);
-          if (i === 0) fill(layer);
+          fill(layer);
           wind(layer, Number(env.WIND ?? 9), 5 + i / 60);
           if (i === 0) await show(layer);
           await draw(layer);

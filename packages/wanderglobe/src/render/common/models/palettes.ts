@@ -79,9 +79,9 @@ export const MODEL_COLORS: Record<string, string> = {
   'leaf-dry': '#6B6A3A',
   'leaf-dry-light': '#7E7B46',
   // Dry country's gray bushes (WP-2.160a).
-  'leaf-gray-dark': '#565A42',
-  'leaf-gray': '#74785A',
-  'leaf-gray-light': '#949874',
+  'leaf-gray-dark': '#4C5838',
+  'leaf-gray': '#68784E',
+  'leaf-gray-light': '#87986A',
   bark: '#4A3A2C',
   'bark-dark': '#3A2E24',
   'bark-pale': '#BDB8AA',

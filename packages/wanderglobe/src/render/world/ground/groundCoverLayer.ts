@@ -495,7 +495,7 @@ export class GroundCoverLayer {
   enabled = true;
   /** Scales every kind's range (quality tiers; 1 = laptop). */
   rangeScale = 1;
-  /** Where the kinds with a simpler model change to it (m; null: the kit's own). */
+  /** Where the kinds with a simpler form change to the first (m), the next moving with it; null: their own. */
   simpleFrom: number | null = null;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;

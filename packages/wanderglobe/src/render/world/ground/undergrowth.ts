@@ -85,8 +85,9 @@ export const FERN_YEAR = {
   /** How much of its height is left then, and the share of the ferns of which nothing is left. */
   left: 0.3,
   gone: 0.7,
-  /** The color of a young frond over a summer's, while the year warms. */
-  fresh: [1.22, 1.16, 0.84],
+  /** The color of a young frond over the kind's, while the year warms, and of a grown one after that. */
+  fresh: [1.2, 1.14, 0.84],
+  deep: [0.8, 0.94, 0.88],
 } as const;
 
 /** The atlases the species are painted from. */
@@ -154,8 +155,10 @@ const STANDS: Partial<Record<ItemKind, readonly PlantedAs[]>> = {
   'floor-sapling-fir': [{ species: 'sapling-fir' }],
   'floor-sapling-leaf': [{ species: 'sapling-broad' }, { species: 'sapling-birch' }],
   'floor-bush': [{ species: 'bush' }],
-  'floor-fern': [{ species: 'fern', shapes: [FERN.loose, 2], tall: GROWN_UNDER.tallFern }],
-  'cover-fern': [{ species: 'fern', fit: 0.72, shapes: [FERN.loose, 1] }],
+  'floor-fern': [
+    { species: 'fern', fit: 1.15, shapes: [FERN.loose, 2], tall: GROWN_UNDER.tallFern },
+  ],
+  'cover-fern': [{ species: 'fern', fit: 0.8, shapes: [FERN.loose, 1] }],
   'cover-fern-tall': [{ species: 'fern', shapes: [FERN.tall, 1] }],
   'cover-bush': [{ species: 'shrub' }],
   'cover-bush-dry': [{ species: 'shrub-dry' }],
@@ -327,20 +330,20 @@ function fernYear({ land, climate, stand }: UndergrowthDeps): Node<'vec2'> {
     const leaves = land.plantedTemperature(here, stand.raw, up).sub(own.mul(2));
     const down = smoothstep(...FERN_YEAR.down, leaves).toVar();
     const gone = down.mul(step(fract(stand.turn.mul(13.7)), FERN_YEAR.gone));
-    // Under snow as the layer's other small plants are.
+    // The first snow covers what lies there.
     const cold = land.surfaceTemperature(here, stand.raw, up).add(land.snowLineShift({ up }));
-    const snow = smoothstep(-1, -4, cold);
+    const snow = smoothstep(0.5, -2, cold);
     return vec2(mix(float(1), FERN_YEAR.left, down), gone.oneMinus().mul(snow.oneMinus()));
   })() as unknown as Node<'vec2'>;
 }
 
-/** The color of young fronds while the year warms, where it has seasons at all. */
+/** The color of the fronds: young ones' while the year warms, where it has seasons at all. */
 function freshGreen(climate: V4, { land, stand }: UndergrowthDeps): V3 {
   const warming = sin(land.seasonPhase.sub(WARMEST_PHASE).mul(2 * Math.PI))
     .negate()
     .mul(clamp(stand.up.y.mul(20), -1, 1));
   const fresh = smoothstep(0.1, 0.75, warming).mul(smoothstep(2, 6, max(climate.y, 0)));
-  return mix(vec3(1), vec3(...FERN_YEAR.fresh), fresh) as V3;
+  return mix(vec3(...FERN_YEAR.deep), vec3(...FERN_YEAR.fresh), fresh) as V3;
 }
 
 export class Undergrowth {
