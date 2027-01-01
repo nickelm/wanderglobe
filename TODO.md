@@ -458,6 +458,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1532 to D-1540: `ccr-53dac411-bt2g4y`, guardians of the villages, and what comes next in settlements, 2026-12-31.
 - WP-3.23 to WP-3.24, D-1560 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - P-091, WP-3.25 to WP-3.27, D-1573 to D-1579: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
+- P-092, WP-3.28 to WP-3.30, D-1595 to D-1599: `claude/quirky-noether-jmjqxs`, villages that live: who lives there and what they do by the hour, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
 - D-1582 to D-1589: `claude/dazzling-bohr-upjos0`, the fight in the walk (WP-3.22b), 2027-01-01.
 
