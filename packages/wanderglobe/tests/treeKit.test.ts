@@ -22,7 +22,7 @@ import type { TreeKind } from '../src/world/placement/trees';
  * The hash of `assets/kits/trees.glb`. A change of the grower changes it: build the file again with
  * tools/treeKit/build.py, look at the trees, and set the hash it prints.
  */
-const SHA = '0c00a1836747e72e6bec5ba0e8f413bfd22d0837925a9325341f03862d560e65';
+const SHA = 'c904a5e3737661f08a1e6a4ae6c36b020ee11992887a0e2e747e2379ffd64870';
 /** Triangles: near (to 40 m) and middle (to 200 m, the class's budget in spec.ts). */
 const BUDGET = [1500, 420] as const;
 
@@ -54,6 +54,10 @@ function cards(m: TreeMesh): { mid: P; half: number }[] {
   }
   return out;
 }
+
+/** The air between the leaves of two cards (m): they fill a disc of 0.8 of a card's half side. */
+const apart = (a: { mid: P; half: number }, b: { mid: P; half: number }) =>
+  Math.hypot(...a.mid.map((x, k) => x - b.mid[k]!)) - 0.8 * (a.half + b.half);
 
 /** The wood's triangles as corner positions, grouped into pieces that share corners. */
 function pieces(m: TreeMesh): P[][] {
@@ -226,8 +230,23 @@ describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))(
         );
         // A fir's boughs stand on its bole, storey by storey, and some reach past the others.
         const far = tree.about.kind === 'fir' ? 1.45 : 1.15;
-        expect(inside < far || segmentDistance(c.mid, wood) < 0.6).toBe(true);
+        // The middle form has a spray here and there that carries on from one mass to the next.
+        const joins = m === middle && cards(m).filter((o) => apart(o, c) < 0).length > 2;
+        expect(inside < far || joins || segmentDistance(c.mid, wood) < 0.6).toBe(true);
       }
+  });
+
+  it('leaves no clump of the middle form in the air, where its branches are gone', () => {
+    if (isDead(tree) || ['fir', 'pine'].includes(tree.about.kind)) return;
+    const wood = pieces(middle).flat();
+    const all = cards(middle);
+    // From the wood outward, by leaves that touch: every card is reached.
+    const held = new Set(all.filter((c) => segmentDistance(c.mid, wood) < 0.8 * c.half));
+    for (let size = -1; size !== held.size;) {
+      size = held.size;
+      for (const c of all) if ([...held].some((o) => apart(o, c) < 0.02)) held.add(c);
+    }
+    expect(all.length - held.size).toBe(0);
   });
 
   it('has the same outline near and middle, from every side', () => {
