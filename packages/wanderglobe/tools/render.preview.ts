@@ -7150,6 +7150,7 @@ async function renderMap(
         console.log(`  map CPU ${v.name}, panning: ${scene.cpu.describe()}`);
       }
       scene.cpu.enabled = false;
+      if (process.env.MAP_COST === '1') await mapCost(scene, gpu, v.name);
       const rgb = await head.readRgb();
       const base = join(outDir, `render-${o.seed}-map-${v.name}`);
       writeFileSync(`${base}.png`, encodePng(width, height, rgb));
@@ -7170,6 +7171,62 @@ async function renderMap(
   if (gpu.errors.length) throw new Error(`GPU errors: ${gpu.errors.join(' | ')}`);
   synth.dispose();
   global.grid.dispose();
+}
+
+/**
+ * MAP_COST=1: what the parts of a map's frame cost, each left out in turn, the median of some frames
+ * until the GPU is done, and the whole again after each part, for a machine that others use as well.
+ * On a software adapter the shares say how much work the pixels are, not what a graphics card takes.
+ */
+async function mapCost(
+  scene: WorldMapScene,
+  gpu: { finish(): Promise<unknown> },
+  name: string,
+): Promise<void> {
+  const time = async () => {
+    const ms: number[] = [];
+    for (let f = 0; f < 7; f++) {
+      const t = performance.now();
+      scene.render(0);
+      await gpu.finish();
+      ms.push(performance.now() - t);
+    }
+    return ms.sort((a, b) => a - b)[3]!;
+  };
+  const counts = scene.relief.group.children.map((m) => ({ m, was: { ...m.userData } }));
+  const parts: [string, (on: boolean) => void][] = [
+    [
+      'rivers',
+      (on) => {
+        for (const { m, was } of counts) {
+          m.userData.majorCount = on ? was.majorCount : 0;
+          m.userData.regionalCount = on ? was.regionalCount : 0;
+        }
+      },
+    ],
+    ['weather', (on) => void (scene.relief.weatherOn.value = on ? 1 : 0)],
+    ['seasons', (on) => void (scene.relief.seasons.value = on ? 1 : 0)],
+    ['patterns', (on) => void (scene.relief.patterns.value = on ? 1 : 0)],
+    ['labels', (on) => void (scene.showLabels = on)],
+    ['all but the sky', (on) => void (scene.useTiles = on)],
+  ];
+  await time();
+  const visible = counts.filter(({ m }) => m.visible);
+  const segments = visible.map(
+    ({ was }) => (was.majorCount as number) + (was.regionalCount as number),
+  );
+  console.log(
+    `  map cost ${name}: ${visible.length} tiles, river segments a tile ${segments.join(' ')}`,
+  );
+  for (const [part, set] of parts) {
+    const whole = await time();
+    set(false);
+    const without = await time();
+    set(true);
+    console.log(
+      `  map cost ${name}: whole ${whole.toFixed(0)} ms, without ${part} ${without.toFixed(0)} ms`,
+    );
+  }
 }
 
 /** The label atlas from the package's font files (assets/fonts/). */
