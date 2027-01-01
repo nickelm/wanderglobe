@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from ..lib import mix, part, solid
+from ..lib import mix, painted_block, part, solid
 from .greens import fitted
 from .props_common import hewn, stick
 
@@ -154,6 +154,12 @@ def guardian_tree(b):
 # ---- The mason and the hound --------------------------------------------------------------------
 
 
+def unhewn(b, key):
+    """uv(around, up), both 0..1, on one painted stone, so that no painted joint crosses it."""
+    u0, u1, v0 = painted_block(b.rng(f"{key}/paint"))
+    return lambda around, up: (mix(u0, u1, abs(2 * around - 1)), v0 + 0.03 + 0.24 * up)
+
+
 def boulder(b, at, size, key, slot="stone", tone=1.0, cut=(8, 5), rough=0.12, low=0.7, crease=24, top=9.0):
     """An uneven ellipsoid, darker below and level at `top`: a rock, a cushion of turf, a clump of
     moss."""
@@ -171,7 +177,8 @@ def boulder(b, at, size, key, slot="stone", tone=1.0, cut=(8, 5), rough=0.12, lo
             s = math.sin(v) * k
             row.append((at[0] + size[0] * s * math.sin(a), min(top, at[1] - size[1] * k * math.cos(v)), at[2] + size[2] * s * math.cos(a)))
         rows.append(row)
-    b.grid(rows, slot, lambda i, j, p: (p[0] + p[2], p[1]),
+    face = unhewn(b, key)
+    b.grid(rows, slot, (lambda i, j, p: face(j / n, i / m)) if slot == "stone" else (lambda i, j, p: (p[0] + p[2], p[1])),
            lambda x, y, z: t * mix(low, 1.1, min(1, max(0, (y - at[1]) / size[1] * 0.5 + 0.5))), crease, True)
 
 
@@ -199,9 +206,10 @@ def joint(b, p, q, r0, r1, key, tone=1.0, cut=(7, 3), rough=0.1, crease=26, bulg
             a = TAU * (j + 0.5 * (i % 2)) / n
             row.append(tuple(at + (side * math.sin(a) + fore * math.cos(a)) * r * (1 + rough * (math.sin(3 * a + ph[0] + 1.7 * i) + 0.6 * math.sin(2 * a + ph[1] - i)))))
         rows.append(row)
-    b.grid(rows, "stone", lambda i, j, _: (j / n, st[i][0]), lambda x, y, z: tone * (0.95 + 0.1 * b.noise(key, x, y, z, cell=0.5)), crease, True)
+    face = unhewn(b, key)
+    b.grid(rows, "stone", lambda i, j, _: face(j / n, i / (len(st) - 1)), lambda x, y, z: tone * (0.95 + 0.1 * b.noise(key, x, y, z, cell=0.5)), crease, True)
     for ring, c in ((rows[0][::-1], p - d * 0.72 * r0), (rows[-1], q + d * 0.72 * r1)):
-        b.poly(ring, "stone", None, tone * 0.92, crease, center=tuple(c))
+        b.poly(ring, "stone", lambda _: face(0.5, 0.5), tone * 0.92, crease, center=tuple(c))
 
 
 def pine(b, at, high, key):
@@ -313,15 +321,17 @@ def guardian_hound(b):
             c = root * (1 - t) + tip * t + np.array((s * 0.16 * math.sin(math.pi * min(1, max(0, t))), 0, 0))
             rows.append([tuple(c + np.array((thick * math.cos(q), 0, -wide_ * math.sin(q)))) for q in (TAU * j / 6 for j in range(6))])
         rows = rows[::-1]
-        b.grid(rows, "stone", None, T * 0.9, 30, True)
-        b.poly(rows[-1], "stone", None, T, 30)
-        b.poly(rows[0][::-1], "stone", None, T * 0.8, 30)
+        face = unhewn(b, f"ear{s}")
+        b.grid(rows, "stone", lambda i, j, _: face(j / 6, i / (len(rows) - 1)), T * 0.9, 30, True)
+        b.poly(rows[-1], "stone", lambda _: face(0.5, 1), T, 30)
+        b.poly(rows[0][::-1], "stone", lambda _: face(0.5, 0), T * 0.8, 30)
         if b.lod == 0:
             lump(tuple(h + d * 0.42 + up * 0.17 + np.array((s * 0.3, 0, 0))), (0.09, 0.05, 0.12), f"eye{s}", (6, 4), T * 0.6)
     # A rough coat, worn down: locks that lie back along neck, back, flanks and haunches.
     spine = [np.array(p, float) for p in (neck, (0, 2.3, 0.95), chest, loin, rump)]
     wide = (0.58, 0.82, 0.95, 0.8, 0.88)
     r = b.rng("coat")
+    hair = unhewn(b, "coat")
     for i in range(90):
         t, a, long, w, lit = r.uniform(0, 3.999), r.uniform(-1.9, 1.9), r.uniform(0.45, 0.8), r.uniform(0.13, 0.22), r.uniform(0.85, 1.15)
         if i >= b.pick(90, 30, 0):
@@ -338,6 +348,6 @@ def guardian_hound(b):
         ring = [tuple(c + u * w), tuple(c + o * w * 0.7), tuple(c - u * w), tuple(c - o * w * 0.7)]
         if np.dot(np.cross(np.subtract(ring[1], ring[0]), np.subtract(ring[2], ring[0])), v) < 0:
             ring = ring[::-1]
-        b.poly(ring, "stone", None, T * lit, 20, center=tuple(c + v * long * (1.15 if t < 1.6 else 0.85)))
+        b.poly(ring, "stone", lambda _: hair(0.3, 0.5), T * lit, 20, center=tuple(c + v * long * (1.15 if t < 1.6 else 0.85)))
     for i, (x, y, z, a) in enumerate(((0.2, 2.62, -0.9, 0.55), (-0.45, 2.5, 0.2, 0.4), (1.05, 1.04, 1.7, 0.35), (-0.85, 1.04, -2.3, 0.42), (0.1, 2.6, -1.9, 0.35))):
         boulder(b, (x, y, z), (a, 0.1, a * 0.8), f"moss{i}", "leaf", 0.8, (7, 3), 0.12)

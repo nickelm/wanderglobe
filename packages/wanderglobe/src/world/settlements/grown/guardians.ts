@@ -53,7 +53,6 @@ function leaves(l: Life): Leaves[] {
   if (!wall)
     return waysOut(l)
       .sort((a, b) => Number(b.main) - Number(a.main) || b.half - a.half || a.street - b.street)
-      .slice(0, 1)
       .map((w) => ({ ...w, gate: null }));
   const out: (Leaves & { road: boolean })[] = wall.gates.map((w) => {
     let [ox, oy] = [exact.sin(w.angle), -exact.cos(w.angle)];
@@ -77,6 +76,8 @@ export function postGuardians(l: Life, rule: GuardianRule, r: Rng): Guardian[] {
   if (!l.has(rule.part) || l.plan.tier > Tier.Village) return [];
   const out: Guardian[] = [];
   for (const w of leaves(l)) {
+    // A village has one, at the first of its ways in with a place for it.
+    if (out.length && !l.plan.wall) break;
     const p = post(l, rule, w, r.fork(`post${out.length}`));
     if (p) out.push({ id: `${l.plan.key}/guardian/${out.length}`, ...p, gate: w.gate });
   }

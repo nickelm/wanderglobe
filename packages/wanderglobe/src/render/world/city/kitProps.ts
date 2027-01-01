@@ -101,7 +101,8 @@ export const PALE_PANE = '#BFE0DC';
 /** The kit parts whose lamp may take a color of its own: a lamp and little else (festoon.ts). */
 export const isColored = (part: string): boolean => /^lamp-(hung|bough)$/.test(part);
 /** Whether a part's lamps burn pale: those of the green villages' own parts. */
-export const isPale = (part: string): boolean => /^(lamp|spire|pavilion|bank|guardian)-/.test(part);
+export const isPale = (part: string): boolean =>
+  /^(lamp|spire|pavilion|bank)-|^guardian-tree$/.test(part);
 const PALE_COLORS = slotColors({ pane: PALE_PANE });
 /** A thing's colors with a pale lamp's pane. */
 export function paleColors(colors: SlotColors): SlotColors {

@@ -5309,9 +5309,13 @@ World track (P-090, D-1528). The tree that wakes, as it stands while it rests: a
 
 World track (P-090, D-1528, D-1529). The bergrese who built the wall and stayed: at rest a heap of boulders with turf and two small pines on its back, its mason's maul before it. A kit part at the posts that `grown/guardians.ts` finds, in the villages and towns of `norse-longhouses`. _Done when_ every Norse village and town of the recorded sites has its guardians, no door or street is blocked by one, and Niklas approves the look in the world. No new world.
 
+**Built** 2027-01-01, waits for sign-off. `guardian-mason` (7.2 × 7.8 × 6.6 m; 3450, 1574 and 960 triangles) joins the kit. The pack now gives its guardian's foot, its reach and the slope it may stand on, since a seated giant takes four times the tree's ground. Over 36 recorded Norse settlements of seed 1983 each of the 13 villages has one and the city Karveg has one at four of its five gates; the 22 hamlets have none, and no front door is shut. With the hound the kit grows from 4.9 to 5.8 MB.
+
 ### WP-2.274 The English guardian at rest
 
 World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound with hanging ears, moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
+
+**Built** 2027-01-01, waits for sign-off. `guardian-hound` (5.0 × 5.1 × 7.8 m; 3526, 1448 and 779 triangles) joins the kit. Over 36 recorded settlements of the English peoples in `medieval-north` on seed 1983 each of the 12 villages has one and the city Laral Woda one at each of its three gates; the 23 hamlets have none, and no front door is shut. A village whose main way in has no room takes the next one (Snemblonem). **Open** (D-1530): English settlements in dry country and the wet tropics build in other packs and have no hound.
 
 ### WP-2.256 A smithy in every starting village
 

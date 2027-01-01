@@ -9350,6 +9350,14 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Rationale.** A guardian that walks rounds must be animated in every village in view, and nothing is left to discover. Kills that paid would have the guardian do a player's hunting.
 
+### D-1530 · 2027-01-01 · open · The English realm's own building style
+
+**Question** (WP-2.274). The Norse and the Celtic peoples name their building style and take it wherever they live (D-1469, D-1527). The English peoples name none, so they build by climate: on seed 1983 about three quarters of their settlements of a hundred people and more are in `medieval-north`, and the others, in dry country and the wet tropics, in clay or on posts. Peoples of no realm who live in the north build in `medieval-north` too.
+
+**Today.** The hound belongs to that pack, as the red flags do (D-1432). An English village in dry country has no hound and flies undyed linen, and a northern village of no realm has both a hound and red flags.
+
+**Recommendation.** The English peoples name `medieval-north` in `apps/nornir/src/history/given.ts`, so that each realm is known by its houses, its flag and its guardian. The hound and the red flags then go to settlements whose people name the pack, and those of no realm keep neither. It touches the history's side and takes a new `HISTORY_VERSION`.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.

@@ -5,7 +5,7 @@ Date: 2026-12-31
 Origin: Niklas, 2026-12-31, on the pictures of the Celtic village: "I also love how WoW villages have these ancient guardians (Night Elves); the huge tree like guardians that protect the village from incursions."
 Phase: 2 for the guardian at rest, 5 for the one that walks
 
-Code paths are under `packages/wanderglobe/src/`. The Celtic guardian at rest is built (WP-2.272, signed off 2027-01-01). Sketches of the Norse and the English one, at rest and awake, went to Niklas on 2026-12-31.
+Code paths are under `packages/wanderglobe/src/`. The Celtic guardian at rest is built (WP-2.272, signed off 2027-01-01); so are the Norse and the English one (WP-2.273, WP-2.274), which wait for sign-off. Sketches of the Norse and the English one, at rest and awake, went to Niklas on 2026-12-31.
 
 ## Question
 
