@@ -49,16 +49,20 @@ interface Kind {
   /** The day of the year in the north; the south's half a year on. */
   day: number;
   woods?: boolean;
+  /** Meters over the sea at least. */
+  above?: number;
   none?: boolean;
+  /** Green grassland alone, no heath, steppe or tundra. */
+  green?: boolean;
 }
 const KINDS: Record<string, Kind> = {
-  cool: { mean: [6, 10], moisture: [0.5, 0.85], day: 160 },
+  cool: { mean: [6, 10], moisture: [0.5, 0.85], day: 160, green: true },
   warm: { mean: [14, 19], moisture: [0.25, 0.5], day: 158 },
-  high: { mean: [-4, 1.5], moisture: [0.4, 1], day: 200 },
+  high: { mean: [-4, 1.5], moisture: [0.4, 1], day: 200, above: 600 },
   dry: { mean: [14, 26], moisture: [0.1, 0.3], day: 95 },
   moor: { mean: [2, 6], moisture: [0.5, 1], day: 230 },
   wood: { mean: [9, 13], moisture: [0.45, 0.9], day: 112, woods: true },
-  none: { mean: [6, 12], moisture: [0.5, 0.85], day: 160, none: true },
+  none: { mean: [6, 12], moisture: [0.5, 0.85], day: 160, none: true, green: true },
 };
 
 it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
@@ -70,6 +74,18 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
   const r = rng(w.params.seed, 'flower-meadows');
   const climate = new Float32Array(4);
 
+  /** The global grid's cell under a direction, and whether a lake lies in it or beside it. */
+  const cellOf = (d: Vec3d) => {
+    const grid = w.global.n;
+    const uv = directionToCubeFace(d);
+    const on = (x: number) => Math.min(grid - 1, Math.floor(x * grid));
+    return (uv.face * grid + on(uv.v)) * grid + on(uv.u);
+  };
+  const lake = (d: Vec3d) =>
+    [0, 1, -1, w.global.n, -w.global.n].some(
+      (k) => (w.global.finish.drainage.lakeDepth[cellOf(d) + k] ?? 0) > 0,
+    );
+
   /** The ground at a direction whose tile is loaded, and what flowers there on a day. */
   const at = (d: Vec3d, day: number) => {
     const t = tileForDirection(d, 6);
@@ -80,7 +96,7 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
     const fx = u * size - t.x * TILE_TEXELS;
     const fy = v * size - t.y * TILE_TEXELS;
     const h = dataHeight(data, fx, fy);
-    if (h < 2) return null;
+    if (h < 2 || lake(d)) return null;
     const cell = (Math.PI / 2 / size) * R;
     const steep = Math.hypot(
       (dataHeight(data, fx + 1, fy) - dataHeight(data, fx - 1, fy)) / (2 * cell),
@@ -136,13 +152,9 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
       const c = new Vec3d(s * Math.sin(a), z, s * Math.cos(a));
       w.ctx.climate(c, climate);
       if (climate[2]! < k.moisture[0] || climate[2]! > k.moisture[1]) continue;
-      const grid = w.global.n;
-      const uv = directionToCubeFace(c);
-      const cell =
-        (uv.face * grid + Math.min(grid - 1, Math.floor(uv.v * grid))) * grid +
-        Math.min(grid - 1, Math.floor(uv.u * grid));
+      const cell = cellOf(c);
       const h = w.global.height[cell]!;
-      if (h < 20) continue;
+      if (h < (k.above ?? 20) || lake(c)) continue;
       const mean = climate[0]! - earthElevation(h, climate[3]!, w.params.reliefScale) * LAPSE_RATE;
       if (mean < k.mean[0] || mean > k.mean[1]) continue;
       const forest = w.global.finish.forest[cell]! / 255;
@@ -156,7 +168,7 @@ it('finds flowering meadows', { timeout: 3_600_000 }, async () => {
           const d = step(step(c, 0, gy * 110), Math.PI / 2, gx * 110);
           const here = at(d, day);
           if (!here || (k.woods ? here.forest < 0.6 : here.open < 0.6)) continue;
-          if (here.steep > 0.3) continue;
+          if (here.steep > 0.3 || (k.green && here.green < 0.8)) continue;
           // The mean bloom round it, and the best way to look.
           const ring = (head: number, m: number) => at(step(d, head, m), day);
           let sum = here.b.density;

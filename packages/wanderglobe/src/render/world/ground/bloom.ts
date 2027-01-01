@@ -25,6 +25,7 @@ import type { Node } from 'three/webgpu';
 import {
   abs,
   acos,
+  exp,
   exp2,
   float,
   floor,
@@ -86,8 +87,13 @@ export const BLOOM_PATTERN = {
   spread: 0.16,
 } as const;
 
-/** The color's share of the ground where a meadow is full, as the heads near by cover it. */
-export const BLOOM_COVER = 0.25;
+/**
+ * How much of the ground the heads of a full meadow hide seen from straight above, and the least
+ * sine of the angle the eye looks along it that counts: the flatter, the more heads stand one
+ * before another (`bloomCoverNode`).
+ */
+export const BLOOM_COVER = 0.17;
+const FLATTEST = 0.13;
 /** How the color comes in with the distance as the heads go, and where it ends (m). */
 export const BLOOM_NEAR = [14, 44] as const;
 export const BLOOM_FAR = [3000, 1800] as const;
@@ -472,17 +478,22 @@ function sortColorNode(shares: readonly F[], pick: F): V3 {
   return c;
 }
 
+/** The share of a pixel that flowers fill where they stand `density` full, looked at under `sine`. */
+export const bloomCoverNode = (density: F, sine: F): F =>
+  float(1).sub(exp(density.mul(-BLOOM_COVER).div(max(sine, FLATTEST)))) as F;
+
 /** The flecks' cells (m), each twice the one before; a cell is this many pixels at least. */
-const FLECK_CELLS = [1, 8] as const;
-const FLECK_PIXELS = 7;
-const FLECK_COVER = 0.9;
+const FLECK_CELLS = [0.5, 8] as const;
+const FLECK_PIXELS = 6;
 
 /**
- * The flowers from afar: soft flecks, each of one sort, over a faint tint of them all. A fleck is a
- * ball in a cell of the wrapped lattice, wholly inside it, so a fragment asks for one hash a layer;
- * two layers, each twice as coarse as the last, cross over with the distance, so the flecks keep
- * their size on the screen and none falls under a few pixels. `across` and `along` are the meters a
- * pixel covers in its two directions.
+ * The flowers from afar: soft flecks, each of one sort, over the tint of them all. A fleck is a ball
+ * in a cell of the wrapped lattice, wholly inside it, so a fragment asks for one hash for it; a
+ * second lattice lies half a cell off the first, and their sizes, their places and the cells left empty
+ * vary, so they stand close and in no rows. Two sizes, each
+ * twice as coarse as the last, cross over with the distance: the flecks keep their size on the
+ * screen and none falls under a few pixels. `across` and `along` are the meters a pixel covers in
+ * its two directions.
  */
 export function bloomFlecksNode(
   wrapped: V3,
@@ -492,43 +503,48 @@ export function bloomFlecksNode(
   shares: readonly F[],
 ): { color: V3; cover: F } {
   const held = shares.map((s) => s.toVar() as unknown as F);
-  const layer = (cell: F) => {
-    const q = wrapped.div(cell);
-    const c = floor(q).add(vec3(0, 0, cell.mul(8192)));
+  const color = vec3(0).toVar();
+  const sum = float(0).toVar();
+  const layer = (cell: F, aside: number, weight: F) => {
+    const q = wrapped.div(cell).add(aside);
+    const c = floor(q).add(vec3(0, 0, cell.mul(20000).add(aside * 14)));
     const h = latticeHashBitsNode(c as V3).toVar();
     const bits = (from: number, n: number) =>
       float(h.shiftRight(uint(from)).bitAnd(uint(2 ** n - 1))).div(2 ** n - 1) as F;
-    const r = mix(0.3, 0.47, bits(15, 4));
+    const r = mix(0.2, 0.5, bits(15, 4));
     const middle = vec3(bits(0, 5), bits(5, 5), bits(10, 5))
       .sub(0.5)
       .mul(float(1).sub(r.mul(2)))
       .add(0.5);
     const d = length(fract(q).sub(middle)).div(r);
-    const rank = bits(19, 6).mul(0.85);
-    const on = smoothstep(rank, rank.add(0.15), density);
-    const a = smoothstep(1, 0.45, d).mul(on).toVar();
-    return { a, color: sortColorNode(held, bits(25, 7).mul(0.998) as F) };
+    const rank = bits(19, 6).mul(1.25);
+    const a = smoothstep(1, 0.4, d)
+      .mul(smoothstep(rank, rank.add(0.3), density.mul(1.2)))
+      .mul(weight);
+    const on = a.toVar() as unknown as F;
+    color.addAssign(sortColorNode(held, bits(25, 7).mul(0.998) as F).mul(on));
+    sum.addAssign(on);
   };
-  const size = log2(max(sqrt(across.mul(along)).mul(FLECK_PIXELS), FLECK_CELLS[0]));
+  const long = max(across, along).toVar();
+  const size = log2(
+    max(max(sqrt(across.mul(along)).mul(FLECK_PIXELS), long.mul(2.2)), FLECK_CELLS[0]).div(
+      FLECK_CELLS[0],
+    ),
+  );
   const level = min(size, Math.log2(FLECK_CELLS[1] / FLECK_CELLS[0])).toVar();
-  const cell = exp2(floor(level)).toVar();
-  const fine = layer(cell as unknown as F);
-  const coarse = layer(cell.mul(2) as F);
-  const t = smoothstep(0.35, 0.95, fract(level));
+  const cell = exp2(floor(level)).mul(FLECK_CELLS[0]).toVar();
+  const t = smoothstep(0.3, 1, fract(level)).toVar();
+  for (const aside of [0, 0.5]) {
+    layer(cell as unknown as F, aside, t.oneMinus() as F);
+    layer(cell.mul(2) as F, aside, t as unknown as F);
+  }
   // Seen along the ground a pixel may be longer than a fleck: there its mean.
-  const clear = smoothstep(0.75, 0.3, max(across, along).div(cell)).toVar();
-  const a0 = fine.a.mul(t.oneMinus());
-  const a1 = coarse.a.mul(t);
-  const a = min(a0.add(a1), 1).mul(clear).mul(FLECK_COVER).toVar();
-  const fleck = fine.color
-    .mul(a0)
-    .add(coarse.color.mul(a1))
-    .div(max(a0.add(a1), 1e-3));
-  const tint = density.mul(mix(BLOOM_COVER, BLOOM_COVER * 0.4, clear)).toVar();
-  const cover = a.add(tint.mul(a.oneMinus())).toVar();
-  const color = fleck
-    .mul(a)
-    .add(bloomColorNode(held).mul(tint).mul(a.oneMinus()))
-    .div(max(cover, 1e-3));
-  return { color: color as V3, cover: cover as unknown as F };
+  const clear = smoothstep(0.95, 0.5, long.div(cell.mul(t.add(1)))).toVar();
+  const fleck = min(sum, 1).mul(clear).toVar();
+  const whole = bloomCoverNode(density, min(across, along).div(max(long, 1e-5)) as F);
+  const cover = min(whole.mul(mix(float(1), fleck.mul(2).add(0.45), clear)), 0.9);
+  return {
+    color: mix(bloomColorNode(held), color.div(max(sum, 1e-3)), fleck) as V3,
+    cover: cover.toVar() as unknown as F,
+  };
 }

@@ -132,6 +132,11 @@ describe.skipIf(!gpu)('the flowers', () => {
     expect(seen).toBeLessThan(round * 0.4);
     expect(seen).toBeGreaterThan(round * 0.12);
 
+    // Switched off and on again: the same.
+    grass.flowers.release();
+    expect(grass.flowers.stats.bunches).toBe(0);
+    expect(await place()).toBe(round);
+
     terrain.land.seasonPhase.value = (20 - 79 + 365) / 365;
     await sow(rich);
     expect(await place()).toBe(0);

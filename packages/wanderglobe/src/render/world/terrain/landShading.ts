@@ -97,7 +97,7 @@ import { snowLineShiftNode } from '../../common/snowLineNode';
 import { SNOW_LINE } from '../../../world/snowLine';
 import { RockPaint, smoothNoise } from './rockPaint';
 import {
-  BLOOM_COVER,
+  bloomCoverNode,
   BLOOM_FAR,
   BLOOM_NEAR,
   bloomAt,
@@ -2039,7 +2039,8 @@ export class LandShading {
           cover.assign(seen.cover.mul(far));
         } else {
           color.assign(bloomColorNode(b.shares));
-          cover.assign(density.mul(far).mul(BLOOM_COVER));
+          // The blades hold the flowers' tint as an eye sees it that looks along them.
+          cover.assign(bloomCoverNode(density as unknown as F, float(0.4) as F).mul(far));
           sorts.assign(packSorts(b.sorts));
         }
       });
