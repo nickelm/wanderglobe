@@ -44,7 +44,7 @@ import type { WeatherField } from '../common/weatherField';
 import { ZOOM_BANDS, ZoomBands } from './zoomBands';
 import { GlyphLayer } from './glyphLayer';
 import { drawOverlay, LabelLayer, SETTLE_TIME } from './labels/labelLayer';
-import { buildLabels, withPlaces } from './labels/labelModel';
+import { buildLabels, resizePlaces, samePlaces, withPlaces } from './labels/labelModel';
 import type { MapLabel } from './labels/labelModel';
 import { perspectiveView } from './labels/labelPlacement';
 import type { LabelView } from './labels/labelPlacement';
@@ -403,7 +403,8 @@ export class WorldMapScene {
 
   /**
    * Places a game marks, in place of those before: each has a shield and its name in every band, and
-   * stands in for its settlement's own dot and name.
+   * stands in for its settlement's own dot and name. The same places with other shields keep their
+   * names where they stand, so a game may set them again as the pointer moves.
    */
   setGamePlaces(places: readonly GamePlace[]): void {
     this.gamePlaces = places;
@@ -414,6 +415,11 @@ export class WorldMapScene {
   private placesDirty = false;
   /** The world's own labels; the game's places come to them (`withPlaces`). */
   private worldLabels: MapLabel[] | null = null;
+  private shownLabels: {
+    of: MapLabel[];
+    places: readonly GamePlace[];
+    all: MapLabel[];
+  } | null = null;
 
   private drawPlaces(): void {
     const { world, graphData } = this;
@@ -421,8 +427,15 @@ export class WorldMapScene {
     if (!world || !graphData || !labels) return this.places.setOverlays(null, () => 0);
     const places = this.gamePlaces;
     const ground = this.dryGround(world);
-    this.places.setOverlays(buildPlaceMarks(graphData.graph.settlements, places), ground);
-    this.labels.setLabels(places.length > 0 ? withPlaces(labels, places, ground) : labels);
+    this.places.updateOverlays(buildPlaceMarks(graphData.graph.settlements, places), ground);
+    if (this.shownLabels?.of === labels && samePlaces(this.shownLabels.places, places)) {
+      resizePlaces(this.shownLabels.all, places);
+      this.labels.invalidate();
+    } else {
+      const all = withPlaces(labels, places, ground);
+      this.labels.setLabels(all);
+      this.shownLabels = { of: labels, places, all };
+    }
   }
 
   /** The world graph: habitability for the farmland, urban extents, lights, glyphs and labels. */
@@ -636,13 +649,12 @@ export class WorldMapScene {
         this.infraLines.setOverlays(infra, dry);
         this.infraSites.setOverlays(infra, dry);
         this.worldLabels = buildLabels(d.graph, heightAt, this.zones);
-        this.labels.setLabels(this.worldLabels);
       } else {
         this.lights.setLights(null);
         this.glyphs.setGlyphs(null);
         this.infraLines.setOverlays(null, () => 0);
         this.infraSites.setOverlays(null, () => 0);
-        this.worldLabels = null;
+        this.worldLabels = this.shownLabels = null;
         this.labels.setLabels(null);
       }
       this.placesDirty = true;

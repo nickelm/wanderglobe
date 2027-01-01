@@ -11,6 +11,8 @@ import {
   bandsFor,
   buildLabels,
   peakText,
+  resizePlaces,
+  samePlaces,
   settlementImportance,
   withPlaces,
 } from '../src/render/map/labels/labelModel';
@@ -261,6 +263,18 @@ describe('label placement', () => {
     expect(all.map((l) => l.style)).toEqual(['town', 'place']);
     expect(all[1]!.bands).toEqual(['globe', 'continent', 'region']);
     expect([...placeLabels(atlas, all, flatView()).keys()]).toEqual([1]);
+  });
+
+  it('knows the same places with another shield, and gives their names its room', () => {
+    const place = { at: dir(0, 0), name: 'Kessar', shield: 'shield-round', color: 1 } as const;
+    const all = withPlaces([label(0, {})], [place], () => 0);
+    const larger = [{ ...place, size: 40, color: 2 }];
+    expect(samePlaces([place], larger)).toBe(true);
+    expect(samePlaces([place], [{ ...place, name: 'Oskel' }])).toBe(false);
+    expect(samePlaces([place], [])).toBe(false);
+    resizePlaces(all, larger);
+    expect(all[0]!.gap).toBe(4);
+    expect(all[1]!.gap).toBe(22);
   });
 
   it('lets the more important of two labels on one spot win', () => {

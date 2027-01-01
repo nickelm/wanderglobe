@@ -80,6 +80,26 @@ export interface MapLabel {
   settlement?: number;
 }
 
+/** What a place's label leaves free for a shield `size` px high. */
+const roomOf = (size: number) => ({ gap: size / 2 + 2, mark: size + 4 });
+
+/** The labels of the same places as before, which end `labels`, with their shields' sizes as now. */
+export function resizePlaces(labels: readonly MapLabel[], places: readonly GamePlace[]): void {
+  places.forEach(({ size = PLACE_SIZE }, k) =>
+    Object.assign(labels[labels.length - places.length + k]!, roomOf(size)),
+  );
+}
+
+/** Whether two lists name the same places: their shields may differ. */
+export const samePlaces = (a: readonly GamePlace[], b: readonly GamePlace[]): boolean =>
+  a.length === b.length &&
+  a.every(
+    (p, k) =>
+      p.name === b[k]!.name &&
+      p.settlement === b[k]!.settlement &&
+      p.at.every((v, i) => v === b[k]!.at[i]),
+  );
+
 /**
  * The world's labels with a game's places added, each in place of its settlement's own. A label's
  * `id` is its index.
@@ -100,9 +120,8 @@ export function withPlaces(
     anchor: [...at],
     height: Math.max(0, heightAt(at)),
     path: null,
-    gap: size / 2 + 2,
+    ...roomOf(size),
     bands: ZOOM_BANDS,
-    mark: size + 4,
   }));
   return [...own, ...added].map((l, id) => ({ ...l, id }));
 }
