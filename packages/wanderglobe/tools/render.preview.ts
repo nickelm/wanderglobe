@@ -34,6 +34,7 @@
  *          samples per pixel, as the app does (default none),
  *        TREES=grown draws the grown trees in the woods (WP-2.248c), TREES=<file.glb> another build of
  *          them, TREES=standins every kind and shape, made from the oak where the kit has none,
+ *          with UNDERGROWTH=0 over the floor's saplings and bushes as they are without (WP-2.159),
  *        LATE_PATHS=km opens the world of ALIGNMENTS with its roads alone and lays the paths within km
  *          of CAM (or of MAP_AT) after it (WP-2.174b): the view takes them as at a jump, the map draws
  *          their lines and a straight dash for every other one;
@@ -3374,6 +3375,8 @@ it('renders preview views', { timeout }, async () => {
   });
   scene.resize(width, height);
   // TREES=grown as the app's ?trees=grown (WP-2.248c); a .glb or `standins`: treeKitFile.ts.
+  // UNDERGROWTH=0 keeps the floor's own saplings and bushes under them (WP-2.159).
+  if (process.env.UNDERGROWTH === '0') scene.forest.onGrow = null;
   if (process.env.TREES && !process.env.TREES.endsWith('.json'))
     scene.forest.grow(Promise.resolve(readTrees(process.env.TREES)), head.renderer);
   // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range. Without
