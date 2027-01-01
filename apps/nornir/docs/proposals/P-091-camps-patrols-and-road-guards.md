@@ -41,7 +41,7 @@ A longer chase alone would make the first areas deadlier. The fight's session me
 | Two wolves at their 11 m/s            | Nobody reaches 325 m. The heroes fall after 124 to 191 m                               |
 | Two wolves slowed to 9.5 m/s          | All heroes live to 400 m, the wolves 2 m behind                                        |
 
-Wolves near the guarded roads should therefore chase at 9.5 m/s: they stay at one's heels, and a guard can take them. Posts every 200 m would also do, at three times the guards.
+Niklas's rule of the same day settles it (D-1580): a hero can sprint at 11.7 m/s while the endurance lasts, a little faster than wolves. The wolves keep their speed. What is left to measure, once the sprint is built, is whether the endurance lasts for the 325 m to the nearest post; if it does not, the posts stand closer. A foe that has neither struck nor been struck for 25 s also gives up, so a hero who sprints far ahead brings nobody to the guard.
 
 After level 5 guards stand only at villages, bridges and crossroads.
 
@@ -71,8 +71,7 @@ The guardians' rounds and the towns' own guards (D-1531) stay with the settlemen
 
 1. **Does a foe give nothing once a guard has struck it?** Both sessions recommend it. If only the last blow counted, a guard could do most of the work for free.
 2. **Is the camp bonus only ever a gain?** I recommend it. The original also lowered the experience of a camp hunted over and over.
-3. **May wolves near the guarded roads chase more slowly, 9.5 m/s instead of 11?** Both sessions recommend it.
-4. **Guards, then camps and patrols, then experience?** I recommend this order.
+3. **Guards, then camps and patrols, then experience?** I recommend this order.
 
 ## Decision
 
