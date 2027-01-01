@@ -26,7 +26,9 @@ import { loadFonts } from './fonts';
 import { Interface, WHOLE } from './interface';
 import { WINDOW_IDS, withWindow } from './layout';
 import { tileOf } from './mainWindow';
-import { MESSAGES } from './notes';
+import { keyList } from './keyList';
+import { Sayings } from './talk';
+import type { MessageKind } from './talk';
 import { barNames, capOf, firstKeys, Quickbinds } from './quickbinds';
 import { isSkin, SKIN_IDS, SKINS } from './skin';
 import { SlotButton } from './slot';
@@ -37,7 +39,6 @@ import type {
   EffectView,
   GameView,
   MapView,
-  MessageView,
   MemberView,
   PlateView,
   TargetView,
@@ -136,15 +137,16 @@ const foes = Array.from({ length: count }, (_, i) => ({
   health: [1, 0.83, 0.57, 0.94, 0.4, 0.72][i % 6],
   away: 6 + 1.7 * i,
   con: i % 6 === 3 ? null : CONS[(5 * i) % CONS.length],
+  calm: i % 6 === 2,
 }));
 
 let friend: string | null = 'Ragna';
 let enemy: string | null = count > 1 ? 'foe1' : null;
-const said: { text: string; at: number; taken?: MessageView['taken'] }[] = [];
-const say = (text: string): void => {
-  said.push({ text, at: performance.now() });
-  if (said.length > MESSAGES.most) said.shift();
-};
+const said = new Sayings();
+/** Nothing fades while all is still. */
+const clock = (now: number): number => (still ? 0 : now / 1000);
+const say = (text: string, kind: MessageKind = 'game', strong = false): void =>
+  said.say(text, kind, clock(performance.now()), strong);
 
 /** Hills and a river, drawn: a ground from above for the round map. */
 function sampleMap(): MapView {
@@ -239,6 +241,23 @@ function view(now: number): GameView {
     place: 'Skarholm · Levels 24–27',
     marks: [
       { kind: 'goal', bearing: -0.45, away: 260 },
+      { kind: 'inn', bearing: -1.15, away: 40, tag: 'Inn', label: 'The Silver Stag · 40 m' },
+      {
+        kind: 'center',
+        bearing: -0.73,
+        away: 70,
+        tag: 'Center',
+        label: 'The middle of Skarholm · 70 m',
+      },
+      { kind: 'guild', bearing: -0.1, away: 90, tag: 'Guild hall' },
+      { kind: 'temple', bearing: 0, away: 95, tag: 'Temple' },
+      {
+        kind: 'ruin',
+        bearing: 0.25,
+        away: 800,
+        tag: 'Ruin',
+        label: 'The Ruins of Darecrof · 800 m',
+      },
       { kind: 'enemy', bearing: -0.95, away: 21, target: true },
       { kind: 'friend', bearing: 1.2, away: 9 },
       { kind: 'enemy', bearing: -0.2, away: 60 },
@@ -248,7 +267,8 @@ function view(now: number): GameView {
       { name: 'A Blade for Hedda', line: 'Search the barrow above Kessmoor' },
     ],
     sample: true,
-    messages: said.map((m) => ({ ...m, age: still ? 0 : (now - m.at) / 1000 })),
+    messages: said.all,
+    time: clock(now),
     map,
   };
 }
@@ -262,6 +282,11 @@ const input = new InputManager({ window, element: ground, document, screen: wind
 const keys = new KeyStore(browserStorage, withInterface(input.bindings));
 input.bindings = keys.map;
 void loadFonts();
+
+function keyOf(a: Action): string {
+  const [first] = keysAt(input.bindings, a);
+  return first ? comboName(first) : '';
+}
 
 /** One of each state that a slot can be in, shown in the main view whatever the rules say. */
 const OFF: Readonly<Record<number, 'far' | 'turn' | 'hidden'>> = { 2: 'far', 3: 'turn', 21: 'far' };
@@ -288,7 +313,13 @@ const game = workbenchGame(
 
       .map((at) => firstKeys(keys.map, at))
       .join(', '),
-  { act: () => undefined, say },
+  {
+    act: () => undefined,
+    say,
+    ask: (a) => input.ask(a),
+    keyOf: (a) => keyOf(a),
+    keys: () => keyList(keys.map),
+  },
 );
 function look(deed: Deed): SlotLook {
   const item = itemOf(deed);
@@ -331,18 +362,15 @@ const ui = new Interface(
   document.body,
   {
     ask: (a) => input.ask(a),
-    keyOf: (a) => {
-      const [first] = keysAt(input.bindings, a);
-      return first ? comboName(first) : '';
-    },
+    keyOf,
     say,
     rows,
     main: mainHost(
       game.pages,
       { deeds: game.deeds, bars: game.bars },
       () => {
-        const last = said.at(-1);
-        return last && !still && performance.now() - last.at < 4000 ? last.text : '';
+        const last = said.all.at(-1);
+        return last && !still && clock(performance.now()) - last.at < 4 ? last.text : '';
       },
       () => (drawn = -Infinity),
     ),
@@ -401,9 +429,15 @@ const switches = el('wb-switches', 'div', grounds, skinChoice);
 switches.hidden = query.has('bare');
 document.body.append(switches);
 
-for (const text of ['You face the Raider Chief.', 'Root holds Raider.', 'Orm: I need a heal!'])
-  say(text);
-said.push({ text: 'Raider hits you for 45.', at: performance.now(), taken: 'hit' });
+for (const text of ['You face the Raider Chief.', 'Orm: I need a heal!']) say(text);
+say('Ragna learns Root.', 'lesson');
+say('You hit Raider Chief for 112.', 'dealt');
+say('Raider Chief parries your blow.', 'dealt');
+say('Raider hits you for 45.', 'taken');
+say('Raider hits you for 98, a critical hit.', 'taken', true);
+say('Root holds Raider.', 'effect');
+say('Ketil hits Raider for 61.', 'group');
+say('You enter The Ashen Ford.', 'place');
 
 function press(pressed: ReadonlySet<Action>): void {
   if (pressed.size === 0) return;

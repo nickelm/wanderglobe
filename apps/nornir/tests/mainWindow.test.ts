@@ -1,6 +1,7 @@
 /** The main window (WP-2.264): what its pages say of every class, and what is carried, worn and put on the bars. */
+import { keyList } from '../src/app/interface/keyList';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TAB_ACTIONS } from '../src/app/input/actions';
+import { DEFAULT_BINDINGS, TAB_ACTIONS, withInterface } from '../src/app/input/actions';
 import type { TabAction } from '../src/app/input/actions';
 import { ICONS } from '../src/app/interface/icons';
 import { Bag } from '../src/app/proving/bag';
@@ -65,6 +66,7 @@ function window_(id: ClassId, level: number, trains?: string) {
   bag.fill(stubPartCatalog());
   deeds.bag = bag;
   const train = vi.fn();
+  const ask = vi.fn();
   const pages = new MainPages({
     fight: {
       combat,
@@ -79,12 +81,15 @@ function window_(id: ClassId, level: number, trains?: string) {
     refuse: (text) => said.push(text),
     train,
     script: () => undefined,
+    ask,
+    keyOf: (a) => (a === 'look' ? 'Alt I' : ''),
+    keys: () => keyList(withInterface(DEFAULT_BINDINGS), [['F2', 'A note']]),
   });
-  return { pages, deeds, bag, said, train, worn: () => character.equipment };
+  return { ask, pages, deeds, bag, said, train, worn: () => character.equipment };
 }
 const cardsOf = (pages: MainPages, tab: TabAction) => pages.page(tab).flatMap((s) => s.cards);
 
-describe('the seven pages', () => {
+describe('the eight pages', () => {
   it.each(CLASS_IDS)('%s: each page speaks at every level, and its buttons fit a slot', (id) => {
     for (const level of [1, 20, 50]) {
       const { pages } = window_(id, level);
@@ -259,5 +264,27 @@ describe('an item on the bars', () => {
     deeds.act(itemDeed(helm));
     expect(bag.wears(helm)).toBe(true);
     expect(said).toHaveLength(1);
+  });
+});
+
+describe('the Game tab', () => {
+  it('opens what there is to set, by the action of its key', () => {
+    const { pages, ask } = window_('tank', 10);
+    const [settings] = pages.page('tabGame');
+    const look = settings.cards.find((c) => c.name === 'Skin and size')!;
+    expect(look.keys).toBe('Alt I');
+    pages.does(look.id, 'do');
+    expect(ask).toHaveBeenCalledWith('look');
+  });
+
+  it('lists the keys as they are, the page’s own at the end', () => {
+    const lists = window_('tank', 10)
+      .pages.page('tabGame')
+      .filter((s) => s.keys);
+    const all = new Map(lists.flatMap((s) => s.keys!.map((k) => [k.name, k.keys])));
+    expect(all.get('Copy the view, for a report')).toBe('Alt P');
+    expect(all.get('This page')).toBe('F1');
+    expect(all.get('Sprint')).toBe('F');
+    expect(lists.at(-1)!.keys).toEqual([{ name: 'A note', keys: 'F2' }]);
   });
 });

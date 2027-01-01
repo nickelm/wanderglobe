@@ -781,6 +781,46 @@
   transform: none;
 }
 
+/* What one may look for nearby: a pin, and what it is stands under it; a ruin is two broken walls. */
+.ni-mark:is(
+    [data-kind='center'],
+    [data-kind='inn'],
+    [data-kind='guild'],
+    [data-kind='temple']
+  )::before {
+  inset: 1px 0 0;
+  background: var(--accent);
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform: none;
+}
+
+.ni-mark[data-kind='ruin']::before {
+  inset: 0;
+  background: var(--ink);
+  border-radius: 0;
+  clip-path: polygon(0 15%, 35% 0, 35% 65%, 65% 65%, 65% 45%, 100% 30%, 100% 100%, 0 100%);
+  transform: none;
+}
+
+.ni-tags {
+  position: relative;
+  height: 15px;
+  margin: 0 auto;
+  overflow: hidden;
+  contain: strict;
+}
+
+.ni-tag {
+  position: absolute;
+  left: 50%;
+  color: var(--words);
+  font-size: 12px;
+  line-height: 15px;
+  white-space: nowrap;
+  text-shadow: var(--lit);
+}
+
 .ni-ahead {
   min-height: 18px;
   color: var(--words);
@@ -842,12 +882,93 @@
   text-overflow: ellipsis;
 }
 
-.ni-message:is([data-taken='hit'], [data-taken='critical']) {
+.ni-message.ni-strong {
+  font-size: 1.12em;
+  font-weight: 700;
+}
+
+/* The colors a kind of message may have: each is one of the skin's for words over the world. */
+.ni [data-dye='white'] {
+  color: var(--words);
+}
+
+.ni [data-dye='gold'] {
+  color: var(--wordsTitle);
+}
+
+.ni [data-dye='orange'] {
+  color: var(--name-chief);
+}
+
+.ni [data-dye='red'] {
   color: var(--name-taken);
 }
 
-.ni-message[data-taken='critical'] {
+.ni [data-dye='green'] {
+  color: var(--name-friend);
+}
+
+.ni [data-dye='blue'] {
+  color: var(--thinMana);
+}
+
+.ni-talk-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.ni-talk-tab {
+  position: relative;
+  padding: 1px 11px 2px;
+  color: var(--words);
+  font-size: 14px;
+  text-shadow: var(--lit);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+}
+
+.ni-talk-tab[aria-pressed='true'] {
   font-weight: 700;
+  border-bottom-color: var(--wordsTitle);
+}
+
+.ni-talk-tab:hover {
+  border-bottom-color: var(--words);
+}
+
+/* Something new that the open tab does not show. */
+.ni-talk-tab.ni-news::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  background: var(--wordsTitle);
+  border-radius: 50%;
+  outline: 1px solid var(--shade);
+}
+
+/* Reading back: the lines stay, and the wheel turns them. */
+.ni-messages.ni-reading {
+  background: color-mix(in srgb, var(--shade) max(var(--dense), 72%), transparent);
+}
+
+.ni-reading .ni-talk-tab[aria-pressed='true']::before {
+  content: '\2195\00a0';
+}
+
+.ni-reading .ni-lines {
+  max-height: 242px;
+  overflow-y: auto;
+  scrollbar-color: var(--words) transparent;
+  pointer-events: auto;
+}
+
+.ni-reading .ni-message {
+  white-space: normal;
 }
 
 /*
@@ -939,6 +1060,12 @@
 .ni-plate:not([data-kind='friend']) .ni-side {
   border-radius: 0;
   transform: rotate(45deg) scale(0.86);
+}
+
+/* An enemy that lets one be: its diamond is hollow. */
+.ni-plate.ni-calm .ni-side {
+  background: var(--shade);
+  box-shadow: inset 0 0 0 2px var(--side);
 }
 
 .ni-plate .ni-bar {
@@ -1593,6 +1720,80 @@
   padding: 2px 0;
 }
 
+/* ---- Which tab shows which messages ---- */
+
+.ni-talk {
+  top: 22px;
+  left: 22px;
+  width: 440px;
+  max-height: calc(100vh / var(--scale) - 44px);
+  overflow-y: auto;
+}
+
+.ni-talk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ni-talk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ni-talk-row .ni-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.ni-talk-number {
+  min-width: 1.2em;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ni-talk-kinds {
+  display: grid;
+  grid-template-columns: 1fr repeat(var(--tabs), 34px);
+  align-items: center;
+  gap: 4px;
+}
+
+.ni-talk-head {
+  color: var(--soft);
+  text-align: right;
+}
+
+/* In the message's own color, on the shade that stands behind it in the world. */
+.ni-talk-dye {
+  padding: 3px 10px;
+  color: var(--words);
+  text-align: left;
+  text-shadow: none;
+  background: var(--shade);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-small);
+}
+
+.ni-talk-dye:hover {
+  outline: 2px solid var(--accent);
+}
+
+.ni-talk-check {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  padding: 0;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-small);
+}
+
+.ni-talk-check:hover {
+  border-color: var(--accent);
+}
+
 .ni-quick-head {
   display: flex;
   align-items: center;
@@ -1752,7 +1953,7 @@
 }
 
 /* So do the skins, over a page's own panels. */
-.ni:has(> .ni-look:not([hidden])) {
+.ni:has(> :is(.ni-look, .ni-talk):not([hidden])) {
   z-index: 21;
 }
 
@@ -1876,6 +2077,26 @@
   border-radius: var(--corner-small);
   font-family: var(--font);
   font-size: 14px;
+}
+
+/* The list of keys: a name and its keys a line. */
+.ni-key-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 2px 34px;
+}
+
+.ni-key-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 3px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--edge) 45%, transparent);
+}
+
+.ni-key-names {
+  flex: none;
+  font-weight: 700;
 }
 
 .ni-cards {
@@ -2219,7 +2440,7 @@
     transform: none;
   }
 
-  .ni .ni-mark:not([data-kind='friend'], [data-kind='place'])::before {
+  .ni .ni-mark:is([data-kind='goal'], [data-kind='enemy'])::before {
     inset: -1px;
     border-radius: 50%;
     corner-shape: bevel;
