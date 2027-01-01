@@ -22,7 +22,7 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { PLAIN } from '../../game/classes';
 import type { Combat, CombatEvent } from '../../game/combat';
 import { Wolves } from '../../game/wolves';
-import type { PackOptions, Wolf, WolfObstacles, WolfPack } from '../../game/wolves';
+import type { BeastId, PackOptions, Wolf, WolfObstacles, WolfPack } from '../../game/wolves';
 import type { Relight } from '../world/worldLit';
 import type { PickShape } from './fight';
 import type { Projector } from './fightHud';
@@ -39,8 +39,18 @@ export interface WolfHostOptions {
   relight?: Relight;
 }
 
+/** Coats unlike the pack's: an aurochs is a dark brown, a bäckahäst a wet gray. */
+const COATS: Readonly<Partial<Record<BeastId, NonNullable<WolfLook['coat']>>>> = {
+  uroxe: { main: 0x4f3a2c, light: 0x8d745a },
+  backahast: { main: 0xb9c0bd, light: 0xd9dedb },
+};
+
 /** How a wolf is drawn: a varg as the figure is, a pack's leader as a jättevarg. */
-export function lookOf(w: Pick<Wolf, 'n' | 'leader'>): WolfLook {
+export function lookOf(
+  w: Pick<Wolf, 'n' | 'leader'> & { pack?: Pick<WolfPack, 'beast'> },
+): WolfLook {
+  const coat = w.pack?.beast && COATS[w.pack.beast];
+  if (coat) return { size: w.n.size, coat };
   return w.leader ? { size: w.n.size, coat: JATTEVARG_COAT } : { size: w.n.size };
 }
 
@@ -141,6 +151,12 @@ export class WolfHost implements SceneExtra {
     const e = this.entries.get(id);
     return e?.placed ? e.feet : undefined;
   };
+
+  /** Whom an animal attacks unasked now, null for one that is not here. */
+  temperOf(id: string): 'hostile' | 'neutral' | null {
+    const w = this.entries.get(id)?.wolf;
+    return w ? (this.rules.hunts(w.pack) ? 'hostile' : 'neutral') : null;
+  }
 
   /** Triangles of the wolves' figures. */
   get triangles(): number {
@@ -274,7 +290,7 @@ export class WolfHost implements SceneExtra {
   }
 
   private make(w: Wolf): void {
-    const view = this.factory();
+    const view = this.factory(w);
     const look = lookOf(w);
     view.look?.(look);
     this.opts.relight?.(view.root);

@@ -377,3 +377,22 @@
 .wg-ui .pg-fallen {
   display: none;
 }
+
+/* The heroes: the one that walks is marked, and its buttons stand under its name. */
+.wg-heroes .wg-save-row,
+.wg-hero-more .wg-save-row {
+  flex-wrap: wrap;
+}
+
+.wg-heroes .wg-save-text {
+  flex: 1 0 100%;
+}
+
+.wg-heroes {
+  margin-bottom: 10px;
+}
+
+.wg-hero-chosen {
+  border-left: 2px solid #ffb347;
+  padding-left: 8px;
+}

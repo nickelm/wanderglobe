@@ -20,6 +20,8 @@ import type { ChaseCamera, WorldScene } from '@nickelm/wanderglobe/render';
 import type { Walker } from '@nickelm/wanderglobe/reference';
 import type { CharacterController } from '../../game/character/controller';
 import { querySight } from '../../game/combat';
+import { Wake } from '../../game/director';
+import type { Haunts, SheetHaunts } from '../../game/director';
 import type { CombatEvent } from '../../game/combat';
 import { partCatalog } from '../../game/items';
 import type { Part } from '../../game/items';
@@ -34,7 +36,7 @@ import type { ChaseControls, Steer } from '../input/chaseControls';
 import type { InputManager } from '../input/inputManager';
 import type { BarsHost } from '../proving/barsView';
 import { Bag } from '../proving/bag';
-import { BlockyWolf } from '../proving/blockyWolf';
+import { AnimalFigures } from '../proving/animals';
 import type { ClassStore } from '../proving/classStore';
 import { Fight, PLAYER } from '../proving/fight';
 import type { Trained } from '../proving/fight';
@@ -48,7 +50,9 @@ import type { Led } from '../proving/pursuing';
 import { TargetRing } from '../proving/targetRing';
 import { WolfHost } from '../proving/wolfHost';
 import type { WalkGround } from '../walkGround';
+import { CampFires } from './campFires';
 import { WorldGroups } from './worldGroups';
+import type { WorldGroup } from './worldGroups';
 import { worldLit } from './worldLit';
 
 /** How much ground the target's ring lies on, from its middle (m). */
@@ -58,7 +62,7 @@ const DARK = -0.05;
 
 /** What the fight asks of the page. */
 export interface FightPage {
-  globe: Pick<WorldScene, 'actors' | 'lighting' | 'chase' | 'sun'> & {
+  globe: Pick<WorldScene, 'actors' | 'lighting' | 'chase' | 'sun' | 'effects'> & {
     readonly camera: PerspectiveCamera;
     readonly obstacles: ObstacleField;
   };
@@ -98,6 +102,8 @@ export class WorldFight extends Fight implements PlayBody {
   /** The world is not walked in: the map lies over it, or the main window. */
   paused = false;
   killer: string | null = null;
+  private wake: Wake<WorldGroup> | null = null;
+  private fires: CampFires | null | undefined = null;
 
   constructor(private readonly page: FightPage) {
     super(
@@ -132,12 +138,10 @@ export class WorldFight extends Fight implements PlayBody {
 
     const ground: FoesGround = { ...walk.ground, radius };
     const obstacles = globe.obstacles;
-    this.wolves = new WolfHost(
-      ground,
-      combat,
-      { seed, attempt: 1, obstacles, relight },
-      () => new BlockyWolf(),
+    this.wolves = new WolfHost(ground, combat, { seed, attempt: 1, obstacles, relight }, (w) =>
+      figures.figure(w),
     );
+    const figures = new AnimalFigures(this.wolves, import.meta.env.BASE_URL);
     this.foes = new FoeHost(ground, combat, {
       seed,
       attempt: 1,
@@ -152,7 +156,7 @@ export class WorldFight extends Fight implements PlayBody {
     this.groups = new WorldGroups(wolves, foes, {
       query: () => walk.query,
       ready: (d) => walk.laid(d),
-      firstWolf: () => this.loadWolf(),
+      first: (animal) => void figures.load(animal),
     });
     const figure = () => page.hero.figure !== null;
     const mine = (id: string) => id === PLAYER && figure();
@@ -194,14 +198,23 @@ export class WorldFight extends Fight implements PlayBody {
       .catch((e: unknown) => console.warn('An empty bag:', e));
   }
 
-  /** The wolves' model, fetched as the first of them comes; the blocky one stands in. */
-  private loadWolf(): void {
-    import('../proving/gltfWolf')
-      .then(async ({ GltfWolf, loadWolfModel, WOLF_MODEL_PATH }) => {
-        const model = await loadWolfModel(`${import.meta.env.BASE_URL}${WOLF_MODEL_PATH}`);
-        this.wolves.setFactory(() => new GltfWolf(model), 'gltf');
-      })
-      .catch((e: unknown) => console.warn('The wolves stay blocky:', e));
+  /** Who lives round here, or nobody (`Wake`): they come as the hero nears them. */
+  populate(haunts: (Pick<Haunts, 'near'> & Partial<Pick<SheetHaunts, 'fires'>>) | null): void {
+    this.wake?.clear();
+    this.fires?.clear();
+    this.fires =
+      haunts?.fires && new CampFires(haunts.fires, this.page.globe.effects, this.page.radius);
+    this.wake = haunts && new Wake(haunts, this.groups, this.page.radius);
+  }
+
+  /** Whether who is there attacks unasked now; null for who is not. */
+  temperOf(id: string): 'hostile' | 'neutral' | null {
+    if (!this.combat.fighters.has(id) || id === PLAYER) return null;
+    // A bjära runs from everybody and bites only when it is cornered.
+    return (
+      this.wolves.temperOf(id) ??
+      (this.foes.entries.get(id)?.foe.kind.id === 'bjara' ? 'neutral' : 'hostile')
+    );
   }
 
   override train(of: Trained): void {
@@ -217,6 +230,9 @@ export class WorldFight extends Fight implements PlayBody {
     this.foes.clear();
     this.traces.clear();
     this.groups.forget();
+    this.wake = null;
+    this.fires?.clear();
+    this.fires = null;
   }
 
   // ---- The page's frame.
@@ -241,7 +257,10 @@ export class WorldFight extends Fight implements PlayBody {
     if (this.paused) return;
     const { spot } = this.page.walker;
     this.groups.step();
-    this.foes.night = spot.dot(this.page.globe.sun) < DARK;
+    this.foes.night = this.wolves.rules.night = spot.dot(this.page.globe.sun) < DARK;
+    this.wake?.step(this.combat.time, spot.x, spot.y, spot.z);
+    const { query } = this.page.walk;
+    if (query) this.fires?.step(this.combat.time, spot, query, this.groups);
     this.frame(dt, this.body, pressed, picks);
   }
 

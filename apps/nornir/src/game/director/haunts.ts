@@ -14,15 +14,17 @@ import type { Triple } from '../../history/homes';
 import { kindsOf, PEOPLES } from '../../history/record/kinds';
 import type { PeopleKind } from '../../history/record/kinds';
 import type { FoeKindId } from '../foes';
+import type { BeastId, Temper } from '../wolves';
 import type { AreaIndex } from './areas';
 import { cellCenter } from './cells';
 import { Near, span } from './near';
 import { along, HAUNTS, LEVELS } from './numbers';
-import type { DirectorWorld, LevelMap, Way } from './types';
+import type { WayLine } from './drawn';
+import type { DirectorWorld, LevelMap } from './types';
 import { cellAt, pointAt } from './way';
 
 /** What a group lives by. */
-export type HauntBy = 'den' | 'camp' | 'fields' | 'ruin';
+export type HauntBy = 'den' | 'camp' | 'fields' | 'ruin' | 'pasture';
 
 export interface Haunt {
   /** The same in every visit: what its looks are drawn from. */
@@ -32,7 +34,7 @@ export interface Haunt {
   by: HauntBy;
   /** The place of the past it lives in, an index into `DirectorWorld.sights`. */
   sight?: number;
-  kind: FoeKindId;
+  kind: FoeKindId | BeastId;
   /** The people of its bodies (`PEOPLES` of the characters), where the kind is of one. */
   people?: string;
   /** Under a jättevarg, the vargar it leads. */
@@ -42,6 +44,20 @@ export interface Haunt {
   hard: boolean;
   /** The tribe it is of, an index into `Homes.tribes`. */
   tribe?: number;
+  /** Whom it attacks unasked, in place of its kind's own temper. */
+  temper?: Temper;
+  /** How far (m) it wanders from its place, in place of its kind's own. */
+  range?: number;
+  /** One that roams: its place goes round these, at a pace (m/s). `dir` is the first. */
+  beat?: Beat;
+  /** When it is back once beaten (s), and how far off (m) the hero must be, in place of `WAKE`'s. */
+  again?: number;
+  unseen?: number;
+}
+
+export interface Beat {
+  points: readonly Triple[];
+  pace: number;
 }
 
 /** On which of the bodies there are a race goes; those that wait for their own go as humans. */
@@ -114,7 +130,7 @@ export class Haunts {
     private readonly map: LevelMap,
     private readonly index: Pick<AreaIndex, 'at'>,
     /** The ways as their roads are drawn, where the host knows them; the graph's lines otherwise. */
-    lines: readonly Pick<Way, 'points' | 'at' | 'length'>[] = map.ways,
+    lines: readonly WayLine[] = map.ways,
   ) {
     const { seed, radius, graph, zones, sights } = world;
     this.rolls = rng(seed, 'nornir-haunts');
@@ -144,7 +160,7 @@ export class Haunts {
   }
 
   /** Sets the groups beside a way. */
-  private along(line: Pick<Way, 'points' | 'at' | 'length'>, way: number): void {
+  private along(line: WayLine, way: number): void {
     const { every, waver, off } = HAUNTS.road;
     const { radius } = this.world;
     for (let k = 0; (k + 1) * every <= line.length; k++) {
