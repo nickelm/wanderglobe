@@ -9446,6 +9446,44 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **As built** (WP-2.281): `grown/desert.ts`, `SettlementInput.desert`, `driedPack`.
 
+### D-1537 · 2027-01-01 · holds · A wall the sun skims takes no shadow from the map
+
+**Question.** Niklas, 2027-01-01, on a picture of an oval house: "What are the gray triangle patterns near the door?" They are the shadow of the house's own eave and posts. Where the sun only skims a wall, one texel of the shadow map (12 cm) is drawn out to some 70 cm, and each triangle of the slightly uneven wall has its own bias, so the shadow's edge comes in spikes. With the buildings' shadows switched off, the wall is clean. What should such a wall do?
+
+**Recommendation.** An upright face takes the map's shadow in full from a cosine of 0.35 to the sun (about 20° off the wall) and less and less below it, where the painted ramp shades it alone (`ObjectShadow.wallTerminator`); the ground keeps its limit of 0.05, so shadows on streets and greens stay as they were. A finer map would cost memory and time in every frame and only make the spikes smaller. The cost of the recommendation: under a skimming sun an eave's shadow on the wall fades out.
+
+**Decision** (Niklas, 2027-01-01): yes, as recommended and built. The wattle walls are also laid flat and behind their corner posts, so that neither rods nor plaster show through (`greens.py`).
+
+### D-1538 · 2027-01-01 · holds · A mill's wheel stands in its stream
+
+**Question.** Niklas, 2027-01-01, in Denog Erthin: the mill is "really cool!", but "not in the water, though (it is some 5m from the stream)". The plan sought a spot near water and never moved the house up to it: mills stood 1 to 13 m from it, and the wheel hung on the side where the ground is lowest, which need not be the water's.
+
+**Recommendation.** A mill goes down to the bank of a stream at least 2.4 m wide, by the stream's own line, width and water level, and the wall with the wheel stands up to 1.4 m out in it, so that half a meter of the wheel is under water. Where no path fits, the next best spots are tried. A mill that only broad, still water could serve is not built: no current would turn it.
+
+**Decision** (Niklas, 2027-01-01): yes, as recommended and built (`berth` in `grown/services.ts`, `House.water`; the small streams now tell the plan their water's level). Plans of places with mills change; the stored world does not. That the wheels should in time turn with the current is D-1471.
+
+### D-1539 · 2027-01-01 · holds · Each people lights its ways in its own manner
+
+**Decision** (P-098; Niklas, 2027-01-01: "Good about the night lightng"). The English light their ways with lamps, one about every 30 m of a main street and 45 m of the others, a pair at each way in and one at the door of every house that all come to. The Norse light fires: a great one in the open middle of a village, every night, and a basket of fire on a post at each way in. The Celts keep their pale green lamps and colored lights.
+
+**Rationale.** A player who looks down on a village at night should know whose it is. More lanterns everywhere would have lit the ways and left the realms alike; colored lights in all three would have taken from the Celtic village what makes it known. A fire takes one of the 16 lights that fall on the ground at once, so the ground costs no more than before.
+
+### D-1540 · 2027-01-01 · holds · Where no wood grows, people build of what does not
+
+**Decision** (P-099; Niklas, 2027-01-01). What an ordinary house is made of follows the forest within 8 km of the place, as far as a cart hauls a beam in a day. In warm, dry land with under 5% forest, three of four ordinary houses are earthen, and the inn, the hall, the temple and each trade's own house stay in the people's style. In cold land with as little forest the people build their own houses, with walls of stone and roofs of turf. Between 5 and 15% forest it is half of either. Fences there are low walls, and no woodpiles stand about.
+
+**Rationale.** Niklas asked in Satholow, in a red rock desert: "how do these people get all this wood?" They could not. About one place in eight is touched on seed 1983. Timber that was hauled from afar for the great houses shows who is rich.
+
+### D-1470 · 2027-01-01 · holds · Building files load when a town needs them, and go when none does
+
+**Decision** (Niklas, 2027-01-01, who asked whether assets can be loaded on demand and unloaded when not needed). The northern kit, one file of 9.9 MB for three peoples, is split by what each pack uses; a file that no settlement near the eye needs leaves the memory again; and the shapes are stored more compactly. It comes before the temples of the earthen and the raised-timber kits (WP-2.239), which add to the files.
+
+**Rationale.** A walk in an English village loads the Celtic and the Norse houses too, and a phone pays for it in both download and memory.
+
+### D-1471 · 2027-01-01 · holds · A mill's wheel turns with its stream
+
+**Decision** (Niklas, 2027-01-01: "Mills should eventually spin with the current"). The wheel turns as fast as the water under it runs, and stands still where the mill is abandoned or ruined or its stream is dry or frozen.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.

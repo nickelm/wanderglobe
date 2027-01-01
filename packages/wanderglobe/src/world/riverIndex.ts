@@ -57,6 +57,9 @@ const FIELDS = 12;
 /** Surface of a river without a height source: no channel is carved. */
 export const NO_SURFACE = 1e9;
 
+/** Values a piece in what `WaterSource.brooks` gives (`water/waterIndex.ts`). */
+export const BROOK_FIELDS = 9;
+
 /**
  * The depth (m) of a river's carved channel at its middle under its water surface: `base` plus
  * `perWidth` of its width. The tile kernel carves the bed to this (`carveRivers`), and a road's

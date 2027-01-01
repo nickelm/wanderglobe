@@ -404,7 +404,8 @@ export function measure(
       if (t.ground.water(c[i]!, c[i + 1]!)) wet = true;
     }
     if (out) m.outsideParcel++;
-    if (wet) m.inWater++;
+    // A mill stands in its stream by its wheel's wall.
+    if (wet && d.house.water === undefined) m.inWater++;
   }
   return m;
 }

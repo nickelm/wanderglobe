@@ -92,7 +92,7 @@ export class Built {
   }
 
   /** Whether a footprint stands free: dry, off streets and the wall, clear of every other house. */
-  clear(f: Footprint, party: ReadonlySet<number>, pack = this.t.pack): boolean {
+  clear(f: Footprint, party: ReadonlySet<number>, pack = this.t.pack, wet = false): boolean {
     // A roof with eaves wants its room whatever stands beside it.
     const eaves = !pack.massive;
     const over = eaves ? Math.min(this.over, PARTY) : this.over;
@@ -119,8 +119,9 @@ export class Built {
         const x = f.x + u * f.ux - v * f.uy;
         const y = f.y + u * f.uy + v * f.ux;
         const l = net.at(x, y);
-        if (l === Land.Band || l === Land.Open || l === Land.Brook) return false;
-        if (g.water(x, y) || g.brook(x, y) < 0.8) return false;
+        if (l === Land.Band || l === Land.Open) return false;
+        // A mill stands at its bank, which the lattice is too coarse for (`berth`).
+        if (!wet && (l === Land.Brook || g.water(x, y) || g.brook(x, y) < 0.8)) return false;
         // The raster is coarse, and tying the streets together moved some a little off their cells.
         const edge = Math.abs(i) === nu || Math.abs(j) === nv;
         if ((edge || l === Land.Street) && net.onStreet(x, y, PAVING)) return false;
@@ -431,11 +432,12 @@ function buildOn(
     const y = my + vy * (setback + hv);
     const f = footprint(x, y, angle, hu, hv);
     if (setback + deep > lot.depth + 1) return instead();
-    if (b.clear(f, party, pack)) {
+    if (b.clear(f, party, pack, lot.claim?.water !== undefined)) {
       const wing = wingWanted ? wingOf(b, lot, f, gable, party, r, pack) : null;
       const house = record(t, lot, type, f, angle, gable, seed, past, r);
       house.wing = wing?.wing ?? null;
       house.forecourt = setback;
+      if (lot.claim?.water !== undefined) house.water = lot.claim.water;
       touch(b, house, f, party);
       return { house, lot, feet: wing ? [f, wing.foot] : [f], yard: false };
     }

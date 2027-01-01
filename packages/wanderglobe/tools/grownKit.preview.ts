@@ -23,6 +23,7 @@
  *        `templetop`, each also with `night`; FAITH=ice/ward (what its people hold to, P-077),
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit),
  *        SUN=elevation,azimuth and RUN=seconds for every shot in place of its own,
+ *        SHADOWS=off or a list (`trees,buildings`; the objects' shadow map),
  *        FLAG=blue, green, red or linen (the settlement's banners; what its people fly),
  *        LIGHT=1 (each shot once more with the light a player carries, `kit-<shot>-light.png`;
  *        CARRIED=ahead,right,up m from the eye, tools/carried.ts), INN=1 (the stage town's inn from
