@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { childTiles, tileKey } from '../src/core/tiles';
+import { tileNumber } from '../src/core/tileNumber';
+import { childTiles, tileKey, tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { TileCache, TileLoader, TileRequestQueue } from '../src/render/common/terrain/tileCache';
 
@@ -36,6 +37,51 @@ describe('TileCache', () => {
     const grandchild = childTiles(childTiles(root)[3]!)[0]!;
     expect(c.getOrAncestor(grandchild)?.value).toBe('root');
     expect(c.getOrAncestor(t(2, 0, 0))).toBeUndefined();
+  });
+
+  it('keeps its tiles by their numbers, each face and level its own', () => {
+    const gone: string[] = [];
+    const c = new TileCache<string>(1e9, (e) => gone.push(e.key));
+    const all: TileKey[] = [];
+    for (const face of [0, 3, 5] as const)
+      for (const level of [0, 1, 6, 11, 12]) {
+        const last = (1 << level) - 1;
+        for (const [x, y] of [
+          [0, 0],
+          [last, 0],
+          [0, last],
+          [last, last],
+          [last >> 1, last >> 2],
+        ])
+          if (!all.some((k) => tileKeyString(k) === tileKeyString(tileKey(face, level, x!, y!))))
+            all.push(tileKey(face, level, x!, y!));
+      }
+    for (const k of all) c.set(k, tileKeyString(k), 1);
+    expect(c.size).toBe(all.length);
+    for (const k of all) {
+      expect(c.peek(k)).toBe(tileKeyString(k));
+      expect(c.get(k)).toBe(tileKeyString(k));
+      expect(c.peekNumbered(tileNumber(k))).toBe(tileKeyString(k));
+    }
+    // Set again, a tile gives its old value back; deleted, it is gone and the others stay.
+    c.set(all[3]!, 'again', 2);
+    expect(gone).toEqual([tileKeyString(all[3]!)]);
+    expect(c.size).toBe(all.length);
+    expect(c.bytes).toBe(all.length + 1);
+    c.delete(all[5]!);
+    expect(c.has(all[5]!)).toBe(false);
+    expect(c.peekNumbered(tileNumber(all[5]!))).toBeUndefined();
+    expect(c.size).toBe(all.length - 1);
+    // Evicted tiles leave by their numbers too.
+    c.beginFrame();
+    c.get(all[0]!);
+    c.budgetBytes = 0;
+    expect(c.evict()).toBe(all.length - 2);
+    expect(c.size).toBe(1);
+    expect(c.has(all[0]!)).toBe(true);
+    c.clear();
+    expect(c.size).toBe(0);
+    expect(c.has(all[0]!)).toBe(false);
   });
 });
 

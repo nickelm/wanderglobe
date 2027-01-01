@@ -7,6 +7,7 @@
  * GPU textures plus the CPU TileData in each entry and frees textures in
  * `onEvict`.
  */
+import { tileNumber } from '../../../core/tileNumber';
 import { parentTile, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 
@@ -19,7 +20,13 @@ export interface CacheEntry<T> {
 }
 
 export class TileCache<T> {
-  private readonly entries = new Map<string, CacheEntry<T>>();
+  /**
+   * By the tile's number (`tileNumber`), not its string: a frame asks for hundreds of tiles, the
+   * terrain's cut for every node it holds, and a string made for each was most of the asking.
+   * A key is therefore a real tile, its x and y inside its level's grid: a number does not tell a
+   * tile outside the grid from its neighbor in it, as the string did.
+   */
+  private readonly entries = new Map<number, CacheEntry<T>>();
   private frame = 0;
   private total = 0;
 
@@ -42,17 +49,22 @@ export class TileCache<T> {
   }
 
   has(tile: TileKey): boolean {
-    return this.entries.has(tileKeyString(tile));
+    return this.entries.has(tileNumber(tile));
   }
 
   /** The tile's value, without marking it used. */
   peek(tile: TileKey): T | undefined {
-    return this.entries.get(tileKeyString(tile))?.value;
+    return this.entries.get(tileNumber(tile))?.value;
+  }
+
+  /** As `peek`, for a caller that has the tile's number (`tileNumber`) and not the tile. */
+  peekNumbered(number: number): T | undefined {
+    return this.entries.get(number)?.value;
   }
 
   /** The tile's value, marking it used this frame. */
   get(tile: TileKey): T | undefined {
-    const e = this.entries.get(tileKeyString(tile));
+    const e = this.entries.get(tileNumber(tile));
     if (!e) return undefined;
     e.lastUsed = this.frame;
     return e.value;
@@ -61,7 +73,7 @@ export class TileCache<T> {
   /** The tile, or its nearest cached ancestor, marking it used. */
   getOrAncestor(tile: TileKey): CacheEntry<T> | undefined {
     for (let t: TileKey | null = tile; t; t = parentTile(t)) {
-      const e = this.entries.get(tileKeyString(t));
+      const e = this.entries.get(tileNumber(t));
       if (e) {
         e.lastUsed = this.frame;
         return e;
@@ -71,21 +83,28 @@ export class TileCache<T> {
   }
 
   set(tile: TileKey, value: T, bytes: number): void {
-    const key = tileKeyString(tile);
-    const old = this.entries.get(key);
+    const number = tileNumber(tile);
+    const old = this.entries.get(number);
     if (old) {
       this.total -= old.bytes;
       this.onEvict(old);
     }
-    this.entries.set(key, { key, tile, value, bytes, lastUsed: this.frame });
+    this.entries.set(number, {
+      key: tileKeyString(tile),
+      tile,
+      value,
+      bytes,
+      lastUsed: this.frame,
+    });
     this.total += bytes;
   }
 
   /** Lets one tile go. */
   delete(tile: TileKey): void {
-    const e = this.entries.get(tileKeyString(tile));
+    const number = tileNumber(tile);
+    const e = this.entries.get(number);
     if (!e) return;
-    this.entries.delete(e.key);
+    this.entries.delete(number);
     this.total -= e.bytes;
     this.onEvict(e);
   }
@@ -111,7 +130,7 @@ export class TileCache<T> {
     let n = 0;
     for (const e of victims) {
       if (this.total <= this.budgetBytes) break;
-      this.entries.delete(e.key);
+      this.entries.delete(tileNumber(e.tile));
       this.total -= e.bytes;
       this.onEvict(e);
       n++;

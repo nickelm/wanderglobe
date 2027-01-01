@@ -47,6 +47,7 @@ import type { CubeFace } from '../core/coords';
 import { Noise3 } from '../core/noise';
 import { rng } from '../core/rng';
 import type { WorldSeed } from '../core/rng';
+import { tileNumber } from '../core/tileNumber';
 import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../core/tiles';
 import type { TileKey } from '../core/tiles';
 import { Vec3d } from '../core/vec3d';
@@ -377,7 +378,12 @@ export class FineRelief {
   readonly stamps: FineStamps | null;
   private readonly geology: GeologyRecord | null;
   private readonly seed: WorldSeed | null;
-  private readonly errors = new WeakMap<Float32Array, Map<string, number>>();
+  /**
+   * `stampError`'s answers per data tile, by the tile's number, as the scales of `errorsAt`
+   * (`version`) give them: the renderer's selection asks for every node of its cut in every frame.
+   */
+  private errors = new WeakMap<Float32Array, Map<number, number>>();
+  private errorsAt = 0;
   private scaled: FineScales = FINE_SCALE_ONE;
   private tuned: FineHeights = fineHeights(FINE_SCALE_ONE);
   private changes = 0;
@@ -597,9 +603,14 @@ export class FineRelief {
   /** `FineStamps.error` of tile `t` at the scales asked, kept per data tile. */
   stampError(data: FineData, t: TileKey, spacing: number): number {
     if (!this.stamps || t.level < FINE_STAMPS.minLevel) return 0;
+    // The errors of other scales are of no use.
+    if (this.errorsAt !== this.changes) {
+      this.errors = new WeakMap();
+      this.errorsAt = this.changes;
+    }
     let kept = this.errors.get(data.height);
     if (!kept) this.errors.set(data.height, (kept = new Map()));
-    const key = `${t.level}/${t.x}/${t.y}/${this.version}`;
+    const key = tileNumber(t);
     let e = kept.get(key);
     if (e === undefined)
       kept.set(key, (e = this.stamps.error(data, t, spacing, this.heights.stamps)));
