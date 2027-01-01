@@ -36,7 +36,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { it } from 'vitest';
 import { bannerOf, BANNERS } from '../src/render/world/city/dyes';
-import type { Style } from '../src/world/settlements/types';
 import { GROWN_RANGES } from '../src/render/world/city/kitCells';
 import { defaultPast, growSettlement } from '../src/world/settlements/grown';
 import { believe } from '../src/world/settlements/grown/composeWhole';
@@ -244,6 +243,8 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   const more: typeof TOWN = {};
   const gate = plan.wall?.gates.find((g) => g.road) ?? plan.wall?.gates[0];
   if (gate) more.gate = before(gate, 26, 1.7);
+  const guardian = plan.grown.guardians?.[0];
+  if (guardian) more.guardian = before(guardian, 15, 1.7);
   const breach = plan.grown.wallMarks?.[0];
   if (breach) more.breach = before(breach, 26, 2.5);
   if (hurt) more.burnt = along(hurt, 16);
@@ -433,9 +434,9 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   };
 }
 
-/** The banners' color, or what a settlement of the pack flies by itself. */
-const flagOf = (pack: string, style: Style): string =>
-  process.env.FLAG ? BANNERS[process.env.FLAG as keyof typeof BANNERS] : bannerOf(style, pack);
+/** The banners' color, or what a settlement of the people that names that pack flies. */
+const flagOf = (people?: string): string =>
+  process.env.FLAG ? BANNERS[process.env.FLAG as keyof typeof BANNERS] : bannerOf(people);
 
 /** The stage town's inn from just inside its door, toward the hearth, at night. */
 function innRoom(h: GrownPlan['grown']['houses'][number]): Shot | null {
@@ -606,7 +607,7 @@ it('renders the kit', async () => {
       town,
       site ? undefined : roll,
       undefined,
-      flagOf(site?.plan.grown.pack ?? PACK, town.style),
+      flagOf(site ? site.plan.grown.people : PACK),
     );
   if (process.env.BESIDE) {
     const other = readKit(process.env.BESIDE);

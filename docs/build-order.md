@@ -5386,6 +5386,12 @@ World track (P-077, D-1533), after WP-2.255 and WP-2.279 are signed off. A great
 
 Measured again on all 19 English places of 1,000 people and more of seed 1983 after the English peoples took their own style everywhere (`HISTORY_VERSION` 17, D-1530): each has a temple, 19 to 78 m from its market, and no door is lost. The same change moves or renames no place of this world. The windows of inns, guild halls and temples are lit panes since D-1534, and the hound of WP-2.274 has a short snout and pricked ears since D-1535. Signed off 2027-01-01 (Niklas: "Yes, sign off on all of it and merge to main").
 
+### WP-2.281 The realms' settlements in the desert
+
+World track (D-1536), after WP-2.238. The three realms build in their own style wherever they live (D-1469, D-1527, D-1530), and their villages in deserts stood on a lawn. Where a settlement lies in a desert it keeps its houses, and its ground is the desert's: dust over its yards and lanes, dry brush and stones, no gardens, hedges, orchards or flowers, acacias and palms where the desert is warm, and dried turf on its roofs. _Done when_ Niklas approves the looks from pictures of one settlement of each realm.
+
+**Built** 2027-01-01. On seed 1983 it changes 458 settlements of a hundred people and more, and the hamlets among them. No house, street or plot moves (`tests/desertTowns.test.ts`), so the generator's version stays at 47. A village on piles in a desert keeps what it had. Not measured: frame times on the G14. Signed off 2027-01-01 (Niklas: "Yes, signed off and please proceed to merge"), with the flags and the guardians by the people (D-1530).
+
 ### WP-2.280 Temples: the Celtic
 
 World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done when_ as for WP-2.238.

@@ -83,7 +83,7 @@ export function blocksOf(
   plots: readonly Plot[],
   heightAt: (plot: number) => number,
 ): { blocks: Block[]; parcels: Parcel[] } {
-  const surface = t.pack.massive ? bareOf : groundOf;
+  const surface = t.pack.massive || t.pack.plants?.dry ? bareOf : groundOf;
   const blocks: Block[] = [];
   const of = new Array<number>(plots.length).fill(-1);
   const add = (polygon: Poly, district: District, ground: Ground, mine: number[]): void => {

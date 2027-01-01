@@ -9402,6 +9402,8 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Recommendation.** The English peoples name `medieval-north` in `apps/nornir/src/history/given.ts`, so that each realm is known by its houses, its flag and its guardian. The hound and the red flags then go to settlements whose people name the pack, and those of no realm keep neither. It touches the history's side and takes a new `HISTORY_VERSION`.
 
+**As built.** The peoples on 2027-01-01 (`HISTORY_VERSION` 17), the hound and the flags after them. The engine goes by the pack a people names, wherever it lives: a Norse village on piles, built in the northern kit, flies blue and has no hound. A world without a history (`?history=0`) has no peoples of a realm, so all its flags are undyed and it has no guardians.
+
 ### D-1531 · 2027-01-01 · holds · Guards for the towns, and guardians that walk their rounds, after the monsters' camps
 
 **Decision** (P-090). Niklas, at the sign-off of WP-2.273 and WP-2.274: "Mob spawning and patrolling and camp behavior will come later. Then we can address the guardians also patrolling and actually defending a town. We will also need regular guards, not just these high level (70? 80?) giants." So the order is: first how monsters appear, patrol and keep their camps; then the guardians, who also walk rounds and defend their town; and with them ordinary guards in towns and villages. A guardian's level is 70 to 80 as a first figure, over the highest a player reaches.
@@ -9433,6 +9435,16 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision.** Niklas, 2027-01-01: "And yes about the hound", on the recommendation: a shorter snout and pricked ears, with a broad head and a thick neck. This replaces the hanging ears of P-090.
 
 **Rationale.** The ears hung so that nobody would see Egypt's jackal in it. Breadth of head and neck, blunt ears and a rough slab keep that distance as well, and a guardian should look awake.
+
+### D-1536 · 2027-01-01 · holds · What a realm's settlement is like in a desert
+
+**Decision.** Niklas, 2027-01-01, from the pictures of Satholow, Dedond and Crauveig: signed off as recommended below.
+
+**Question.** On seed 1983, 458 settlements of a hundred people and more that belong to the three realms stand in deserts, warm and cold. Their people build as they do at home, and until WP-2.281 they also had lawns, flower beds, hedges and birches there. What should change with the land, and what stays with the people?
+
+**Recommendation.** The houses, the layout, the flag and the guardian stay the people's. The ground goes by the land, as it does for the earthen settlements: the dust's tone comes from the ground the place stands on, and nothing is sown or hedged. Warm deserts have acacias and palms; cold ones keep the one tree of a green and have no others. Turf on a roof dries to the color of straw. Deserts are the five desert biomes; savanna and shrubland stay green, since grass grows there.
+
+**As built** (WP-2.281): `grown/desert.ts`, `SettlementInput.desert`, `driedPack`.
 
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 

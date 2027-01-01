@@ -745,7 +745,7 @@ export class CityLayer {
     if (color === null) this.banners.delete(i);
     else this.banners.set(i, color);
     const plan = this.plans.get(i)?.plan;
-    if (plan) this.grown?.setBanner(i, color ?? bannerOf(plan.style, plan.grown?.grown.pack));
+    if (plan) this.grown?.setBanner(i, color ?? bannerOf(plan.grown?.grown.people));
   }
 
   /**
@@ -1277,7 +1277,7 @@ export class CityLayer {
     p.patch = null;
     const paved = { at: this.groundAt(p), missed: false, since: this.frame };
     p.paved = paved;
-    const flag = this.banners.get(p.index) ?? bannerOf(plan.style, plan.grown?.grown.pack);
+    const flag = this.banners.get(p.index) ?? bannerOf(plan.grown.grown.people);
     const ground: GroundHeight = (x, y) => {
       const h = paved.at(x, y);
       if (h === null) paved.missed = true;
