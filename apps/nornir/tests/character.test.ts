@@ -532,11 +532,90 @@ describe('landings on a slope (D-1485)', () => {
         expect(harm).toBeCloseTo((height - 5) / 17, 1);
         expect(harm).toBeGreaterThan(0.1);
       } else {
-        expect(into).toBeLessThan(speed * 0.8);
-        expect(harm).toBeLessThan((height - 5) / 17 / 2);
+        expect(into).toBeLessThan(speed * 0.9);
+        expect(harm).toBeLessThan(((height - 5) / 17) * 0.8);
         expect(harm).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('a fall down a cliff (D-1633)', () => {
+  /** Runs off an edge onto a face of `deg`, `high` from edge to foot: what all its touches cost. */
+  const down = (deg: number, high: number, keeps: boolean, bumps = 0) => {
+    const long = high / tan(deg);
+    const g = groundOf((_x, y) => {
+      if (y <= 0) return 0;
+      return y < long ? -y * tan(deg) + bumps * Math.min(1, y) * Math.sin(1.3 * y) : -high;
+    });
+    const c = character(g, 0, -3);
+    let harm = 0;
+    run(c, 25, () => {
+      c.input.forward = keeps || yOf(c.spot) < 0.5 ? 1 : 0;
+      if (c.landed) harm += fallHarm(c.landed);
+    });
+    expect(c.state).toBe('grounded');
+    expect(c.height).toBeCloseTo(100 - high, 0);
+    return harm;
+  };
+
+  it('is one fall, slid, hopped or dropped: 100 m of it kill', () => {
+    for (const keeps of [true, false]) {
+      for (const deg of [70, 80, 88]) expect(down(deg, 100, keeps), `${deg}°`).toBeCloseTo(1, 9);
+      expect(down(70, 100, keeps, 1.2)).toBeCloseTo(1, 9);
+      expect(down(60, 100, keeps)).toBeGreaterThan(0.5);
+      // The steeper, the nearer to the free fall.
+      expect(down(70, 30, keeps)).toBeGreaterThan(down(60, 30, keeps));
+      expect(down(80, 30, keeps)).toBeGreaterThan(down(70, 30, keeps));
+    }
+  });
+
+  it('costs nothing down a slope one can brake on', () => {
+    for (const keeps of [true, false])
+      for (const deg of [47, 50, 54]) expect(down(deg, 100, keeps), `${deg}°`).toBe(0);
+  });
+
+  it('counts each meter once', () => {
+    const f = { speed: 15, height: 0, depth: 0 };
+    const whole = fallHarm({ ...f, into: 18 });
+    const parts = fallHarm({ ...f, into: 14 }) + fallHarm({ ...f, into: 18, before: 14 });
+    expect(parts).toBeCloseTo(whole, 9);
+    expect(fallHarm({ ...f, into: 14, before: 18 })).toBe(0);
+  });
+
+  it('onto a slope costs nearly what it does on flat ground, whichever way one runs', () => {
+    for (const up of [1, -1])
+      for (const keeps of [1, 0]) {
+        const c = character(
+          groundOf((_x, y) => (y > 0 ? -20 + up * Math.min(y, 90) * tan(39) : 0)),
+          0,
+          -2,
+        );
+        run(c, 6, () => {
+          c.input.forward = yOf(c.spot) < 0.5 ? 1 : keeps;
+          return c.lastFall !== null;
+        });
+        // Of the 20 m of the cliff, or what of them the rising ground leaves.
+        const fell = Math.min(20, c.lastFall!.height);
+        const harm = fallHarm(c.lastFall!);
+        expect(harm, `${up} ${keeps}`).toBeGreaterThan(0.9 * ((fell - 5) / 17));
+      }
+  });
+
+  it('begins anew where one has stood', () => {
+    // Three ledges of 4 m, each wide enough to stand on.
+    const c = character(
+      groundOf((_x, y) => (y <= 0 ? 0 : -4 * Math.min(3, Math.ceil(y / 30)))),
+      0,
+      -3,
+    );
+    c.input.forward = 1;
+    let harm = 0;
+    run(c, 15, () => {
+      if (c.landed) harm += fallHarm(c.landed);
+    });
+    expect(c.height).toBeCloseTo(88, 3);
+    expect(harm).toBe(0);
   });
 });
 

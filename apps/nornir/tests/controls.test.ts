@@ -12,7 +12,7 @@ import type { ChaseView, TouchSteer } from '../src/app/input/chaseControls';
 import type { Action } from '../src/app/input/actions';
 import { PINCH_STEP, TAP_SLOP, TAP_TIME, ViewGestures } from '../src/app/input/gestures';
 import { CLICK_SLOP, InputManager } from '../src/app/input/inputManager';
-import type { Intent } from '../src/app/input/inputManager';
+import type { InputTargets, Intent } from '../src/app/input/inputManager';
 import { PICK_MARGIN, pickShape } from '../src/app/proving/fight';
 import { PROVING_RIG } from '../src/app/proving/cameras';
 
@@ -342,5 +342,122 @@ describe('a left click on a dummy', () => {
     mouse(win, 'mouseup', { button: 2 });
     frame();
     expect(combat.get('player').target).toBe(dummies[0]!.spec.id);
+  });
+});
+
+describe('the cursor in a drag (D-1634)', () => {
+  const stage = (screen: InputTargets['screen'] = { width: 1920, height: 1080 }) => {
+    const win = new EventTarget();
+    const classes = new Set<string>();
+    const doc = Object.assign(new EventTarget(), {
+      pointerLockElement: null as unknown,
+      documentElement: {
+        classList: {
+          toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)),
+        },
+      },
+      exitPointerLock: () => {
+        doc.pointerLockElement = null;
+        doc.dispatchEvent(new Event('pointerlockchange'));
+      },
+    });
+    let locks = 0;
+    const el = Object.assign(new EventTarget(), {
+      requestPointerLock: () => {
+        locks++;
+        doc.pointerLockElement = el;
+        doc.dispatchEvent(new Event('pointerlockchange'));
+      },
+    });
+    const input = new InputManager({ window: win, element: el, document: doc, screen });
+    const send = (to: EventTarget, type: string, f: Record<string, unknown> = {}) => {
+      const e = new Event(type, { cancelable: true });
+      const all = {
+        button: 0,
+        buttons: 1,
+        clientX: 0,
+        clientY: 0,
+        movementX: 0,
+        movementY: 0,
+        ...f,
+      };
+      for (const [k, v] of Object.entries(all)) Object.defineProperty(e, k, { value: v });
+      to.dispatchEvent(e);
+      return e;
+    };
+    return {
+      input,
+      down: (f = {}) => send(el, 'mousedown', f),
+      to: (screenX: number, screenY: number, dx = 10, f = {}) =>
+        send(win, 'mousemove', { screenX, screenY, movementX: dx, ...f }),
+      up: (f = {}) => send(win, 'mouseup', { buttons: 0, ...f }),
+      menu: () => send(win, 'contextmenu', { button: 2, buttons: 0 }).defaultPrevented,
+      hidden: () => classes.has('turning'),
+      locks: () => locks,
+    };
+  };
+
+  it('is hidden, and not locked away from the edge of the screen', () => {
+    const s = stage();
+    s.down();
+    expect(s.hidden()).toBe(false);
+    for (const x of [500, 900, 1400]) s.to(x, 500);
+    expect(s.hidden()).toBe(true);
+    expect(s.input.sample('ground').orbit.dx).toBe(30);
+    s.up();
+    expect(s.hidden()).toBe(false);
+    expect(s.locks()).toBe(0);
+  });
+
+  it('is locked once where the drag comes near the edge, and given back at the end', () => {
+    for (const [x, y] of [
+      [10, 500],
+      [1900, 500],
+      [900, 5],
+      [900, 1079],
+    ] as const) {
+      const s = stage();
+      s.down();
+      s.to(960, 540);
+      expect(s.input.locked).toBe(false);
+      s.to(x, y);
+      s.to(x, y);
+      expect(s.locks()).toBe(1);
+      expect(s.input.locked).toBe(true);
+      s.up();
+      expect(s.input.locked).toBe(false);
+      expect(s.hidden()).toBe(false);
+    }
+  });
+
+  it('knows a second screen by where it begins', () => {
+    const s = stage({ width: 1920, height: 1080, availLeft: 1920, availTop: 0 });
+    s.down();
+    s.to(2900, 500);
+    expect(s.locks()).toBe(0);
+    s.to(1930, 500);
+    expect(s.locks()).toBe(1);
+  });
+
+  it('comes back when the button was let go unheard, and the keys stay held', () => {
+    const s = stage();
+    s.down();
+    s.to(900, 500);
+    s.to(905, 500, 5, { buttons: 0 });
+    expect(s.hidden()).toBe(false);
+    expect(s.input.dragging).toBe(false);
+  });
+
+  it('leaves no menu where a turn ends over the interface', () => {
+    const s = stage();
+    expect(s.menu()).toBe(false);
+    s.down({ button: 2, buttons: 2 });
+    s.to(900, 500, 10, { buttons: 2 });
+    s.up({ button: 2 });
+    expect(s.menu()).toBe(true);
+    // A plain click over the interface is its own again.
+    s.down();
+    s.up();
+    expect(s.menu()).toBe(false);
   });
 });

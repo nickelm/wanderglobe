@@ -262,7 +262,7 @@ async function start(): Promise<void> {
     const v = Number(query.get(k));
     return query.has(k) && Number.isFinite(v) ? v : fallback;
   };
-  const input = new InputManager({ window, element: canvas, document });
+  const input = new InputManager({ window, element: canvas, document, screen: window.screen });
   // The game's interface (P-084) on a computer; a phone, and `?ui=interim`, keep the interim one.
   const ui =
     touchOn || query.get('ui') === 'interim'

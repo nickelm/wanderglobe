@@ -10,12 +10,12 @@
  * - **Changed keys** (`keymap.ts`, P-084). The key itself must go down last: who runs with W and then
  *   holds Shift does not press Shift W. `capture` hands the next keys or extra mouse button to whoever
  *   asks for them instead.
- * - **The mouse.** A left or right press over the view takes the pointer lock and holds it while
- *   a button is down, so a drag never reaches the screen's edge; the lock goes when no button
- *   remains. Left drag orbits the camera, right drag is mouselook, both buttons move forward.
+ * - **The mouse.** A left or right press over the view keeps the mouse while a button is down, over
+ *   the interface and out of the window too. Once it is a drag the cursor is hidden; the pointer lock
+ *   is taken only where the drag comes near the screen's edge, since the browser says over the
+ *   picture how to end it, each time anew (D-1634). Left drag orbits the camera, right drag is mouselook, both buttons move forward.
  *   A press that moves less than CLICK_SLOP pixels before its release is a click, kept with
- *   where it began. Raw movement (`unadjustedMovement`) where the browser offers it; motion
- *   spikes over MAX_DELTA pixels in one event, which some browsers send right after locking,
+ *   where it began. Motion spikes over MAX_DELTA pixels in one event, which some browsers send right after locking,
  *   are dropped. The context menu and Mouse 4 and 5's back and forward stay off the view.
  * - **The other mouse buttons** (the wheel's, 4 and 5) are keys, `Mouse3` to `Mouse5`, over a window of
  *   the interface too: a heal for whoever's frame the mouse is over.
@@ -33,6 +33,8 @@ import { chordOf, comboOf, isHeld, mouseCode } from './keymap';
 export const CLICK_SLOP = 4;
 /** Motion over this (px) in one event is a spike and is dropped. */
 export const MAX_DELTA = 300;
+/** A drag this near the screen's edge (px) takes the pointer lock. */
+export const LOCK_EDGE = 48;
 
 /** What the controller and the cameras read, once a frame. */
 export interface Intent {
@@ -98,6 +100,11 @@ export interface MouseLike {
   clientY: number;
   movementX: number;
   movementY: number;
+  /** The buttons that are down, as the browser has them (0: none). */
+  buttons?: number;
+  /** Where on the screen, for its edges. */
+  screenX?: number;
+  screenY?: number;
   preventDefault(): void;
 }
 export interface WheelLike {
@@ -109,7 +116,7 @@ export interface WheelLike {
 export interface InputTargets {
   window: EventTarget;
   element: EventTarget & {
-    requestPointerLock(options?: { unadjustedMovement?: boolean }): Promise<void> | void;
+    requestPointerLock(): Promise<void> | void;
   };
   document: EventTarget & {
     readonly pointerLockElement: unknown;
@@ -117,6 +124,15 @@ export interface InputTargets {
     /** The focused element, given up when the view is pressed (a panel's control keeps it). */
     readonly activeElement?: unknown;
     exitPointerLock(): void;
+    /** Bears the class `turning` while a drag hides the cursor (`interface.css`). */
+    readonly documentElement?: { classList: { toggle(name: string, on: boolean): unknown } } | null;
+  };
+  /** The screen that the page is on; without one the lock is taken at once. */
+  screen?: {
+    readonly width: number;
+    readonly height: number;
+    readonly availLeft?: number;
+    readonly availTop?: number;
   };
 }
 
@@ -176,6 +192,10 @@ export class InputManager {
   /** Both buttons run no more, until one of them is let go. */
   private halted = false;
   private readonly pressedSince = new Set<Action>();
+  /** A drag is under way, or ended with the last release: its context menu stays away. */
+  private turned = false;
+  /** The lock was asked for in this drag. */
+  private asked = false;
   private press: { button: number; x: number; y: number; moved: number } | null = null;
   private orbit = { dx: 0, dy: 0 };
   private look = { dx: 0, dy: 0 };
@@ -220,6 +240,15 @@ export class InputManager {
       },
       false,
     );
+    // Where the drag ends over the interface, too.
+    on<MouseLike>(
+      t.window,
+      'contextmenu',
+      (e) => {
+        if (this.on && this.turned) e.preventDefault();
+      },
+      false,
+    );
     // Mouse 4 and 5 navigate back and forward on release unless stopped.
     on<MouseLike>(
       t.window,
@@ -241,7 +270,7 @@ export class InputManager {
     if (!on) {
       this.buttons.clear();
       this.press = null;
-      if (this.t.document.pointerLockElement === this.t.element) this.t.document.exitPointerLock();
+      this.letCursorGo();
     }
   }
 
@@ -324,7 +353,7 @@ export class InputManager {
     this.keys.clear();
     this.buttons.clear();
     this.press = null;
-    if (this.t.document.pointerLockElement === this.t.element) this.t.document.exitPointerLock();
+    this.letCursorGo();
   }
 
   dispose(): void {
@@ -446,7 +475,7 @@ export class InputManager {
     e.preventDefault();
     this.buttons.add(e.button);
     this.press = { button: e.button, x: e.clientX, y: e.clientY, moved: 0 };
-    if (this.t.document.pointerLockElement !== this.t.element) this.lock();
+    if (this.buttons.size === 1) this.turned = this.asked = false;
   }
 
   private mouseUp(e: MouseLike): void {
@@ -461,8 +490,31 @@ export class InputManager {
     if (p && p.button === e.button && p.moved < CLICK_SLOP)
       this.clicks.push({ button: p.button, x: p.x, y: p.y });
     if (p && p.button === e.button) this.press = null;
-    if (this.buttons.size === 0 && this.t.document.pointerLockElement === this.t.element)
-      this.t.document.exitPointerLock();
+    if (this.buttons.size === 0) this.letCursorGo();
+  }
+
+  /** The cursor is seen again, where it is, or where the lock took it. */
+  private letCursorGo(): void {
+    this.t.document.documentElement?.classList.toggle('turning', false);
+    if (this.locked) this.t.document.exitPointerLock();
+  }
+
+  /** A drag under way: no cursor, and the lock where the screen would end it. */
+  private dragOn(e: MouseLike): void {
+    if (!this.turned) this.t.document.documentElement?.classList.toggle('turning', true);
+    this.turned = true;
+    if (this.asked || this.locked) return;
+    const s = this.t.screen;
+    const near = (at: number | undefined, from: number, size: number) =>
+      at === undefined || at < from + LOCK_EDGE || at >= from + size - LOCK_EDGE;
+    if (
+      s &&
+      !near(e.screenX, s.availLeft ?? 0, s.width) &&
+      !near(e.screenY, s.availTop ?? 0, s.height)
+    )
+      return;
+    this.asked = true;
+    this.lock();
   }
 
   private mouseMove(e: MouseLike): void {
@@ -470,10 +522,18 @@ export class InputManager {
     const dy = e.movementY;
     if (Math.abs(dx) > MAX_DELTA || Math.abs(dy) > MAX_DELTA) return;
     if (this.buttons.size === 0) return;
+    // Let go where the page did not hear of it.
+    if (e.buttons === 0) {
+      this.buttons.clear();
+      this.press = null;
+      this.halted = false;
+      return this.letCursorGo();
+    }
     if (this.press) {
       this.press.moved += Math.abs(dx) + Math.abs(dy);
       if (this.press.moved < CLICK_SLOP) return;
     }
+    this.dragOn(e);
     if (this.buttons.has(2)) {
       this.look.dx += dx;
       this.look.dy += dy;
@@ -483,22 +543,12 @@ export class InputManager {
     }
   }
 
+  /** Not asked for raw: the drag began with the system's own speed of the pointer, and keeps it. */
   private lock(): void {
-    const el = this.t.element;
-    const fallback = () => {
-      try {
-        void Promise.resolve(el.requestPointerLock()).catch(() => undefined);
-      } catch {
-        // No lock: the drag still works while the cursor stays on the view.
-      }
-    };
     try {
-      const r = el.requestPointerLock({ unadjustedMovement: true });
-      // Browsers without raw input refuse the option; ask again without it.
-      if (r && typeof (r as Promise<void>).catch === 'function')
-        (r as Promise<void>).catch(fallback);
+      void Promise.resolve(this.t.element.requestPointerLock()).catch(() => undefined);
     } catch {
-      fallback();
+      // No lock: the drag goes on as far as the screen does.
     }
   }
 
