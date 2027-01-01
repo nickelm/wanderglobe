@@ -54,6 +54,8 @@ export interface CreatorOptions {
   accept: string;
   /** Its class where the player may still choose one; without it the creator does not ask. */
   class?: ClassId;
+  /** A new character: it gets its class's arms. */
+  fresh?: boolean;
   /** Told the class once the character is taken. */
   chose?(id: ClassId): void;
   /** Of the random draws; another one at every opening by default. */
@@ -98,8 +100,6 @@ class Creator {
   private readonly accept: HTMLButtonElement;
   private readonly weapon: Control;
   private weaponOut = false;
-  /** The class as the player has it now, null where it is settled. */
-  private of: ClassId | null = null;
   private chose: CreatorOptions['chose'];
   private finish: ((c: PlayerCharacter | null) => void) | null = null;
   private quieted: HTMLElement[] = [];
@@ -232,11 +232,17 @@ class Creator {
   open(o: CreatorOptions): Promise<PlayerCharacter | null> {
     this.close(null);
     const seed = o.seed ?? Date.now().toString(36);
-    this.state = new CreatorState(o.character, seed, this.assets?.available, this.assets?.catalog);
+    this.state = new CreatorState(
+      o.character,
+      seed,
+      this.assets?.available,
+      this.assets?.catalog,
+      o.class,
+      o.fresh,
+    );
     this.accept.textContent = o.accept;
-    this.of = o.class ?? null;
     this.chose = o.chose;
-    this.bar.offer('class', this.of !== null);
+    this.bar.offer('class', this.state.class !== null);
     this.builtFor = '';
     this.weaponOut = false;
     this.stage?.setWeaponOut(false);
@@ -249,7 +255,7 @@ class Creator {
     window.addEventListener('keydown', this.stray, true);
     document.body.append(this.el);
     this.changed();
-    this.bar.select(this.of ? 'class' : 'people');
+    this.bar.select(this.state.class ? 'class' : 'people');
     this.stage?.resetView();
     this.stage?.start();
     this.accept.focus();
@@ -299,7 +305,7 @@ class Creator {
   };
 
   private take(): void {
-    if (this.of) this.chose?.(this.of);
+    if (this.state.class) this.chose?.(this.state.class);
     this.close(this.state.character);
   }
 
@@ -440,13 +446,8 @@ class Creator {
             note: `${thing}.`,
           };
         }),
-        get: () => this.of ?? '',
-        set: (id) =>
-          this.act(() => {
-            const was = this.of;
-            this.of = id as ClassId;
-            this.state.armFor(this.of, was);
-          }),
+        get: () => this.state.class ?? '',
+        set: (id) => this.act(() => this.state.setClass(id as ClassId)),
       }),
     ];
   }

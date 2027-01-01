@@ -44,6 +44,8 @@ interface Snapshot {
   /** The starting clothes, or null for gear that came from elsewhere. */
   start: StartingChoice | null;
   gear: Equipment;
+  /** The class, null where it is settled. */
+  of: ClassId | null;
 }
 
 /** What a new hero of a class carries (`STARTING_ARMS`), unless the player picks something else. */
@@ -103,12 +105,17 @@ export class CreatorState {
   private readonly untouched = new Set<TypicalKey>();
   private draws = 0;
 
-  /** `parts` and `catalog` once the assets are loaded; until then the people's rules alone. */
+  /**
+   * `parts` and `catalog` once the assets are loaded; until then the people's rules alone. `of` is the
+   * class where one may be chosen; `fresh` is a character that is being made, and gets its class's arms.
+   */
   constructor(
     from: PlayerCharacter,
     private readonly seed: WorldSeed,
     private parts?: AvailableParts,
     private catalog?: PartCatalog,
+    of: ClassId | null = null,
+    fresh = false,
   ) {
     const people =
       peopleById(from.appearance.people) ?? peopleById(defaultPlayer().appearance.people)!;
@@ -116,7 +123,9 @@ export class CreatorState {
       look: clampAppearance(from.appearance, people, parts),
       start: startingChoiceOf(from.equipment, people),
       gear: from.equipment,
+      of,
     };
+    if (of && fresh) this.now = this.armed(of, null);
     this.first = this.now;
     const { look } = this.now;
     for (const key of TYPICAL)
@@ -142,6 +151,10 @@ export class CreatorState {
 
   get equipment(): Equipment {
     return this.now.gear;
+  }
+
+  get class(): ClassId | null {
+    return this.now.of;
   }
 
   get start(): StartingChoice | null {
@@ -261,7 +274,7 @@ export class CreatorState {
     );
     const set = this.pickedSet;
     const again = start && set && start.set !== NOTHING ? { ...start, set } : start;
-    this.take({ look: next, ...this.dress(again, gear, to) }, null);
+    this.take({ ...this.now, look: next, ...this.dress(again, gear, to) }, null);
   }
 
   /** Changes the starting clothes; over gear from elsewhere it starts from the default ones. */
@@ -274,10 +287,16 @@ export class CreatorState {
   }
 
   /** Another class: its arms in hand, if what is there was the last one's or the plain start's. */
-  armFor(id: ClassId, was: ClassId | null): void {
-    const { start } = this.now;
+  setClass(id: ClassId): void {
+    this.take(this.armed(id, this.now.of), null);
+  }
+
+  private armed(id: ClassId, was: ClassId | null): Snapshot {
+    const now = { ...this.now, of: id };
     const plain = [defaultStart().arms, ...(was ? [CLASS_ARMS[was]] : [])];
-    if (start && plain.includes(start.arms)) this.setStart({ arms: CLASS_ARMS[id] });
+    if (!now.start || !plain.includes(now.start.arms)) return now;
+    const start = { ...now.start, arms: CLASS_ARMS[id] };
+    return { ...now, ...this.dress(start, now.gear, this.people) };
   }
 
   /** Somebody else of the same people, with other clothes. A name typed by hand stays. */
@@ -294,7 +313,7 @@ export class CreatorState {
     if (this.named) look.name = this.now.look.name;
     else this.drawnName = look.name;
     const start = this.randomStart(r.fork('clothes'));
-    this.take({ look, ...this.dress(start, this.now.gear, people) }, null);
+    this.take({ ...this.now, look, ...this.dress(start, this.now.gear, people) }, null);
   }
 
   /** The way it came in. */
@@ -384,9 +403,12 @@ export class CreatorState {
   private randomStart(r: Rng): StartingChoice | null {
     if (!this.now.start) return null;
     const { sets, arms } = this;
+    const set = sets.length > 0 ? r.pick(sets).id : NOTHING;
+    const drawn = arms.length > 0 ? r.pick(arms).id : NOTHING;
     return {
-      set: sets.length > 0 ? r.pick(sets).id : NOTHING,
-      arms: arms.length > 0 ? r.pick(arms).id : NOTHING,
+      set,
+      // Of a class: what it carries; the draw is made all the same, so that the dyes stay.
+      arms: this.now.of ? CLASS_ARMS[this.now.of] : drawn,
       dyes: {
         main: r.pick(startingMaterials('main')),
         second: r.pick(startingMaterials('second')),

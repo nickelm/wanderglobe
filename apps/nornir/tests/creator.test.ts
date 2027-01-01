@@ -512,13 +512,23 @@ describe('the class a new hero chooses', () => {
   it('has arms there are, and leaves alone what the player picked', () => {
     const ids = STARTING_ARMS.map((a) => a.id);
     for (const id of CLASS_IDS) expect(ids).toContain(CLASS_ARMS[id]);
-    const state = creator();
-    state.armFor('tank', null);
+    const of = (fresh: boolean) =>
+      new CreatorState(defaultPlayer(), 'test', STANDARD_PARTS, catalog, 'tank', fresh);
+    const state = of(true);
     expect(state.start!.arms).toBe('shield');
-    state.armFor('lightTank', 'tank');
+    expect(state.canUndo).toBe(false);
+    state.setClass('lightTank');
     expect(state.start!.arms).toBe('dual');
+    state.undo();
+    expect([state.class, state.start!.arms]).toEqual(['tank', 'shield']);
     state.setStart({ arms: 'axe' });
-    state.armFor('tank', 'lightTank');
-    expect(state.start!.arms).toBe('axe');
+    state.setClass('archer');
+    expect([state.class, state.start!.arms]).toEqual(['archer', 'axe']);
+    state.randomize();
+    expect([state.class, state.start!.arms]).toEqual(['archer', 'bow']);
+    state.reset();
+    expect([state.class, state.start!.arms]).toEqual(['tank', 'shield']);
+    // One that is there already keeps what it carries.
+    expect(of(false).start!.arms).toBe(defaultStart().arms);
   });
 });

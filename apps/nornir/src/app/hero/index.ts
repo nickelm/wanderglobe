@@ -30,6 +30,8 @@ import type { WorldClocks } from './worldClock';
 /** The class the creator begins with, and who hears which it became. */
 export interface ClassAsked {
   class: ClassId;
+  /** A hero that is being made. */
+  fresh?: boolean;
   chose(id: ClassId): void;
 }
 /** What the creator offers first: dependable, and the first to be played (P-097). */
@@ -173,7 +175,11 @@ export class Heroes {
     this.guest = true;
     if (was) setCurrentCharacter(defaultPlayer());
     let id = FIRST_CLASS;
-    const r = await this.host.creator(accept, { class: id, chose: (c) => (id = c) });
+    const r = await this.host.creator(accept, {
+      class: id,
+      fresh: true,
+      chose: (c) => (id = c),
+    });
     if (r === 'taken') {
       await this.keeper.make(recordOf(currentCharacter()), { training: this.trained(id, 1) });
       this.guest = false;

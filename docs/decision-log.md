@@ -9901,7 +9901,7 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 
 **Question** (Niklas, 2027-01-01, on the live site: "I actually can't make a warrior. It is berserker by default and I can't change this."). P-097 has a viking choose its class at level 5, and that choice is not built. The walk took whatever class the proving ground had last, or the berserker.
 
-**Decision** (the historian's, to let him play; his eye is open on it). The creator's first page is the class, all eight of them, the warrior first. Below level 5 the page comes back with _Edit_, so a class is settled at 5, as P-097 has it (and his "Class is fixed"). A new hero carries its class's arms: sword and shield for a warrior, two axes for a berserker. The choice at level 5 itself may take the page's place later.
+**Decision** (the historian's, to let him play; his eye is open on it). The creator's first page is the class, all eight of them, the warrior first. Below level 5 the page comes back with _Edit_, so a class is settled at 5, as P-097 has it (and his "Class is fixed"). A new hero carries its class's arms: sword and shield for a warrior, two axes for a berserker; one that is there already keeps what it carries unless that was its old class's. The choice at level 5 itself may take the page's place later.
 
 ### D-1658 · 2027-01-01 · holds · Plain labels for the heroes' list
 
