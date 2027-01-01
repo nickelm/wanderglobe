@@ -254,6 +254,8 @@ export interface TreeContext {
   rivers?: (tile: TileKey) => readonly RiverStretch[];
   /** Which of its kind's shapes a tree has (`treeShaper`, treeShapes.ts); none are told apart without. */
   shape?: (kind: TreeKind, at: Readonly<ShapeSite>) => number;
+  /** How wide a tree of a shape stands on the ground (m, `treeFoot`): its foot keeps off ways, not only its middle. */
+  foot?: (kind: TreeKind, shape: number, scale: number) => number;
   /** The fallen giants, for which the trees of a wood give way (WP-2.248c); none do without. */
   giants?: FallenGiants;
 }
@@ -502,13 +504,16 @@ export function* treePlanter(
   ) => {
     if (ctx.giants?.over(d) && inWood()) return;
     const key = `${kind}/${variant}`;
-    let list = out.get(key);
-    if (!list) out.set(key, (list = []));
     if (ctx.shape) {
+      const shape = ctx.shape(kind, { x: d.x * R, y: d.y * R, z: d.z * R, scale, open, lone });
+      const foot = ctx.foot?.(kind, shape, scale) ?? 0;
+      if (foot > 0 && ctx.clear?.(d, foot)) return;
       let own = shapes.get(key);
       if (!own) shapes.set(key, (own = []));
-      own.push(ctx.shape(kind, { x: d.x * R, y: d.y * R, z: d.z * R, scale, open, lone }));
+      own.push(shape);
     }
+    let list = out.get(key);
+    if (!list) out.set(key, (list = []));
     list.push(
       d.x * R - origin.x,
       d.y * R - origin.y,
