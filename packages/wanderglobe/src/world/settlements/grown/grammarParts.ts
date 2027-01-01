@@ -207,6 +207,8 @@ export const EXPECTED_GREENS: Readonly<Record<string, Expected>> = {
   'bank-tower': { cls: 'prop', size: [5.6, 13, 5.6], slot: 'plaster', lie: 'foot' },
   'bank-end': { cls: 'prop', size: [3.6, 3.4, 3.9], slot: 'turf', lie: 'foot' },
   'bank-gate': { cls: 'prop', size: [10.1, 10.6, 4.6], slot: 'plaster', lie: 'foot' },
+  'guardian-mason': { cls: 'prop', size: [7.2, 7.8, 6.6], slot: 'stone', lie: 'foot' },
+  'guardian-hound': { cls: 'prop', size: [5.0, 5.1, 7.8], slot: 'stone', lie: 'foot' },
   'guardian-tree': { cls: 'prop', size: [8.2, 11.9, 7.7], slot: 'post', lie: 'foot' },
 };
 
