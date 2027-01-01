@@ -35,27 +35,30 @@ Freksolm comes first because it lies in temperate forest, where our Norse animal
 
 ### The sheet of Freksolm, as proposed
 
-Distances are from the outermost houses. A hero runs 9 m/s, so 500 m take about a minute.
+Distances are from the middle of the village, whose houses reach some 130 m. A hero runs 9 m/s, so 500 m take about a minute. The places on the picture are chosen by hand from a view of the real land; the generator has to find such places by rule.
 
-| Place               | Level  | Who                                     | How many | Distance | Temper                                   |
-| ------------------- | ------ | --------------------------------------- | -------- | -------- | ---------------------------------------- |
-| The home meadow     | 1      | Foxes                                   | 6 to 8   | 200 m    | Neutral                                  |
-| The deer's clearing | 2      | Hinds, one stag of level 3              | 6 to 8   | 400 m    | Neutral; the herd flees, the stag fights |
-| The fields          | 2 to 3 | Bjäror, which steal milk                | 3        | 300 m    | Neutral; they run                        |
-| The bulls' pasture  | 3      | Wild bulls                              | 5        | 700 m    | Neutral, slow and tough                  |
-| The wolves' wood    | 4      | Vargar in pairs                         | 6 to 8   | 1,000 m  | Neutral by day, hostile after dark       |
-| The brook           | 5      | One bäckahäst, a horse that is no horse | 1        | 900 m    | Neutral until touched                    |
-| The robbers' camp   | 5      | Rövare and their leader, round a fire   | 5        | 1,500 m  | Hostile: the first that attack           |
+![The sheet of Freksolm: seven places for foes and animals and three for later, on a view from above](P-093-freksolm.webp)
+
+| Place                 | Level  | Who                                     | How many | Distance | Temper                                   |
+| --------------------- | ------ | --------------------------------------- | -------- | -------- | ---------------------------------------- |
+| 1 By the road         | 1      | Foxes                                   | 6 to 8   | 350 m    | Neutral                                  |
+| 2 Behind the barns    | 2 to 3 | Bjäror, which steal milk                | 3        | 300 m    | Neutral; they run                        |
+| 3 The deer's clearing | 2 to 3 | Hinds, one stag of level 3              | 6 to 8   | 650 m    | Neutral; the herd flees, the stag fights |
+| 4 The bulls' pasture  | 3      | Wild bulls                              | 5        | 1,200 m  | Neutral, slow and tough                  |
+| 5 The wolves' wood    | 4      | Vargar in pairs                         | 6 to 8   | 1,150 m  | Neutral by day, hostile after dark       |
+| 6 The sandy bend      | 5      | One bäckahäst, a horse that is no horse | 1        | 550 m    | Neutral until touched                    |
+| 7 The robbers' camp   | 5      | Rövare and their leader, round a fire   | 6        | 1,650 m  | Hostile: the first that attack           |
 
 A neutral creature never attacks first. It fights back when struck, alone at levels 1 and 2 and with its neighbor from level 3 on. The color of its name still tells its level (D-1581), and a sign beside the name tells its temper.
 
 **What makes this a game and not a carpet:**
 
 1. **One new thing at a time.** Foxes teach the blow, deer the chase, bulls a long fight, wolves the second foe and the night, robbers the foe who comes for you.
-2. **Close, and in sight of each other.** From each place one sees the next, harder one. Nobody has to run more than two minutes between fights.
+2. **Close, and easy to find.** The forest is dense, so every place lies in a clearing, at the water or by the road, and a path leads to it. Nobody has to run more than two minutes between fights.
 3. **Enough to stay.** Seven animals that return after four minutes keep one hero busy without a wait. Groups of robbers take eight.
 4. **Empty land between.** Single harmless animals cross it. Quiet makes a camp worth finding.
-5. **Danger is announced.** Smoke and tents tell of the robbers from 300 m.
+5. **Danger is announced.** Smoke over the trees tells of the robbers from 300 m.
+6. **On the village's own side of the water.** The river at Freksolm is some 90 m wide and has no bridge near. The far bank waits for a hero who comes back stronger.
 
 ### Bodies: what we have and what Blender should make
 
@@ -65,7 +68,7 @@ Later areas need real monsters, and nobody gives those away in our style. A sess
 
 ### Planned now, built later
 
-**Gathering.** An herb, a vein of ore or a fallen branch is a place in the land like a camp: a position, a level, a time until it returns. The director can set both by the same code. What grows or lies where follows from biome and rock, which the world knows. The sheet gets a part _To gather_ from the start, and Freksolm is laid out with room for it: herbs by the brook, one seam of ore near the robbers. Items to pick up need a bag that is saved with the hero, and crafting needs a proposal of its own.
+**Gathering.** An herb, a vein of ore or a fallen branch is a place in the land like a camp: a position, a level, a time until it returns. The director can set both by the same code. What grows or lies where follows from biome and rock, which the world knows. The sheet gets a part _To gather_ from the start, and Freksolm is laid out with room for it: herbs on the river's sand (B), a seam of ore under the bare hill (C). Items to pick up need a bag that is saved with the hero, and crafting needs a proposal of its own.
 
 **The epic quests.** The design document has the main quest, the trail of the sundered god. I suggest a chain of chapters for every hero beside the levels, each at a moment that changes how one plays:
 
@@ -87,7 +90,7 @@ Each step ends with a walk by Niklas and a sign-off. Nothing of the next step st
 | ---- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | **WP-3.22c**      | Animals and camps round Freksolm: the sheet, its map, three new animals, neutral foes, the hero's level from the area; no foes elsewhere | A hero of level 1 can hunt for 15 minutes without waiting more than 30 s for a foe and without dying to one they did not strike; below level 5 nothing attacks first by day; frame time grows by less than 1 ms |
 | 2    | **WP-3.28, 3.29** | The people of Freksolm: who lives there and their day, then the people to be seen                                                        | As in P-092, for this village                                                                                                                                                                                   |
-| 3    | **WP-3.31**       | Three errands: a stray dog, the smith's pelts, the hermit on the hill                                                                    | All three can be done in 20 minutes and lead past the meadow, the clearing and the brook; the words name real places                                                                                            |
+| 3    | **WP-3.31**       | Three errands: a stray dog, the smith's pelts, the hermit on the hill                                                                    | All three can be done in 20 minutes and lead past the foxes, the clearing and the river; the words name real places                                                                                             |
 | 4    | **WP-3.25**       | Guards at the village and at the first road posts                                                                                        | As in P-091, for this area                                                                                                                                                                                      |
 | 5    | **WP-3.32**       | The same rules at Carthe Narrol and Solbolcrof, then on ten seeds                                                                        | Thirty starting areas pass the sheet's checks; Niklas walks two of them                                                                                                                                         |
 | 6    |                   | The land beyond, area by area: levels 6 to 10 first                                                                                      | Planned after step 5                                                                                                                                                                                            |
