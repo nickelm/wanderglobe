@@ -8,6 +8,7 @@ import { patchWater } from '../src/world/settlements/grown/groundPatch';
 import type { KitManifest } from '../src/world/settlements/grown/kitManifest';
 import { footprint, footprintsMeet } from '../src/world/settlements/grown/lines';
 import { PACKS } from '../src/world/settlements/grown/packs';
+import { houseSolids } from '../src/world/settlements/grown/solids';
 import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
 import { scarred } from '../tools/grownScars';
 import { place, plain, recorded } from './grownSites';
@@ -86,6 +87,33 @@ describe.each(sites)('the life of %s', (name, make) => {
       });
     }
     expect(wrong).toEqual([]);
+  });
+
+  it('opens its garden gates away from the porches', () => {
+    const { plan } = planOf(name, make);
+    const g = plan.grown;
+    const walls = g.houses.flatMap((h) =>
+      houseSolids(h, composeHouse(h, NORTH, kit, g.past.stone))
+        .filter((q) => q.cls === 'block')
+        .map((q) => footprint(q.x, q.y, q.angle, q.halfLength, q.halfWidth)),
+    );
+    const { at, half } = kit.parts['garden-gate']!.solids![2]!;
+    /** Whether a body, 0.56 m wide, has no way between the open leaf and a house. */
+    const tight = (p: Prop, angle: number): boolean => {
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const [u, v] = [at[0] * p.stretch, at[2]];
+      const x = p.x + c * u + s * v;
+      const y = p.y + s * u - c * v;
+      const f = footprint(x, y, angle, half[0] * p.stretch, half[2]);
+      return walls.some((w) => footprintsMeet(f, w, 0.6));
+    };
+    const gates = g.props.filter((p) => p.part === 'garden-gate');
+    // Between two houses neither side may have the room.
+    const wrong = gates.filter((p) => tight(p, p.angle) && !tight(p, p.angle + Math.PI));
+    expect(wrong.map((p) => `${p.x.toFixed(1)}, ${p.y.toFixed(1)}`)).toEqual([]);
+    expect(gates.filter((p) => tight(p, p.angle)).length).toBeLessThanOrEqual(
+      0.02 * gates.length + 1,
+    );
   });
 
   it('has fences, gardens and wood in measure to its people', () => {

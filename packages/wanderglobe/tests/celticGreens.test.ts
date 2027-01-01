@@ -87,6 +87,7 @@ describe('the pack', () => {
         'bank-end',
         'bank-gate',
         'bank-tower',
+        'guardian-tree',
         'lamp-bough',
         'lamp-bracket',
         'lamp-hung',

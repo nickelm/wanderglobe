@@ -72,6 +72,14 @@ export interface GamePlace extends GameStand {
   node: number;
 }
 
+/** Where a guardian rests, and as what part (P-090); a game that draws its own hides the part. */
+export interface GameGuardian extends GameStand {
+  id: string;
+  part: string;
+  /** The gate it stands before; null at a settlement without a wall. */
+  gate: string | null;
+}
+
 /** What a game is told of a grown settlement. */
 export interface SettlementGame {
   key: string;
@@ -86,6 +94,7 @@ export interface SettlementGame {
   shops: GameShop[];
   spawns: GameSpawn[];
   places: GamePlace[];
+  guardians: GameGuardian[];
   streets: { id: string; name: string; reason: string; role: string }[];
   quarters: { kind: string; name: string }[];
   walk: {
@@ -167,6 +176,12 @@ export function settlementGame(
       inside: p.inside,
       keeper: p.keeper && stand(p.keeper),
       node: p.node,
+    })),
+    guardians: (g.guardians ?? []).map((w) => ({
+      id: w.id,
+      part: w.part,
+      gate: w.gate,
+      ...stand(w),
     })),
     streets: g.streets.map((s) => ({ id: s.id, name: s.name, reason: s.reason, role: s.role })),
     quarters: g.quarters.map((q) => ({ kind: q.kind, name: q.name })),

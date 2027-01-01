@@ -222,20 +222,29 @@ function floorOf(l: Life, p: Prop, f: Footprint): void {
   l.worn.push([sx, sy, tx, ty]);
 }
 
-/** A carved post on each side of the ways in, past the last house on each. */
-function waysIn(l: Life, rule: GreensRule, r: Rng): void {
-  // A bank has gates for that.
-  if (l.plan.wall) return;
+/** A street's end that leads out: a point past the last house on it, the unit vector outward. */
+export interface WayOut {
+  x: number;
+  y: number;
+  ox: number;
+  oy: number;
+  half: number;
+  street: number;
+  main: boolean;
+}
+
+/** The ways out of a settlement without a wall. */
+export function waysOut(l: Life): WayOut[] {
   const g = l.plan.grown;
   const { x: fx, y: fy } = g.founded;
   const ends = l.plan.streets.map((s) => {
     const p = s.points;
     return [p[0]!, p[1]!, p[p.length - 2]!, p[p.length - 1]!];
   });
-  let laid = 0;
+  const found: WayOut[] = [];
   l.plan.streets.forEach((st, k) => {
     const s = g.streets[k]!;
-    if (laid === GREEN.ways || s.bridge || (s.role !== 'main' && s.role !== 'street')) return;
+    if (s.bridge || (s.role !== 'main' && s.role !== 'street')) return;
     const [x0, y0, x1, y1] = ends[k] as [number, number, number, number];
     const out = exact.hypot(x1 - fx, y1 - fy) > exact.hypot(x0 - fx, y0 - fy);
     const [ex, ey] = out ? [x1, y1] : [x0, y0];
@@ -254,16 +263,22 @@ function waysIn(l: Life, rule: GreensRule, r: Rng): void {
     }
     const o = from(Math.max(1, Math.min(length - 1, d - GREEN.out)));
     const way = out ? 1 : -1;
-    for (const side of [-1, 1]) {
-      const off = l.beside(s.halfWidth + 0.7, 0.7, (q) => [
-        o.x - o.ty * side * q,
-        o.y + o.tx * side * q,
-      ]);
-      const [x, y] = [o.x - o.ty * side * off, o.y + o.tx * side * off];
-      l.put(rule.post, x, y, facing(way * o.tx, way * o.ty), r, { gap: 0, tilt: 0.7 });
-    }
-    laid++;
+    const [ox, oy] = [way * o.tx, way * o.ty];
+    found.push({ x: o.x, y: o.y, ox, oy, half: s.halfWidth, street: k, main: s.role === 'main' });
   });
+  return found;
+}
+
+/** A carved post on each side of the ways in, past the last house on each. */
+function waysIn(l: Life, rule: GreensRule, r: Rng): void {
+  // A bank has gates for that.
+  if (l.plan.wall) return;
+  for (const o of waysOut(l).slice(0, GREEN.ways))
+    for (const side of [-1, 1]) {
+      const at = (q: number): [number, number] => [o.x - o.oy * side * q, o.y + o.ox * side * q];
+      const [x, y] = at(l.beside(o.half + 0.7, 0.7, at));
+      l.put(rule.post, x, y, facing(o.ox, o.oy), r, { gap: 0, tilt: 0.7 });
+    }
 }
 
 /** Whether a rectangle lies on somebody's plot. */

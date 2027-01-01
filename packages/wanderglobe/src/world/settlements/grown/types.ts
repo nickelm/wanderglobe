@@ -338,6 +338,14 @@ export interface Stand {
   facing: number;
 }
 
+/** A settlement's guardian at rest (P-090): the part that stands at its post, looking out along the
+ * way in. `gate` is the name of the wall's gate it stands before; null where there is no wall. */
+export interface Guardian extends Stand {
+  id: string;
+  part: string;
+  gate: string | null;
+}
+
 export type PlaceKind =
   | 'notice board'
   | 'forge'
@@ -432,6 +440,8 @@ export interface GrownDetail {
   dressing?: Dressing;
   /** A port's harbor (WP-2.201): its wharf, jetties and boats; none where no shore is in reach. */
   harbor?: Harbor;
+  /** Its guardians, each a prop of the plan too (P-090); none where the pack names none. */
+  guardians?: Guardian[];
   /** The bridges its streets cross water on (WP-2.234); none in a settlement on one bank. */
   bridges?: TownBridge[];
 }

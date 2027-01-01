@@ -562,6 +562,7 @@
   type FoundingKind
   type GameBuilding
   type GameDoor
+  type GameGuardian
   type GamePlace
   type GameShop
   type GameSpawn

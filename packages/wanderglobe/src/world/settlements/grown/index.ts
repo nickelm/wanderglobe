@@ -416,6 +416,7 @@ export function growSettlement(
   plan.grown.props = [...works.props, ...life.props];
   plan.grown.lanterns = [...works.lanterns, ...life.lanterns];
   plan.grown.hearths = life.hearths;
+  if (life.guardians.length) plan.grown.guardians = life.guardians;
   if (life.floors.length) plan.grown.floors = life.floors;
   plan.grown.trodden = [...game.trodden, ...life.worn];
   if (pack.massive) {
