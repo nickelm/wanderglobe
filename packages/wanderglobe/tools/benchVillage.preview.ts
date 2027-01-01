@@ -1,12 +1,13 @@
 /**
  * Lays out the terrain benchmark's path through a village, where a player spends the time: in by a
- * street from the settlement's edge, up a lane to its farthest house, to the door of its inn (or its
+ * street from the settlement's edge, up a lane into the thickest of its houses, to the door of its inn (or its
  * hall, or its largest house), a full turn there, down another lane and 100 m out of its far side.
  *
  *   GIVEN=<the world as its history settled it> ALIGNMENTS=<a record with the roads near it> \
  *   npx vitest run --config vitest.tools.config.ts tools/benchVillage.preview.ts --disable-console-intercept
  *
- * Env: `VILLAGE` a settlement's name (Freksolm) or its index, `NAME` the path's (village), `SEED`
+ * Env: `VILLAGE` a settlement's name (Freksolm) or its index, `NAME` the path's (village; the way is drawn
+ * into `tools/out/bench-<name>-way.png`), `SEED`
  * (1983), `OUT` (tools/bench/paths), `HOUR` (11), `SPEED` (m/s, 5.5, a run). The way is the shortest on the
  * plan's walking net (`GrownDetail.walk`), so it keeps to streets and squares as a body would; the
  * plan is the one the app grows only with the roads the app has, hence `ALIGNMENTS`
@@ -36,6 +37,10 @@ const STAND = 4;
 const TURN = 16;
 /** Out of the far side (m). */
 const BEYOND = 100;
+/** Houses so near each other (m) are one cluster. */
+const CLUSTER = 60;
+/** A lane's end keeps so far from the house it leads to (m). */
+const CLEAR = 3;
 /** The way begins so far from the first house (m). */
 const BEFORE = 80;
 /** The houses a village is walked to, the first it has. */
@@ -121,28 +126,59 @@ it('lays out the village path', async () => {
       Math.hypot(x(i) - x(entry), y(i) - y(entry)) +
       0.5 * Math.hypot(x(i) - founded.x, y(i) - founded.y),
   );
-  // Two lanes on the way: to the house farthest from the door by the net before it, and after it
-  // to the house farthest from both.
-  const steps = houses.map((h) => {
-    const d = doors.find((q) => q.house === houses.indexOf(h) && q.main);
+  // Two lanes on the way, into the thickest of the houses: before the door to the house with the
+  // most neighbors within `CLUSTER` m that stands so far from the door, and after it to the one
+  // with the most that stands so far from both.
+  const steps = houses.map((h, k) => {
+    const d = doors.find((q) => q.house === k && q.main);
     return d ? nodeAt(d.x, d.y) : nodeAt(h.x, h.y);
   });
-  const worth = (of: (i: number) => number) =>
-    steps.filter((i) => fromDoor.dist[i]! < Infinity).reduce((a, b) => (of(b) > of(a) ? b : a));
-  const first = worth((i) => fromDoor.dist[i]!);
+  const crowd = houses.map(
+    (h) => houses.filter((o) => Math.hypot(o.x - h.x, o.y - h.y) < CLUSTER).length,
+  );
+  const apart = (k: number, from: { x: number; y: number }) =>
+    Math.hypot(houses[k]!.x - from.x, houses[k]!.y - from.y) > CLUSTER;
+  const thickest = (ok: (k: number) => boolean) => {
+    const open = houses.map((_, k) => k).filter((k) => fromDoor.dist[steps[k]!]! < Infinity);
+    const all = open.filter(ok);
+    return (all.length > 0 ? all : open).reduce((a, b) => (crowd[b]! > crowd[a]! ? b : a));
+  };
+  const inn = houses[wanted]!;
+  const firstHouse = thickest((k) => apart(k, inn));
+  const secondHouse = thickest((k) => apart(k, inn) && apart(k, houses[firstHouse]!));
+  const first = steps[firstHouse]!;
+  const second = steps[secondHouse]!;
   const fromFirst = ways(nodes, links, first);
-  const second = worth((i) => Math.min(fromDoor.dist[i]!, fromFirst.dist[i]!));
   const fromSecond = ways(nodes, links, second);
   // The way in begins `BEFORE` m from the first house it comes to.
   const nearHouse = (i: number) =>
     houses.some((h) => Math.hypot(h.x - x(i), h.y - y(i)) < BEFORE + h.halfLength);
   const whole = ways(nodes, links, entry).to(first);
-  const inWay = whole.slice(Math.max(0, whole.findIndex(nearHouse) - 1));
-  const toDoorWay = fromFirst.to(goal);
+  // A lane is walked up to `CLEAR` m from the house at its end: on the doorstep the eye is in the eaves.
+  const gap = (i: number) =>
+    Math.min(
+      ...houses.map((h) => {
+        const c = Math.cos(h.angle);
+        const sn = Math.sin(h.angle);
+        const u = (x(i) - h.x) * c + (y(i) - h.y) * sn;
+        const v = -(x(i) - h.x) * sn + (y(i) - h.y) * c;
+        return Math.max(Math.abs(u) - h.halfLength, Math.abs(v) - h.halfWidth);
+      }),
+    );
+  const short = (way: number[]) => way.slice(0, way.findLastIndex((i) => gap(i) >= CLEAR) + 1);
+  const inWay = short(whole.slice(Math.max(0, whole.findIndex(nearHouse) - 1)));
+  const back = (way: number[]) =>
+    way.slice(
+      Math.max(
+        1,
+        way.findIndex((i) => gap(i) >= CLEAR),
+      ),
+    );
+  const toDoorWay = [first, ...back(fromFirst.to(goal))];
   // And the way out ends with the last house it passes.
-  const leaving = fromSecond.to(exit).slice(1);
+  const leaving = back(fromSecond.to(exit));
   const outWay = [
-    ...fromDoor.to(second),
+    ...short(fromDoor.to(second)),
     ...leaving.slice(0, leaving.findLastIndex(nearHouse) + 2),
   ];
   const end = outWay[outWay.length - 1]!;
@@ -198,7 +234,7 @@ it('lays out the village path', async () => {
     description:
       `Through ${plan.name} (settlement ${index}, ${houses.length} houses, at ` +
       `${(keys[0]!.lat / DEG).toFixed(3)}°, ${(keys[0]!.lon / DEG).toFixed(3)}°): ${walked.toFixed(0)} m at ` +
-      `${speed} m/s by its streets: in from its edge, up a lane to its farthest house, to the door of its ` +
+      `${speed} m/s by its streets: in from its edge, up a lane into its thickest houses, to the door of its ` +
       `${house.type} and a full turn there, down another lane, and ${BEYOND} m out of its far side`,
     hour: Number(env.HOUR ?? 11),
     keys,
@@ -239,9 +275,11 @@ it('lays out the village path', async () => {
       dot(ax + ((bx - ax) * q) / n, ay + ((by - ay) * q) / n, [210, 40, 40]);
   }
   dot(way[0]![0], way[0]![1], [30, 160, 60], 3);
-  writeFileSync(join(dir, `${name}.png`), encodePng(wide, high, rgb));
+  mkdirSync('tools/out', { recursive: true });
+  writeFileSync(join('tools/out', `bench-${name}-way.png`), encodePng(wide, high, rgb));
   // How near the way comes to a house's middle line, against the house's half width.
   let tight = Infinity;
+  let where = '';
   for (const [px, py] of way)
     for (const h of houses) {
       const c = Math.cos(h.angle);
@@ -249,12 +287,15 @@ it('lays out the village path', async () => {
       const u = (px - h.x) * c + (py - h.y) * sn;
       const v = -(px - h.x) * sn + (py - h.y) * c;
       const gap = Math.max(Math.abs(u) - h.halfLength, Math.abs(v) - h.halfWidth);
-      if (h !== house) tight = Math.min(tight, gap);
+      if (h !== house && gap < tight) {
+        tight = gap;
+        where = `${way.findIndex((q) => q[0] === px && q[1] === py)} of ${way.length} (a ${h.type})`;
+      }
     }
   const c0 = at(0, 0);
   console.log(
     `houses ${houses.length}, net ${count} nodes, in ${inWay.length} nodes, out ${outWay.length}; ` +
       `the middle at ${(c0.lat / DEG).toFixed(4)}°, ${(c0.lon / DEG).toFixed(4)}°; ` +
-      `${wide} × ${high} m; the way's points keep ${tight.toFixed(1)} m from every house but the ${house.type}`,
+      `${wide} × ${high} m; the way's points keep ${tight.toFixed(1)} m from every house but the ${house.type}, at point ${where}`,
   );
 }, 3_600_000);
