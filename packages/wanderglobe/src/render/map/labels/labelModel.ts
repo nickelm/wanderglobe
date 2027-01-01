@@ -18,7 +18,7 @@
  * | river | – | ≥ 0.5 | all |
  * | peak (with its height) | – | ≥ 0.58 | all |
  * | city | – | all | all |
- * | town | – | – | all |
+ * | town | – | all | all |
  * | village | – | – | all |
  * | hamlet | – | – | – |
  *
@@ -165,7 +165,7 @@ export const BAND_TABLE: Record<string, Row> = {
   river: { continent: 0.5, region: 0 },
   peak: { continent: 0.58, region: 0 },
   city: { continent: 0, region: 0 },
-  town: { region: 0 },
+  town: { continent: 0, region: 0 },
   village: { region: 0 },
   road: { region: 0 },
 };

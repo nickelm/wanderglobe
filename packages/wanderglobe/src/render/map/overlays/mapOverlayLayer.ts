@@ -285,6 +285,10 @@ function setInstanceAttributes(
   return buffer;
 }
 
+/** A dot keeps its size to this many times the distance of the screen's center, and its least share. */
+const DOT_NEAR = 1.2;
+const DOT_LEAST = 0.45;
+
 export interface MapOverlayUniforms {
   exaggeration: Node<'float'>;
   /** The map's sun and night and twilight strengths: ink and casing take the night tint. */
@@ -478,7 +482,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
     const corner = attribute('position', 'vec3'); // −1..1
     const iP = attribute('iP', 'vec4');
     const iAxis = attribute('iAxis', 'vec4'); // axis xyz (0: upright), shape (MARK_SHAPES index)
-    const iSize = attribute('iSize', 'vec4'); // length, width, outline, casing (px)
+    const iPx = attribute('iSize', 'vec4'); // length, width, outline, casing (px)
     const iColor = attribute('iColor', 'vec4'); // rgb, casing opacity
     const iBand = attribute('iBand', 'vec4');
     const iCasing = attribute('iCasing', 'vec4'); // casing rgb
@@ -489,6 +493,11 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
     const toEye = this.eye.sub(c);
     const mpp = length(toEye).mul(this.pixelAngle);
     const dir = normalize(iP.xyz);
+    // Dots grow smaller beyond the screen's center, or they would crowd along the horizon.
+    const isDot = iAxis.w.sub(MARK_SHAPES.indexOf('dot')).abs().lessThan(0.5);
+    const iSize = iPx.mul(
+      select(isDot, clamp(this.mapScale.div(mpp).mul(DOT_NEAR), DOT_LEAST, 1), float(1)),
+    );
     // Oriented marks lie flat on the ground along their axis; upright symbols face the
     // screen (billboards), so the map's tilt does not squash them.
     // Badges always face the screen; an oriented badge turns its symbol

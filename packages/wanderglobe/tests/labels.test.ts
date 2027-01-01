@@ -343,7 +343,7 @@ describe('band content tables', () => {
     expect(bandsFor('continent', 0.5)).toEqual(['globe']);
     expect(bandsFor('peak', 0.4)).toEqual(['region']);
     expect(bandsFor('peak', 0.6)).toEqual(['continent', 'region']);
-    expect(bandsFor('town', 0.65)).toEqual(['region']);
+    expect(bandsFor('town', 0.65)).toEqual(['continent', 'region']);
     expect(bandsFor('hamlet', 0.15)).toEqual([]);
     // Kinds rank above each other; within a kind, the larger first.
     expect(settlementImportance(10_000)).toBeGreaterThan(settlementImportance(9_900));
