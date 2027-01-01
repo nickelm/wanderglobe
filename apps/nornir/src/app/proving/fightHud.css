@@ -56,6 +56,10 @@
   font-size: 30px;
 }
 
+.pg-float.pg-critical.pg-hurt {
+  color: #ff6a4d;
+}
+
 /* The style's part of a hit, under its number, and the sign of what it left. */
 .pg-part {
   display: flex;

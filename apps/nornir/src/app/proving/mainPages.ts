@@ -81,8 +81,8 @@ export interface PagesOf {
 const big = (s: string): string => s[0].toUpperCase() + s.slice(1);
 const percent = (x: number): string => `${Math.round(100 * x)}%`;
 
-/** What each role does in a group. */
-const ROLES = { tank: 'holds the foes', damage: 'strikes', healer: 'heals' } as const;
+/** What each role is called. */
+const ROLES = { tank: 'Tank', damage: 'Damage', healer: 'Healer' } as const;
 
 /** What each attribute does in our rules, by the original's. */
 const ATTRIBUTES: Readonly<
@@ -290,7 +290,7 @@ export class MainPages {
       line,
       side,
       button: null,
-      more: { lead: side, facts: [line, ...facts], acts: [] },
+      more: { lead: side, facts: [line, ...facts].filter(Boolean), acts: [] },
       ...rest,
     });
     const vital = (
@@ -300,14 +300,16 @@ export class MainPages {
       name: string,
       has: number,
       most: number,
-      line: string,
+      pays = '',
     ) =>
-      plain(id, icon, name, line, `${Math.round(has)} of ${Math.round(most)}`, [], {
+      plain(id, icon, name, '', `${Math.round(has)} of ${Math.round(most)}`, [pays], {
         tile,
         of: id,
         share: most > 0 ? has / most : 0,
       });
     const { attributes } = build(of);
+    // A Healer is one by name already.
+    const role = ROLES[sheet.role] === big(sheet.name.one) ? '' : ROLES[sheet.role];
     const words = swingWords(combat.explain(PLAYER), this.host.fight.hud.bare);
     const guard = me.spec.guard ?? {};
     const evade = evadeChance(guard);
@@ -318,17 +320,17 @@ export class MainPages {
       {
         name: appearance.name,
         cards: [
-          plain('class', 'star', big(sheet.name.one), sheet.thing, `Level ${of.level}`, [
-            `In a group it ${ROLES[sheet.role]}`,
+          plain('class', 'star', big(sheet.name.one), role, `Level ${of.level}`, [
+            sheet.thing,
             `Grows by ${sheet.grows.join(', ')}`,
           ]),
-          plain('people', 'person', people.name, 'Your people', ''),
+          plain('people', 'person', people.name, '', ''),
         ],
       },
       {
         name: 'Health and strength',
         cards: [
-          vital('health', 'heart', 'red', 'Health', me.health, me.full, 'At none, you fall'),
+          vital('health', 'heart', 'red', 'Health', me.health, me.full),
           vital(
             'endurance',
             'wind',
@@ -336,7 +338,7 @@ export class MainPages {
             'Endurance',
             me.vigor,
             combat.n.vigor.max,
-            'Pays for styles and shots',
+            casts(me.spec.spells) ? '' : 'Pays for styles and shots',
           ),
           ...(me.fullMana
             ? [vital('mana', 'drop', 'blue', 'Mana', me.mana, me.fullMana, 'Pays for spells')]
@@ -345,7 +347,7 @@ export class MainPages {
       },
       {
         name: 'Attributes',
-        note: 'with your gear, without what is cast on you',
+        note: 'without what is cast on you',
         cards: (Object.keys(ATTRIBUTES) as AttributeId[]).map((a) => {
           const [icon, line, facts] = ATTRIBUTES[a];
           return plain(`attribute:${a}`, icon, big(a), line, `${attributes[a]}`, facts, {
@@ -355,23 +357,27 @@ export class MainPages {
       },
       {
         name: 'In a fight',
-        note: 'against one of your own level, from before you',
+        note: 'against your own level, from the front',
         cards: [
           plain('swing', 'sword', 'Your swing', big(words.made || 'bare hands'), words.swing),
-          plain('evade', 'swap', 'Evade', 'You step out of a blow’s way', percent(evade), [
-            guard.evadesAround ? 'From every side' : 'Blows from before',
-          ]),
-          plain('parry', 'spear', 'Parry', 'Your weapon turns a blow', percent(parry)),
-          plain('block', 'shield', 'Block', 'Your shield stops a blow', percent(block)),
+          plain(
+            'evade',
+            'swap',
+            'Evade',
+            guard.evadesAround ? 'From every side' : 'From the front',
+            percent(evade),
+          ),
+          plain('parry', 'spear', 'Parry', 'From the front', percent(parry)),
+          plain('block', 'shield', 'Block', 'From the front', percent(block)),
           ...(armor
             ? [
                 plain(
                   'armor',
                   'armor',
                   'Armor',
-                  `${big(armor.weight)}, the heaviest you may wear counts`,
+                  big(armor.weight),
                   percent(ARMOR[armor.weight].absorbs),
-                  ['What it absorbs of each blow', 'Its level lessens blows besides'],
+                  [`Absorbs ${percent(ARMOR[armor.weight].absorbs)} of each blow`],
                 ),
               ]
             : []),
@@ -430,7 +436,6 @@ export class MainPages {
       },
       {
         name: 'Bag',
-        note: 'made up for now, until the game gives things out',
         sample: true,
         cards: bag.items.map((item) =>
           card(item, '', `bag:${item.id}`, [
@@ -477,7 +482,7 @@ export class MainPages {
         button: null,
         later: !has,
         more: {
-          lead: comes ? 'Not in the game yet' : 'Works by itself',
+          lead: comes ? 'To come' : 'Passive',
           facts: [a.text, ...(a.at.length > 1 ? [`${by} ${a.at.join(', ')}`] : [])],
           acts: [],
         },
@@ -488,7 +493,7 @@ export class MainPages {
       {
         name: 'Always at hand',
         cards: always.deeds.map((d) =>
-          this.card(d, d === 'target' ? { facts: ['The next enemy before you'] } : {}),
+          this.card(d, d === 'target' ? { facts: ['The next enemy'] } : {}),
         ),
       },
       {
@@ -502,8 +507,7 @@ export class MainPages {
   private styled(): Page[] {
     const { styles } = this;
     const { equipment } = this.host.character();
-    if (casts(this.me.spec.spells))
-      return [{ name: 'No styles', note: 'whoever lives by spells learns none', cards: [] }];
+    if (casts(this.me.spec.spells)) return [{ name: 'No styles', cards: [] }];
     const shots = this.spells.filter((s) => s.what.shot);
     if (shots.length) return [{ name: 'Shots', cards: shots.map((s) => this.spell(s)) }];
     if (!styles.length)
@@ -522,8 +526,7 @@ export class MainPages {
     return [
       {
         name: 'The best one now',
-        note: 'one button for each kind of opening',
-        cards: slots.map((d) => this.card(d, { facts: [WHEN[d] ?? ''], lead: 'Chooses for you' })),
+        cards: slots.map((d) => this.card(d, { facts: [WHEN[d] ?? ''] })),
       },
       ...lines.map((line) => ({
         name: LINES[line].name,
@@ -568,7 +571,7 @@ export class MainPages {
         name,
         cards: deeds.map((d) => {
           const s = spells.get(d);
-          return s ? this.spell(s) : this.card(d, { lead: 'Chooses for you' });
+          return s ? this.spell(s) : this.card(d);
         }),
       }));
     const { class: id } = this.of;
@@ -597,9 +600,9 @@ export class MainPages {
     const { of } = this;
     const styles = LINE_STYLES[id as StyleLineId] ?? [];
     const gives = {
-      styles: 'Styles, and steadier blows',
-      spells: 'Spells, and steadier ones',
-      skill: 'A skill of the body',
+      styles: 'Styles',
+      spells: 'Spells',
+      skill: 'Skill',
     };
     return {
       id: `line:${id}`,
@@ -714,7 +717,7 @@ export class MainPages {
             button: null,
             more: {
               lead: plan ?? '',
-              facts: ['Rules that each member goes by, which you may write yourself'],
+              facts: [],
               acts: [{ id: 'edit', name: 'Edit the script', do: script }],
             },
           },

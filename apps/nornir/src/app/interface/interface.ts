@@ -11,7 +11,7 @@ import { button, el } from './dom';
 import { GroupWindow } from './group';
 import './interface.css';
 import type { Layout } from './layout';
-import { withWindow, zoomed } from './layout';
+import { withShown, zoomed } from './layout';
 import { Look } from './look';
 import { MainWindow } from './mainWindow';
 import type { MainHost } from './mainWindow';
@@ -237,10 +237,10 @@ export class Interface {
     const { names } = l;
     const enemies = names.enemies !== pressed.has('enemyNames');
     const friends = names.friends !== pressed.has('friendNames');
-    if (enemies !== names.enemies || friends !== names.friends)
-      this.relayout({ ...l, names: { enemies, friends } });
-    if (pressed.has('roundMap'))
-      this.relayout(withWindow(this.layout, 'map', { shown: !l.windows.map.shown }));
+    const own = names.own !== pressed.has('ownName');
+    if (enemies !== names.enemies || friends !== names.friends || own !== names.own)
+      this.relayout({ ...l, names: { enemies, friends, own } });
+    if (pressed.has('roundMap')) this.relayout(withShown(this.layout, 'map', !l.windows.map.shown));
     const by = Number(pressed.has('mapFarther')) - Number(pressed.has('mapCloser'));
     if (by && l.windows.map.shown) this.relayout(zoomed(this.layout, by));
   }
@@ -252,6 +252,7 @@ export class Interface {
   move(m: Motion): void {
     this.targets.move(m.cast, m.swing);
     this.plates.move(m.head);
+    if (this.layout.windows.map.shown) this.map.turn(m.facing);
     if (this.last && this.layout.windows.compass.shown)
       this.compass.show(m.heading, this.last, this.marked);
   }
@@ -270,8 +271,10 @@ export class Interface {
     );
     this.group.show(view.group, friend);
     if (layout.windows.compass.shown) this.compass.show(view.heading, view, this.marked);
-    if (layout.windows.map.shown)
-      this.map.show(view.map, layout.zoom, view.heading, view.marks, now);
+    if (layout.windows.map.shown) {
+      this.map.show(view.map, layout.zoom, view.marks, now);
+      this.map.turn(view.facing);
+    }
     this.quests.show(view);
     this.messages.show(view.messages);
     this.plates.show(view.plates, layout.names);

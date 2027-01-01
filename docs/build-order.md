@@ -5128,6 +5128,19 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 **Done when** the walk of a real world shows its places by name, a town ahead is named on the ribbon, the main window opens and closes over it, and the frame's cost is measured.
 
+### WP-2.290 The interface after the walk
+
+**Status 2027-01-01: handed over**, waiting for Niklas (P-084; D-1602 to D-1604). The small points of his walk on the G14. Scope:
+
+- **Fewer words**: the lines that explain what a player can see go from the main window; what is left is a figure, a name or a condition.
+- **The round map** in the upper right corner, its arrowhead turned with the character in every frame.
+- **One's own name** over one's head, a choice, on at first.
+- **The game waits** while the main window is open.
+- **Damage one takes** in the messages (`proving/takenText.ts`), and a critical hit marked over one's head.
+- Without, for WP-2.291: more in the details, lines that open, the panel of time and weather, messages in tabs.
+
+**Done when** the map, the name and the messages are seen over a fight, the clock stands still behind the window, and a kept layout moves its map to the corner.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

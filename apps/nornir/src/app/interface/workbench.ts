@@ -37,6 +37,7 @@ import type {
   EffectView,
   GameView,
   MapView,
+  MessageView,
   MemberView,
   PlateView,
   TargetView,
@@ -139,7 +140,7 @@ const foes = Array.from({ length: count }, (_, i) => ({
 
 let friend: string | null = 'Ragna';
 let enemy: string | null = count > 1 ? 'foe1' : null;
-const said: { text: string; at: number }[] = [];
+const said: { text: string; at: number; taken?: MessageView['taken'] }[] = [];
 const say = (text: string): void => {
   said.push({ text, at: performance.now() });
   if (said.length > MESSAGES.most) said.shift();
@@ -173,6 +174,9 @@ function sampleMap(): MapView {
 const map = sampleMap();
 
 const headingAt = (now: number): number => -0.7 + (still ? 0 : 0.4 * Math.sin(now / 4000));
+/** The character runs where it will, whatever the camera looks at. */
+const facingAt = (now: number): number => headingAt(now) + 1.1;
+const selfAt = () => ({ x: innerWidth * 0.5, y: innerHeight * 0.44 });
 const swingAt = (now: number): number => (still ? 0.5 : (now / 3000) % 1);
 function castAt(now: number): CastView | null {
   const done = still ? 0.6 : (now / 2500) % 1.6;
@@ -209,13 +213,27 @@ function view(now: number): GameView {
     friend: unitOf(friend),
     enemy: unitOf(enemy),
     group: GROUP,
-    plates: foes.map((f, i) => ({
-      ...f,
-      target: f.id === enemy,
-      holds: i === 2 ? [effect('sign.sleep', '18')] : [],
-      at: plateAt(i, now),
-    })),
+    plates: [
+      {
+        ...foes[0],
+        id: 'self',
+        name: 'Sigrun',
+        side: 'self' as const,
+        con: null,
+        away: 0,
+        target: false,
+        holds: [],
+        at: selfAt(),
+      },
+      ...foes.map((f, i) => ({
+        ...f,
+        target: f.id === enemy,
+        holds: i === 2 ? [effect('sign.sleep', '18')] : [],
+        at: plateAt(i, now),
+      })),
+    ],
     heading: headingAt(now),
+    facing: facingAt(now),
     zone: 'The Ashen Ford',
     place: 'Skarholm · Levels 24–27',
     marks: [
@@ -229,7 +247,7 @@ function view(now: number): GameView {
       { name: 'A Blade for Hedda', line: 'Search the barrow above Kessmoor' },
     ],
     sample: true,
-    messages: said.map((m) => ({ text: m.text, age: still ? 0 : (now - m.at) / 1000 })),
+    messages: said.map((m) => ({ ...m, age: still ? 0 : (now - m.at) / 1000 })),
     map,
   };
 }
@@ -435,13 +453,16 @@ function frame(now: number): void {
   } else
     ui.move({
       heading: headingAt(now),
+      facing: facingAt(now),
       cast: castAt(now),
       swing: swingAt(now),
       head: (id) =>
-        plateAt(
-          foes.findIndex((f) => f.id === id),
-          now,
-        ),
+        id === 'self'
+          ? selfAt()
+          : plateAt(
+              foes.findIndex((f) => f.id === id),
+              now,
+            ),
     });
   requestAnimationFrame(frame);
 }

@@ -1,6 +1,6 @@
 /**
  * The bank at the lower right (P-084): the seven tabs of the main window with their keys, and over them
- * the names above heads (for enemies, for friends, or for both), the round map, and the windows' lock.
+ * the names above heads (for enemies, for friends and for oneself), the round map, and the windows' lock.
  */
 import { TAB_ACTIONS } from '../input/actions';
 import type { Action } from '../input/actions';
@@ -8,6 +8,12 @@ import { button, el, Slot } from './dom';
 import { iconPicture } from './icons';
 import type { Layout } from './layout';
 import { TABS } from './tabs';
+
+const OVER = {
+  enemy: 'Names over enemies',
+  friend: 'Names over friends',
+  self: 'Your own name',
+} as const;
 
 export class Bank {
   readonly el = el('ni-bank');
@@ -17,15 +23,16 @@ export class Bank {
 
   /** `keyOf` says how a key is called. */
   constructor(ask: (a: Action) => void, keyOf: (a: Action) => string) {
-    const side = (kind: 'enemy' | 'friend', a: Action) =>
+    const side = (kind: 'enemy' | 'friend' | 'self', a: Action) =>
       button(
         'ni-side-button',
-        `Names over ${kind === 'enemy' ? 'enemies' : 'friends'} (${keyOf(a)})`,
+        `${OVER[kind]} (${keyOf(a)})`,
         () => ask(a),
         el(`ni-side ni-side-${kind}`, 'span'),
       );
     const enemies = side('enemy', 'enemyNames');
     const friends = side('friend', 'friendNames');
+    const own = side('self', 'ownName');
     const names = el(
       'ni-back ni-switch ni-names',
       'div',
@@ -33,6 +40,7 @@ export class Bank {
       el('', 'span', 'Names'),
       enemies,
       friends,
+      own,
     );
     const map = button(
       'ni-back ni-switch',
@@ -43,10 +51,9 @@ export class Bank {
     );
     const lock = button('ni-back ni-switch ni-lock', '', () => ask('lockWindows'));
     this.names = new Slot((now) => {
-      const [e, f] = JSON.parse(now) as [boolean, boolean];
-      enemies.setAttribute('aria-pressed', String(e));
-      friends.setAttribute('aria-pressed', String(f));
-      names.classList.toggle('ni-dim', !e && !f);
+      const on = JSON.parse(now) as boolean[];
+      [enemies, friends, own].forEach((b, i) => b.setAttribute('aria-pressed', String(on[i])));
+      names.classList.toggle('ni-dim', !on.includes(true));
     });
     this.map = new Slot((on) => {
       map.setAttribute('aria-pressed', String(on));
@@ -79,7 +86,7 @@ export class Bank {
   }
 
   show({ names, windows }: Layout, locked: boolean): void {
-    this.names.set(JSON.stringify([names.enemies, names.friends]));
+    this.names.set(JSON.stringify([names.enemies, names.friends, names.own]));
     this.map.set(windows.map.shown);
     this.lock.set(locked);
   }
