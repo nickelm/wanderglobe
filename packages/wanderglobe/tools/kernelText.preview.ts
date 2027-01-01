@@ -1,6 +1,7 @@
 /**
  * Writes the WGSL of the fine tiles' kernel as the app asks for it (`TerrainRenderer.warm`), in
- * its flat and current walks and with parts left out, and of the data tiles' kernel, and
+ * its flat and current walks and with parts left out, of the data tiles' kernel and of the bare
+ * ground's as written and as the exact rewrite gives them, and
  * measures what a compiler is given: `npx vitest run --config vitest.tools.config.ts tools/kernelText.preview.ts`
  * → tools/out/kernels/*.wgsl and a table of their sizes.
  */
@@ -11,7 +12,9 @@ import { FINE_SCALE_ONE, fineHeights } from '../src/world/fineRelief';
 import type { FineScales } from '../src/world/fineRelief';
 import { detailKernelsAhead } from '../src/render/common/terrain/detailKernel';
 import type { GpuContext } from '../src/world/gpu/gpuContext';
-import { warmTileKernels } from '../src/world/gpu/tileSynth';
+import { exactSource } from '../src/world/gpu/exact/exactKernel';
+import { TILE_SYNTH_TUNING, sampleSpacing, tileKernelText } from '../src/world/gpu/tileSynth';
+import type { TileKernelShape } from '../src/world/gpu/tileSynth';
 
 /**
  * What a compiler that inlines every call is given (Direct3D's does): the statements of `main`
@@ -90,17 +93,21 @@ it('writes the fine tiles’ kernel texts', async () => {
     writeFileSync(`${out}/detail-${name}.wgsl`, texts[0]!);
     report(name, texts[0]!);
   }
-  // The data tiles' kernel, which the bare ground's kernels are variants of.
-  const tiles: string[] = [];
-  const gpu = {
-    kernelSoon: (code: string) => (tiles.push(code), Promise.resolve()),
-  } as unknown as GpuContext;
+  // The data tiles' kernel, and the bare ground's as written and as the exact rewrite gives them.
   const n = DEFAULT_GLOBAL_RESOLUTION;
-  await warmTileKernels(
-    gpu,
-    { n, radius, reliefScale, geologyN: n },
-    { bare: [], drawing: true, after: null },
-  );
-  writeFileSync(`${out}/data-tiles.wgsl`, tiles[0]!);
-  report('data tiles', tiles[0]!);
+  const shape: TileKernelShape = {
+    ...{ n, radius, reliefScale, geologyN: n, tuning: { ...TILE_SYNTH_TUNING } },
+    ...{ wideBeds: () => false, planned: true, pools: true, basins: true },
+  };
+  const data = tileKernelText(shape, null);
+  writeFileSync(`${out}/data-tiles.wgsl`, data);
+  report('data tiles', data);
+  for (const level of [6, 3]) {
+    const bare = tileKernelText(shape, { spacing: sampleSpacing(level, radius) });
+    writeFileSync(`${out}/bare-${level}.wgsl`, bare);
+    report(`bare ground at level ${level}`, bare);
+    const exact = exactSource(bare, 'guarded').code;
+    writeFileSync(`${out}/bare-${level}-exact.wgsl`, exact);
+    report(`bare ground at level ${level}, exact`, exact);
+  }
 });
