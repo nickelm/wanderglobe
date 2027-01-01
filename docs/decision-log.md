@@ -9767,7 +9767,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1506 · 2027-01-01 · holds · What foes leave, and how one takes it up
 
-**Decision** (WP-3.39, after P-097 and D-1610). Every kind has its own: pelts and hides, venison and aurochs beef, antlers, horns, a lock of a bäckahäst's wet mane, and of a bjära the charred yarn it was made of. People have coins, 3 to 7 copper for each of their levels, and one in seven a piece of gear that its finder can use. It lies where the foe fell, in a small sack, for five minutes, and whoever comes within 4 m takes it up: one who fights hand to hand has it at once, an archer walks over. There is no window and no key for it. Goods are counted and take no room, until a full bag means something.
+**Decision** (WP-3.39, after P-097 and D-1610). Every kind has its own: pelts and hides, venison and aurochs beef, antlers, horns, a lock of a bäckahäst's wet mane, and of a bjära the charred yarn it was made of. People have coins, 3 to 7 copper for each of their levels, and one in seven a piece of gear that its finder can use. It lies where the foe fell, in a sack with a glint over it that shows above the grass, for five minutes, and whoever comes within 4 m takes it up: one who fights hand to hand has it at once, an archer walks over. There is no window and no key for it. Goods are counted and take no room, until a full bag means something.
 
 **In the code.** `game/finds/` has the tables and the rules, `app/world/heroFinds.ts` the hero's own. Each find is rolled by the hero's id and its number, so that loading a hero again changes no luck.
 

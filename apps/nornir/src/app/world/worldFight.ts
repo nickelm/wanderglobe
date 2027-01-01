@@ -472,7 +472,8 @@ export class WorldFight extends Fight implements PlayBody {
   /** Puts everybody before the eye, once the player's figure is posed. */
   place(eye: Readonly<Vec3d>): void {
     this.hero.place(eye);
-    for (const o of [this.wolves, this.foes, this.traces, this.bundles]) o.place(eye);
+    for (const o of [this.wolves, this.foes, this.traces]) o.place(eye);
+    this.bundles.place(eye, this.combat.time);
     const { target } = this.combat.get(PLAYER);
     const on = target === null ? undefined : this.company.feetOf(target);
     const lies = on && this.page.walk.query?.slope(on.clone().normalize(), { footprint: RING });
