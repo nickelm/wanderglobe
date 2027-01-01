@@ -4040,6 +4040,82 @@ Each run prints the GPU and frame time of an 80 s walk and turn in a leafy and a
 
 **WP-2.249, near the eye and landmark trees.** Roots that grip the slope, broken limbs, ivy and moss on the wet side, the remaining kinds, and rare great trees at places a traveler remembers.
 
+### WP-2.159 Saplings and bushes that grow
+
+World track, built 2027-01-01 from bca1a1fe. No new decision ids. `GENERATOR_VERSION` and the contract's digests did not move, and nothing of what the world places changed.
+
+**What was built.** With `?trees=grown` (headless: `TREES=grown`) the forest floor draws grown saplings and bushes in place of `floor-sapling-fir`, `floor-sapling-leaf`, `floor-bush` and `floor-bush-far`.
+
+- **The grower** (`tools/treeKit/grow/under.py`, in the same `trees.glb`; the README there has a section). Two young firs, two young broadleaves, two young birches, and three bushes: leafy, hazel and arching, each with seven stems from one root. They have proportions of their own: a stem about 5 cm thick at most, 9 to 11 branches on a leafy one, and sprays whose leaves are seen singly. The file grew from 2.33 to 2.53 MB; the 26 trees in it kept every byte of their vertices and triangles.
+- **The leaves** (`src/workers/sprayKit.ts`). The trees' painter paints nine sprays into an atlas of 768 × 768 texels in the forest kit's worker, in about 0.14 s, with 3.1 MB on the GPU. The greens, the fall, the snow and the winter's bare twigs are the trees' (`grownTreeMaterial` with a `plant`).
+- **The floor** (`src/render/world/ground/undergrowth.ts`, `groundCoverLayer.ts`). Places, density, ranges, fade and obstacles are the floor's. Each species and form is one draw; a plant's turn picks its shape. A young leafy tree is a birch in 25 % of cases where the year's mean is 12 °C and up, and in 75 % at 2 °C and below. The far form takes over at 22 m, where the bush's already did.
+- **Tools.** `tools/undergrowth.preview.ts` draws both looks on a stage, with their cost and how much they blink. `UNDERGROWTH=0` in the render preview keeps the old saplings and bushes under the grown trees.
+
+- **The fall in cold land.** An undergrowth plant's leaves follow `plantedTemperature`, as an orchard's do: where midsummer stays under 14 °C it is green then and turns with its own fall. By the trees' rule a bush beside the northern firs was orange in June.
+
+**Cost.**
+
+| Plant           | Today, near | Today, far | Grown, near | Grown, far |
+| --------------- | ----------- | ---------- | ----------- | ---------- |
+| Young fir       | 239         | 239        | 160         | 57         |
+| Young broadleaf | 220         | 220        | 224         | 57         |
+| Young birch     | none        | none       | 196         | 57         |
+| Bush            | 384         | 112        | 231         | 60         |
+
+The whole forest floor in a frame, seed 1983, the grown trees on in both:
+
+| View                                | Triangles today | Grown  | Draws today | Grown |
+| ----------------------------------- | --------------- | ------ | ----------- | ----- |
+| Leafy wood, at a great tree's foot  | 271 k           | 250 k  | 15          | 18    |
+| Leafy wood, across a pool           | 279 k           | 246 k  | 15          | 18    |
+| Conifer wood with a few broadleaves | 241 k           | 213 k  | 20          | 24    |
+| Edge of a fir wood                  | 276 k           | 252 k  | 17          | 18    |
+| Stage, 415 leafy plants and bushes  | 92.3 k          | 49.3 k | 4           | 8     |
+| Stage, 415 plants, mostly firs      | 95.8 k          | 43.4 k | 4           | 8     |
+
+**Flashing.** The measure of WP-2.158 (pixels a frame whose mean over 7 × 7 pixels jumps by more than 3 of 255), on the stage's thicket at 960 × 544, two views and 24 frames each; in brackets those that jump back in the next frame:
+
+| Walk                          | Today        | Grown        |
+| ----------------------------- | ------------ | ------------ |
+| 3 mm a frame, still air       | 297 (1.9)    | 296 (1.6)    |
+| 3 cm a frame, still air       | 26,079 (860) | 22,572 (802) |
+| 3 cm a frame, a wind of 9 m/s | 25,975 (869) | 22,761 (827) |
+
+The numbers are not those of WP-2.158 (81, then 46), whose view was another; today's plants were measured anew beside the grown ones. The first try was ten times worse at small steps: cards turned to the eye within a degree, as the trees' do. A spray now turns over a wider angle. The light never depends on the eye: each corner carries a normal of the plant's round form.
+
+**Without the switch.** Two frames at 1280 × 704, a leafy and a conifer wood, rendered from this branch and from bca1a1fe, agree in every pixel. With the grown trees and `UNDERGROWTH=0`, one leafy frame agrees with bca1a1fe's in every pixel too, so the grown trees did not move either.
+
+**What to look at.** Three review places of this package, each with `?trees=grown`:
+
+1. _Young trees and bushes across a pool_: do they read as young trees at 5 to 20 m?
+2. _Two bushes at a great tree's foot_: the leaves at arm's length, and the winter.
+3. _Young firs at the edge of a fir wood_, and the same without the switch.
+
+**Checks.** `npm run check` with the software GPU: 5,928 tests pass and two ran out of their 300 s, both in `tests/gpu/openWorldSave.test.ts`, which builds whole worlds; alone that file passes (381 s for both).
+
+**Not verified.**
+
+- A real graphics card, and the app in a browser. The materials compile with the pipelines beside the page, as the app has them, in `tests/gpu/undergrowth.test.ts` and on the stage (`BESIDE=1`).
+- The step from near to far at 22 m in motion; it was looked at in stills only.
+- The cost in fragments: cut leaves run and are thrown away, as the trees' do.
+
+**What is weak.**
+
+- A leaf is large at arm's length: a bush at its largest scale (1.7) has sprays 0.6 m long, and a leaf takes up to a third of one.
+- There are two or three shapes a kind. Turn, scale and shade vary them, but in a dense group of firs the same shape is seen twice.
+- In deep snow the old saplings and bushes sank away. The grown ones stand in it, as the trees do, so a winter wood has more bare rods than before, and the lowest boughs of a young fir can lie in the snow.
+- In deep shade young firs are still dark, like the firs over them; they were lightened once.
+- The plants sway in the wind, while the grown crowns over them stand still (WP-2.248's open question 4).
+- The ferns are now the floor's most angular plants.
+
+**Open questions.**
+
+1. _Should small plants vanish under deep snow?_ Recommendation: no; rods over the snow show where the floor's plants are. If a winter wood looks too busy, lower them by part of the snow's depth.
+2. _Should the grown saplings replace the old ones without the grown trees too?_ Recommendation: no; switch both together when the grown trees become the default, and remove the four specs then.
+3. _Ferns next?_ Recommendation: yes, from the same grower and painter, as a small package of its own.
+
+**Signed off** 2027-01-01 (Niklas: "I sign off on WP-2.159 and agree with your recos. Merge to main, please."); the three questions hold as recommended (D-971).
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
@@ -5406,6 +5482,8 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
   - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save; a sprint that costs endurance, chases that end, and the con colors (D-1580, D-1581). It comes before riding (D-1559).
     Built 2027-01-01, waiting for sign-off (D-1582 to D-1589). Stage 1, the rules: `COMBAT.sprint`, `COMBAT.chase`, `game/rules/con.ts`, foes with a key and a leash of their own that can be taken away, who shared in a kill. Stage 2, the walk: the proving ground's fight split into what any ground can have (`proving/fight.ts`, `foeHost.ts`, `wolfHost.ts`, `fightingHero.ts`, `gameInterface.ts`) and its own (`provingFight.ts`, `provingFoes.ts`, `provingWolves.ts`, `provingInterface.ts`); `world/worldFight.ts` is the walk's, and `world/worldGroups.ts` the `WakeHost` that WP-3.22c asks for groups. Until then `?foes=rovare:2,varg:3` with `?foeLevel=`, `?class=` and `?level=` puts some ahead. Without: graveyards, experience, companions in the walk.
   - **WP-3.22c The two joined**: the groups of the land come to life in the walk, on the roads as they are drawn; the measurements of the package's _done when_ in the browser.
+- **WP-3.28 to WP-3.30** villages that live: who lives there and their day; the people in the village; night, gates and danger (P-092, D-1595 to D-1598). After WP-3.22c, before the guards (D-1575).
+- **WP-3.24 to WP-3.26** guards on the roads (WP-3.25, first), camps and patrols (WP-3.24), and a few beasts for the rain forest (WP-3.26): P-091, D-1573 to D-1575, agreed by Niklas on 2027-01-01. Experience (WP-3.23) follows them.
 - **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.
 
 The order from here (D-1466, D-1477; the two packages of P-083 put first by Niklas on 2026-12-30, foes before facts and finds on 2026-12-31): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, WP-3.18, WP-3.19, WP-3.20 to WP-3.23, WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.

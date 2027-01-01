@@ -108,6 +108,20 @@ describe('the small remains of the past', () => {
         for (const m of s.size) expect(m, kind).toBeGreaterThan(0.15);
       }
       expect(laid).toEqual(finish(site.lay(flat)));
+      // No tree grows among the stones of a holy place; over a farm they may.
+      const holy = ['stone circle', 'stone ship', 'rune stone', 'shrine'].includes(kind);
+      expect(laid.clear, kind).toHaveLength(holy ? 1 : 0);
+      for (const { a, b, reach, grown } of laid.clear) {
+        expect(grown).toBe(true);
+        const [from, to] = [new Vec3d(...a), new Vec3d(...b)];
+        for (const s of laid.stones) {
+          const d = new Vec3d(...s.dir);
+          const line = to.clone().sub(from);
+          const t = line.dot(d.clone().sub(from)) / Math.max(1e-30, line.dot(line));
+          const near = from.clone().addScaled(line, Math.min(1, Math.max(0, t)));
+          expect(near.distanceTo(d) * R, kind).toBeLessThan(reach);
+        }
+      }
       expect(finish(site.lay({ ...flat, wet: () => true }))).toBeTypeOf('string');
       expect(finish(site.lay({ ...flat, taken: () => true }))).toBeTypeOf('string');
     }

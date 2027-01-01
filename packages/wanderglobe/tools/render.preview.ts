@@ -32,8 +32,9 @@
  *          the frame drawn directly, through the bare pipeline, with its stages and with the
  *          test fog, interleaved over n rounds; MSAA=4 draws the world view with four
  *          samples per pixel, as the app does (default none),
- *        TREES=grown draws the grown trees in the woods (WP-2.248c), TREES=<file.glb> another build of
- *          them, TREES=standins every kind and shape, made from the oak where the kit has none,
+ *        TREES=simple draws the older trees in the woods (WP-2.248c), TREES=<file.glb> another build of
+ *          the grown ones, TREES=standins every kind and shape, made from the oak where the kit has none,
+ *          with UNDERGROWTH=0 over the floor's saplings and bushes as they are without (WP-2.159),
  *        LATE_PATHS=km opens the world of ALIGNMENTS with its roads alone and lays the paths within km
  *          of CAM (or of MAP_AT) after it (WP-2.174b): the view takes them as at a jump, the map draws
  *          their lines and a straight dash for every other one;
@@ -3373,9 +3374,11 @@ it('renders preview views', { timeout }, async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
-  // TREES=grown as the app's ?trees=grown (WP-2.248c); a .glb or `standins`: treeKitFile.ts.
-  if (process.env.TREES && !process.env.TREES.endsWith('.json'))
-    scene.forest.grow(Promise.resolve(readTrees(process.env.TREES)), head.renderer);
+  // The grown trees, as in the app; TREES=simple without them; a .glb or `standins`: treeKitFile.ts.
+  // UNDERGROWTH=0 keeps the floor's own saplings and bushes under them (WP-2.159).
+  if (process.env.UNDERGROWTH === '0') scene.forest.onGrow = null;
+  const trees = process.env.TREES?.endsWith('.json') ? 'grown' : (process.env.TREES ?? 'grown');
+  if (trees !== 'simple') scene.forest.grow(Promise.resolve(readTrees(trees)), head.renderer);
   // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range. Without
   // the surface it moves the painted sea, as a phone draws it.
   const waterSurface =
@@ -7147,6 +7150,7 @@ async function renderMap(
         console.log(`  map CPU ${v.name}, panning: ${scene.cpu.describe()}`);
       }
       scene.cpu.enabled = false;
+      if (process.env.MAP_COST === '1') await mapCost(scene, gpu, v.name);
       const rgb = await head.readRgb();
       const base = join(outDir, `render-${o.seed}-map-${v.name}`);
       writeFileSync(`${base}.png`, encodePng(width, height, rgb));
@@ -7167,6 +7171,62 @@ async function renderMap(
   if (gpu.errors.length) throw new Error(`GPU errors: ${gpu.errors.join(' | ')}`);
   synth.dispose();
   global.grid.dispose();
+}
+
+/**
+ * MAP_COST=1: what the parts of a map's frame cost, each left out in turn, the median of some frames
+ * until the GPU is done, and the whole again after each part, for a machine that others use as well.
+ * On a software adapter the shares say how much work the pixels are, not what a graphics card takes.
+ */
+async function mapCost(
+  scene: WorldMapScene,
+  gpu: { finish(): Promise<unknown> },
+  name: string,
+): Promise<void> {
+  const time = async () => {
+    const ms: number[] = [];
+    for (let f = 0; f < 7; f++) {
+      const t = performance.now();
+      scene.render(0);
+      await gpu.finish();
+      ms.push(performance.now() - t);
+    }
+    return ms.sort((a, b) => a - b)[3]!;
+  };
+  const counts = scene.relief.group.children.map((m) => ({ m, was: { ...m.userData } }));
+  const parts: [string, (on: boolean) => void][] = [
+    [
+      'rivers',
+      (on) => {
+        for (const { m, was } of counts) {
+          m.userData.majorCount = on ? was.majorCount : 0;
+          m.userData.regionalCount = on ? was.regionalCount : 0;
+        }
+      },
+    ],
+    ['weather', (on) => void (scene.relief.weatherOn.value = on ? 1 : 0)],
+    ['seasons', (on) => void (scene.relief.seasons.value = on ? 1 : 0)],
+    ['patterns', (on) => void (scene.relief.patterns.value = on ? 1 : 0)],
+    ['labels', (on) => void (scene.showLabels = on)],
+    ['all but the sky', (on) => void (scene.useTiles = on)],
+  ];
+  await time();
+  const visible = counts.filter(({ m }) => m.visible);
+  const segments = visible.map(
+    ({ was }) => (was.majorCount as number) + (was.regionalCount as number),
+  );
+  console.log(
+    `  map cost ${name}: ${visible.length} tiles, river segments a tile ${segments.join(' ')}`,
+  );
+  for (const [part, set] of parts) {
+    const whole = await time();
+    set(false);
+    const without = await time();
+    set(true);
+    console.log(
+      `  map cost ${name}: whole ${whole.toFixed(0)} ms, without ${part} ${without.toFixed(0)} ms`,
+    );
+  }
 }
 
 /** The label atlas from the package's font files (assets/fonts/). */

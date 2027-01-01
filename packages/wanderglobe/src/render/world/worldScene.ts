@@ -395,6 +395,7 @@ export class WorldScene {
       FLOOR_KIT,
     );
     this.forestFloor.giants = () => this.forest.giants;
+    this.forest.onGrow = (kit, r) => this.forestFloor.grow(kit, r);
     this.grass = new GrassLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
@@ -682,8 +683,8 @@ export class WorldScene {
   }
 
   private samples: Mesh[] | null = null;
-  /** The grown trees the samples were made with. */
-  private sampled: unknown = null;
+  /** The grown trees and undergrowth the samples were made with. */
+  private sampled: readonly unknown[] = [null, null];
 
   /**
    * Draws the scene before there is a world in it, with one of each mesh that every world has, so
@@ -696,8 +697,9 @@ export class WorldScene {
     const { renderer, scene, camera } = this;
     // The grown trees' impostors are baked meanwhile; with them the forest has other materials.
     const grown = this.forest.step();
-    if (this.sampled !== this.forest.grown) this.endAhead();
-    this.sampled = this.forest.grown;
+    const now = [this.forest.grown, this.forestFloor.undergrowth];
+    if (now.some((x, i) => x !== this.sampled[i])) this.endAhead();
+    this.sampled = now;
     this.samples ??= [
       ...this.forest.sample(),
       ...this.groundCover.sample(renderer),

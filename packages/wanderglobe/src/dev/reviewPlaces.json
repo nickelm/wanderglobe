@@ -85,7 +85,7 @@
       "package": "WP-2.158",
       "date": "2026-12-31",
       "name": "saplings and bushes on a bank",
-      "look": "With ?trees=grown, in wind and sun: stand still, then walk and turn. The leaves should no longer flash.",
+      "look": "In wind and sun: stand still, then walk and turn. The leaves should no longer flash.",
       "eye": {
         "lat": 29.090313,
         "lon": -96.97777,
@@ -95,6 +95,63 @@
       },
       "clock": {
         "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "young trees and bushes across a pool",
+      "look": "Young broadleaves with few branches and bushes of several stems. Walk round the pool and among them; no leaf should flash, and nothing should jump as you come within 22 m.",
+      "eye": {
+        "lat": 29.080805,
+        "lon": -96.963819,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "two bushes at a great tree's foot",
+      "look": "Look at the leaves from a meter away, then turn the clock to winter; the bushes are bare rods that stand in the snow.",
+      "eye": {
+        "lat": 29.095422,
+        "lon": -96.978975,
+        "height": 1.7,
+        "heading": 220,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.159",
+      "date": "2027-01-01",
+      "name": "young firs at the edge of a fir wood",
+      "look": "Young firs with a whorl of boughs for each year, in the greens of the firs behind them. With ?trees=simple they are smooth cones.",
+      "eye": {
+        "lat": 53.719404,
+        "lon": -132.118001,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 150,
         "hour": 11
       },
       "settled": "any"
@@ -639,14 +696,14 @@
     {
       "seed": "1983",
       "package": "WP-3.19",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "name": "Luanenaeth: a stone circle in the wood",
-      "look": "It stands 320 m from a village where one may begin. Walk round the village at 600 to 1,500 m: is one old thing every 300 to 400 m too many, too few or right?",
+      "look": "The circle is open inside: no tree stands among the stones, though grass and bushes do. It lies near a village where one may begin. Walk round the village at 600 to 1,500 m: is one old thing every 300 to 400 m too many, too few or right?",
       "eye": {
-        "lat": 28.330725,
-        "lon": -47.499562,
-        "height": 7,
-        "heading": 0.0,
+        "lat": 28.328678,
+        "lon": -47.500281,
+        "height": 1.8,
+        "heading": 45.84,
         "pitch": -3.44
       },
       "clock": {
@@ -654,8 +711,8 @@
         "hour": 15
       },
       "settled": "given",
-      "history": "nornir-16",
-      "view": "remain-1834348-3-whole"
+      "history": "nornir-17",
+      "view": "remain-1834348-3-middle"
     },
     {
       "seed": "1983",

@@ -189,8 +189,9 @@ export interface WorldSwitches {
    */
   earthen: boolean;
   /**
-   * `?trees=grown`: the grown trees in the woods (P-078, WP-2.248c), where the profile has the memory
-   * for them; off until they are approved. Read where a world is opened (`Engine.openWorld`), once a page.
+   * The grown trees, saplings and bushes in the woods (P-078, WP-2.248c, WP-2.159), where the profile
+   * has the memory for them; `?trees=simple`: the older, simpler ones. Read where a world is opened
+   * (`Engine.openWorld`), once a page.
    */
   grownTrees: boolean;
   /** `?deform=…&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's sample records, for review. */
@@ -239,7 +240,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
     retainingWalls: get('retainingWalls') === '1',
     bigForms: get('bigForms') !== '0',
     earthen: get('earthen') === null ? EARTHEN_BY_DEFAULT : get('earthen') !== '0',
-    grownTrees: get('trees') === 'grown',
+    grownTrees: get('trees') !== 'simple',
     deform,
     settle: get('settle') === '1',
     checks: checks === null ? null : checks !== '0',
