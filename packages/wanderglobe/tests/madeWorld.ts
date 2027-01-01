@@ -57,6 +57,8 @@ export const graphOf = (pairs: Way[], footpaths: Way[] = []): WorldGraph => {
   const ids = Int32Array.from(pairs, (_, k) => k);
   return {
     roads: { count: 0, offsets: new Uint32Array(1), points: new Float64Array(0) },
+    // No town on the ground: every road keeps its own ends (WP-2.255).
+    settlements: { cells: new Int32Array(0), points: new Float64Array(0) },
     paths: {
       count: lines.length,
       points: Float64Array.from(ends.flatMap((d) => [d.x, d.y, d.z])),
