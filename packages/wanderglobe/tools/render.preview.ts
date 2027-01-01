@@ -260,6 +260,7 @@ import {
   alignmentCorridors,
   mouthTerraform,
   firstLinks,
+  linksByLine,
   pickLinks,
   withoutTracks,
 } from '../src/world/networks/alignments';
@@ -6899,17 +6900,17 @@ function tracksNear(
     return p ? [latLonToDirection(p.lat, p.lon)] : [];
   });
   if (cam) spots.push(latLonToDirection(cam[0]!, cam[1]!));
-  const near = linkTasks(graph, al.radius, { paths: true, tracks: al }).filter(
-    (t) =>
-      t.network === NETWORK.Track &&
-      t.id < al.count &&
-      spots.some((d) => taskOff(t, d, al.radius) <= SHOWN),
-  );
-  if (near.length === 0) return null;
-  return pickLinks(
-    al,
-    near.map((t) => t.id),
-  );
+  // By the track's line: a record of the links near a place (NEAR in the alignment tool) has other ids.
+  const laid = linksByLine(al, NETWORK.Track);
+  const near = linkTasks(graph, al.radius, { paths: true, tracks: al })
+    .filter(
+      (t) =>
+        t.network === NETWORK.Track &&
+        laid.has(t.line) &&
+        spots.some((d) => taskOff(t, d, al.radius) <= SHOWN),
+    )
+    .map((t) => laid.get(t.line)!);
+  return near.length > 0 ? pickLinks(al, near) : null;
 }
 
 /** LATE_PATHS: the roads' record, the paths near the place looked at, and the tasks of the rest. */
