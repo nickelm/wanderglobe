@@ -9730,3 +9730,27 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1628 · 2027-01-01 · holds · A hero begins at level 1, and wakes by the well
 
 **Decision** (P-097). A new hero begins at level 1 at Freksolm; D-1588's level 3 was for the time without experience. One that falls wakes by the well of the village whose area it fell in, or of the nearest settlement, with all it has and all it has learned. At a new level it is whole again at once. A walk that is no hero's journey rises where it began, as before.
+
+### D-1629 · 2027-01-01 · holds · Half levels from 40, and what a Warrior can afford
+
+**Decision** (Niklas, 2027-01-01, on P-097: "A common spec is 50 weapon, 50 shield, and 28 parry (or similar). DAoC gives you "half-dings" at every half level from 40(?) or 45"). Halfway through each level from 40 to 49 a hero gets half a level's points again. OpenDAoC does so (`OnLevelSecondStage`: figure × level / 2). Our rules lack it: a Warrior of level 50 has 2,548 points, and the ten half levels bring 445 more, 2,993 in all. Two lines at 50 cost 2,548; what remains buys parry 29, where the original's 2,979 buy 28. P-097's three plans were reckoned without this and are replaced by 50, 50 and 28. **To build** by the class track, before anybody nears level 40.
+
+### D-1630 · 2027-01-01 · holds · The Warrior wears mail to the last, and has no thrown weapon
+
+**Decision** (Niklas, 2027-01-01: "No plate for warrior, only chain"; "not use thrown weapon or something"). Mail from level 5 to 50; the plate at 15 goes. It takes back the plate of D-1147's sheet; plate stays with the Armsman. The stag is "probably left for Heroes only; we'll see": until he decides, the Norse Warrior's sheet keeps it at 15 and P-097 promises nothing of it. This would reverse D-1205. **Recommendation:** the Hero's alone, since each realm's tank then has one thing of its own: the Hero the stag, the Warrior the shout and the free change of weapons (D-1631), the Armsman plate.
+
+### D-1631 · 2027-01-01 · holds · The Warrior's shout, and the free change of weapons
+
+**Decision** (Niklas, 2027-01-01: "The warrior should be given a taunt shout (insta, 1500 range, whatever that is in our units, 15 sec reuse, does not interrupt in RvR)"; "Warriors can switch between s/s and 2h weapons with no cost, btw (one of the strengths of the class)"). The shout is instant, reaches 30 m, which is what the original's 1,500 units are here (`CASTING.range`), and can be used every 15 s. It draws a monster's anger and does not break another player's casting. One key changes between shield and large weapon, and the change costs the Warrior nothing: no time, no lost blow. **As I read it:** the shout comes with the class at level 5. **To build** by the class track.
+
+### D-1632 · 2027-01-01 · open · How large a group is, by level
+
+**Question** (Niklas, 2027-01-01: "I think there might be a max size of groups for 10-15, maybe increase later, and then full 8 from 25? or 30?"). D-1350 has five at every level. **Recommendation:** three from level 10, five from 15, eight from 25. Each step adds roles rather than numbers: first somebody who heals and somebody who strikes, then room for a second of each and for control, then the original's full group. 25 rather than 30, because chapter 4 begins at 20 and needs something new to look forward to. What eight costs is the frames on a phone's screen and seven companions to command; both belong to chapter 3's proposal, which we discuss before it is built.
+
+### D-1609 · 2027-01-01 · holds · Every viking trains the shield until level 5
+
+**Question** (Niklas, 2027-01-01: "do all vikings get shield spec? I guess even a Thane gets that"). In OpenDAoC's data the Viking trains axe, hammer, sword and parry; the shield comes at level 5, to the Warrior and the Thane, and never to the Berserker, the Skald or the Savage. Ours departs from it on purpose (D-1615): a viking trains it from level 1, because the stun at level 3 and the blow from behind at level 4 are the first combination one learns. Whoever becomes a Berserker gets those points back at 5. Stands unless he objects.
+
+### D-1610 · 2027-01-01 · holds · Robbers drop what chance makes
+
+**Decision** (Niklas, 2027-01-01: "Robbers might drop RoG (random object generator) items and weapons"). Beasts give what they are made of: hides, antlers, meat. Robbers carry coins and, now and then, a thing from the generator (`game/items/`), of their own level. The three sure finds stay beside it, so that luck decides what is extra and never whether a hero is dressed. WP-3.39.
