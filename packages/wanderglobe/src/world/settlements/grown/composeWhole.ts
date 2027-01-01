@@ -86,6 +86,15 @@ export function composeWhole(
   const door = shell.anchors.door ?? [0, floor, main.z1];
   steps(d, { ...front, z: door[2] }, front.length / 2, STEPS, whole.before, -shape.front);
   const standing = house.state !== 'burnt' && house.state !== 'ruined';
+  // Lanterns on the porch's posts: whoever needs a healer at night finds the door.
+  const lamps: V3[] = [];
+  const bracket = pack.props?.['lantern-bracket'] ?? 'lantern-bracket';
+  for (let k = 0; standing && shell.anchors[`lamp-${k}`]; k++) {
+    const [x, y, z] = shell.anchors[`lamp-${k}`]!;
+    const [lx, ly, lz] = d.part(bracket).info.anchors.lamp ?? [0, 0.2, 0.3];
+    d.parts.push(put(bracket, [x, y - floor, z], { cls: 'detail' }));
+    lamps.push([x + lx, y - floor + ly, z + lz]);
+  }
   const [width, height] = shell.opening ?? [2.4, 3];
   const high = rule.ground;
   return {
@@ -114,7 +123,7 @@ export function composeWhole(
     ],
     // It rises through the opening.
     smokes: burning(house.sign) ? [[0, whole.room.top, 0]] : [],
-    lamps: [],
+    lamps,
     signs: [],
     footprint: [[main.x0, -main.z1, main.x1, -main.z1, main.x1, -main.z0, main.x0, -main.z0]],
     masses: [

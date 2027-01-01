@@ -304,7 +304,7 @@ def panes(at, half, rise):
 
 
 @part("temple-long", "prop", (14.0, 11.8, 24.4), (6400, 2400, 420), ground=0.0, pose="ground",
-      anchors={"door": (0, FLOOR, HALF)}, opening=(2 * DOOR[0], DOOR[1]), solids=hall_outside())
+      anchors={"door": (0, FLOOR, HALF), **{f"lamp-{k}": (s * 2.13, 2.15, HALF + 2.13) for k, s in enumerate((-1, 1))}}, opening=(2 * DOOR[0], DOOR[1]), solids=hall_outside())
 @fitted
 def temple_long(b):
     """The long hall of the Norse realm, open to the sky between its two whole roofs."""
@@ -394,7 +394,7 @@ def crown_room():
 
 
 @part("temple-crown", "prop", (19.0, 13.6, 20.5), (6400, 2400, 420), ground=0.0, pose="ground",
-      anchors={"door": (0, BASE, AP)}, opening=(2.6, 3.3), solids=crown_outside())
+      anchors={"door": (0, BASE, AP), **{f"lamp-{k}": (s * 1.95, 2.05, AP + 2.09) for k, s in enumerate((-1, 1))}}, opening=(2.6, 3.3), solids=crown_outside())
 @fitted
 def temple_crown(b):
     """Eight stone walls, a steep roof cut off at the top, and a crown of timber round the sky."""

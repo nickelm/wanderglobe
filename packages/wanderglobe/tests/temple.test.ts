@@ -95,6 +95,11 @@ describe.each(WITH)('the temple of %s', (id) => {
     }
   });
 
+  it('has two lanterns at its porch, and none once it burned', () => {
+    expect(temple(id).b.lamps).toHaveLength(2);
+    expect(temple(id, undefined, { state: 'burnt' }).b.lamps).toHaveLength(0);
+  });
+
   it('marks its room as inside, its flames as flames, and is seen from afar as itself', () => {
     const { b } = temple(id);
     const none = () => undefined;

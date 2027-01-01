@@ -2204,7 +2204,9 @@
       "triangles": [4380, 1609, 176],
       "slots": ["board", "pane", "plaster", "post", "shingle", "stone"],
       "anchors": {
-        "door": [0, 0.45, 7.576]
+        "door": [0, 0.45, 7.576],
+        "lamp-0": [-1.95, 2.05, 9.666],
+        "lamp-1": [1.95, 2.05, 9.666]
       },
       "opening": [2.6, 3.3],
       "solids": [
@@ -2484,7 +2486,9 @@
       "triangles": [5940, 1980, 412],
       "slots": ["board", "pane", "post", "shingle", "stone", "turf"],
       "anchors": {
-        "door": [0, 0.55, 10]
+        "door": [0, 0.55, 10],
+        "lamp-0": [-2.13, 2.15, 12.13],
+        "lamp-1": [2.13, 2.15, 12.13]
       },
       "opening": [2.5, 3.35],
       "solids": [
