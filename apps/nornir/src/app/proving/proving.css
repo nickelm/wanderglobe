@@ -56,6 +56,18 @@ body {
   }
 }
 
+/* With the game's interface: under the group's window, and folded only its title (P-084). */
+.pg-panel:has(> .pg-title):where(.pg-panel-under) {
+  top: 204px;
+  left: 22px;
+  max-height: calc(100dvh - 420px);
+  min-width: 170px;
+}
+
+.pg-panel-tucked > :not(.pg-title) {
+  display: none;
+}
+
 /* So it does on a touch screen held upright. */
 .pg-panel.pg-panel-touch {
   max-height: calc(100dvh - 342px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
@@ -620,7 +632,46 @@ body {
   opacity: 0.6;
 }
 
+.pg-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+
+.pg-key-name {
+  min-width: 62px;
+  color: #ffb347;
+}
+
+.pg-key-what {
+  flex: 1;
+}
+
+.pg-key-row select {
+  padding: 2px 4px;
+  font: inherit;
+  color: #f2f2f2;
+  background: rgb(16 18 20);
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 0;
+}
+
+.pg-keys[hidden],
+.pg-key-row select[hidden],
+.pg-book-word[hidden] {
+  display: none;
+}
+
+.pg-book-foot > :first-child {
+  flex: 1;
+}
+
 .pg-book-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 8px;
   min-height: 28px;
   font-size: 11px;

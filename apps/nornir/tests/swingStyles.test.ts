@@ -237,7 +237,7 @@ describe('the vigor of a held style', () => {
     expect(a.all('refused').at(-1)).toMatchObject({
       action: 'strike',
       reason: 'vigor',
-      text: 'Not enough vigor by the next swing',
+      text: 'Not enough endurance by the next swing',
     });
     // A cheaper one may be held, and a refusal leaves that where it was.
     expect(a.use('hamstring')).toBe(true);
@@ -250,7 +250,7 @@ describe('the vigor of a held style', () => {
     a.run(4);
     a.player.vigor = 34;
     expect(a.use('strike')).toBe(false);
-    expect(a.all('refused').at(-1)!.text).toBe('Not enough vigor (needs 35)');
+    expect(a.all('refused').at(-1)!.text).toBe('Not enough endurance (needs 35)');
     a.player.vigor = 35;
     expect(a.use('strike')).toBe(true);
   });
@@ -338,9 +338,9 @@ describe('the vigor of a held style', () => {
       if (ok) a.use('strike');
       return ok || a.all('refused').at(-1)!.text;
     };
-    expect(choose(['maul'], 52)).toBe('Not enough vigor (needs 53)');
+    expect(choose(['maul'], 52)).toBe('Not enough endurance (needs 53)');
     expect(choose(['maul'], 53)).toBe(true);
-    expect(choose(['dagger'], 22)).toBe('Not enough vigor (needs 23)');
+    expect(choose(['dagger'], 22)).toBe('Not enough endurance (needs 23)');
     expect(choose(['dagger'], 23)).toBe(true);
   });
 
@@ -432,7 +432,7 @@ describe('the vigor of a held style', () => {
     expect(a.combat.styleAccount('player', 'strike')).toMatchObject({ enough: false, held: true });
     a.run(4);
     expect(a.begun()).toEqual(['auto', 'auto']);
-    expect(a.all('refused').map((e) => e.text)).toEqual(['Not enough vigor (needs 53)']);
+    expect(a.all('refused').map((e) => e.text)).toEqual(['Not enough endurance (needs 53)']);
     expect(a.player.held).toBe(null);
   });
 

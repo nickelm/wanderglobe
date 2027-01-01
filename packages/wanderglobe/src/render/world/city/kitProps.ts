@@ -19,6 +19,7 @@ import { partOf } from '../../../world/settlements/grown/grammarParts';
 import type { Slot, StylePack } from '../../../world/settlements/grown/stylePack';
 import type { Quat, V3 } from '../../../world/settlements/grown/warp';
 import { KIT_INSTANCE, pack3, packColor, PART_COLOR_MAX } from './kitMaterial';
+import { isFlag } from './dyes';
 import type { KitMeshState } from './kitMaterial';
 
 /** A slot's color where neither a house nor a pack gives one (sRGB). */
@@ -53,12 +54,15 @@ export function slotColors(hex: Partial<Record<Slot, string>>): SlotColors {
   return out;
 }
 
-/** A freestanding part's colors: one of the palette's per slot, by its seed; `stone` its rock. */
+/** A freestanding part's colors: one of the palette's per slot, by its seed; `stone` its rock,
+ * `plaster` its mud and `canvas` the steps on its flag. */
 export function paletteColors(
   pack: StylePack | null,
   seed: number,
   stone?: string,
   plaster?: string,
+  canvas?: string,
+  pane?: string,
 ): SlotColors {
   const hex: Partial<Record<Slot, string>> = {};
   for (const s of KIT_SLOTS) {
@@ -67,6 +71,8 @@ export function paletteColors(
   }
   if (stone) hex.stone = stone;
   if (plaster) hex.plaster = plaster;
+  if (canvas) hex.canvas = canvas;
+  if (pane) hex.pane = pane;
   return slotColors(hex);
 }
 
@@ -90,6 +96,21 @@ const GROUP: Readonly<Record<Slot, 0 | 1 | 2 | 3>> = {
 };
 const PLAIN_COLORS = slotColors({});
 
+/** The pane of a pale lamp (WP-2.266): the kit material burns it in its own color. */
+export const PALE_PANE = '#BFE0DC';
+/** The kit parts whose lamp may take a color of its own: a lamp and little else (festoon.ts). */
+export const isColored = (part: string): boolean => /^lamp-(hung|bough)$/.test(part);
+/** Whether a part's lamps burn pale: those of the green villages' own parts. */
+export const isPale = (part: string): boolean => /^(lamp|spire|pavilion|bank|guardian)-/.test(part);
+const PALE_COLORS = slotColors({ pane: PALE_PANE });
+/** A thing's colors with a pale lamp's pane. */
+export function paleColors(colors: SlotColors): SlotColors {
+  const out = colors.slice();
+  const at = 3 * SLOT_INDEX.pane;
+  out.set(PALE_COLORS.subarray(at, at + 3), at);
+  return out;
+}
+
 /** A part's vertices in the instanced material's packing, and which slot owns each tint. */
 export interface PartGeometry {
   attributes: { name: string; array: Float32Array | Int8Array | Uint8Array | Int16Array }[];
@@ -101,13 +122,30 @@ export interface PartGeometry {
 
 /**
  * Packs a part for instancing. An instance carries three tints; in a group of slots the one with
- * the most vertices takes the instance's color and the others their plain color from here.
+ * the most vertices takes the instance's color and the others their plain color from here. The
+ * steps on a `flag` (its `canvas`) take the mineral's tint, which no flag needs, and the `glass`
+ * of a lamp that has a color of its own (festoon.ts) the accent's.
  */
-export function packPart(m: KitMesh, lantern: boolean): PartGeometry {
+export function packPart(
+  m: KitMesh,
+  lantern: boolean,
+  flag = false,
+  pale = false,
+  glass = false,
+): PartGeometry {
+  const plain = pale ? PALE_COLORS : PLAIN_COLORS;
   const n = m.slot.length;
   const count = new Map<number, number>();
   for (const s of m.slot) count.set(s, (count.get(s) ?? 0) + 1);
   const owners: [number, number, number] = [-1, -1, -1];
+  if (flag) {
+    owners[2] = SLOT_INDEX.canvas;
+    count.delete(SLOT_INDEX.canvas);
+  }
+  if (glass) {
+    owners[0] = SLOT_INDEX.pane;
+    for (const s of KIT_SLOTS) if (GROUP[s] === 1) count.delete(SLOT_INDEX[s]);
+  }
   for (const [s, c] of count) {
     const g = GROUP[KIT_SLOTS[s]!] - 1;
     if (g >= 0 && (owners[g]! < 0 || c > count.get(owners[g]!)!)) owners[g] = s;
@@ -121,7 +159,7 @@ export function packPart(m: KitMesh, lantern: boolean): PartGeometry {
     const group = owners.indexOf(s) + 1;
     for (let c = 0; c < 3; c++) {
       normal[i * 4 + c] = Math.round(m.normal[i * 3 + c]! * 127);
-      const v = m.color[i * 3 + c]! * (group ? 1 : PLAIN_COLORS[s * 3 + c]!);
+      const v = m.color[i * 3 + c]! * (group ? 1 : plain[s * 3 + c]!);
       color[i * 4 + c] = Math.round(Math.sqrt(Math.min(1, Math.max(0, v / PART_COLOR_MAX))) * 255);
     }
     normal[i * 4 + 3] = s === SLOT_INDEX.pane ? (lantern ? PANE.lantern : PANE.window) : PANE.none;
@@ -274,7 +312,7 @@ export class KitLibrary {
 
   /** Whether a part's panes are a lantern's. */
   lantern(part: string): boolean {
-    return /lantern|lamp/.test(part);
+    return /lantern|lamp/.test(part) || isPale(part);
   }
 
   /** A part packed for instancing, kept; null where the kit drops it. */
@@ -284,7 +322,9 @@ export class KitLibrary {
     if (g) return g;
     const m = this.mesh(part, lod);
     if (!m) return null;
-    g = plantModel(part) ? packPlant(m) : packPart(m, this.lantern(part));
+    g = plantModel(part)
+      ? packPlant(m)
+      : packPart(m, this.lantern(part), isFlag(part), isPale(part), isColored(part));
     this.parts.set(key, g);
     return g;
   }

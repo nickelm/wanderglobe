@@ -9,6 +9,8 @@ import { deckAt } from '../../structures/piles';
 import { hangColors } from './accents';
 import { landing, poundingSheds, waterside, wetTrees } from './wetLife';
 import { closeRows, commons, dryTrees, waterPart } from './closeLife';
+import { aboutGreen, heartOfGreen } from './greens';
+import { postGuardians } from './guardians';
 import { claimWharf, furnishHarbor } from './harbor/goods';
 import type { Rng } from '../../../core/rng';
 import { pointInPoly, polyArea, polyCentroid } from '../geom';
@@ -20,12 +22,12 @@ import type { KitManifest } from './kitManifest';
 import type { HeightAt } from './levels';
 import { arcs, footprint, footprintCorners, onLine } from './lines';
 import type { Footprint } from './lines';
-import { between, inside, Room, Taken } from './room';
+import { between, gateAngle, inside, Room, Taken } from './room';
 import { practiceYards } from './practiceYards';
 import type { Yard } from './practiceYards';
 import type { StylePack } from './stylePack';
 import type { SettlementInput } from '../types';
-import type { GrownPlan, Harbor, House, Plot, Prop } from './types';
+import type { GrownPlan, Guardian, Harbor, House, Plot, Prop } from './types';
 
 /** Lengths (m) that hold for every pack: they are a body's, not a style's. */
 const LIFE = {
@@ -68,11 +70,16 @@ export interface LifeInput {
   works?: readonly Prop[];
   /** The parts there are, where not all of the kit's are: no garden grows on a deck (P-068). */
   only?: ReadonlySet<string>;
+  /** The line of the wall that stands. */
+  ring?: readonly number[];
 }
 
 export class Life {
   readonly props: Prop[] = [];
   readonly lanterns: number[] = [];
+  /** What `GrownData.floors` and `trodden` take from the things that stand here. */
+  readonly floors: [number, number, number, number, number][] = [];
+  readonly worn: number[][] = [];
   /** x, y and the crown's radius of each tree. */
   readonly trees: [number, number, number][] = [];
   readonly quays: Poly[];
@@ -206,12 +213,24 @@ export class Life {
     y: number,
     angle: number,
     r: Rng,
-    o: { gap?: number; mask?: number; scale?: number; solid?: boolean; tilt?: number } = {},
+    o: {
+      gap?: number;
+      mask?: number;
+      scale?: number;
+      solid?: boolean;
+      tilt?: number;
+      /** It has a floor, which lies this far over the highest ground under it. */
+      floor?: number;
+      /** It stands on a square of this half width, less than its crown covers. */
+      half?: number;
+    } = {},
   ): Prop | null {
     if (!this.has(id)) return null;
     const part = this.own(id);
     const scale = o.scale ?? 1;
-    const f = this.footOf(part, x, y, angle, scale);
+    const f = o.half
+      ? footprint(x, y, angle, o.half, o.half)
+      : this.footOf(part, x, y, angle, scale);
     if (!this.room.free(f, o.gap ?? 0.12, o.mask)) return null;
     const c = [
       [-1, -1],
@@ -234,7 +253,7 @@ export class Life {
       f,
       x,
       y,
-      tree ? low : low + 0.35 * (high - low),
+      o.floor !== undefined ? high + o.floor : tree ? low : low + 0.35 * (high - low),
       angle,
       r,
       scale,
@@ -343,6 +362,13 @@ export class Life {
     this.props.push({ part, x, y, z, angle, stretch, scale, grade: 0, seed, solid: false });
   }
 
+  /** The same for a lamp, which is lit. */
+  hang(id: string, x: number, y: number, z: number, angle: number, r: Rng, scale: number): void {
+    this.raise(id, x, y, z, angle, r, { scale });
+    const lamp = partOf(this.o.kit, this.own(id)).info.anchors?.lamp;
+    if (lamp) this.lanterns.push(x, y, z + scale * lamp[1]);
+  }
+
   stand(kind: string, x: number, y: number, z: number, scale: number, r: Rng): void {
     const part = `tree:${kind}`;
     const angle = r.range(0, 2 * Math.PI);
@@ -396,7 +422,8 @@ export class Life {
         if (at === null) continue;
         const gx = x + ux * at;
         const gy = y + uy * at;
-        const g = footprint(gx, gy, exact.atan2(uy, ux), 0.66 * GATE, 0.2);
+        const line = exact.atan2(uy, ux);
+        const g = footprint(gx, gy, line, 0.66 * GATE, 0.2);
         // Right before a dry land's door or court the way stays open: its gate is the house's.
         if (this.dry && this.room.meets(g, 1.6, Taken.House)) continue;
         if (this.room.meets(g, 0, Taken.All & ~(Taken.Fence | Taken.Path))) continue;
@@ -405,7 +432,7 @@ export class Life {
           x: gx,
           y: gy,
           z: this.o.ground(gx, gy),
-          angle: exact.atan2(uy, ux),
+          angle: gateAngle(this.room, gx, gy, line, GATE),
           stretch: GATE,
           scale: 1,
           grade: 0,
@@ -870,12 +897,15 @@ function square(l: Life, plot: Plot, r: Rng): void {
     : market
       ? Math.min(5, Math.round(size / 14))
       : 1 + Math.min(6, Math.round(size / 9));
-  for (let i = 0, k = 0; i < wish && k < 60; k++) {
+  // Its middle is taken where the pack says what stands there.
+  const { greens } = l.o.pack;
+  const held = !market && !!greens && heartOfGreen(l, greens, plot, big[0]!, r.fork('heart'));
+  for (let i = held ? 1 : 0, k = 0; i < wish && k < 60; k++) {
     const at = pointIn(ring, r);
     if (!at) break;
     const middle = exact.hypot(at[0] - cx, at[1] - cy) < 0.28 * size;
     if (!market && i === 0 && !middle) continue;
-    if (market && middle) continue;
+    if ((market || held) && middle) continue;
     const great = !market && i === 0;
     if (!inRing(at[0], at[1], great ? 3 : 1.4)) continue;
     if (
@@ -1078,8 +1108,11 @@ function quay(l: Life, plot: Plot, r: Rng): void {
 export interface LifeOutput {
   props: Prop[];
   lanterns: number[];
+  floors: [number, number, number, number, number][];
+  worn: number[][];
   hearths: number[];
   yards: Yard[];
+  guardians: Guardian[];
   /** What stands where, for the ways on foot. */
   room: Room;
 }
@@ -1099,6 +1132,10 @@ export function bringLife(o: LifeInput): LifeOutput {
     if (p.use === 'market' || p.use === 'green') square(l, p, o.rng.fork(`square${k}`));
   });
   if (l.lush) poundingSheds(l, homes, o.rng.fork('sheds'));
+  const { greens } = o.pack;
+  const taught = greens ? aboutGreen(l, greens, o.rng.fork('greens')) : [];
+  const { guardian } = o.pack;
+  const guardians = guardian ? postGuardians(l, guardian, o.rng.fork('guardians')) : [];
   const yards = practiceYards(
     { plan: o.plan, room: l.room, ground: o.ground, put: l.put.bind(l) },
     o.rng.fork('yards'),
@@ -1149,5 +1186,14 @@ export function bringLife(o: LifeInput): LifeOutput {
       for (const q of b.lamps) l.lanterns.push(...at(q));
     }
   });
-  return { props: l.props, lanterns: l.lanterns, hearths, yards, room: l.room };
+  return {
+    props: l.props,
+    lanterns: l.lanterns,
+    floors: l.floors,
+    worn: l.worn,
+    hearths,
+    yards: [...taught, ...yards],
+    guardians,
+    room: l.room,
+  };
 }

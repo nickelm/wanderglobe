@@ -678,7 +678,7 @@ const ROOF_SLOT: Partial<Record<RoofMaterial, Slot>> = {
 /** The numbers of the box level (beyond about 600 m), one per mass. */
 export function houseBoxes(house: House, b: HouseBuild): FarBox[] {
   const roofSlot: Slot = (b.roof && ROOF_SLOT[b.roof]) ?? 'shingle';
-  return b.masses.map((m) => {
+  const boxes = b.masses.map((m): FarBox => {
     const x = (m.x0 + m.x1) / 2;
     const z = (m.z0 + m.z1) / 2;
     const p = planOf(house, x, z);
@@ -696,6 +696,20 @@ export function houseBoxes(house: House, b: HouseBuild): FarBox[] {
       roof: b.roof ? b.colors[roofSlot] : b.colors.earth,
     };
   });
+  const { tower: t } = b;
+  if (t)
+    boxes.push({
+      ...planOf(house, t.x, t.z),
+      angle: house.angle,
+      halfLength: t.half,
+      halfWidth: t.half,
+      foot: house.floorZ + t.foot,
+      eaves: house.floorZ + t.eaves,
+      ridge: house.floorZ + t.top,
+      wall: b.colors[b.masses[0]!.wall === 'plaster' ? 'plaster' : 'board'],
+      roof: b.roof ? b.colors[roofSlot] : b.colors.earth,
+    });
+  return boxes;
 }
 
 /** A point of the build frame in the settlement's plan (m). */

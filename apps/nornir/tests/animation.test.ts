@@ -1064,7 +1064,7 @@ describe('the animator', () => {
       expect(struck > 40).toBe(blow);
       return worst;
     };
-    // The troll's and the dvärg's run, the människa's, the alv's.
+    // The troll's and the dvärg's run, the människa's, the frostalv's.
     for (const speed of [6, 7.5, 8.6])
       expect(slides(speed, true), `${speed}`).toBeLessThan(slides(speed, false) + 0.002);
   });
@@ -1381,7 +1381,7 @@ describe('from the rules', () => {
     expect(drive.turnRate).toBeCloseTo((2 * Math.PI - 6.2) / DT, 5);
     expect(drive.events).toEqual([{ type: 'jump' }]);
     drive.events.length = 0;
-    c.update({ ...s, lastFall: { speed: 5.4, height: 1.5, depth: 0 } }, drive, DT);
+    c.update({ ...s, lastFall: { speed: 6, into: 5.4, height: 1.5, depth: 0 } }, drive, DT);
     expect(drive.events).toEqual([{ type: 'land', speed: 5.4 }]);
   });
 });

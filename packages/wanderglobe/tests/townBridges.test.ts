@@ -33,6 +33,7 @@ import { tidyStreets } from '../src/world/settlements/grown/tidy';
 import type { Town } from '../src/world/settlements/grown/town';
 import type { GrownPlan } from '../src/world/settlements/grown/types';
 import { FieldIndex, packPlan } from '../src/world/settlements/pack';
+import { groundOnly } from '../src/workers/cityCore';
 import { plain, place, recorded, river } from './grownSites';
 import type { Site } from './grownSites';
 
@@ -214,7 +215,7 @@ describe.each(PLANS)('the bridges of %s', (name, site, plan) => {
   });
 
   it('leave the bed under them unpainted, and the street painted before them', () => {
-    const field = new FieldIndex(packPlan(plan));
+    const field = new FieldIndex(groundOnly(packPlan(plan)));
     for (const b of bridges) {
       const { length } = lineOf(b);
       const { kind } = field.street(...on(b, length / 2), 0.1);

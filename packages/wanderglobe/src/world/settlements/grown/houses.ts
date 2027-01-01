@@ -11,6 +11,7 @@ import { footprint, footprintCorners, footprintsMeet } from './lines';
 import { mergeLots } from './lots';
 import type { Footprint } from './lines';
 import { Land } from './net';
+import { roomFor } from './services';
 import { PORCH_ROOM } from './stylePack';
 import type { HouseRule, StylePack } from './stylePack';
 import { farmsteads, isSolid, mixRule, plotRule } from './town';
@@ -186,24 +187,58 @@ export function buildHouses(t: Town, past: SettlementPast): Built {
   buildGuildHall(t, b, past);
   const built = new Set(b.drafts.map((d) => d.lot));
   const lots = t.lots.filter((l) => !l.gone && l.use === 'house' && !built.has(l));
-  const order = [
-    ...lots.filter((l) => l.claim),
-    ...lots
-      .filter((l) => !l.claim)
-      .sort((p, q) => p.way - q.way || p.side - q.side || p.a0 - q.a0 || p.index - q.index),
-  ];
-  for (const lot of order) {
+  const lost: NonNullable<Lot['claim']>[] = [];
+  const build = (lot: Lot): void => {
     const r = t.rng.houses.fork(`lot-${lot.index}`);
     let d = buildOn(t, b, lot, typeFor(t, lot, r), past, r);
     if (!d && lot.claim && lot.claim.type !== 'mill') {
       // No room for it after all: a family lives there.
+      lost.push(lot.claim);
       lot.claim = null;
       d = buildOn(t, b, lot, 'cottage', past, r);
     }
     if (d) b.add(d);
     else lot.use = 'garden';
+  };
+  lots.filter((l) => l.claim).forEach(build);
+  for (const claim of lost) {
+    // The only inn of a village is not given up for one tight lot (D-1554).
+    if (b.drafts.some((d) => d.lot.claim?.type === claim.type)) continue;
+    buildElsewhere(t, b, claim, lots, past);
   }
+  lots
+    .filter((l) => !l.claim && l.use === 'house' && !b.drafts.some((d) => d.lot === l))
+    .sort((p, q) => p.way - q.way || p.side - q.side || p.a0 - q.a0 || p.index - q.index)
+    .forEach(build);
   return b;
+}
+
+/** Builds a service on the free lot nearest the middle that has the room for it. */
+function buildElsewhere(
+  t: Town,
+  b: Built,
+  claim: NonNullable<Lot['claim']>,
+  lots: readonly Lot[],
+  past: SettlementPast,
+): void {
+  const room = roomFor(t.pack, claim.type, isSolid(t) ? 0.6 : 3);
+  const free = lots
+    .filter(
+      (l) =>
+        !l.claim &&
+        l.use === 'house' &&
+        l.kind !== 'harbor' &&
+        l.depth >= room.depth &&
+        l.a1 - l.a0 >= room.front &&
+        !b.drafts.some((d) => d.lot === l),
+    )
+    .sort((p, q) => p.net - q.net || p.index - q.index);
+  for (const lot of free) {
+    lot.claim = claim;
+    const d = buildOn(t, b, lot, claim.type, past, t.rng.houses.fork(`lot-${lot.index}`));
+    if (d) return b.add(d);
+    lot.claim = null;
+  }
 }
 
 /**
@@ -217,8 +252,10 @@ function buildGuildHall(t: Town, b: Built, past: SettlementPast): void {
   const least = Math.min(HALL.length, t.pack.houses.guildhall!.length[0]);
   const on = (lot: Lot): boolean => {
     const d = buildOn(t, b, lot, 'guildhall', past, t.rng.houses.fork(`lot-${lot.index}`));
-    if (d && 2 * d.house.halfLength >= least) b.add(d);
-    else return false;
+    if (!d || 2 * d.house.halfLength < least) return false;
+    const from = packOn(t, lot).houses.guildhall?.tower;
+    if (from !== undefined && t.input.population >= from) d.house.tower = true;
+    b.add(d);
     return true;
   };
   if (on(first)) return;

@@ -3033,6 +3033,30 @@ World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960'
 - **Cost** on lavapipe: a tile with forms 1.83 times a tile without the forms on average, 1.80 before, within the scatter, and the paint's change nothing one can measure (2,337 ms a frame with it, 2,343 without).
 - **Open:** the levels' change in motion has not been watched, only in still frames; the normals at single vertices, as in stage 3.
 
+**Stage 5, on by default (2026-12-31, D-969), `GENERATOR_VERSION` 46.** Every world has its big forms; `?bigForms=0` draws the ground without them, for comparison.
+
+- **In the graph.** The forms are placed once, on the finest ground after the water plan, and stay in the opened world's graph as `WorldGraph.forms`: the countries, the forms and the version of the water they keep clear of. They are saved with the world's record, and a second visit reads them. The graph of the coarse pass has none, as with the trails up the peaks, since nothing coarse knows the ground they need.
+- **The contract.** `/contract` gains four types: `WorldForms`, `FormCountry`, `BigForm` and `BigFormKind`. **All nine digests are the same at 46 as at 45**, because they are taken of the coarse pass, the coarse graph and the tiles' own ground; `PINNED_VERSION` moved with the version. A new test pins what an opened world's forms are made of.
+- **Roads, trails, terraces and ruins.** The roads, trails and terraces are laid on the ground with the forms in it. A ruin, its remains and the old roads now take a form and its skirt as taken ground (`siteGround`). In seed 1983 one of 1,552 sites has its search circle in mesa country and a second touches its edge; none lay on a form.
+- **The kernel** that raises the forms in the data tiles compiles beside the build with the tiles' own (0.5 s on Niklas's G14), so an opening does not wait for it in turn.
+- **The tools** raise the forms too (`tools/previewForms.ts`; `BIG_FORMS=0` leaves them out). A record of alignments made at 45 is stale near a form.
+
+In worlds a history settled, which have about 3,000 places each and are the ones the game plays in (`tools/bigForms.preview.ts` with `GIVEN`, history 14; history 16 has the same towns and links):
+
+| Seed | Countries | Mesas | Buttes | Fins | A wall within 1 km of a road or track | Skyline of 10° | Mesas one can climb |
+| ---- | --------- | ----- | ------ | ---- | ------------------------------------- | -------------- | ------------------- |
+| 1983 | 8         | 26    | 243    | 79   | 57%                                   | 80%            | 11                  |
+| 7    | 3         | 11    | 95     | 31   | 100% (41 places)                      | 100%           | 5                   |
+| 4    | 8         | 31    | 306    | 96   | 47%                                   | 64%            | 11                  |
+
+The aims were 25% and 30%. No form stands on a road, and none stands against its rock.
+
+**Open questions, stage 5.** (a) May the contract gain the four types? Recommendation: yes; the director and the historian will need to name a mesa. (b) `?bigForms=0`: keep it for comparison, or take it out? Recommendation: keep it until the package has run on the G14.
+
+**Not verified, stage 5.** The G14, phones and the tablet. A tile with forms costs 1.4 to 2.1 times one without on a software GPU, and a phone has not drawn one.
+
+**Signed off** 2027-01-01 on headless evidence (Niklas: "I will try mesa country tomorrow. Signing off so I can try on main."), with (a) and (b) as recommended (D-970).
+
 ### WP-2.156 Openings in the forest
 
 World track, after WP-2.155 (P-052, D-966). Along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range, over 100 to 400 m, with soft edges.
@@ -3749,7 +3773,7 @@ In work on the world track since 2026-12-30, before the trees (D-1449) and the s
 
 ### WP-2.232 Light in the woods
 
-**WP-2.232a, dappled light.** After WP-2.248 (D-1426; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). Spots of sun on the floor, the trunks and the pieces of a leafy wood, large where the crown is high and slowly moving with the wind; none under an overcast sky, few under conifers, many under bare branches. One pattern read by the direct light where the canopy stands, so that near shadows and the pattern do not darken a spot twice. _Done when_ it costs at most 0.3 ms on the G14, it shows no edge where the trees' own shadows end, and it switches off.
+**WP-2.232a, dappled light.** Later (D-1430; first planned after WP-2.248, D-1426; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). Spots of sun on the floor, the trunks and the pieces of a leafy wood, large where the crown is high and slowly moving with the wind; none under an overcast sky, few under conifers, many under bare branches. One pattern read by the direct light where the canopy stands, so that near shadows and the pattern do not darken a spot twice. _Done when_ it costs at most 0.3 ms on the G14, it shows no edge where the trees' own shadows end, and it switches off.
 
 **WP-2.232b, night light.** After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluorescent moss and pale moonbeams and such"). Fireflies over meadows, banks and forest edges on warm evenings; moss and mushrooms that glow faintly in old and wet woods; pale beams where a high moon stands over a gap in the canopy. Each has its season, hour and weather, each switches off, and the night stays dark enough for lanterns and the player's light to matter.
 
@@ -3775,13 +3799,54 @@ Niklas at Othlay, 2026-12-29: "I wish there was a little more height variation a
 
 The chase camera tests the ground and the tunnels and nothing else (`chaseCamera.ts`), so it enters houses. The usual fix of third-person games: a thin sphere cast from the character's head to the camera against walls, roofs and large trunks, a quick pull in, a slow ease out, and a figure that fades when the camera is close. The obstacle field holds a house's walls up to the eaves and the rooms of the houses one can enter, but no roofs. The cast takes those from `HouseBuild.masses`, a prism per mass, outside the obstacle field, since no body needs them (the settlements session, 2026-12-29). **Done when** a walk round and through the inns and guild halls of Snatael and Puradach never shows a wall from within, and the camera does not twitch along a fence or a row of posts.
 
+**Wider since 2026-12-30** (Niklas in Freksholm: "Some of the lower houses should by all rights allow for jumping onto the roof and running on it, but the collision volume seems to be a box"). The roofs' prisms go into the obstacle field after all, as sloping tops a body stands on, so that the camera, the body, arrows and spells meet the same roof. What is too steep to stand on slides the body off, by the rules of the ground. **Also done when** a player jumps onto a low longhouse in Freksholm and runs along its roof, and nobody stands in the air over an eave.
+
+`HouseBuild.masses` does not suffice for a foot (the settlements session, 2026-12-30): it leaves out the eaves' overhang, hips, the bend of the ridge and the walls, the thickness of turf and thatch, lean-tos, porches, dormers, chimneys and the bell tower. Asked of that session: the roofs as bent slabs, each a rectangle in plan with its fall, cut into strips that keep within 5 cm of the drawn top, which the field's sloping boxes (`grade`) take as they are.
+
+That session can give them as `houseRoofs(build)`, on demand, with the roof's material. Its figures over 40 sample houses a type: longhouses' roofs of turf fall at about 42°, their other two at 48° and 49°; the northern houses' at about 36°, 46° and 50°. Eaves stand 1.3 to 1.5 m over the floor on the longhouse farmhouses, cottages, barns and storehouses, within the jump of 1.5 m. Nornir's body slides on more than 46°.
+
+**Decided** (D-1428). Roofs hold a body by the ground's own rule, 46° in Nornir: one stands on turf and slides off steep thatch. The collision follows the drawn roof.
+
 ### WP-2.247 Softer hedges
 
 Niklas at Othlay: "The hedges are not really working; they are not soft enough, they look faceted. Maybe they need texture too?" The fields' hedge is one long body of a few flat rows (`field-hedge.json`). Its leaves are painted and its light is rounded, but the edge against the sky stays a polygon. Scope: a leafy silhouette near the eye (clusters of leaf cards along the crest and flanks, or a displaced fine mesh, whichever is cheaper), uneven height, a few taller bushes and flowers. The silhouette is a shared function, which the settlements session takes for the gardens' hedges. **Done when** no straight edge shows from 2 m to 60 m in the frames, at no more than 0.3 ms on the G14.
 
+### WP-2.158 Woods that roll
+
+**The ask** (D-1430; Niklas, 2026-12-31: "I expect forests to be somewhat uneven when you walk around; these forests are like a village green. There should be small undulation."). Ground under trees that goes up and down as one walks, without more work for the generator in the game.
+
+**Why the woods were flat.** The finest vertices are 3 m apart. In that range the fine relief (WP-2.145) gave a temperate forest on level ground one shape alone, a swell 50 m long with an RMS height of 0.11 m. Within 1 to 1.5 km of a village and 700 m of a hamlet the fields' calm left 6% of that, in a wood as in a field.
+
+**Built** (world track, `claude/vigilant-bohr-26kl2c`; no change to the generator's version or the contract).
+
+- **A kind of ground, _woods_**, in `FINE_RELIEF`: swells of 50 m, humps and hollows of 25 m, and pits and mounds of 12.5 m such as fallen trees leave. It comes in with the forest's density (0.25 to 0.5), eases on steep slopes and on moraine, and scales apart (`?fineScale=woods:0..3`). The soil and moor weights carry it, so wetland, river banks, lake shores and a settlement's built-up ground stay calm.
+- **No fields in a wood.** The fields' calm ends where the trees stand.
+- **The cost.** The three noises were already read at each vertex; the kind adds a few multiplications and no vertex, tile or pass.
+- **Trails stored in a browser** are laid anew (`TRAIL_VERSION` 3), since they were graded on the older ground.
+- **Flashing leaves** (Niklas: "some weird flashing on their leaves"). The flash as he saw it could not be reproduced here. Four causes that could make it are gone:
+  1. Saplings and bushes cast into the objects' shadow map and read it back. Their leaves are thinner than its texels and sway through their own shadow. A bush now looks its shadow up past itself, toward the sun.
+  2. The lookup took each leaf's direction from neighboring pixels and shifted itself by up to 2 m to match. Plants now use one steady direction (`steady` in `ObjectShadow.visibility`).
+  3. The grown trees' leaves fluttered in the shadow map and opened and shut its holes, so spots of sun blinked on the floor. The crowns' shadow now only leans with the wind. Filmed over four views in a wind of 9 m/s, the pixels that belong to a blinking spot (a mean over 7 × 7 pixels that jumps by more than 3 of 255 between frames) fall from 81 to 46, all four changes together.
+  4. The table with the ground's color under each plant held a kind whole or not at all, and counted plants near but unseen. A turn of the eye in a dense wood could drop all far ferns from it at once. It now fills plant by plant, and only with those drawn.
+- **Bushes** were near black and grew out of a dark ball (Niklas: "Maybe drop the ball?"). The ball is gone, the fronds rise from one root, and they take the lighter leaf greens.
+
+**Measured.** On made-up level ground under trees the relief's RMS height rises from 0.11 m to 1.4 m, 4.5 m at most, and its steepest slope is 27° (a walker climbs 40°). A wood in a village's fields has the same relief as one far away, and the open field beside it stays level. The CPU's ground and the GPU's agree as before (`tests/gpu/fineRelief.test.ts`, `detailKernel.test.ts`).
+
+**The trees' feet.** Trees stand on the smooth ground, while the drawn ground is cut into 3 m triangles. On the new humps a tree is 2 cm off on average and 34 cm at most. Every trunk reaches 0.9 m down, so nothing shows. Setting the feet on the triangles would make placing a dense wood 80% slower in play; the GPU test on obstacles now holds rocks and logs to 5 cm and trees to half their buried depth.
+
+**What to look at.** Two review places on seed 1983: a wood that rolls, and saplings on a bank. Then any wood by a village. In the debug panel's _Fine relief_ folder the slider _woods_ goes from 0 to 3.
+
+**Not verified.** The flashing on the G14. Footpaths and lanes through a rolling wood, which are graded as before and now cut through the humps. A wood beside a village in a picture.
+
+**Open question.** _Shapes finer than 8 m?_ The finest vertices are 3 m apart, so nothing shorter shows. One more level, 1.5 m apart within about 50 m of the walker, would carry ruts, roots' mounds and stones' hollows. It adds a ring of tiles round the walker and touches every reader of the finest ground. Recommendation: judge this relief first; build that level as a package of its own only if the ground still looks too smooth underfoot.
+
+**Signed off** 2026-12-31 (Niklas; D-968). His look on the G14 is owed.
+
 ### WP-2.248 and WP-2.249 Better trees
 
 Accepted 2026-12-30 (D-1450, P-078: `packages/wanderglobe/docs/proposals/P-078-trees-of-many-shapes.md`). A script in headless Blender grows the trees, and the engine keeps its bark, leaf paint, light, wind and seasons.
+
+**WP-2.248 signed off** 2026-12-31 (Niklas), with the recommendations (D-1429). It stays behind `?trees=grown` until the two benchmark paths have run on the G14.
 
 **WP-2.248a, one oak.** Begun beside the forest floor. One grown oak from the script, near and middle form, drawn by the engine beside today's oak in the same light at 5, 20, 40 and 150 m, with its triangles and overdraw counted. Nothing changes in the world yet. _Done when_ Niklas likes it from pictures.
 
@@ -3825,7 +3890,153 @@ _Drawn_ counts every fragment; _run_ counts those whose shader runs, cut leaves 
 
 **WP-2.248b, the shapes.** The oak's flaws near the eye mended (hard edges on the trunk and forks from beneath, bare stakes, a patchy tint between clusters), then oak, birch, fir and pine in four shapes each (young, grown, broad, old), about 1,500 triangles within 40 m and today's budget to 200 m. The broadleaf kind follows if it is a habit alone, so that a leafy wood does not mix grown trees with lumps. _Done when_ Niklas likes them from pictures; the kit stays under 5 MB.
 
+**Handover of WP-2.248b** (2026-12-30, `local/tree-shapes`, from 196ceb38; world track; no new decision ids; no change to the generator, the contract or any default path of the renderer). **Built.**
+
+- **Six kinds in four shapes** in `assets/kits/trees.glb` (2.3 MB with the two dead trees below, near and middle form each): oak, broadleaf (a linden's look), birch, fir and pine as planned, and the poplar, which was a habit alone. The names are `<kind>-young`, `-grown`, `-broad`, `-old`.
+- **Two dead trees** for ruins and haunted places, `oak-dead` and `fir-dead`: the wood alone, limbs broken off, 1,407 and 1,302 triangles near, 383 and 396 in the middle form. Their `kind` is the living one's, so whoever chooses a tree by kind must leave out the ids that end in `-dead`.
+- **The oak mended.** Its bark runs up into the fork and fades where two barks meet, the light on the wood is a mean over the bark round a corner, limbs bend without the last elbow, branches end in points under leaves, and the hue drifts through the crown instead of jumping from spray to spray. The grown oak keeps its habit and seed.
+- **The grower** (`tools/treeKit/`, its README). `kinds.py` holds the habits. New are forked stems, dead wood, a wind that bends a crown, hanging cards, and whorls of boughs for firs. `build.py --jobs 4` builds everything in about a minute.
+- **One atlas and one shader for all kinds.** `leafKit.ts` paints nine tiles; `GROWN_KINDS` in `grownTree.ts` holds each kind's colors, bark and fall as uniforms, so the kinds share a shader's text. In winter a leafy kind's cards show a tile of bare twigs: no bare models. Snow lies on what faces up and leaves needles in the shade green.
+- **`TreeAbout`** has two new fields, `clear` (the height of the lowest leaves) and `wood` (the triangles of wood in each form).
+- **The tool** `tools/grownTrees.preview.ts` was `tools/grownOak.preview.ts`: rows, stands and mixed woods, seasons, single views.
+
+**Numbers per tree** (the radius is at breast height, as the habit has it without the roots):
+
+| Tree            | Tall, m | Across, m | Trunk radius, m | Near  | Middle |
+| --------------- | ------- | --------- | --------------- | ----- | ------ |
+| oak-young       | 9.2     | 8.5       | 0.23            | 1,002 | 375    |
+| oak-grown       | 13.3    | 19.0      | 0.86            | 1,470 | 405    |
+| oak-broad       | 10.5    | 24.7      | 0.95            | 1,473 | 408    |
+| oak-old         | 14.6    | 21.2      | 1.38            | 1,438 | 388    |
+| broadleaf-young | 9.5     | 6.2       | 0.18            | 692   | 329    |
+| broadleaf-grown | 16.6    | 14.5      | 0.62            | 1,439 | 389    |
+| broadleaf-broad | 13.5    | 20.7      | 0.84            | 1,470 | 407    |
+| broadleaf-old   | 16.7    | 18.0      | 1.22            | 1,460 | 396    |
+| birch-young     | 10.0    | 4.3       | 0.12            | 449   | 252    |
+| birch-grown     | 16.2    | 8.7       | 0.27            | 1,006 | 367    |
+| birch-broad     | 12.2    | 11.3      | 0.36            | 990   | 365    |
+| birch-old       | 18.1    | 11.5      | 0.45            | 912   | 323    |
+| poplar-young    | 12.0    | 3.8       | 0.16            | 661   | 315    |
+| poplar-grown    | 20.2    | 7.6       | 0.48            | 1,266 | 362    |
+| poplar-broad    | 15.5    | 10.8      | 0.62            | 1,432 | 405    |
+| poplar-old      | 22.3    | 9.2       | 0.90            | 1,336 | 358    |
+| fir-young       | 8.2     | 4.0       | 0.14            | 482   | 194    |
+| fir-grown       | 18.9    | 8.1       | 0.39            | 992   | 405    |
+| fir-broad       | 15.2    | 11.8      | 0.47            | 1,112 | 382    |
+| fir-old         | 23.2    | 9.7       | 0.66            | 959   | 387    |
+| pine-young      | 7.9     | 5.9       | 0.15            | 625   | 342    |
+| pine-grown      | 17.6    | 12.2      | 0.47            | 995   | 353    |
+| pine-broad      | 12.0    | 17.9      | 0.58            | 1,051 | 362    |
+| pine-old        | 11.6    | 22.2      | 0.69            | 1,107 | 344    |
+
+**Cost**, 640 × 448 on lavapipe, counted on the CPU at one sample a pixel. _Drawn_ counts every fragment on a covered pixel, _run_ those whose shader runs. The stand is 60 trees of one kind in all four shapes, seen from its edge:
+
+| Kind      | One grown tree at 20 m: drawn, run | Today's tree | The stand: drawn, run near to far (far to near) |
+| --------- | ---------------------------------- | ------------ | ----------------------------------------------- |
+| oak       | 6.5, 2.5                           | 3.4, 2.3     | 15.4, 3.4 (4.5)                                 |
+| broadleaf | 5.8, 2.5                           | 3.2, 2.1     | 15.2, 3.6 (4.5)                                 |
+| birch     | 8.1, 3.0                           | 2.9, 1.8     | 13.0, 3.7 (5.3)                                 |
+| poplar    | 6.3, 3.0                           | 2.5, 1.6     | 10.2, 3.1 (3.6)                                 |
+| fir       | 10.5, 4.6                          | 2.8, 1.6     | 15.0, 5.7 (6.4)                                 |
+| pine      | 6.1, 2.9                           | 2.9, 1.8     | 9.4, 3.8 (3.9)                                  |
+
+The counts are from the build before the last small changes to the poplar, the broad birch and the young pine. The leaf atlas takes 0.7 to 1.0 s for nine tiles, about 0.1 s a tile (1.1 s for four before), on the calling thread, and 12.6 MB of texture memory (5.6 MB before).
+
+**Tests.** `tests/treeKit.test.ts` runs over every tree: the budgets, one body with every branch's foot in it (or within 2 cm of its bark), every spray in a mass or on the wood, near and middle outlines that overlap by at least 86% (the oak's limit was 90%; the slim young trees are the lowest), the grown shape between 0.8 and 1.15 of today's height, the four shapes apart in height, width and girth, the atlas's cover per tile and level, and the file's hash. With `TREE_KIT_PYTHON` the script gave the same bytes again.
+
+**Not verified.** Any real GPU or browser, so the 1 ms gate on the G14 is open. Motion: the wind on hanging birch cards and long boughs, and the change from near to middle form. The whole test suite was not run, only the tests that touch these files.
+
+**What is weak.**
+
+- The fir costs the most. Its boughs are cards that are two thirds empty, and one tree at 20 m runs nearly three times today's shader calls a pixel.
+- Under the fork of the stoutest trees the bole still shows large soft shapes and little bark, and a trunk's outline is a visible polygon near the eye. A few thin branches still end as visible stakes from right beneath.
+- With the eye in or right under a crown, a card seen from its edge can show as a thin dotted line.
+- One twig tip of the dead fir looks loose from five meters. The dead trees have the living bark's brown, not a weathered gray.
+- Four shapes a kind repeat in a stand; turning and scaling them hides it only in part.
+
+**Open questions.**
+
+1. _The fir's empty cards._ Recommendation: cut its cards to the bough's own width, which needs the corner code to hold a card that is not square; by the tile's width about a quarter of its fragments would go. Do it if the fir misses the gate on the G14.
+2. _The atlas on the calling thread._ Recommendation: move `leafAtlas` into the forest kit's worker in WP-2.248c, as the oak's handover said; it is pure and needs nothing else.
+3. _Bushes from the same grower_ (Niklas asked, 2026-12-30). One round bush was tried and is not in the file: 2 m tall, 2.9 m across, 199 triangles near and 75 in the middle form, a habit alone with the broadleaf's leaves and no new tile. A low spreading one would cost the same. A dry thorny one needs a tile of its own, and the atlas is full at nine: it would take the place of the second oak or broadleaf tile, for a tenth tile would grow the atlas to 2048² and 22 MB. Recommendation: a small package after WP-2.248c with the three of them, at most 250 triangles near and 90 beyond, since bushes stand far denser than trees.
+4. _The rest of the kinds_ (acacia, palm, shrub, dead and bare trees). Recommendation: acacia next, as a flat-topped habit with the broadleaf's leaves; the bare trees fall away with the twigs' tile; palms need a grower of fronds in WP-2.249.
+
 **WP-2.248c, the woods.** The grown trees in the forest layer behind `?trees=grown`: the shape of each tree chosen in the world layer, for the picture and the obstacles alike; the near form, the middle form and impostors baked on the GPU from the middle form, with no visible change between them; mixed ages in a stand and low, wide crowns at a wood's edge; trees that give way under a fallen giant (D-1425). Trees stand where they stand today. _Done when_ a dense forest costs at most 1 ms more on the G14, which then makes them the default; the collision records take the new radii; the change from near to middle form does not show in a walk.
+
+**Handover of WP-2.248c, the woods** (2026-12-30, `local/tree-woods`, from 196ceb38; world track; no new decision ids; `GENERATOR_VERSION` and the contract's digests did not move; nothing under `apps/nornir` changed). All of it stands behind `?trees=grown`, which is off by default and never on with the device profile. The branch holds WP-2.248b's finished kit: six kinds in four shapes, 24 trees. The kit's two dead trees stand in no wood, which a test holds.
+
+**Built.**
+
+- **The shape of each tree** (`src/world/placement/treeShapes.ts`): from a hash of its place and the lie of the wood. Inside a wood 76% are grown, 14% young, 4% broad and 5% old; at its edge and in the open 15%, 29%, 46% and 10%. Places, kinds and tops stay. The list of shapes lies beside the trees' instances, and the picture and the obstacles both read it. A grown trunk blocks as a round solid of the shape's girth.
+- **The chain** (`grownForest.ts`, `grownBake.ts`): near form to 40 m, dithered over 36 to 44 m into the middle form, which goes to 200 m; then an impostor for every shape, baked on the GPU at load; then the canopy shell as before. A kind the kit does not hold keeps today's model in every tier.
+- **One departure from the plan.** The impostors are not baked with the cards at rest (D-1452) but turned toward each frame's eye, as the mesh turns them toward the player. At rest a fir keeps 21% to 63% of its outline, a pine 72% to 82% and a leafy tree 81% to 90%; turned, all of them 92% to 99%.
+- **Near to far.** The trees near the eye are gathered into one draw a shape and band, sorted by distance, and culled one by one. Leaves are cut by MSAA's coverage. The sway is off.
+- **Beside the page.** The leaf atlas is painted in the forest kit's worker. The materials compile through `DrawingPipelines`, and no tree is placed before the kit, the leaves and the impostors are there.
+- **The giants among the trees** (`giants.ts`, D-1425), with the switch only: a giant takes a place in the wood by a hash of its cell, and trees that would stand in it are left out of the picture and the obstacles. No other tree moves. The default floor did not change, so WP-2.231a's eight review places stay valid.
+- **Tools.** `TREES=grown` (or `standins`, or a kit's file) in the render preview and the terrain benchmark; `tools/grownHandover.preview.ts` measures the borders, walks over them (`WALK=1`) and counts a wood's layers (`WOOD=leafy,fir`); two bench paths, `woods-leafy` and `woods-fir`.
+
+**Measured** (four shared cores, software Vulkan). **None of it proves the 1 ms gate**, which only the G14 can.
+
+| Measure                                                           | Today              | Grown                          |
+| ----------------------------------------------------------------- | ------------------ | ------------------------------ |
+| A leafy wood (seed 1983, eye height): mesh trees' triangles       | 0.60 M             | 0.39 M, in 33 draws            |
+| The same, a conifer wood                                          | 0.65 M             | 0.25 M, in 12 draws            |
+| Draws into the near shadow map: leafy, conifers                   | 18, 17             | 33, 23                         |
+| Layers a covered pixel in a made-up leafy wood: drawn, run, lit   | 11.5, 2.63, 2.63   | 34.5, 3.71, 2.65               |
+| The same, conifers                                                | 10.1, 1.80, 1.80   | 25.7, 4.70, 1.63               |
+| Impostors' atlas                                                  | 12 layers, 33.4 MB | 46 layers, 133.7 MB            |
+| Placing a part of a wood on the CPU, spread over many steps       | 141 ms             | 145 ms; 151 ms with the giants |
+| Gathering the near trees, each time the eye moves or turns enough | none               | 1.3 to 2.0 ms, once 7.2 ms     |
+
+The triangles fall because trees are now culled one by one; today a whole part is drawn. The layers are counted on the CPU at one sample a pixel (`tools/grownOakCount.ts`).
+
+- **The switch off.** A frame of the leafy wood from this branch and from 196ceb38 has the same parts, trees, triangles, draws and floor items, and differs only by the dither's white noise (mean 0.00 of 255, 5 at most). A digest of 173,141 floor items and 15,531 trunks is the same.
+- **Near to middle form**: a step of 1 m over the border changes the picture by at most 0.25 of 255 more than the same step with one form throughout, on a change of 4 to 7. Over the 200 m border (236 to 164 m) a step changes it by at most 0.05 more, and mostly less.
+- **Middle form to impostor** (24 shapes; noon, against the light and snow, and the conifers under a low sun): with leaves on, 93% to 99% of the outline is kept. The mean brightness agrees within 10 of 255 in every case and within 5 in most; the pines against the light differ most (up to 10 darker). Winter twigs keep 85% to 94% of theirs, within 6 in brightness. The finished kit had changed the snow on needles, which left the conifers' impostors up to 66 too bright in snow; they are now measured per kind and agree within 3.
+- **Impostor to canopy shell** (one high view at noon, 20 of the shapes): the forest darkens there today too. With grown trees the step is smaller, about 13 of 255 in green against 20 today, but the forest before it is a little yellower: 5 to 11 of 255 less blue than today's.
+- **At load:** 40 impostor layers are baked, 24 in leaf and 16 of bare twigs, beside six kept from the older kinds. On this machine the forms are made in 0.8 to 1.1 s in one step and the impostors baked in 0.6 to 0.9 s, the longest step 0.14 to 0.2 s. This happens before trees are shown, not as they come into view.
+- **The giants** (a made-up wood of 1.3 km²): 88 become 102, and 75 of 15,534 trees (0.5%) give way.
+
+**Mended 2026-12-31, after Niklas's first look on the G14** ("I see only the canopy shells, not the real trees").
+
+- **No tree was ever placed where the pipelines compile beside the page.** The baker drew each tree with a mesh of its own and let it go at once. With the mesh went the pipeline that was still being made, and the next frame asked for it anew. The meshes now stay until they are drawn, all kinds' pipelines are asked for at once, and woods in view wait 30 s at most, then stand with impostors still to bake. `tests/gpu/grownForest.test.ts` now also bakes with `DrawingPipelines` on, which nothing here did before.
+- **A fallen giant left the picture while part of it was still in view.** The floor's pieces were judged by their foot alone. One larger than 2 m is now kept until all of it is out of view.
+- **Review places** of signed-off packages are gone from the list: 179 of 231.
+- **A gap round each fallen giant** (Niklas: "This fallen giant does not seem to have any space around it"). The trees left it a lane of 0.65 m, and most giants had none torn for them but were squeezed between trunks. Each now has 5 m of open ground all round (`PIECE.gap`), and one tears its gap more often (`GIANTS.share` 0.2). In the made-up wood of 1.3 km², 102 giants become 64, and 2.7% of the trees give way instead of 0.5%.
+- **Fewer dots at 40 m.** The two forms were exchanged pixel for pixel, so the light came through where their outlines differ. The middle form now comes in whole over the near one before that goes; trees between 36 and 44 m are drawn twice.
+
+**What to look at.** Three review places on seed 1983: a leafy wood, a conifer wood and a view over the forest, each with and without `?trees=grown`. Look at the trees 40 m off while walking, and for a line at 200 m and at 2 km.
+
+**The gate, on the G14.** In PowerShell, from the repository's root: `npm run build`, then `npm run preview` in a second window. Then:
+
+```powershell
+$env:PATHS = "woods-leafy,woods-fir"
+npm run bench
+$env:QUERY = "trees=grown"
+npm run bench
+Remove-Item Env:PATHS, Env:QUERY
+```
+
+Each run prints the GPU and frame time of an 80 s walk and turn in a leafy and a conifer wood, in full screen; keep the window in front, and check that the table names the NVIDIA adapter. By hand in Chrome: `http://localhost:4173/wanderglobe/?bench=woods-leafy,woods-fir`, then the same with `&trees=grown`, and _Save results_. The gate holds if the GPU's median with the switch is at most 1 ms above the one without.
+
+**Not verified.**
+
+- Any real graphics card: the gate, the time the forms and impostors take at load, and steps on the main thread as trees come into view.
+- Motion, but for the two walks frame by frame; MSAA's shimmer on leaves; the shell's border at 2 km in other light than noon.
+- A browser. In Chromium on this machine's software renderer the app started with the switch and without an error, but was still planning rivers after five minutes, before any tree is drawn.
+
+**What is weak.**
+
+- The impostors' memory: 2.8 MB a shape. The kit takes 100 MB more than today, 45 MB of it for the bare trees of sixteen deciduous shapes.
+- More fragments run than today, 1.4 times in a leafy wood and 2.6 in a conifer one, though no more are lit: cut leaves run and are thrown away. If the gate fails, it fails here.
+- The saplings of the forest floor are still today's lumps and stand out beside grown firs.
+
+**Open questions.**
+
+1. _Is 134 MB for impostors acceptable?_ Recommendation: yes on a computer until the G14 is measured; then bake the bare layers in winter only (45 MB less), and share `old` with `grown` far off if more is needed.
+2. _What could a phone draw?_ The switch stays off there. Recommendation: the middle forms alone to 80 m, two shapes a kind and frames of 32 px, about 7 MB of impostors, as a package of its own once the G14 has measured the full setting.
+3. _Should the default floor's giants tear gaps too?_ They do only with the switch. Recommendation: with the grown trees, when they become the default.
+4. _When does the crown sway return?_ Recommendation: once every kind of the layer is grown; the hedges and the shell stand still beside it, so judge it in motion.
 
 **WP-2.249, near the eye and landmark trees.** Roots that grip the slope, broken limbs, ivy and moss on the wet side, the remaining kinds, and rare great trees at places a traveler remembers.
 
@@ -4737,6 +4948,86 @@ As built:
 
 _Done when_: every ability of the eight classes can be put on any place and used from there by key, mouse and thumb; a locked bar cannot be changed; the bars are there again after a reload; and no row overlaps the figure on a phone.
 
+### WP-2.259 Keys of one's own
+
+**Status 2026-12-30: done, signed off.** P-074's second package (D-1448). Scope: a key, alone or with Ctrl, Alt or Shift, for any one thing in the book, and for whom.
+
+As built:
+
+- **Giving one.** In the book one clicks a thing, then _Give it a key_, then presses the key. If something has the key, the book says what, and asks. Keys the browser keeps (Ctrl with W, T, N and Tab; Alt-F4; F11, F12) and Escape are refused.
+- **For whom**: as usual, the chosen friend, oneself, the tank, whoever is hurt worst, the frame under the mouse, or the main assist's target. Only what makes a difference to the thing is offered. With the mouse over no frame it goes where it usually would. The main assist's target becomes one's own.
+- **One press, one act** (`src/game/bars/binds.ts`).
+- **Keys** (`inputManager.ts`). A bound key does nothing else: it neither moves nor turns. Its own key must go down last, so whoever runs with W and then holds Shift runs on. Shift switches between run and walk as it is let go, and only if no key went down with it.
+- **The letter printed** on the player's keyboard is shown where the browser tells it (Chromium); elsewhere the American one.
+- **Kept** in the browser by class, beside the bars. A Hunter's keys are the same with bow and spear.
+- **Not in it**: mouse buttons and the wheel, the game's other keys (moving, the camera), and a phone, which has no keys. The dialog for all keys (P-019) can take over the same parts.
+
+_Done when_: Shift-E can heal the frame under the mouse without a turn or a change of pace; a key in use is not taken unasked; and the keys are there after a reload.
+
+### WP-2.260 Movement: slopes, falls, every people alike
+
+**Status: signed off 2026-12-31** (Niklas: "sign off on WP-2.260, merge and proceed"; D-1484 to D-1486). Scope: one speed on every slope; a dead stop at ground too steep, with what brushes past it; landings counted square into the ground; the same step and gap for every people. On 88 to 320 straight runs per kind of ground over seed 1983's drawn relief, the mean speed on ordinary ground rose from 6.5 to 8.3 m/s to 8.9, with 3 stops in 2,328 runs; on bare rock it rose from 5 to between 7 and 8 m/s, 16 to 22% of the runs stopped, and at each stop at least 3 of 16 ways led on.
+
+_Done when_: a run keeps 9 m/s up, down and across a slope of 39°; it stops in one step at 50° and more; a jump at a run down any slope one can climb costs nothing; a test holds all peoples to the same figures.
+
+**After the review** (D-1522): all peoples cross water at the same speed, small ones too, since the water's depth sets it and not the body's height. The creator and the foes call the Norse peoples by the names of P-075: kobolds in place of vättar, frostalver in place of alver.
+
+### WP-2.261 The interface, stage 1: foundation
+
+**Status: signed off 2026-12-31 with WP-2.262.** P-084, by Niklas's brief and design of 2026-12-31 (D-1507). Scope, all in `apps/nornir/src/app/interface/`: a read-only view of the game's state; clicks that go through the input layer's named actions; three stores apart from each other (skin, layout, bindings); the skins _Vellum_, _Night_ and _Contrast_, one JSON file each; an icon registry as data; windows that are locked, dragged when unlocked, each with its own background and size, with a reset, and named layouts that a key switches.
+
+_Done when_: changing the skin leaves layout and bindings as they are, and the reverse; a moved window is where it was after a reload, and on the screen after any resize; every skin's text holds 4.5 to 1 at every background over snow, night and bright grass, by a test.
+
+### WP-2.262 The interface, stage 2: the main view
+
+**Status: signed off 2026-12-31** (Niklas: "Yes, I really like it"). Cost: 1.0 to 1.4 ms a frame on a server without a graphics card, against the budget of 1 (P-084, _What it costs_); not measured on the G14. Known gaps: four of the seven tabs (P, I, N, G) only say that they come with the main window; the quests are samples; names of people close together overlap. Scope: own health, endurance and mana at the bottom center; the friendly target at its left and the enemy one at its right; the group in four rows of two; the compass ribbon with the zone's name, and the round map as an option; messages, quests and the bank of seven tabs; names and health bars above heads, on and off apart for enemies and friends, limited by distance and number. The bars stay those of WP-2.244, in the new look. On the proving ground on a computer; a phone keeps the interim interface (D-1513).
+
+_Done when_: healing a friend and striking an enemy by turns needs no change of target; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost a frame with eight in the group and thirty bars above heads is measured.
+
+### WP-2.263 The interface, stage 3: quickbars and actions
+
+**Status: signed off 2026-12-31** (P-084; D-1511, D-1512, D-1523 to D-1526). Begun after he approved the look of stage 2. Scope, on the proving ground on a computer:
+
+- **Slots** (`interface/slot.ts`) say why a thing cannot be done, in a word and by their border: `far`, `turn` or `hidden` with a dashed one, `mana` or `winded` with a dotted foot. The next style of a chain, and the answer to a block, a parry or an evade, has a thick border, a notch and the word `now` while its moment lasts.
+- **Friendly abilities** go to the friendly target, else to oneself (D-1511).
+- **_Face_, _Stick_, _Follow_** (`game/character/pursuit.ts`, `proving/pursuing.ts`), and _Stick or face_ in slot 1. _Face_ stops the player dead with the keys still held; a spell may begin in the same moment.
+- **Quickbinds** (`input/keymap.ts`, `interface/quickbinds.ts`; Alt with B). Any key, with Ctrl, Alt or Shift or alone, and the mouse's wheel button and side buttons press any slot. A taken key swaps, and the player is told. The mouse's keys work over the group's window too. `src/game/bars/binds.ts` is gone.
+- **Ctrl with a number.** In full screen (Alt with Enter) the page asks the browser for its keys, which Chromium gives. If the page is left with Ctrl held, it offers Shift for the second bar when one returns. Shift with a number never changes the pace.
+
+Not verified: a browser that changes tabs with Ctrl and a number (tried by a test of the events alone), the keyboard lock on a real screen, keyboards other than the American, and the G14. The world has none of it yet (D-1513).
+
+_Done when_: healing and striking by turns needs no change of target; keys are given, swapped, told and there after a reload, with neither skin nor layout touched; a cast begins in the moment after _Face_ on the run; _Stick_ stays in reach of one who runs, circles or turns back.
+
+### WP-2.264 The interface, stage 4: the main window
+
+**Status: signed off 2026-12-31** (P-084, section 8; D-1541 to D-1545). On the proving ground on a computer. Scope:
+
+- **The window** (`interface/mainWindow.ts`, `interface/tabs.ts`): Character, Inventory, Abilities, Styles, Magic, Specialization and Group fill the screen, with the three quickbars at the foot.
+- **The pages** (`proving/mainPages.ts`) read the rules' data. _Train this line_ sends a caster's points to another line; a member of the group becomes the friendly target or the main assist; the script opens from there.
+- **The bars** are filled in the window by a drag, by two clicks or by a slot's key, and nowhere else. The book of WP-2.244 stays only with the interim interface.
+- **Items** (`game/items/bag.ts`, `proving/bag.ts`): a bag of fifteen samples; what is put on shows on the figure and counts in the fight; an item may stand in a slot (`item:` in `game/bars/`).
+- Slots and refusals say _endurance_, no longer _vigor_.
+- The workbench (`/interface.html`, `?class=tank`) has the real bars and pages, with six of the rules' fighters behind them.
+
+Not verified: the G14, and a class's items beyond the fifteen samples.
+
+_Done when_: every class has its seven pages at levels 1, 20 and 50; a thing goes into a slot by all three ways, changes places, is cleared and is there after a reload; a fight shuts the window; each tab stands in screenshots in _Vellum_ and _Night_.
+
+### WP-2.265 The interface, stage 5: quality
+
+**Status: signed off 2026-12-31** (P-084, section 9; D-1563 to D-1565). On the proving ground on a computer. Scope:
+
+- **The skins' panel** (`interface/look.ts`; Alt with I): four cards with a check on the chosen one, a picture over grass, snow and night, and the size. The fourth skin, _Fjord_, is one file.
+- **The size** of the whole interface, 80 to 150%, in a store of its own.
+- **Text measured as drawn** (`ONLY=read` of `tools/interface/shots.mjs`): at least 4.5 to 1 in every skin, over every ground, at every opacity.
+- **Never by color alone**: a goal's mark is hollow; a bar's full part differs from the empty one in brightness.
+- **The cost**: fewer pieces that the browser has to sort in each frame (P-084, _What it costs_).
+- The test panel's _Class_ row shows what the main window trains.
+
+Not verified: the G14's frame rate; a browser other than Chromium, where a diamond is still a turned square; the main window's own cost.
+
+_Done when_: healing and striking by turns changes no target; keys are given and swap; a layout is moved, locked, reloaded and restored; the skin changes in the middle of the game with nothing else moved; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost with eight in the group and thirty bars is under 1 ms on average.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -4960,7 +5251,71 @@ World track, at the next generator bump (D-1436), since it moves the laid roads.
 
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
-World track, once D-1434, D-1435 and D-1436 are decided. Each _done when_ its decision stands in pictures and a body walks it.
+World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.
+
+**Built** and **signed off** 2026-12-30. Kitchens (WP-2.252, D-1435) in the inns and guild halls of the northern and Norse houses; bell towers (WP-2.251, D-1434) on guild halls from 4,000 people on, in all four kits; flags by the people's houses (D-1431, D-1432). The pictures of the steepest towns (WP-2.253) are taken and D-1436 has what they show, with a recommendation; no street has changed.
+
+### WP-2.257 Steps that meet streets, and the edges of a town's ground
+
+World track (D-1436, decided 2026-12-30). Where a lane of steps meets a street or another flight, its slabs end at the paving instead of lying on it at a slant. The town's grass runs out into the wild ground without a hard edge, and no bare forest floor stays inside a wall where the trees are gone. _Done when_ Shawarsonn and Keshaw (seed 3) and Meiga (seed 1983) show none of the three in pictures. No new world.
+
+**Built** 2026-12-30, signed off 2026-12-31. Steps end 0.3 m before another street's paving: 63 of Shawarsonn's 452 flights and 61 of Keshaw's 301 lay across one, now none. That laid bare a second fault, which the slabs had covered: 1 to 2% of the lanes' length had no paint, mostly the last meters before a junction, because no cell of the ground's field named so short a piece; now a cell beside it does (147 m of Shawarsonn's lanes unpainted before, 11 m now). The pasture fades out over 24 m, and inside a wall it also covers a strip along the wall and the steep ground. The scene makes its fields from a plan without the grown part (`groundOnly`), so the plan now carries what they need of it (`grew`); the riverbed under a town's bridge, painted as street in the scene until now, stays bare too.
+
+### WP-2.268 Paths to the doors
+
+World track (D-1436, decided 2026-12-30; Niklas in Freksolm, 2026-12-30: the village did not look used). A trodden path leads from each front door to its street, and the grass keeps off it. _Done when_ a longhouse village and a town show their paths from the lane and from above, and no street loses its paint to one. No new world.
+
+**Built** 2026-12-31, signed off the same day. The plan already knew the way from each door to the street, because figures walk it; it now keeps those of the front doors (`trodden`), and the city ground paints them half a meter to each side, with an edge that wears out unevenly. The ground's field names one segment per cell of 7.8 m, so a path takes a cell only where no street and no earlier path depends on it. In the walled town measured (Lienarnaral Bylvar, 983 houses) 3.4% of the paths' 8.1 km stay unpainted, and 15 m of 10.5 km of streets, against 9 m without paths; its four fields take about 230 ms in the worker instead of 160 ms. Shorter grass round the houses is the grass layer's.
+
+### WP-2.269 The roofs' shapes for a runner
+
+World track (D-1436, D-1428; asked for by WP-2.246). `houseRoofs(build)` gives the drawn roofs of a house as sloping slabs: the middle of the top, the level direction it falls in, half its plan, its fall per meter and its thickness. _Done when_ the slabs lie on the drawn covering of every house type of the three packs with pitched roofs, and nobody would stand in the air over an eave. WP-2.246 reads them into the obstacle field.
+
+**Built** 2026-12-31, signed off the same day. The roofs keep their slopes as laid (`HouseBuild.roofs`), and `roofs.ts` bends them with the house and cuts them until each slab keeps within 4 cm of the covering's plane. Porches, lean-tos, dormers, ridges, half-round ends, chimneys and smoke hoods come from a table of their parts' tops. Against the meshed houses seen from above, the middle error is under 6 cm for every type, four fifths of a roof lie within 15 cm, and less than 5% stays bare or stands out beside it. A house takes 10 to 200 slabs and at most about 2 ms. Bell towers stay blocks; flat roofs are walked already. Nothing changes in play until WP-2.246 reads them.
+
+### WP-2.270 Soft borders in settlements
+
+World track (Niklas, 2026-12-31: "There are boundaries in the villages between fields and roads and such that could use similar smoothing/meandering"). The borders between lanes, yards, crofts, greens and paving wander as the trodden paths do. _Done when_ no border on the ground of a village runs as a ruled line, seen from the lane and from above, no paving lacks stones where it meets other paving, and the grass still keeps off the lanes. No new world.
+
+**Built** 2026-12-31, signed off the same day. The ground bends the point it asks about by a noise of the place, so the plan's outlines, which walkers and plots use, do not move. Paving knows how far each vertex lies from its border with earth, and whole setts are missing by that share: over the outer 2 m along a street or a square, over the last 5 m where a street's paving ends in earth. Quays and flights of steps stay whole.
+
+### WP-2.271 Natural ground in settlements
+
+World track (Niklas, 2026-12-31: "anything else missing"). Today a settlement's ground takes one color and one cover per class of ground. _Done when_ the ground inside a living settlement varies as the land around it does, measured first on lanes, yards and house edges. No new world.
+
+**Built** 2026-12-31 for the settlements of the northern kits, signed off the same day. Measured at Freksolm (seed 1983) from above, as the spread of the color in OKLab over a field: a pasture varied 0.011, the open heath beside the village 0.017, and a pasture varies 0.021 now. Yards were paler (0.72) than anything round them and are now of the place's own soil, half grown over (0.68). Weeds cover about half of a yard in patches, a lawn is dry here and lush there, and the land's own ground shows through pastures, greens and gardens; in a town cut from the woods that ground is meadow, never the wood's floor. Earthen and raised-timber settlements keep their own dust and green, which varied already. The blades of grass stand as before.
+
+### WP-2.266 The village of the Celtic realm
+
+World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and the natural ground inside settlements. A pack `celtic-greens` on the northern kit: pavilions, slender towers with pointed caps, a great tree or a ring of plain stones on the green, wattle, hedges and turf banks, pale lamps; class trainers stand in a pavilion or a grove. The history names the pack for cultures of the realm, one line in `given.ts`, which the history track adds. _Done when_ the same village in both packs, seen from the same hill without labels, tells its realm, no new part copies a known site or work, and a village's frame time stays within a tenth of today's.
+
+**Built** 2026-12-31, signed off the same day. Nineteen parts join the northern kit (two of them for WP-2.267), which grows from 3.1 to 4.4 MB, and `grown/greens.ts` places them. The class trainers' places lie in the small pavilions and are reached on foot. Lamps burn in a color of the pack's own; those in the green's tree and a third of the posts' in several, and the trees' crowns carry small lights (Niklas, 2026-12-31). No plan of another pack changes. Frame time at Freksolm against the same village in the northern pack, on the software renderer, two runs each: 8% more from the hill, 2% more on the green, 3% less from the hill at dusk; two runs of one view differ by 2 to 17%.
+
+**After sign-off**, 2026-12-31. The history names the pack since `HISTORY_VERSION` 15 (D-1549): on seed 1983, 852 of 3,245 places. Forty-eight of them, from 13 to 8,296 people, were grown and walked. Every green has its tree or its stones; two doors of the city Gevrone were shut, by a garden gate whose open leaf stood before the porch. A gate now opens to the roomier side (`gateAngle`, `room.ts`), in every pack.
+
+### WP-2.267 Oval houses
+
+World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short middle under one steep thatch, for cottages, farmhouses and workshops; the middle keeps its rooms, doors and walking rules. _Done when_ a village reads as round houses from the next hill, and every door and room can be walked.
+
+**Built** 2026-12-31 with WP-2.266, signed off the same day. Cottages, farmhouses, workshops and barns of the `celtic-greens` pack end in half a round where a gable is free; the roofs' slabs follow. No house of another pack changes.
+
+### WP-2.272 The Celtic guardian at rest
+
+World track (P-090, D-1528). The tree that wakes, as it stands while it rests: a part of the northern kit beside the way in of a Celtic village, and at up to four gates of a town. _Done when_ every Celtic village and town of the recorded sites has its guardians, no door or street is blocked by one, a game can read where each rests, and Niklas approves the look in the world. No new world.
+
+**Built** 2026-12-31, signed off 2027-01-01. `guardian-tree` (12 m with its roots in the ground, 11.3 m over it) joins the kit, which grows from 4.4 to 4.9 MB; `grown/guardians.ts` places it. Over the 48 recorded Celtic settlements of seed 1983 each of the 17 villages has one, the town Paelchy has one at both its gates and the city Gevrone at four of its seven; the 29 hamlets have none, and no front door is shut. `settlementGame` lists them (`guardians`). **Left:** the hollow burns as bright as a lamp, since the kit has one light for its lamps, though P-090 wants it dim at rest; the crown keeps its leaves in winter; the engine has no switch yet that hides the part while the game draws the living one, which comes with phase 5.
+
+### WP-2.273 The Norse guardian at rest
+
+World track (P-090, D-1528, D-1529). The bergrese who built the wall and stayed: at rest a heap of boulders with turf and two small pines on its back, its mason's maul before it. A kit part at the posts that `grown/guardians.ts` finds, in the villages and towns of `norse-longhouses`. _Done when_ every Norse village and town of the recorded sites has its guardians, no door or street is blocked by one, and Niklas approves the look in the world. No new world.
+
+### WP-2.274 The English guardian at rest
+
+World track (P-090, D-1528, D-1529). The church grim: at rest a worn carving of a great hound with hanging ears, moss on it, lying on a rough slab. A kit part at the same posts, in the villages and towns of the English realm's pack. _Done when_ as for WP-2.273. No new world.
+
+### WP-2.256 A smithy in every starting village
+
+World track (Niklas, 2026-12-29). Looked at 2026-12-30, with the history's settlements (`HISTORY_VERSION` 14): all 30 starting villages of seeds 1983 and 3 have a standing smithy with its forge open to the street, as every pack asks for from 60 people on. Of 176 other villages of 60 to 400 people, two have none: Snelfarv (1983), which stands on piles (D-1258), and Des Thofeworth (3), which has no house at all. **Left:** a village set on a mountainside steeper than a house can stand on grows almost none: Zhingong (3, 152 people, a starting village) has three houses, Danin Marthernalm (3, 67) two. The settling stage has to move such places to gentler ground, as it moves those in water; at the next generator bump, since roads move with them.
 
 ## Phase 2 polish — later
 
@@ -5020,12 +5375,23 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.12 Small remains** (P-080). The farms, forts and shrines of the past, drawn near the player from the history's counts of people: six kinds shared by all, three to each base. _Done when:_ on seed 1983 a walk of 5 km through land that was settled for 1,000 years passes at least two remains, a walk through land that never was passes none, and the frame time stays within today's. Built and signed off 2026-12-30 (D-1478 to D-1480); report in `docs/history/small-remains.md`. 84% of such walks pass two, and 96% where many people lived.
 - **WP-3.13 Villas, tall ruins and burned towns** (P-080). _Done when:_ the gable or tower of a town of 1,000 people is seen from 1 km over open land, nine of ten villas lie within a day's ride of a capital of the empire that built them, and one ruin in six ended in violence on worlds 1 to 25, with everything WP-3.10 and WP-3.11 asked still true. Built and signed off 2026-12-30 with WP-3.17 (D-1489 to D-1491); the report is the same.
 - **WP-3.17 A richer history** (P-082, D-1477), with WP-3.13. _Done when:_ on worlds 1 to 25 the median settlement has six events or more and nine of ten have four, half of all ruins offer a trail of at least three steps, 100 events read in a row by Niklas do not feel alike, a history still takes under 15 s, and everything WP-3.10 and WP-3.11 asked still holds. Built and signed off 2026-12-30 (D-1482, D-1487, D-1488, D-1492); report in `docs/history/lives-of-towns.md`. Two misses were accepted with it: a history takes 17 s on the cloud machine, and in world 25 73.5% of the Norse realm speak a Norse language.
-- **WP-3.14 Aqueducts** (P-080). _Done when:_ each aqueduct of the record falls all the way from its spring to its town, stands on arches where it crosses a valley, and is seen from 3 km.
+- **WP-3.14 Aqueducts** (P-080). _Done when:_ each aqueduct of the record falls all the way from its spring to its town, stands on arches where it crosses a valley, and is seen from 3 km. Built and signed off 2026-12-30 (D-1493 to D-1496); report in `docs/history/aqueducts.md`.
 - **WP-3.15 Facts and finds** (P-082). _Done when:_ from Paenaruth a player can find their way to Yavokh by what the finds say alone, and no find contradicts the record on worlds 1 to 25.
 - **WP-3.16 The timeline and scholarship** (P-082, D-1475, D-1476). _Done when:_ a hero gains three levels in a homeland without a fight, and what they found can be read on the scroll as a story with its gaps.
 - **WP-3.9 The field at world scale** (P-027.4). It begins with the slower pace of D-1168. _Done when:_ a simulated year passes the prototype's checks within the budgets.
 
-The order from here (D-1466, D-1477): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, levels 1 to 50 over the homelands (no number yet), WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.
+- **WP-3.18 The ruins, a second pass: masonry, color, floors, cover** (P-083). _Done when:_ no wall, gable or tower of a ruin is a stretched model; what stops a body is within half a meter of what is drawn; a burned ruin shows stone, gray and black in one view and a dark ruin in sand takes the sand's color at its foot; temples have floors, villas a lined pool and every ruin of more than 20 houses a wall that hides a standing figure; a large ruin has at most twice the triangles it had. Built and signed off 2026-12-31 (D-1497 to D-1500; report in `docs/history/ruins-second-pass.md`).
+- **WP-3.19 Graves and small remains** (P-083). _Done when:_ every ruin with a temple has a graveyard whose middle the game can ask for; dead trees stand by the ruin's age; within 2 km of a starting village a small remain lies every 300 to 400 m on average, thinning to the usual density at 4 km. _Signed off 2026-12-31_ (D-1501 to D-1503, `docs/history/graves-and-small-remains.md`); the world track draws the dead trees that a site lists.
+
+- **WP-3.20 The level map** (P-089, D-1550 to D-1552). The director's first piece, headless: zones, roads and settlements read through the contract, a start and a way for each realm, named areas with bands of levels. _Done when:_ on ten seeds every realm has a start on a road or path with slopes under 15% within 500 m; its way passes through every level from 1 to 50 with no jump of more than three between neighbors; no area on it is farther than 15 minutes' run from the next up to level 20, and 45 after that; a map of each seed shows it; the same seed gives the same map. Built and signed off 2026-12-31; report in `docs/history/levels.md`.
+- **WP-3.21 The level map in the game** (P-089). "Begin here", the title on entering an area, bands on the world map, the map made in a worker and kept with the world. _Done when:_ from a new hero to the first step outside takes no more than choosing a realm; walking the first 10 km of each realm shows a title at every border and never two within 20 s. Built 2026-12-31 and signed off 2027-01-01 (D-1554 to D-1557); report in `docs/history/levels.md`.
+- **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. In three parts, agreed with the fight's session on 2027-01-01:
+  - **WP-3.22a Who lives where**, and waking them round the hero, headless. Signed off 2027-01-01 (D-1558); report in `docs/history/foes.md`.
+  - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save. It comes before riding (D-1559).
+  - **WP-3.22c The two joined**: the groups of the land come to life in the walk, on the roads as they are drawn; the measurements of the package's _done when_ in the browser.
+- **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.
+
+The order from here (D-1466, D-1477; the two packages of P-083 put first by Niklas on 2026-12-30, foes before facts and finds on 2026-12-31): WP-3.12, WP-3.17 with WP-3.13, WP-3.14, WP-3.18, WP-3.19, WP-3.20 to WP-3.23, WP-3.15, WP-3.16, WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.
 
 Thresholds and the monument layer (P-026) follow WP-3.8. Works in the ground, underground sites and commissions wait for phase 4 (P-060).
 

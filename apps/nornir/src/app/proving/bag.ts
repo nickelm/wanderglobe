@@ -1,0 +1,93 @@
+/**
+ * What the player carries on the proving ground (P-084, WP-2.264): what it wears is its character's, and
+ * the bag holds samples from the item generator, the same ones every time, for the game gives out nothing
+ * yet. The bag lasts as long as the page.
+ */
+import { peopleById } from '../../game/character/peoples';
+import type { PlayerCharacter } from '../../game/character/player';
+import { carriedItem, putOn, REFUSAL_TEXT, SLOTS, takeOff, wornAt } from '../../game/items';
+import type { CarryResult, Item, PartCatalog } from '../../game/items';
+import { madeItem } from './armory';
+
+/** One of each way to fight, and a few things to wear. */
+const SAMPLES = [
+  'sword',
+  'axe',
+  'mace',
+  'shield',
+  'greatsword',
+  'spear',
+  'staff',
+  'bow',
+  'helm',
+  'hood',
+  'hauberk',
+  'jerkin',
+  'gloves',
+  'boots',
+  'cloak',
+] as const;
+const LEVEL = 50;
+
+export interface Wearer {
+  character(): PlayerCharacter;
+  change(c: PlayerCharacter): void;
+}
+
+export class Bag {
+  private lies: readonly Item[] = [];
+
+  constructor(private readonly wearer: Wearer) {}
+
+  /** Fills the bag, once the parts that items are made of are known. */
+  fill(catalog: PartCatalog): void {
+    const { appearance } = this.wearer.character();
+    const people = peopleById(appearance.people)!;
+    this.lies = SAMPLES.flatMap(
+      (type) => madeItem(type, `bag/${type}`, catalog, people, LEVEL) ?? [],
+    );
+  }
+
+  private get carried() {
+    const { equipment } = this.wearer.character();
+    // What was put on in another way is in the bag no more.
+    return { equipment, bag: this.lies.filter((i) => !wornAt(equipment, i.id)) };
+  }
+
+  /** What is in the bag. */
+  get items(): readonly Item[] {
+    return this.carried.bag;
+  }
+
+  get ids(): string[] {
+    const { equipment, bag } = this.carried;
+    const worn = SLOTS.flatMap((s) => equipment.items[s] ?? []);
+    return [...worn, ...bag].map((i) => i.id);
+  }
+
+  find(id: string): Item | null {
+    return carriedItem(this.carried, id);
+  }
+
+  wears(id: string): boolean {
+    return wornAt(this.carried.equipment, id) !== null;
+  }
+
+  private carry(done: CarryResult): string | null {
+    if (!done.ok) return REFUSAL_TEXT[done.reason];
+    this.lies = done.carried.bag;
+    this.wearer.change({ ...this.wearer.character(), equipment: done.carried.equipment });
+    return null;
+  }
+
+  /** Puts an item on, or takes it in hand; says why not. */
+  wear(id: string): string | null {
+    const people = peopleById(this.wearer.character().appearance.people)!;
+    return this.carry(putOn(this.carried, id, { people }));
+  }
+
+  /** Takes an item off, into the bag; says why not. */
+  takeOff(id: string): string | null {
+    return this.carry(takeOff(this.carried, id));
+  }
+}

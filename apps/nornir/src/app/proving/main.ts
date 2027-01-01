@@ -10,7 +10,7 @@
  * the camera, a right drag turns the character and tilts the camera, both buttons run forward,
  * the wheel zooms, Backspace puts the camera back behind, F8 switches the orbit's snapback. F9
  * detaches the free camera and brings it back (`ProvingCameras`; T there brings the character to
- * it). P copies a link that opens the page where the character (or the free camera) stands. R (or
+ * it). Alt with P (P with the interim interface) copies a link that opens the page where the character (or the free camera) stands. R (or
  * the Reset button) puts the character back at the start, and stands it up again if it has
  * fallen. On a touch screen: the stick moves and turns, one finger on the view orbits the camera,
  * two pinch the zoom.
@@ -51,10 +51,10 @@
  * the heath by the stairs, which turns into a stag when it is badly hurt (WP-2.171), two draugar in the ruin
  * in the east, a bjära in the field in the southwest; and, after the word _Rövare_, those
  * of each people who rob: two människor at the camp in the north and a troll at its edge, two
- * dvärgar at the quarry in the northeast, two alver at the grove in the southeast, five vättar at
+ * dvärgar at the quarry in the northeast, two frostalver at the grove in the southeast, five kobolds at
  * the lane in the south; the bärsärkar, the ulvhednar, the galtbärsärkar and the
  * huskarlar have a word and a button a people too. 12 puts the mixed dozen (the dvärgar,
- * alver, vättar, ulvhednar, galtbärsärkar and huskarlar are not in it), × takes all away.
+ * frostalver, kobolds, ulvhednar, galtbärsärkar and huskarlar are not in it), × takes all away.
  * _Night_ is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a
  * phone this row, _Fight_ and _Do_ are folded under their labels. Tab, a click or a tap and the abilities work on them as
  * on wolves; R puts every group back at its home. They are not saved: a load takes them away, and
@@ -96,7 +96,8 @@
  * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
  * `?weapon=` and `?armor=`, which a resume would undo); `?timescale=k` runs the page's clock at k
  * times real time (0 stops it); `?wolf=blocky` draws the blocky stand-in instead of Quaternius's
- * wolf; `?dev` hands the browser tools a handle (`window.proving`).
+ * wolf; `?skin=night` wears that skin of the interface (`vellum`, `night`, `contrast`), and `?ui=interim`
+ * has the interim interface in its place, as a touch screen does; `?dev` hands the browser tools a handle (`window.proving`).
  */
 import './proving.css';
 import { WebGPURenderer } from 'three/webgpu';
@@ -116,11 +117,14 @@ import { ARENA_LAYOUT, ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
 import { InputManager } from '../input/inputManager';
+import { readLayout } from '../input/keyNames';
 import { PlayerLight } from '../playerLight';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
 import { PLAYER, ProvingFight, READY } from './fight';
+import type { Trained } from './fight';
 import { FightTraces } from './fightTraces';
+import { GameInterface } from './gameInterface';
 import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
@@ -138,9 +142,11 @@ import { ActionMenu } from '../character/actionMenu';
 import { loadCharacterAssets } from '../character/assets';
 import { sceneSurface } from '../character/material';
 import { armedWith, inArmory, nextArms } from './armory';
+import { Pursuing } from './pursuing';
 import { ProvingScene } from './scene';
 import { ScriptPanel } from './scriptPanel';
 import { ProvingTouch } from './touch';
+import { Bag } from './bag';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
 import { dozenAsks, foesOf, friendsOf, ProvingFoes, spotOf, startFoes } from './provingFoes';
@@ -173,7 +179,10 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
   assassin: 'sword.dagger',
 };
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
-const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
+const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock or Mouse 4 autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · Alt P copy place · R reset · Tab target, click select, Esc clear`;
+/** What the interface adds (P-084). */
+const HELP_UI =
+  ' · P the main window, I K L B N G its tabs · Alt N names of enemies · Alt F of friends · Alt M map · Alt B quickbinds · Alt I skin and size · Alt Enter full screen · Alt K unlock the windows · Alt L next layout';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
@@ -252,12 +261,19 @@ async function start(): Promise<void> {
     return query.has(k) && Number.isFinite(v) ? v : fallback;
   };
   const input = new InputManager({ window, element: canvas, document });
+  // The game's interface (P-084) on a computer; a phone, and `?ui=interim`, keep the interim one.
+  const ui =
+    touchOn || query.get('ui') === 'interim'
+      ? null
+      : new GameInterface(input, storage, query.get('skin'));
   let fight: ProvingFight | null = null;
   let resetWolves = () => {};
   /** What is in the air is gone after a reset or a load. */
   let clearAir = () => {};
   /** After a teleport the figure starts afresh. */
   let snap = () => {};
+  /** Nobody is gone after any more after a reset or a load. */
+  let stopGoing = () => {};
   /** The saves (WP-2.130), once the page has opened its attempt. */
   let session: ProvingSession | null = null;
   const reset = () => {
@@ -272,6 +288,7 @@ async function start(): Promise<void> {
     chase.resetView();
     chase.reset();
     fight?.revive();
+    stopGoing();
   };
   fight = new ProvingFight(
     ground,
@@ -281,6 +298,7 @@ async function start(): Promise<void> {
       attempt: number('attempt', 1),
       touch: touchOn,
       styles: stylesOf(query),
+      bars: ui,
     },
     reset,
   );
@@ -304,7 +322,10 @@ async function start(): Promise<void> {
   const surface = sharedSurface((assets) => sceneSurface(assets, scene.sun, scene.renderer));
   const look = { shape: shapeNamed(query.get('shape') ?? '') };
   const hero = new ProvingHero(scene, fight.combat, fight.obstacles, PLAYER, look, surface);
-  fight.onEvent = hero.take;
+  fight.onEvent = (e) => {
+    hero.take(e);
+    ui?.take(e);
+  };
   // The traces of the styles in the air (WP-2.166), told of a blow before the figures strike it.
   const traces = new FightTraces(fight.combat);
   hero.trace = traces.actor(PLAYER);
@@ -350,6 +371,36 @@ async function start(): Promise<void> {
   fight.view.rootOf = (id) => wolves.rootOf(id) ?? foes.rootOf(id);
   fight.hud.moodOf = (id) => foes.moodOf(id);
   scene.scene.add(wolves.group, foes.group);
+  const bag = new Bag({ character: currentCharacter, change: setCurrentCharacter });
+  if (ui)
+    void loadCharacterAssets().then(
+      ({ catalog }) => bag.fill(catalog),
+      (e: unknown) => console.warn('An empty bag:', e),
+    );
+  // The panel's row of the class shows what the main window trains.
+  let classes: ReturnType<typeof classRow> | null = null;
+  const train = (of: Trained) => {
+    fight?.train(of);
+    classes?.show();
+  };
+  ui?.open(
+    fight,
+    {
+      feetOf: (id) => foes.feetOf(id) ?? wolves.feetOf(id),
+      hides: (id) => foes.hides(id),
+      leads: (id) => wolves.rules.all.some((w) => w.leader && w.id === id),
+    },
+    ground,
+    course ? 'The Proving Course' : 'The Proving Ground',
+    { bag, train, script: () => script.toggle() },
+    { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
+  );
+  const pursuing = new Pursuing(fight, player, input, controls, chase, (text) =>
+    notice(text, performance.now()),
+  );
+  fight.onGo = (how, id) => pursuing.go(how, id);
+  fight.goes = () => pursuing.now;
+  stopGoing = () => pursuing.end();
   // The traces after everybody they are beside.
   scene.extras.push(wolves, foes, traces);
   let wolfModel: WolfModel | null = null;
@@ -385,9 +436,11 @@ async function start(): Promise<void> {
           fight!.combat.styles,
           fight!.combat.get(PLAYER).spec.spells?.some((s) => s.damage) === true,
         )
-      : HELP_KEYS;
+      : HELP_KEYS + (ui ? HELP_UI : '');
   const panel = new ProvingPanel(document.body, help(), ground.elevation);
   panel.el.classList.toggle('pg-panel-touch', touchOn);
+  // Under the group's window, and only its title until it is asked for.
+  if (ui) panel.tuck();
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
   if (touchOn && window.innerWidth < 1000) panel.open = false;
   // The wolves' buttons: a pack of 2, 3 or 4 at the den, or none.
@@ -501,6 +554,7 @@ async function start(): Promise<void> {
   friendLabel.textContent = 'Group';
   friendRow.appendChild(friendLabel);
   const befriend = (of: ClassId | null) => foes.befriend(PLAYER, of);
+  void readLayout();
   fight.hud.deeds.group = foes.companyOf(PLAYER);
   for (const id of CLASS_IDS)
     friendRow.append(
@@ -565,18 +619,17 @@ async function start(): Promise<void> {
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
   // When a style strikes (WP-2.173): both rules, until one is settled.
   const trainer = fight;
-  panel.addRow(
-    classRow({
-      get playerClass() {
-        return trainer.playerClass;
-      },
-      train(of) {
-        const other = of.class !== trainer.playerClass.class;
-        trainer.train(of);
-        if (other) take(ARMS_OF[of.class]);
-      },
-    }),
-  );
+  classes = classRow({
+    get playerClass() {
+      return trainer.playerClass;
+    },
+    train(of) {
+      const other = of.class !== trainer.playerClass.class;
+      trainer.train(of);
+      if (other) take(ARMS_OF[of.class]);
+    },
+  });
+  panel.addRow(classes.el);
   panel.addRow(styleRow(fight.combat));
   // The best gear and all that strengthens, the gear, or neither (D-1441), for the whole group.
   foes.ready = ready;
@@ -676,6 +729,7 @@ async function start(): Promise<void> {
         chase.resetView();
         chase.reset();
         fight!.revive();
+        stopGoing();
         const me = fight!.combat.get(PLAYER);
         const v = save.game.vitals;
         if (v) {
@@ -716,7 +770,7 @@ async function start(): Promise<void> {
   );
   panel.addRow(saveRow);
   window.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+    if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
       e.preventDefault();
       if (!e.repeat) askSave();
     }
@@ -750,6 +804,8 @@ async function start(): Promise<void> {
   friends.forEach(befriend);
   if (query.has('night')) setNight(query.get('night') !== '0');
   window.addEventListener('keydown', (e) => {
+    // A key that a player gave to something does no more than that.
+    if (e.defaultPrevented) return;
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
   });
   /** The free camera's line (speed, place, collision) and the toggles' notices. */
@@ -759,6 +815,7 @@ async function start(): Promise<void> {
   document.body.appendChild(line);
   let noticeUntil = 0;
   const notice = (text: string, now: number) => {
+    if (ui && !cameras.detached) return ui.say(text);
     line.textContent = text;
     line.hidden = false;
     noticeUntil = now + 2000;
@@ -828,14 +885,31 @@ async function start(): Promise<void> {
       input.rightButtonOnly = cameras.detached;
     }
     const rpp = chase.fov / Math.max(1, window.innerHeight);
-    if (!cameras.detached) {
+    if (ui) ui.shown = !cameras.detached;
+    if (!cameras.detached) ui?.act(intent.pressed);
+    // Nobody walks or fights while the main window is read.
+    const reads = ui?.reading === true;
+    if (reads) {
+      input.halt();
+      pursuing.end();
+    }
+    if (!cameras.detached && !reads) {
       // The character's controls, as the shell's walk; fallen, it lies still until it rises.
+      const led = pursuing.now !== null;
       const s = controls.frame(
         intent,
-        { dt, radPerPixel: rpp, orbiting: input.orbiting, touch: t, still: fight.playerDead },
+        {
+          dt,
+          radPerPixel: rpp,
+          orbiting: input.orbiting || (led && input.dragging),
+          touch: t,
+          still: fight.playerDead,
+          led,
+        },
         c,
         chase,
       );
+      pursuing.heed(s, intent.pressed);
       c.input.forward = s.forward;
       c.input.sidestep = s.sidestep;
       c.input.turn = s.turn;
@@ -857,8 +931,9 @@ async function start(): Promise<void> {
         copyPlace(p.x, p.y, c.heading, now);
       }
       fight.frame(dt, player, intent.pressed, s.picks);
+      pursuing.frame(dt);
     } else {
-      // The character stands where the free camera left it.
+      // The character stands where the free camera left it, or the main window.
       c.input.forward = c.input.sidestep = c.input.turn = 0;
       c.input.jump = false;
       fight.frame(dt, player, new Set(), []);
@@ -926,6 +1001,7 @@ async function start(): Promise<void> {
       lean: fight.view.playerPose + lean,
     });
     fight.drawHud(view.eye);
+    ui?.draw(view.forward, now);
     const pack = wolves.rules.all.filter((w) => !w.removed);
     const quiet = wolves.rules.quietLeft;
     const saveText = session
@@ -962,6 +1038,7 @@ async function start(): Promise<void> {
       controls,
       touch,
       input,
+      ui,
       hero,
       fight,
       combat: fight.combat,

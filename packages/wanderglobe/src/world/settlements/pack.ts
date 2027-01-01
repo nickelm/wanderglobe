@@ -9,7 +9,7 @@
  *   each a u32: the signed distance to the nearest street's edge (byte 0, quarter
  *   meters biased by 128, negative inside the street), the ground class of the block
  *   under the texel (byte 1; NO_BLOCK outside any), the nearest street's class
- *   (byte 2) and the block's district (byte 3). The terrain shader reads it bilinearly
+ *   (byte 2) and how far inside the town's ground it lies (byte 3). The terrain shader reads it bilinearly
  *   for crisp street edges (per-chunk feature distance field).
  */
 import * as exact from '../../core/exact';
@@ -63,6 +63,11 @@ export interface PackedPlan {
    * `buildings`, `blocks` and `parcels` are empty.
    */
   grown?: GrownPlan;
+  /**
+   * What the ground's fields need of a grown plan, which they are made without (`groundOnly`): the
+   * streets that are bridges, and what its pasture runs whole up to (boxes x0, y0, x1, y1, m).
+   */
+  grew?: { bridges: number[]; ends: number[]; trodden?: number[][] };
   /** Set where grass comes up to the ways of a wet land's settlement; kept by the ground's fields. */
   damp?: true;
 }
@@ -308,6 +313,15 @@ export function packPlan(p: SettlementPlan): PackedPlan {
         }
       : {}),
     ...(grown ? { grown: { ...p, grown, buildings: [], blocks: [], parcels: [] } } : {}),
+    ...(grown
+      ? {
+          grew: {
+            bridges: grown.streets.flatMap((s, k) => (s.bridge ? [k] : [])),
+            ends: grown.ends ?? [],
+            trodden: grown.trodden ?? [],
+          },
+        }
+      : {}),
     ...(grown?.dressing?.damp ? { damp: true as const } : {}),
   };
 }
@@ -350,6 +364,9 @@ export class FieldIndex {
   /** ax, ay, bx, by, half-width, kind per segment. */
   private readonly seg: number[] = [];
 
+  /** How many of the segments are streets'; the trodden paths' follow. */
+  readonly streets: number;
+
   constructor(readonly plan: PackedPlan) {
     const { streetPoints, streetOffsets: so, streetKinds: sk } = plan;
     // A wet land's grass comes up to its ways' edges, so a stretch of way that no texel names
@@ -357,10 +374,10 @@ export class FieldIndex {
     const { damp } = plan;
     for (let s = 0; s < sk.length; s++) {
       // Nobody has trodden the river's rocks under a bridge.
-      if (plan.grown?.grown.streets[s]?.bridge) continue;
+      if (plan.grew?.bridges.includes(s)) continue;
       const hw = STREET_HALF_WIDTH[sk[s]!] ?? 4;
       const own = streetPoints.subarray(so[s]!, so[s + 1]!);
-      const sp = damp ? simplify([...own], 0.35) : own;
+      const sp = damp || plan.grew ? simplify([...own], damp ? 0.35 : 0.2) : own;
       for (let i = 0; i + 3 < sp.length; i += 2) {
         const k = this.seg.length / 6;
         this.seg.push(sp[i]!, sp[i + 1]!, sp[i + 2]!, sp[i + 3]!, hw, sk[s]!);
@@ -369,6 +386,21 @@ export class FieldIndex {
           Math.min(sp[i + 1]!, sp[i + 3]!),
           Math.max(sp[i]!, sp[i + 2]!),
           Math.max(sp[i + 1]!, sp[i + 3]!),
+          k,
+        );
+      }
+    }
+    this.streets = this.seg.length / 6;
+    for (const own of plan.grew?.trodden ?? []) {
+      const p = simplify([...own], 0.25);
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const k = this.seg.length / 6;
+        this.seg.push(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, 0.5, StreetKind.Path);
+        this.segs.addBox(
+          Math.min(p[i]!, p[i + 2]!),
+          Math.min(p[i + 1]!, p[i + 3]!),
+          Math.max(p[i]!, p[i + 2]!),
+          Math.max(p[i + 1]!, p[i + 3]!),
           k,
         );
       }
@@ -405,18 +437,32 @@ export class FieldIndex {
 
   /** The segment whose edge is nearest (x, y) within `reach` (its index), or −1. */
   nearestSegment(x: number, y: number, reach: number): number {
+    // A path gives way to a street that is painted within a texel or two.
+    let path = reach;
+    let trod = -1;
     let best = reach;
     let id = -1;
     const s = this.seg;
     this.segs.near(x, y, reach + 8, (k) => {
       const o = k * 6;
       const d = segDist(x, y, s[o]!, s[o + 1]!, s[o + 2]!, s[o + 3]!).d - s[o + 4]!;
-      if (d < best) {
+      if (k >= this.streets) {
+        if (d < path) [path, trod] = [d, k];
+      } else if (d < best) {
         best = d;
         id = k;
       }
     });
-    return id;
+    return trod >= 0 && best > 2 && path < best ? trod : id;
+  }
+
+  /** The segments whose boxes come within `reach` m of (x, y). */
+  segmentsNear(x: number, y: number, reach: number): number[] {
+    const out = new Set<number>();
+    this.segs.near(x, y, reach, (k) => {
+      out.add(k);
+    });
+    return [...out].sort((a, b) => a - b);
   }
 
   /** Segment k: ax, ay, bx, by, half-width, kind. */
@@ -452,12 +498,15 @@ export const SEG_SCALE = 32;
 /** Texels name the nearest street within this distance of its edge (m). */
 const STREET_REACH = 40;
 export const NO_SEGMENT = 0xffff;
+/** Over how far (m) a grown settlement's pasture gives way to the open ground (WP-2.257). */
+const EDGE_FADE = 24;
 
 /**
  * The field of chunk (ci, cj): FIELD_TEXELS² texels of CHUNK /
  * FIELD_TEXELS m, each a u32 with the nearest street segment's index in the chunk's
  * table (bits 0–15; NO_SEGMENT if none within STREET_REACH m), the ground class of the
- * block under it (bits 16–23; NO_BLOCK outside) and the block's district (bits 24–31).
+ * block under it (bits 16–23; NO_BLOCK outside) and how much of the town's ground it is (bits
+ * 24–31): 255 well inside, less over a pasture's last EDGE_FADE m, 0 on open land.
  * Then the segment table: per segment its ends in chunk-local quantized meters (two
  * u16 each, x low) and its half-width in sixteenths of a meter with its class above.
  * The shader measures the exact distance to the segments of the four texels round a
@@ -520,17 +569,124 @@ export function chunkField(index: FieldIndex, ci: number, cj: number): Uint32Arr
     out[o + 2] = (Math.min(255, Math.round(hw * 16)) | (kind << 8)) >>> 0;
     return n;
   };
+  // The ground under the texels and M more on every side, so that chunks agree at their seams.
+  const M = Math.ceil(EDGE_FADE / step);
+  const W = T + 2 * M;
+  const under = new Uint8Array(W * W);
+  const grown = !!index.plan.grew;
+  for (let j = grown ? 0 : M; j < (grown ? W : W - M); j++)
+    for (let i = grown ? 0 : M; i < (grown ? W : W - M); i++) {
+      const b = index.blockAt(x0 + (i - M + 0.5) * step, y0 + (j - M + 0.5) * step);
+      under[j * W + i] = b >= 0 ? info[b * 4 + 1]! : NO_BLOCK;
+    }
+  // Pasture runs whole up to water and to a standing wall: only open land counts as outside.
+  const open = Uint8Array.from(under, (g) => Number(g === NO_BLOCK));
+  const ends = index.plan.grew?.ends ?? [];
+  for (let k = 0; k < ends.length; k += 4) {
+    const at = (v: number, v0: number) => Math.max(0, Math.min(W, Math.round((v - v0) / step + M)));
+    const [i0, i1] = [at(ends[k]! - step, x0), at(ends[k + 2]! + step, x0)];
+    const [j0, j1] = [at(ends[k + 1]! - step, y0), at(ends[k + 3]! + step, y0)];
+    for (let j = j0; j < j1; j++) open.fill(0, j * W + i0, j * W + i1);
+  }
+  const inside = (i: number, j: number): number => {
+    const own = under[(j + M) * W + i + M]!;
+    if (open[(j + M) * W + i + M]) return 0;
+    if (!grown || (own !== Ground.Croft && own !== NO_BLOCK)) return 255;
+    let d = EDGE_FADE;
+    for (let b = 0; b <= 2 * M; b++)
+      for (let a = 0; a <= 2 * M; a++)
+        if (open[(j + b) * W + i + a]) d = Math.min(d, exact.hypot(a - M, b - M) * step);
+    return Math.round((255 * d) / EDGE_FADE);
+  };
   for (let j = 0; j < T; j++) {
     for (let i = 0; i < T; i++) {
       const x = x0 + (i + 0.5) * step;
       const y = y0 + (j + 0.5) * step;
       const k = index.nearestSegment(x, y, STREET_REACH);
       const seg = k >= 0 ? add(k) : NO_SEGMENT;
-      const b = index.blockAt(x, y);
-      const ground = b >= 0 ? info[b * 4 + 1]! : NO_BLOCK;
-      const district = b >= 0 ? info[b * 4]! : 255;
-      out[j * T + i] = (seg | (ground << 16) | (district << 24)) >>> 0;
+      const ground = under[(j + M) * W + i + M]!;
+      out[j * T + i] = (seg | (ground << 16) | (inside(i, j) << 24)) >>> 0;
     }
   }
+  if (grown) nameLost(index, out, add, x0, y0);
   return out;
+}
+
+/**
+ * Names the streets' stretches that no texel round them names (WP-2.257): a lane's last few
+ * meters before another street lie nearer to that street from every texel, and went unpainted.
+ * One of the four texels round such a place takes the lane's segment, where another of them still
+ * names what it held.
+ */
+function nameLost(
+  index: FieldIndex,
+  out: Uint32Array,
+  add: (k: number) => number,
+  x0: number,
+  y0: number,
+): void {
+  const T = FIELD_TEXELS;
+  const step = CHUNK / T;
+  const table = T * T;
+  const un = (v: number) => v / SEG_SCALE - SEG_ORIGIN;
+  const ends = (n: number): [number, number, number, number] => {
+    const o = table + n * SEG_WORDS;
+    const [a, b] = [out[o]!, out[o + 1]!];
+    return [un(a & 0xffff), un(a >>> 16), un(b & 0xffff), un(b >>> 16)];
+  };
+  /** How far (x, y) lies off the edge of the segment a texel names (m). */
+  const off = (texel: number, x: number, y: number): number => {
+    const n = out[texel]! & 0xffff;
+    if (n === NO_SEGMENT) return Infinity;
+    return segDist(x, y, ...ends(n)).d - (out[table + n * SEG_WORDS + 2]! & 255) / 16;
+  };
+  const at = (v: number) => Math.max(0, Math.min(T - 1.001, v / step - 0.5));
+  /** The four texels the ground at (x, y) reads. */
+  const round = (x: number, y: number): number[] => {
+    const o = Math.floor(at(y)) * T + Math.floor(at(x));
+    return [o, o + 1, o + T, o + T + 1];
+  };
+  /** Points every meter along a line that lie in the chunk. */
+  const along = ([ax, ay, bx, by]: readonly number[], f: (x: number, y: number) => void): void => {
+    const n = Math.max(1, Math.ceil(exact.hypot(bx! - ax!, by! - ay!)));
+    for (let q = 0; q < n; q++) {
+      const x = ax! + ((bx! - ax!) * (q + 0.5)) / n;
+      const y = ay! + ((by! - ay!) * (q + 0.5)) / n;
+      if (x >= 0 && y >= 0 && x < CHUNK && y < CHUNK) f(x, y);
+    }
+  };
+  /** The points of the segment a texel names which that texel alone paints. */
+  const alone = (t: number): boolean => {
+    const n = out[t]! & 0xffff;
+    if (n === NO_SEGMENT) return false;
+    const [cx, cy] = [((t % T) + 0.5) * step, (Math.floor(t / T) + 0.5) * step];
+    let only = false;
+    along(ends(n), (x, y) => {
+      if (only || Math.abs(x - cx) > step || Math.abs(y - cy) > step) return;
+      const four = round(x, y);
+      only = four.includes(t) && !four.some((q) => q !== t && off(q, x, y) <= 0);
+    });
+    return only;
+  };
+  const half = CHUNK / 2;
+  for (const k of index.segmentsNear(x0 + half, y0 + half, half)) {
+    const [ax, ay, bx, by] = index.segment(k) as [number, number, number, number];
+    const path = k >= index.streets;
+    along([ax - x0, ay - y0, bx - x0, by - y0], (x, y) => {
+      const four = round(x, y);
+      if (four.some((t) => off(t, x, y) <= 0)) return;
+      const [tx, ty] = [at(x), at(y)];
+      const byNear = four
+        .map((t) => [t, exact.hypot((t % T) - tx, Math.floor(t / T) - ty)] as const)
+        .sort((p, q) => p[1] - q[1] || p[0] - q[0])
+        .map(([t]) => t);
+      // A texel nothing else depends on; for a street, else the one that lies farthest from here.
+      let best = byNear.find((t) => !alone(t));
+      if (best === undefined && !path)
+        best = four.reduce((p, t) => (off(t, x, y) > off(p, x, y) ? t : p));
+      if (best === undefined) return;
+      const seg = add(k);
+      if (seg !== NO_SEGMENT) out[best] = ((out[best]! & 0xffff0000) | seg) >>> 0;
+    });
+  }
 }

@@ -56,6 +56,8 @@ export interface RoundBay {
   z: number;
   radius: number;
   height: number;
+  /** How far it reaches out where that is less than its radius. */
+  depth?: number;
 }
 
 /** A roofed lean-to against one side: along it from `from` to `to` (m, left to right). */
@@ -82,6 +84,8 @@ export interface Shape {
   /** On posts: its floor, its room and its roofs (`grammarRaised.ts`). */
   raised?: Raised;
   bay: RoundBay | null;
+  /** The half-round ends of an oval house: its gables, closed by the roof itself (WP-2.267). */
+  ends?: RoundBay[];
   leanTo: LeanTo | null;
   roof: { material: RoofMaterial; rule: RoofRule };
   /** From the floor down to the lowest ground, and to the ground at the front (m). */
@@ -161,10 +165,11 @@ export function shapeOf(house: House, rule: HouseRule, pack: StylePack, r: Rng):
   if (wingAt) sides[wingAt.side] = 'joined';
   const ends: Side[] = ridge === 'x' ? ['left', 'right'] : ['back', 'front'];
 
-  const bay = cutBay(foot, rule, ends, sides, wingAt, r.fork('bay'));
+  const rounds = rule.oval ? ovalEnds(house, foot, rule, ends, sides, r.fork('oval')) : [];
+  const bay = rounds.length ? null : cutBay(foot, rule, ends, sides, wingAt, r.fork('bay'));
   const flat = roof.rule.terrace ? terraced(house, rule, foot, r.fork('court')) : null;
   const leanTo =
-    bay || flat?.court
+    bay || rounds.length || flat?.court
       ? null
       : cutLeanTo(house, foot, rule, ridge, ends, sides, wingAt, r.fork('lean-to'));
 
@@ -186,7 +191,8 @@ export function shapeOf(house: House, rule: HouseRule, pack: StylePack, r: Rng):
   const drop = Math.max(0.12, house.floorZ - house.lowZ);
   const front = frontOf(house, rule, drop);
   const none = { ranges: [], court: null, stair: null, domes: [] };
-  return { main, wing, bay, leanTo, roof, drop, front, ...none };
+  const oval = rounds.length ? { ends: rounds } : {};
+  return { main, wing, bay, leanTo, roof, drop, front, ...none, ...oval };
 }
 
 /** From the floor down to the ground before the door (m). */
@@ -224,6 +230,41 @@ function wingAtEnd(wing: Rect & { side: Side }, foot: Rect, end: Side): boolean 
   if (end === 'right') return c[0] >= (foot.x0 + foot.x1) / 2;
   if (end === 'back') return c[1] < (foot.z0 + foot.z1) / 2;
   return c[1] >= (foot.z0 + foot.z1) / 2;
+}
+
+/** How deep a round end is as a share of half the house's width, on a short house at the least,
+ * and what stays between them (m). */
+const OVAL = { depth: 0.78, shallow: 0.55, least: 4.2 };
+
+/**
+ * Rounds off the free gables of a house. Its middle keeps its walls, its door and its rooms; each
+ * gable stays as the wall behind its round end, blank and without a verge.
+ */
+function ovalEnds(
+  house: House,
+  foot: Rect,
+  rule: HouseRule,
+  ends: Side[],
+  sides: Record<Side, SideUse>,
+  r: Rng,
+): RoundBay[] {
+  if (!r.chance(rule.oval!) || house.wing || house.stories > 1.5) return [];
+  // A door is in the front: a house that shows its gable to the street keeps that one.
+  const free = ends.filter((s) => sides[s] === 'free' && s !== 'front');
+  const radius = sizeAcross(foot, ends[0]!) / 2;
+  const spare = sizeAlong(foot, ends[0]!) - OVAL.least;
+  const each = (n: number) => Math.min(OVAL.depth * radius, spare / n);
+  // Both ends where there is room, else one.
+  while (free.length && each(free.length) < OVAL.shallow * radius)
+    free.splice(r.int(free.length), 1);
+  const depth = each(Math.max(1, free.length));
+  return free.map((side) => {
+    cut(foot, side, depth);
+    sides[side] = 'party';
+    const x = side === 'left' ? foot.x0 : side === 'right' ? foot.x1 : (foot.x0 + foot.x1) / 2;
+    const z = side === 'back' ? foot.z0 : side === 'front' ? foot.z1 : (foot.z0 + foot.z1) / 2;
+    return { side, x, z, radius, depth, height: rule.ground };
+  });
 }
 
 function cutBay(

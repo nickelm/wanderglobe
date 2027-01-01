@@ -7,11 +7,43 @@ import type { GrownPlan } from '../../../world/settlements/grown/types';
  * The colors a settlement's flags may take (sRGB; D-1431): the engine knows no realm, so a game
  * says which town flies which (`CityLayer.setBanner`).
  */
-export const BANNERS = { blue: '#2B5C9E', green: '#2F7A3E', red: '#B0241C' } as const;
+export const BANNERS = {
+  blue: '#2B5C9E',
+  green: '#2F7A3E',
+  red: '#B0241C',
+  /** Undyed: a people of no realm (D-1432). */
+  linen: '#D6C49C',
+} as const;
 
-/** What a settlement flies until the game says otherwise: blue in the Nordic style, else red. */
-export const bannerOf = (style: Style): string =>
-  style === Style.Nordic ? BANNERS.blue : BANNERS.red;
+/**
+ * What the peoples who build with a pack fly (D-1431, D-1432): blue the Norse, wherever they live,
+ * and green the Celts; undyed linen those of no realm; red the north's others, of whom the engine cannot tell the
+ * English from the Celts.
+ */
+const FLOWN: Readonly<Record<string, string>> = {
+  'norse-longhouses': BANNERS.blue,
+  'celtic-greens': BANNERS.green,
+  'medieval-north': BANNERS.red,
+  'earthen-courts': BANNERS.linen,
+  'raised-timber': BANNERS.linen,
+};
+
+/**
+ * What a settlement flies until the game says otherwise: by its houses' pack, or by its style
+ * (blue the Nordic, red the others) where it has none.
+ */
+export const bannerOf = (style: Style, pack?: string): string =>
+  (pack && FLOWN[pack]) || (style === Style.Nordic ? BANNERS.blue : BANNERS.red);
+
+/** The steps sewn on a flag: dark on a pale one, pale on a strong color. */
+export function stepsOn(flag: string): string {
+  const v = parseInt(flag.slice(1), 16);
+  const light = 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255);
+  return light > 140 ? '#4A3A2A' : '#E3D3B2';
+}
+
+/** A kit part that carries the flag's cloth (slot `leaf`) and its steps (slot `canvas`). */
+export const isFlag = (part: string): boolean => part.startsWith('guild-');
 
 /** A pack whose banners have `flag`'s color. Where a pack has dyes, `leaf` is its banners' alone. */
 export function flaggedPack<P extends StylePack | null>(pack: P, flag: string): P {

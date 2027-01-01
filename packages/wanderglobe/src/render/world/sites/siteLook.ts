@@ -1,8 +1,9 @@
 /**
  * How a site's stones have aged (P-079): their own stone's color with the kit's courses and grain,
- * darker toward the ground they stand on, moss where they are turned up and at their feet, and the
- * soot of a fire. The host says how much of each there is (`SiteLook`); one attribute a corner
- * carries it, so that every site shares one material.
+ * darker toward the ground they stand on, moss where they are turned up and at their feet, the soot
+ * of a fire, and the dust of the land around (P-083). The host says how much of each there is
+ * (`SiteLook`); two attributes a corner carry it, so that every site shares one material
+ * (`siteMesh.ts`).
  */
 import type { Node } from 'three/webgpu';
 import {
@@ -18,11 +19,8 @@ import {
   smoothstep,
   vec3,
 } from 'three/tsl';
-import type { SiteLook } from '../../../world/sites/site';
-import { hexToLinear } from '../../common/models/palettes';
 import { kitRock, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
 import { pixelFootprint } from '../forest/forestPaint';
-import type { BridgeGeometry } from '../infra/bridgeKit';
 import { ROCK_LOOK } from '../ground/coverPaint';
 
 type F = Node<'float'>;
@@ -42,37 +40,17 @@ export const SITE_LOOK = {
   patch: 1.1,
   fray: 0.22,
   tongue: 0.8,
-  /** Soot's color, linear, and the most of the stone it hides. */
-  soot: [0.026, 0.023, 0.021],
-  most: 0.88,
+  /** Soot's color, linear, what smoke leaves of a stone's brightness, and the most that soot hides. */
+  soot: [0.05, 0.046, 0.043],
+  smoke: 0.45,
+  most: 0.86,
+  /** The height to which dust climbs a face (m), its patches (m), and the most of the stone it hides. */
+  settle: 2.2,
+  drift: 1.7,
+  hides: 0.82,
+  /** The share of the land's color that a stone under all the dust there can be has taken on. */
+  patina: 0.45,
 } as const;
-
-/** Gives each corner of a site's stones its height over the ground (m), moss and soot, and the parts the stone's color. */
-export function ageStones(
-  g: BridgeGeometry,
-  look: SiteLook | undefined,
-  /** Per stone: its corners' count, its ground's distance from the planet's middle (m). */
-  stones: readonly { corners: number; ground: number }[],
-): Float32Array {
-  const age = new Float32Array((g.position.length / 3) * 3);
-  const { x, y, z } = g.origin;
-  let v = 0;
-  for (const { corners, ground } of stones)
-    for (const end = v + corners; v < end; v++) {
-      const px = x + g.position[v * 3]!;
-      const py = y + g.position[v * 3 + 1]!;
-      const pz = z + g.position[v * 3 + 2]!;
-      age[v * 3] = Math.sqrt(px * px + py * py + pz * pz) - ground;
-      age[v * 3 + 1] = look?.moss ?? 0;
-      age[v * 3 + 2] = look?.soot ?? 0;
-    }
-  if (look?.color) {
-    const [to, from] = [hexToLinear(look.color), hexToLinear(SITE_LOOK.base)];
-    for (const c of [g.color, g.tint])
-      for (let i = 0; i < c.length; i++) c[i]! *= to[i % 3]! / from[i % 3]!;
-  }
-  return age;
-}
 
 /**
  * The stone's albedo as the years have left it, from its painted one; `facing` is how far up its
@@ -81,8 +59,8 @@ export function ageStones(
 export const agedStone = (albedo: V3, normal: V3, facing: F, up: V3): V3 =>
   Fn(() => {
     const L = SITE_LOOK;
-    const age = attribute('age', 'vec3');
-    const [over, moss, soot] = [age.x, age.y, age.z];
+    const age = attribute('age', 'vec4');
+    const [over, moss, soot, dust] = [age.x, age.y, age.z, age.w];
     const local = attribute('position', 'vec3') as V3;
     const footprint = pixelFootprint(length(positionWorld)) as F;
     const rock = kitRock(local, normal, footprint, float(L.grain) as F);
@@ -96,11 +74,24 @@ export const agedStone = (albedo: V3, normal: V3, facing: F, up: V3): V3 =>
     // Soot hangs on the upper walls in tongues; rain has washed it off in between.
     const rising = local.sub(up.mul(dot(local, up).mul(0.72))).mul(1 / L.tongue);
     const flame = mx_noise_float(rising).add(fray.mul(0.35));
-    const black = smoothstep(-0.25, 0.3, flame.add(soot.mul(0.75)).sub(0.22))
-      .mul(mix(float(0.45), float(1), smoothstep(0.1, 1.6, over)))
+    const black = smoothstep(-0.5, 0.62, flame.add(soot.mul(0.8)).sub(0.3))
+      .mul(mix(float(0.5), float(1), smoothstep(0.1, 1.6, over)))
       .mul(smoothstep(0, 0.2, soot))
-      .mul(L.most);
-    stone.assign(mix(stone, vec3(...L.soot).mul(grain), black) as V3);
+      .toVar();
+    // Smoke grays a stone before soot covers it, and what is covered has lost its grain.
+    const gray = dot(stone, vec3(0.3, 0.55, 0.15)).mul(L.smoke);
+    stone.assign(mix(stone, vec3(1.03, 1, 0.96).mul(gray), smoothstep(0.02, 0.6, black)) as V3);
+    const sooty = vec3(...L.soot).mul(mix(float(1), grain, 0.5));
+    stone.assign(mix(stone, sooty, smoothstep(0.45, 1.05, black).mul(L.most)) as V3);
+
+    // Dust and earth lie on what is turned up and at the foot, thinner up the faces.
+    const cloud = mx_noise_float(local.mul(1 / L.drift)).add(fray.mul(0.25));
+    const settled = max(smoothstep(0.25, 0.9, facing), smoothstep(L.settle, 0, over).mul(0.9))
+      .mul(0.8)
+      .add(0.2)
+      .add(cloud.mul(0.35));
+    const sand = (attribute('dust', 'vec3') as V3).mul(mix(float(1), grain, 0.6));
+    stone.assign(mix(stone, sand, smoothstep(0.05, 0.95, settled.mul(dust)).mul(L.hides)) as V3);
 
     // Moss sits on what is turned up and creeps from the ground up the faces.
     const lies = smoothstep(0.35, 0.85, facing).mul(0.75);

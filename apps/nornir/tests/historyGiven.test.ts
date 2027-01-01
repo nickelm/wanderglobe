@@ -5,7 +5,7 @@
 import { buildWorld, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
 import type { PhysicalWorld } from '@nickelm/wanderglobe/contract';
 import { describe, expect, it } from 'vitest';
-import { historyKey, settlementPlan, simulateHistory, worldGiven } from '../src/history';
+import { historyKey, homesOf, settlementPlan, simulateHistory, worldGiven } from '../src/history';
 import type { HistoryRecord, HistorySnapshot } from '../src/history';
 import { peopleAbove, styleOf } from '../src/history/given';
 import { buildSnapshot } from '../src/history/snapshot/build';
@@ -91,17 +91,44 @@ describe('a world settled by its history', () => {
     }
   });
 
+  it('gives every realm starts with people enough over the ground for an inn (D-1554)', () => {
+    const { homes } = homesOf(record, snapshot);
+    const { population, names } = worldGiven(record, snapshot).settlements;
+    expect(homes).toHaveLength(3);
+    for (const h of homes) {
+      expect(h.starts.length).toBeGreaterThan(0);
+      for (const s of h.starts)
+        expect(population![s.given], names![s.given]).toBeGreaterThanOrEqual(90);
+    }
+  });
+
+  it('builds nothing of a village whose last people have left (seed 99)', () => {
+    const { settlements } = settlementPlan(record, snapshot);
+    const gone = settlements.find((s) => !s.under && s.people < 200)!;
+    const empty = {
+      ...record,
+      settlements: record.settlements.map((s) =>
+        s.id === gone.id ? { ...s, people: [...s.people, { year: record.endYear, people: 0 }] } : s,
+      ),
+    };
+    const given = worldGiven(empty, snapshot).settlements;
+    expect(Math.min(...given.population!)).toBeGreaterThanOrEqual(1);
+    expect(given.names).not.toContain(gone.name);
+  });
+
   it('builds as each culture says its people build', () => {
     for (const c of record.cultures) expect(styleOf(c.building), c.building).toBeDefined();
     expect(s.style!.every((x) => x !== 255)).toBe(true);
   });
 
-  it('gives longhouses to the peoples with Norse roots, and to no others', () => {
+  it('gives longhouses to the peoples with Norse roots and greens to the Celtic ones, and to no others', () => {
     const packs = worldGiven(record, snapshot).cultures.map((c) => c.pack);
     expect(packs).toEqual(
-      record.cultures.map((c) => (c.base === 'norse' ? 'norse-longhouses' : undefined)),
+      record.cultures.map((c) =>
+        c.base === 'norse' ? 'norse-longhouses' : c.base === 'celtic' ? 'celtic-greens' : undefined,
+      ),
     );
-    expect(new Set(packs).size).toBe(2);
+    expect(new Set(packs).size).toBe(3);
     for (const c of record.cultures)
       if (c.building === 'longhouses under turf') expect(c.base).toBe('norse');
     expect(record.cultures.some((c) => c.building === 'longhouses under turf')).toBe(true);
@@ -111,7 +138,7 @@ describe('a world settled by its history', () => {
     const again = buildSnapshot(structuredClone(land));
     expect(again.digest).toBe(snapshot.digest);
     expect(worldGiven(simulateHistory(again), again)).toEqual(worldGiven(record, snapshot));
-    expect(historyKey()).toBe('nornir-14');
-    expect(historyKey('x')).toBe('nornir-14-x');
+    expect(historyKey()).toBe('nornir-16');
+    expect(historyKey('x')).toBe('nornir-16-x');
   });
 });

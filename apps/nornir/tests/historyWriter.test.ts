@@ -3,8 +3,16 @@ import { join } from 'node:path';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { terrainEditsFor } from '@nickelm/wanderglobe/contract';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Ground, HistoryRecord, Trace, Written } from '../src/history';
-import { decodeSnapshot, simulateHistory, writeTrace } from '../src/history';
+import type { Ground, HistoryRecord, Mark, Trace, Written } from '../src/history';
+import {
+  decodeSnapshot,
+  finish,
+  graveyardNear,
+  markOf,
+  simulateHistory,
+  writeMark,
+  writeTrace,
+} from '../src/history';
 import { sine } from '../src/history/maths';
 import { headingTo, offsetBy } from '../src/history/writer/site';
 
@@ -124,7 +132,126 @@ describe("the historian's writer", () => {
   it('gives a village no hall that it never had', () => {
     const t = first('addRuin', (x) => x.edit.call === 'addRuin' && x.edit.temple === 0);
     const [w] = write(t);
-    expect(w.stones.every((s) => s.shape === 'wall')).toBe(true);
+    expect(w.stones.every((s) => s.shape === 'wall' || s.shape === 'floor')).toBe(true);
+  });
+
+  it('buries the dead of every town with a temple beside it, round an open middle', () => {
+    const R = radius;
+    const far = (a: readonly number[], b: readonly number[]): number =>
+      new Vec3d(a[0], a[1], a[2]).distanceTo(new Vec3d(b[0], b[1], b[2])) * R;
+    const ruins = record.traces.filter((t) => t.edit.call === 'addRuin');
+    let [with_, lying, headstones] = [0, 0, 0];
+    for (const t of ruins) {
+      if (t.edit.call !== 'addRuin') continue;
+      if (t.edit.temple === 0 && t.id % 9 > 0) continue;
+      const w = writeTrace(record, t, country(new Vec3d(...t.dir), radius));
+      if (typeof w === 'string') continue;
+      const graves = w.stones.filter((s) => s.what === 'grave');
+      expect(w.graveyard !== undefined).toBe(t.edit.temple > 0);
+      if (!w.graveyard) {
+        expect(graves.length).toBe(0);
+        continue;
+      }
+      with_++;
+      const yard = w.graveyard;
+      expect(graves.length, t.state).toBeGreaterThan(3);
+      for (const g of graves) {
+        expect(far(g.dir, yard.dir)).toBeGreaterThan(2.9);
+        expect(far(g.dir, yard.dir)).toBeLessThan(yard.radius + 1);
+        if (Math.abs(g.lean) > 1) lying++;
+        if (g.shape === 'headstone') headstones++;
+      }
+      // A wall goes round them, with ways in, and no grave stands in it.
+      const fence = w.stones.filter((s) => s.what === 'fence');
+      expect(fence.length, t.state).toBeGreaterThan(5);
+      for (const s of fence) {
+        expect(far(s.dir, yard.dir)).toBeGreaterThan(8);
+        expect(s.size[2]).toBeLessThan(1.3);
+        for (const g of graves) expect(far(s.dir, g.dir)).toBeGreaterThan(1.2);
+      }
+      // No wall of a house stands on them.
+      for (const s of w.stones)
+        if (s.what === 'wall')
+          for (const g of graves) expect(far(s.dir, g.dir)).toBeGreaterThan(1.5);
+    }
+    expect(with_).toBeGreaterThan(50);
+    expect(lying).toBeGreaterThan(20);
+    expect(headstones).toBeGreaterThan(20);
+  });
+
+  it('finds the nearest graveyard for whoever asks, and none beyond their range', async () => {
+    const marks = record.traces.flatMap((t) => {
+      const m = markOf(record, t);
+      return typeof m === 'string' ? [] : [m];
+    });
+    const laid = new Map<string, Written | string>();
+    const want = (key: string): Promise<Written | string | null> => {
+      const m = marks.find((x) => key === `mark-${x.id}`)!;
+      if (!laid.has(key)) laid.set(key, finish(writeMark(record.seed, m, country(new Vec3d(...m.dir), radius)))); // prettier-ignore
+      return Promise.resolve(laid.get(key)!);
+    };
+    const t = first('addRuin', (x) => x.edit.call === 'addRuin' && x.edit.temple > 0);
+    const at = offsetBy(new Vec3d(...t.dir), 400, 0, radius);
+    const found = (await graveyardNear(at, 20_000, marks, radius, want))!;
+    const away = (d: readonly [number, number, number]): number => new Vec3d(...d).distanceTo(at);
+    for (const w of laid.values())
+      if (typeof w !== 'string' && w.graveyard)
+        expect(away(w.graveyard.dir)).toBeGreaterThanOrEqual(away(found.dir));
+    expect(marks.find((m) => m.id === found.ruin)!.name).toBe(found.name);
+    expect(laid.size).toBeLessThan(12);
+    expect(await graveyardNear(at, 1, marks, radius, want)).toBeNull();
+  });
+
+  it('leaves dead trees by age: many where a town fell within living memory, and none in a desert', () => {
+    const t = first('addRuin', (x) => x.edit.call === 'addRuin' && x.edit.temple > 0);
+    const mark = markOf(record, t) as Mark;
+    const trees = (change: Partial<Mark>): number => {
+      const w = finish(writeMark(record.seed, { ...mark, ...change }, country(new Vec3d(...t.dir), radius))); // prettier-ignore
+      if (typeof w === 'string') throw new Error(w);
+      return w.trees!.length;
+    };
+    expect(trees({ years: 60 })).toBeGreaterThan(trees({ years: 900 }) + 1);
+    expect(trees({ years: 900 })).toBeLessThanOrEqual(1);
+    expect(trees({ years: 60, tree: null })).toBe(0);
+  });
+
+  it('leaves walls to hide behind in every ruin of a town, and keeps grass off its floors', () => {
+    const ruins = record.traces.filter((t) => t.edit.call === 'addRuin');
+    let paved = 0;
+    for (const t of ruins.filter((_, k) => k % 12 === 0)) {
+      if (t.edit.call !== 'addRuin') continue;
+      const [w] = write(t);
+      const even = w.stones.filter((s) => s.even && s.what === 'wall');
+      if (t.edit.radius > 90) expect(even.length, String(t.id)).toBeGreaterThan(1);
+      for (const s of even) {
+        expect(s.size[2]).toBeGreaterThanOrEqual(2.3);
+        expect(s.lean).toBe(0);
+      }
+      const floors = w.stones.filter((s) => s.shape === 'floor');
+      paved += floors.length;
+      // One strip a floor, as wide as it and over its middle.
+      expect(w.clear).toHaveLength(floors.length);
+      floors.forEach((s, k) => {
+        const { a, b, reach } = w.clear![k];
+        const middle = new Vec3d(...a).add(new Vec3d(...b)).normalize();
+        expect(middle.distanceTo(new Vec3d(...s.dir)) * radius).toBeLessThan(0.1);
+        expect(reach).toBeCloseTo(s.size[1] / 2, 6);
+        const long = new Vec3d(...a).distanceTo(new Vec3d(...b)) * radius + 2 * reach;
+        expect(long).toBeCloseTo(Math.max(s.size[0], s.size[1]), 1);
+      });
+      if (t.edit.temple > 0) expect(Math.max(...floors.map((s) => s.size[0]))).toBeGreaterThan(12);
+    }
+    expect(paved).toBeGreaterThan(50);
+  });
+
+  it('lines the pool of a villa, deeper than its bottom lies', () => {
+    const [w, ground] = write(first('addVilla'));
+    const pool = w.stones.find((s) => s.shape === 'basin')!;
+    const deep = raised(w, ground)(new Vec3d(...pool.dir));
+    expect(deep).toBeLessThan(-1.6);
+    // Its kerb stands a hand or two over the yard.
+    expect(deep + pool.size[2]).toBeGreaterThan(0.1);
+    expect(deep + pool.size[2]).toBeLessThan(0.6);
   });
 
   it('builds a villa inside its yard, with its bath sunk and its rooms raised', () => {

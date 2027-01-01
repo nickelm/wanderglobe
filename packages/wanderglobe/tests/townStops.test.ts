@@ -24,25 +24,44 @@ const houseAt = (x: number, y: number): House | undefined =>
   });
 
 describe('a review place in a settlement', () => {
-  it.each(TOWN_SIGHTS.filter((s) => s !== 'specialty'))('finds its %s', (sight: TownSight) => {
-    const v = townStop(plan, R, sight, near, 1)!;
-    expect(v).not.toBeNull();
-    const [x, y] = frame.toPlane(v.spot.x, v.spot.y, v.spot.z);
-    const [dx, dy] = [Math.sin(v.heading), Math.cos(v.heading)];
-    const type = sight.split(' ')[0]!;
-    if (sight.endsWith('room')) {
-      const h = houseAt(x, y);
-      expect(h?.type).toBe(type);
-      expect(v.altitude).toBeCloseTo(h!.floorZ + 1.7, 6);
-      expect(houseAt(x + 3 * dx, y + 3 * dy)).toBe(h);
-      return;
-    }
-    expect(houseAt(x, y)).toBeUndefined();
-    expect(v.altitude).toBeUndefined();
-    const ahead = Array.from({ length: 24 }, (_, i) => houseAt(x + (i * dx) / 2, y + (i * dy) / 2));
-    const first = ahead.find((h) => h);
-    if (sight.endsWith('door') || sight === 'smithy') expect(first?.type).toBe(type);
-    if (sight === 'street') expect(first).toBeUndefined();
+  it.each(TOWN_SIGHTS.filter((s) => s !== 'specialty' && s !== 'bell tower'))(
+    'finds its %s',
+    (sight: TownSight) => {
+      const v = townStop(plan, R, sight, near, 1)!;
+      expect(v).not.toBeNull();
+      const [x, y] = frame.toPlane(v.spot.x, v.spot.y, v.spot.z);
+      const [dx, dy] = [Math.sin(v.heading), Math.cos(v.heading)];
+      const type = sight.split(' ')[0]!;
+      if (sight.endsWith('room') || sight.endsWith('kitchen')) {
+        const h = houseAt(x, y);
+        expect(h?.type).toBe(type);
+        expect(v.altitude).toBeCloseTo(h!.floorZ + 1.7, 6);
+        expect(houseAt(x + 3 * dx, y + 3 * dy)).toBe(h);
+        return;
+      }
+      expect(houseAt(x, y)).toBeUndefined();
+      expect(v.altitude).toBeUndefined();
+      const ahead = Array.from({ length: 24 }, (_, i) =>
+        houseAt(x + (i * dx) / 2, y + (i * dy) / 2),
+      );
+      const first = ahead.find((h) => h);
+      if (sight.endsWith('door') || sight === 'smithy') expect(first?.type).toBe(type);
+      if (sight === 'street') expect(first).toBeUndefined();
+    },
+  );
+
+  it('finds the bell tower of a large town alone, over the roofs (WP-2.251)', () => {
+    const big = place('large town', 4200, plain());
+    const grown = growSettlement(big.input, big.patch, 1983, PACKS['medieval-north']!);
+    const f = new SettlementFrame(grown.center, R);
+    const v = townStop(grown, R, 'bell tower', new Vec3d(...f.toSphere(0, 0)).normalize(), 0)!;
+    const hall = grown.grown.houses.find((h) => h.type === 'guildhall')!;
+    expect(hall.tower).toBe(true);
+    const [x, y] = f.toPlane(v.spot.x, v.spot.y, v.spot.z);
+    expect(Math.sin(v.heading)).toBeCloseTo((hall.x - x) / Math.hypot(hall.x - x, hall.y - y), 5);
+    expect(v.pitch).toBeGreaterThan(0);
+    expect(plan.grown.houses.some((h) => h.tower)).toBe(false);
+    expect(townStop(plan, R, 'bell tower', near, 0)).toBeNull();
   });
 
   it('has none where the settlement has not what it shows', () => {

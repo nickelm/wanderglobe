@@ -7,9 +7,12 @@
   assetBase
   setAssetBase
 @nickelm/wanderglobe/contract
+  type BigForm
+  type BigFormKind
   type BuiltWorld
   COARSE_RESOLUTION
   DEFAULT_PLANET_PARAMS
+  type FormCountry
   type FoundingKind
   GENERATOR_VERSION
   type GivenCulture
@@ -18,6 +21,7 @@
   HeightService
   LayeredGround
   NO_INTERIORS
+  NO_ZONE
   type PastEvent
   type PastEventKind
   type PhysicalWorld
@@ -26,9 +30,12 @@
   type SettlementPast
   type StyleName
   Vec3d
+  type WorldForms
   type WorldGiven
   type WorldGraph
   type WorldGraphInput
+  type ZoneRecord
+  type Zones
   buildWorld
   lineOfSight
   terrainEditsFor
@@ -203,6 +210,7 @@
   cellIndex
   endAlignmentWorkers
   findLandformSites
+  groundSlopes
   makeWaterCells
   nameArches
   namedSummit
@@ -554,6 +562,7 @@
   type FoundingKind
   type GameBuilding
   type GameDoor
+  type GameGuardian
   type GamePlace
   type GameShop
   type GameSpawn
@@ -628,6 +637,7 @@
   type EntityOptions
   EntitySkeleton
   type ForestPaintPart
+  type GameLine
   type GrassMode
   IndoorLight
   type InfraLayer
@@ -635,6 +645,7 @@
   type LayerHandle
   MAP_FLOOR
   MapInset
+  type MapWash
   OBSERVER_MIN_HEIGHT
   type ObjectPaintPart
   ObserverCamera

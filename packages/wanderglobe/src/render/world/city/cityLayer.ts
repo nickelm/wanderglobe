@@ -730,15 +730,15 @@ export class CityLayer {
 
   /**
    * The color of settlement `i`'s flags and banners (sRGB, `BANNERS` or another), for a game whose
-   * realms have theirs; null for what its style flies (`bannerOf`). Best given before the eye comes
+   * realms have theirs; null for what its people fly (`bannerOf`). Best given before the eye comes
    * near: a settlement in view is built again.
    */
   setBanner(i: number, color: string | null): void {
     if ((this.banners.get(i) ?? null) === color) return;
     if (color === null) this.banners.delete(i);
     else this.banners.set(i, color);
-    const style = this.plans.get(i)?.plan?.style;
-    if (style !== undefined) this.grown?.setBanner(i, color ?? bannerOf(style));
+    const plan = this.plans.get(i)?.plan;
+    if (plan) this.grown?.setBanner(i, color ?? bannerOf(plan.style, plan.grown?.grown.pack));
   }
 
   /** Ruin state of building `b` of settlement `i` (Ruin.Intact, Damaged, Ruined). */
@@ -863,6 +863,13 @@ export class CityLayer {
             streets.push([ax, ay, bx, by, half + margin]);
         }
       }
+      // Feet keep the way to each door short.
+      for (const q of plan.grown?.grown.trodden ?? [])
+        for (let k = 0; k + 3 < q.length; k += 2) {
+          const [ax, ay, bx, by] = [q[k]!, q[k + 1]!, q[k + 2]!, q[k + 3]!];
+          if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + 1))
+            streets.push([ax, ay, bx, by, 0.9]);
+        }
       const blocks: [Float32Array, number][] = [];
       const { blockPoints: bp, blockOffsets: bo, blockInfo: bi } = plan;
       for (let k = 0; k + 1 < bo.length; k++) {
@@ -871,6 +878,9 @@ export class CityLayer {
         for (let q = 0; q < pts.length && !inBox; q += 2) inBox = near(pts[q]!, pts[q + 1]!, 60);
         if (inBox) blocks.push([pts, bi[k * 4 + 1]!]);
       }
+      for (const [ax, ay, bx, by, r] of plan.grown?.grown.floors ?? [])
+        if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + r))
+          streets.push([ax, ay, bx, by, r + 0.5]);
       // Nothing grows up through a harbor's planks.
       for (const w of plan.grown?.grown.harbor?.decks ?? []) {
         const [u, v] = [w.halfLength * Math.cos(w.angle), w.halfLength * Math.sin(w.angle)];
@@ -1243,7 +1253,7 @@ export class CityLayer {
     p.patch = null;
     const paved = { at: this.groundAt(p), missed: false, since: this.frame };
     p.paved = paved;
-    const flag = this.banners.get(p.index) ?? bannerOf(plan.style);
+    const flag = this.banners.get(p.index) ?? bannerOf(plan.style, plan.grown?.grown.pack);
     const ground: GroundHeight = (x, y) => {
       const h = paved.at(x, y);
       if (h === null) paved.missed = true;

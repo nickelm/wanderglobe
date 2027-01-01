@@ -101,8 +101,18 @@ class Frame {
 export class GroupFrames {
   readonly el = el('pg-group');
   private readonly frames = new Map<string, Frame>();
+  /** Whose frame the mouse is over, null for none. */
+  under: string | null = null;
 
   constructor(private readonly actions: GroupActions) {}
+
+  /** Knows the mouse to be over `frame` as that of `id`. */
+  watch(frame: HTMLElement, id: string): void {
+    frame.addEventListener('pointerenter', () => (this.under = id));
+    frame.addEventListener('pointerleave', () => {
+      if (this.under === id) this.under = null;
+    });
+  }
 
   show(c: Combat, me: Fighter, company: Company | null, chosen: string | null): void {
     const members = company?.members ?? [];
@@ -111,6 +121,7 @@ export class GroupFrames {
     for (const [id, frame] of this.frames)
       if (!members.some((m) => m.id === id)) {
         frame.el.remove();
+        if (this.under === id) this.under = null;
         this.frames.delete(id);
       }
     for (const { id, fighter } of members) {
@@ -118,6 +129,7 @@ export class GroupFrames {
       if (!frame) {
         this.frames.set(id, (frame = new Frame(id, this.actions)));
         this.el.append(frame.el);
+        this.watch(frame.el, id);
       }
       frame.show(c, fighter, me, company!, chosen === id);
     }

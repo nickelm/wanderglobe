@@ -26,16 +26,22 @@
  * - **Held.** A sign with the seconds left stands over whoever is asleep, stunned or rooted (WP-2.222),
  *   so that nobody wakes a foe unawares.
  * - **A fall.** _You have fallen_ and a _Rise_ button.
+ *
+ * Where the game's interface is on (P-084, `gameInterface.ts`), this keeps the numbers, the refusals, the
+ * fall and what the bars do; the frames, the bars' look and the signs over heads are that one's.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { CLASSES } from '../../game/classes';
 import type { Build } from '../../game/classes';
-import type { Deed } from '../../game/bars';
+import type { Placed } from '../../game/bars';
+import type { PursuitKind } from '../../game/character/pursuit';
 import { isAvoided, SPELL_COLORS } from '../../game/combat';
 import type { Combat, CombatEvent, Fighter, SwingState, Undone } from '../../game/combat';
 import { BarsStore } from './barsStore';
 import { BarsView } from './barsView';
+import type { BarsHost } from './barsView';
 import { Deeds } from './deedView';
+import type { Moving } from './deedView';
 import { div, setText } from './dom';
 import { brokenWords, hitWords, swingLook } from './styleText';
 import { GroupFrames } from './groupFrames';
@@ -47,9 +53,12 @@ import type { SwingWords } from './swingText';
 
 export interface HudActions extends GroupActions {
   /** Does what stands on a place of the bars. */
-  act(deed: Deed): void;
+  act(deed: Placed): void;
   /** Takes the other weapon in hand. */
   swap(): void;
+  /** Turns the player to somebody, or sends it after them, and whom it goes after now. */
+  go(how: Moving, id: string): void;
+  goes(): { kind: PursuitKind; id: string } | null;
   tab(): void;
   /** Says something that is no refusal. */
   say(text: string): void;
@@ -73,6 +82,8 @@ const FLOAT_TALL = { plain: 18, critical: 32, part: 13 };
 
 /** What stands over a head for as long as it lasts. */
 const HEAD_SIGNS: readonly SignId[] = ['sleep', 'stun', 'root'];
+/** How far over a head a number begins where a name stands there (px). */
+const OVER_NAME = 34;
 const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
 /** How many hits the log keeps. */
@@ -144,11 +155,11 @@ export class FightHud {
   private readonly targetSigns = new SignRow();
   /** The signs over whoever is held, by its id. */
   private readonly heads = new Map<string, SignRow>();
-  private readonly refusal: HTMLDivElement;
+  readonly refusal: HTMLDivElement;
   private refusalAt = -Infinity;
-  private readonly fallen: HTMLDivElement;
+  readonly fallen: HTMLDivElement;
   private readonly floats: Float[] = [];
-  private readonly floatLayer: HTMLDivElement;
+  readonly floatLayer: HTMLDivElement;
 
   constructor(
     parent: HTMLElement,
@@ -156,6 +167,8 @@ export class FightHud {
     private readonly playerId: string,
     actions: HudActions,
     touch: boolean,
+    /** The bars' place in the game's interface; null for this one alone. */
+    private readonly host: BarsHost | null = null,
   ) {
     this.el = div('pg-fight' + (touch ? ' pg-fight-touch' : ''));
     parent.appendChild(this.el);
@@ -181,6 +194,7 @@ export class FightHud {
     this.myFrame = me;
     me.addEventListener('pointerdown', () => actions.choose(this.playerId));
     this.groupFrames = new GroupFrames(actions);
+    this.groupFrames.watch(me, playerId);
 
     this.targetFrame = div('pg-unit pg-target');
     const head = div('pg-unit-name');
@@ -215,8 +229,11 @@ export class FightHud {
     this.deeds = new Deeds(combat, playerId, {
       swap: actions.swap,
       refuse: (text, action) => this.refuse(text, combat.time, action),
+      go: actions.go,
+      goes: actions.goes,
     });
-    this.bars = new BarsView(this.deeds, new BarsStore(browserStorage), touch, actions);
+    this.deeds.under = () => this.groupFrames.under;
+    this.bars = new BarsView(this.deeds, new BarsStore(browserStorage), touch, actions, host);
     bar.appendChild(this.bars.el);
     this.swingLine = div('pg-swing');
     this.swingFill = div('pg-swing-fill');
@@ -239,16 +256,8 @@ export class FightHud {
     this.fallen.append(words, rise);
     this.fallen.hidden = true;
 
-    this.el.append(
-      frames,
-      this.groupFrames.el,
-      bar,
-      this.bars.book,
-      this.bars.ghost,
-      this.refusal,
-      this.floatLayer,
-      this.fallen,
-    );
+    if (!host) this.el.append(frames, this.groupFrames.el, bar, this.bars.book, this.bars.ghost);
+    this.el.append(this.refusal, this.floatLayer, this.fallen);
   }
 
   /**
@@ -344,15 +353,46 @@ export class FightHud {
     this.className.textContent = `You, ${one[0].toUpperCase()}${one.slice(1)} ${level}`;
   }
 
+  /** A few words on the target: whom it fights, its mood, how far, what the attack waits for. */
+  targetWords(c: Combat, me: Fighter, t: Fighter): string {
+    // The mood first: the line is cut short where it runs out of the frame.
+    const mood = t.dead ? null : this.moodOf?.(t.id);
+    const parts = mood ? [mood] : [];
+    parts.push(`${c.distance(me, t).toFixed(1)} m`);
+    const state = c.swingState(this.playerId);
+    // Out of a staff's reach is where a caster wants it, while its spells go so far.
+    const far = me.spec.spells?.some((x) => c.distance(me, t) <= x.range);
+    const s = state === 'range' && far ? '' : SWING_WORDS[state];
+    if (s) parts.push(s);
+    if (t.target !== this.playerId && this.deeds.group?.has(t.target) && !t.dead)
+      parts.unshift(`on ${c.get(t.target!).name}`);
+    return parts.join(' · ');
+  }
+
   /** Redraws the frames, the bar, the refusal and the numbers; `now` in the page's seconds. */
   update(now: number, project: Projector): void {
     const c = this.combat;
     const me = c.get(this.playerId);
+    const { deeds } = this;
+    if (deeds.chosen !== this.playerId && !deeds.picked) deeds.chosen = null;
+    this.fallen.hidden = !me.dead;
+    this.bars.update();
+    if (!this.host) {
+      this.showFrames(c, me);
+      this.showHeads(project);
+    }
+
+    const age = now - this.refusalAt;
+    this.refusal.style.opacity =
+      age < REFUSAL_LIFE ? String(Math.min(1, (REFUSAL_LIFE - age) * 2)) : '0';
+    this.showFloats(now, project);
+  }
+
+  private showFrames(c: Combat, me: Fighter): void {
     this.playerHealth.set(me.health, me.full);
     this.playerVigor.set(me.vigor, c.n.vigor.max);
     this.mySigns.show(signsOn(me, c.time));
     this.combatFlag.textContent = me.inCombat ? 'in combat' : '';
-    this.fallen.hidden = !me.dead;
     this.playerSwing.show(c, me, this.bare);
     this.swingFill.style.transform = `scaleX(${c.swingShare(this.playerId).toFixed(3)})`;
     const line = swingLook(c, this.playerId);
@@ -367,18 +407,7 @@ export class FightHud {
       const { level } = t.spec;
       this.targetName.textContent = level === undefined ? t.name : `${t.name} ${level}`;
       this.targetHealth.set(t.health, t.full);
-      // The mood first: the line is cut short where it runs out of the frame.
-      const mood = t.dead ? null : this.moodOf?.(t.id);
-      const parts = mood ? [mood] : [];
-      parts.push(`${c.distance(me, t).toFixed(1)} m`);
-      const state = c.swingState(this.playerId);
-      // Out of a staff's reach is where a caster wants it, while its spells go so far.
-      const far = me.spec.spells?.some((x) => c.distance(me, t) <= x.range);
-      const s = state === 'range' && far ? '' : SWING_WORDS[state];
-      if (s) parts.push(s);
-      if (t.target !== this.playerId && this.deeds.group?.has(t.target) && !t.dead)
-        parts.unshift(`on ${c.get(t.target!).name}`);
-      setText(this.targetLine, parts.join(' · '));
+      setText(this.targetLine, this.targetWords(c, me, t));
       this.targetSigns.show(signsOn(t, c.time));
       this.targetSwing.show(
         c,
@@ -390,20 +419,17 @@ export class FightHud {
     }
 
     const { deeds } = this;
-    if (deeds.chosen !== this.playerId && !deeds.picked) deeds.chosen = null;
     this.groupFrames.show(c, me, deeds.group, deeds.chosen);
     this.myFrame.classList.toggle(
       'pg-chosen',
       deeds.chosen === this.playerId && deeds.friends.length > 0,
     );
-    this.bars.update();
     this.showCasting(me);
+  }
 
-    const age = now - this.refusalAt;
-    this.refusal.style.opacity =
-      age < REFUSAL_LIFE ? String(Math.min(1, (REFUSAL_LIFE - age) * 2)) : '0';
-
-    this.showHeads(project);
+  private showFloats(now: number, project: Projector): void {
+    const { combat: c } = this;
+    const lift = this.host ? OVER_NAME : 0;
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i];
       const a = (now - f.born) / FLOAT_LIFE;
@@ -426,7 +452,7 @@ export class FightHud {
         continue;
       }
       f.el.style.visibility = 'visible';
-      f.el.style.transform = `translate(${at.x}px, ${at.y - 48 * a}px) translate(-50%, -100%)`;
+      f.el.style.transform = `translate(${at.x}px, ${at.y - lift - 48 * a}px) translate(-50%, -100%)`;
       f.el.style.opacity = String(a < 0.6 ? 1 : (1 - a) / 0.4);
     }
   }
@@ -463,23 +489,17 @@ export class FightHud {
 
   /** The mana and the cast under way (WP-2.206). */
   private showCasting(me: Fighter): void {
-    const { combat: c, playerId } = this;
+    const { combat: c } = this;
     this.playerMana.el.hidden = !me.spec.mana;
     this.el.classList.toggle('pg-casts', me.spec.mana !== undefined && me.spec.mana > 0);
     if (me.spec.mana) this.playerMana.set(me.mana, me.fullMana);
     const { casting } = me;
     this.castLine.hidden = !casting;
-    if (!casting) return;
-    const { spell, from, until, quick, target } = casting;
-    const done = Math.min(1, (c.time - from) / (until - from));
-    this.castLine.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
-    this.castFill.style.transform = `scaleX(${done.toFixed(3)})`;
-    const left = Math.max(0, until - c.time).toFixed(1);
-    const to =
-      target !== playerId && (spell.heals || spell.raises)
-        ? `, ${c.fighters.get(target)?.name}`
-        : '';
-    setText(this.castText, `${spell.name}${to}${quick ? ', quick' : ''} ${left} s`);
+    const now = castOf(c, me);
+    if (!now) return;
+    this.castLine.style.setProperty('--pg-style', now.color);
+    this.castFill.style.transform = `scaleX(${now.done.toFixed(3)})`;
+    setText(this.castText, now.text);
   }
 
   /** `part`: a line in small under the text, in `color`. */
@@ -496,7 +516,7 @@ export class FightHud {
     // Numbers that come together stack a little.
     let over = 0;
     for (const f of this.floats) if (f.id === id && now - f.born < 0.3) over += f.tall;
-    el.style.marginTop = `${-over}px`;
+    el.style.marginTop = `calc(${-over}px * var(--scale, 1))`;
     this.floatLayer.appendChild(el);
     const tall = kind.includes('critical') ? FLOAT_TALL.critical : FLOAT_TALL.plain;
     this.floats.push({ el, id, born: now, tall });
@@ -521,6 +541,23 @@ export class FightHud {
     f.el.appendChild(line);
     f.tall += FLOAT_TALL.part;
   }
+}
+
+/** What a fighter is casting, in words, and how much of it is done; null for nothing. */
+export function castOf(
+  c: Combat,
+  f: Fighter,
+): { text: string; done: number; color: string } | null {
+  if (!f.casting) return null;
+  const { spell, from, until, quick, target } = f.casting;
+  const left = Math.max(0, until - c.time).toFixed(1);
+  const to =
+    target !== f.id && (spell.heals || spell.raises) ? `, ${c.fighters.get(target)?.name}` : '';
+  return {
+    text: `${spell.name}${to}${quick ? ', quick' : ''} ${left} s`,
+    done: Math.min(1, (c.time - from) / (until - from)),
+    color: SPELL_COLORS[spell.id].body,
+  };
 }
 
 const browserStorage = (): Storage | null => {

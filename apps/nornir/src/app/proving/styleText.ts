@@ -18,6 +18,7 @@ import type {
   StyleId,
   StyleMode,
   StyleSlot,
+  SwingState,
 } from '../../game/combat';
 
 /** `?styles=once` and `?styles=swing` for the two of the slice, anything else for the lines' styles. */
@@ -52,7 +53,8 @@ export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: strin
 ];
 
 /** The keys' part of the help line. */
-export const BARS_HELP = '1–0, with Ctrl and with Alt: the three bars · the book fills them';
+export const BARS_HELP =
+  '1–0, with Ctrl and with Alt: the three bars · 1 first: stick to the enemy, or face it · filled in the main window (K, L, B)';
 
 /** What a thumb is told of the abilities' buttons. */
 export const abilityHelpTouch = (mode: StyleMode, casts = false): string =>
@@ -124,6 +126,10 @@ export function slotLook(
   return { ...styleLook(combat, id, style, key), name: style.name, style };
 }
 
+/** Whether a style follows another, or a defense: its moment is short. */
+const answers = ({ opens }: LineStyle): boolean =>
+  typeof opens === 'object' || opens === 'block' || opens === 'parry' || opens === 'evade';
+
 /** One style's button. */
 export function styleLook(combat: Combat, id: string, style: LineStyle, key: string): AbilityLook {
   const a = combat.styleAccount(id, style.id);
@@ -137,9 +143,12 @@ export function styleLook(combat: Combat, id: string, style: LineStyle, key: str
     badge: a.held ? badge : style.does?.kind === 'stun' ? 'stun' : does,
     short: !a.enough || combat.get(id).dead || reason === 'opening',
     out: false,
+    off: OFF[a.state],
+    lacks: a.enough ? undefined : 'endurance',
+    open: reason === undefined && !a.held && answers(style),
     title: facts(style.name, key, [
       ...adds,
-      `${a.vigor} vigor`,
+      `${a.vigor} endurance`,
       reason === 'opening' && 'not open',
     ]),
   };
@@ -160,9 +169,31 @@ export interface AbilityLook {
   short: boolean;
   /** Red: the target is out of reach, behind or not there. */
   out: boolean;
+  /** What keeps the target from it: too far, not in front, hidden by something. */
+  off?: 'far' | 'turn' | 'hidden';
+  /** What it needs more of than there is. */
+  lacks?: 'mana' | 'endurance';
+  /** Its opening is there now: the next style of a chain, or the answer to what was just warded off. */
+  open?: boolean;
   /** What pressing it does now. */
   title: string;
 }
+
+/** What keeps a target from a blow or a spell, and what is short, off a refusal or a swing's state. */
+const OFF: Readonly<Partial<Record<RefusalReason | SwingState, AbilityLook['off']>>> = {
+  range: 'far',
+  friendFar: 'far',
+  facing: 'turn',
+  sight: 'hidden',
+};
+const LACKS: Readonly<Partial<Record<RefusalReason, AbilityLook['lacks']>>> = {
+  mana: 'mana',
+  vigor: 'endurance',
+};
+const reasons = (reason: RefusalReason | undefined): Pick<AbilityLook, 'off' | 'lacks'> => ({
+  off: reason && OFF[reason],
+  lacks: reason && LACKS[reason],
+});
 
 const OUT: readonly (RefusalReason | undefined)[] = [
   'range',
@@ -190,10 +221,12 @@ export function abilityLook(
       badge: a.held ? badge : '',
       short: !a.enough || combat.get(id).dead,
       out: false,
+      off: OFF[a.state],
+      lacks: a.enough ? undefined : 'endurance',
       title: facts(name, key, [
         a.adds[1] > 0 && `+${a.adds[0]}–${a.adds[1]}`,
         ability === 'hamstring' && 'slows',
-        `${a.vigor} vigor`,
+        `${a.vigor} endurance`,
       ]),
     };
   }
@@ -205,10 +238,11 @@ export function abilityLook(
     badge: '',
     short: reason === 'vigor' || reason === 'dead',
     out: OUT.includes(reason),
+    ...reasons(reason),
     title:
       ability === 'secondWind'
         ? facts(name, key, [`heals ${percent(s.heal)} in ${s.duration} s`, `every ${s.cooldown} s`])
-        : facts(name, key, ['at once', `${vigor} vigor`]),
+        : facts(name, key, ['at once', `${vigor} endurance`]),
   };
 }
 
@@ -250,6 +284,7 @@ export function spellLook(
     // Not while it is being cast itself, though a bolt cannot follow itself.
     short: reason !== undefined && !OUT.includes(reason) && casting?.spell.id !== spell.id,
     out: OUT.includes(reason),
+    ...reasons(reason),
     title: facts(spell.name, key, [
       damage && range(damage[0] + least, damage[1] + most),
       over && `at once and every ${over.every} s for ${over.lasts} s`,
@@ -263,7 +298,7 @@ export function spellLook(
       spell.cast ? `${combat.castTime(id, spell).toFixed(1)} s` : 'at once',
       !spell.own && `${Math.round(spell.range)} m`,
       mana > 0 && `${mana} mana`,
-      vigor !== undefined && vigor > 0 && `${vigor} vigor`,
+      vigor !== undefined && vigor > 0 && `${vigor} endurance`,
       spell.waits !== undefined && `every ${spell.waits} s`,
     ]),
   };

@@ -14,6 +14,7 @@ export { settlementGame } from './grown/exports';
 export type {
   GameBuilding,
   GameDoor,
+  GameGuardian,
   GamePlace,
   GameShop,
   GameSpawn,

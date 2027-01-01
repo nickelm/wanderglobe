@@ -43,9 +43,9 @@ export const PROVING_FOE_SPOTS = {
   field: { x: -75, y: -60 },
   /** A quarry's edge in the northeast, where dvärgar rob. */
   quarry: { x: 75, y: 78 },
-  /** A grove in the southeast, where alver rob. */
+  /** A grove in the southeast, where frostalver rob. */
   grove: { x: 78, y: -62 },
-  /** A lane in the south, the vättar's. */
+  /** A lane in the south, the kobolds'. */
   lane: { x: -36, y: -80 },
   /** A stand of hazels south of the start, where firbolgs rob. */
   hazels: { x: 0, y: -48 },

@@ -96,7 +96,13 @@ export function placesOf(o: PlacesInput): Place[] {
     open(board ? 'notice board' : 'stall', spots, [p.x, p.y], keeper);
   }
   for (const y of o.yards)
-    open('practice yard', [y.pupil], y.master, standing(...y.master, y.facing), y.house);
+    open(
+      'practice yard',
+      [y.pupil, ...(y.others ?? [])],
+      y.master,
+      { ...standing(...y.master, y.facing), ...(y.floor === undefined ? {} : { z: y.floor }) },
+      y.house,
+    );
   gates(plan, net, (spot, look, keeper) => open('gate', spot, look, keeper));
 
   g.houses.forEach((h, k) => {
@@ -224,6 +230,7 @@ const INSIDE: readonly [PlaceKind, string, string | null][] = [
   ['racks', 'racks', 'racks'],
   ['practice post', 'practice post', null],
   ['notice board', 'notice board', null],
+  ['kitchen', 'cook', 'cook'],
 ];
 
 interface RoomPlace {

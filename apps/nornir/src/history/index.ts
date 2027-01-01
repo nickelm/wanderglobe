@@ -15,6 +15,8 @@
 export * from './chronicle/chronicle';
 export * from './chronicle/prose';
 export { worldGiven } from './given';
+export { homesOf, NO_HOME } from './homes';
+export type { Home, Homes, HomeStart } from './homes';
 export { HISTORY_VERSION, historyKey } from './version';
 export { settlementPlan } from './plan';
 export type {
@@ -26,17 +28,19 @@ export type {
 } from './plan';
 export * from './record/timeline';
 export { MARK_TUNING, markOf, marksOf, seatsOf } from './writer/marks';
-export type { Mark, SiteEdit } from './writer/marks';
+export type { DeadTree, Mark, SiteEdit } from './writer/marks';
 export { OLD_ROAD_TUNING, oldRoadsOf, roadHost, roadLeft, roadSites } from './writer/oldRoads';
 export type { OldRoad, RoadLeft, RoadSite } from './writer/oldRoads';
-export { sitesOf } from './writer/sites';
+export { AQUEDUCT, aqueductKey, aqueductsIn, aqueductSites, findCourse } from './writer/aqueducts';
+export type { Aqueduct, AqueductLaid, AqueductSite } from './writer/aqueducts';
+export { graveyardNear, sitesOf } from './writer/sites';
 export { oldLandOf, OLD_LAND_TUNING } from './writer/oldLand';
 export type { OldLand, Tenure } from './writer/oldLand';
 export { REMAINS, REMAINS_TUNING, RemainsField, remainsOn } from './writer/remains';
 export type { Remain, RemainKind } from './writer/remains';
-export type { MarkSite } from './writer/sites';
+export type { GraveyardAt, MarkSite } from './writer/sites';
 export { finish, writeMark, writeTrace, WRITER_TUNING } from './writer/writer';
-export type { RoadLine, Stone, Written } from './writer/writer';
+export type { Graveyard, RoadLine, Stone, Tree, Written } from './writer/writer';
 export type { Ground } from './writer/site';
 export * from './record/types';
 export { simulateHistory } from './sim/simulate';

@@ -1,7 +1,8 @@
 /**
  * Where the proving ground keeps the bars a player has filled (WP-2.244): in the browser, one set for
  * each class, for the class is the page's here and not yet the character's. What was never changed is
- * not kept, so that it follows the class.
+ * not kept, so that it follows the class. The keys that press them are the player's, whatever the class
+ * (`interface/stores.ts`).
  */
 import { BARS, readBars } from '../../game/bars';
 import type { Bars } from '../../game/bars';
@@ -49,7 +50,10 @@ export class BarsStore {
 
   private write(): void {
     try {
-      const all = { bars: Object.fromEntries(this.of), hidden: [...this.hidden] };
+      const all = {
+        bars: Object.fromEntries(this.of),
+        hidden: [...this.hidden],
+      };
       this.storage()?.setItem(KEY, JSON.stringify(all));
     } catch {
       // No storage: they last as long as the page.

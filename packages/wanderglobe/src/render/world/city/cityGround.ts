@@ -114,7 +114,19 @@ export interface TownSurface {
    */
   bare?: V3;
   own?: F;
+  /** Where the land's own ground shows through the pastures: open ground there, never a wood's floor. */
+  open?: F;
 }
+
+/** How far a settlement's ground varies (WP-2.271), 0..1 each. */
+const PATCHES = {
+  /** Grass over a yard, a lawn's dry patches, and the soil's share of a yard's color. */
+  weeds: 0.8,
+  dry: 0.55,
+  soil: 0.72,
+  /** The wild ground over the pastures at a village's edge, and over its greens and gardens. */
+  wild: { croft: 0.6, lawn: 0.3 },
+} as const;
 
 /** `TownSurface.street`'s distance where no street is near. */
 export const NO_STREET = 1e4;
@@ -335,7 +347,8 @@ export class CityGround {
    * `c`: vec4(albedo, 1) where a field covers it; (neutral, 0.5) where the chunk's field
    * is not built (far from the camera); (0, 0.25) off the plan's blocks and streets or
    * outside its chunks, where the natural ground shows; (0, 0) for unplanned towns. In an earthen
-   * settlement, near the camera, (dust, 2 + the share of the ground that is trodden).
+   * settlement, near the camera, (dust, 2 + the share of the ground that is trodden); on a grown
+   * settlement's pasture, (albedo, 2 + its share of the ground).
    */
   ground(p: V3, c: V3, record: I, footprint: F, surface?: TownSurface): V4 {
     return Fn(() => {
@@ -444,32 +457,122 @@ export class CityGround {
                   });
                 });
               }
-              // The nearest texel's ground.
+              // The two grounds that meet here, by their share of the four texels. Taken from the
+              // nearest texel alone, a yard was a square of 7.8 m with ruled sides (WP-2.270).
               const near = select(
                 fy.lessThan(0.5),
                 select(fx.lessThan(0.5), t00, t10),
                 select(fx.lessThan(0.5), t01, t11),
               );
+              const classes = [t00, t10, t01, t11].map((t) =>
+                t.shiftRight(uint(16)).bitAnd(uint(255)).toVar(),
+              );
+              const weights = [
+                float(1).sub(fx).mul(float(1).sub(fy)),
+                fx.mul(float(1).sub(fy)),
+                float(1).sub(fx).mul(fy),
+                fx.mul(fy),
+              ].map((w) => (w as F).toVar());
+              const shareOf = (g: Node<'uint'>) =>
+                classes
+                  .map((c, i) => select(c.equal(g), weights[i]!, float(0)) as F)
+                  .reduce((p, q) => p.add(q) as F);
+              const first = classes[0]!.toVar();
+              const most = shareOf(first).toVar();
+              for (const c of classes.slice(1)) {
+                const w = shareOf(c).toVar();
+                If(w.greaterThan(most), () => {
+                  most.assign(w);
+                  first.assign(c);
+                });
+              }
+              const second = first.toVar();
+              const next = float(0).toVar();
+              for (const c of classes) {
+                const w = shareOf(c).toVar();
+                If(c.notEqual(first).and(w.greaterThan(next)), () => {
+                  next.assign(w);
+                  second.assign(c);
+                });
+              }
+              // Slow bends of 12 to 20 m and the wear of single steps.
+              const bend = sin(x.mul(0.42).add(sin(y.mul(0.31)).mul(1.9)))
+                .add(sin(y.mul(0.51).sub(sin(x.mul(0.27)).mul(2.1))))
+                .mul(0.5)
+                .toVar();
+              const worn = sin(x.mul(1.9).add(sin(y.mul(1.3)).mul(1.6)))
+                .add(sin(y.mul(2.3).sub(sin(x.mul(1.1)).mul(1.9))))
+                .mul(0.5)
+                .toVar();
+              const fp = max(footprint, 0.05);
+              // Counted from the lower class, so that the line runs on where the two change places.
+              const order = select(first.lessThan(second), float(1), float(-1));
+              const soft = max(float(0.09), fp.mul(FIELD_TEXELS / CHUNK));
+              const firstShare = smoothstep(
+                soft.negate(),
+                soft,
+                most
+                  .sub(next)
+                  .add(order.mul(bend.mul(0.4).add(worn.mul(0.15))).mul(clamp(next.mul(3), 0, 1))),
+              ).toVar();
               const ground = near.shiftRight(uint(16)).bitAnd(uint(255)).toVar();
-              const block = vec3(0).toVar();
               // Gardens alternate lawn and yard in 22 m squares (a parcel or so), gently.
               const checker = abs(floor(x.div(22)).add(floor(y.div(22)))).mod(2);
-              If(ground.equal(uint(NO_BLOCK)), () => {
+              const garden = mix(lin(GROUND_HEX[Ground.Garden]!), lin(0xa69a80), checker.mul(0.3));
+              const colorOf = (g: Node<'uint'>): V3 => {
                 // Off the blocks: trodden grass beside the streets (WP-2.44), verges beyond.
-                block.assign(select(d.lessThan(4), lin(0x8e9663), lin(0x8a9a60)));
-              }).Else(() => {
-                const g = int(ground);
-                let color: V3 = lin(GROUND_HEX[Ground.Courtyard]!);
-                for (const [k2, hex] of Object.entries(GROUND_HEX)) {
-                  color = select(g.equal(int(Number(k2))), lin(hex), color) as V3;
-                }
-                const garden = mix(
-                  lin(GROUND_HEX[Ground.Garden]!),
-                  lin(0xa69a80),
-                  checker.mul(0.3),
-                );
-                block.assign(select(g.equal(int(Ground.Garden)), garden, color));
-              });
+                let color: V3 = select(
+                  g.equal(uint(NO_BLOCK)),
+                  mix(lin(0x8a9a60), lin(0x8e9663), smoothstep(5.5, 2.5, d.add(bend))),
+                  lin(GROUND_HEX[Ground.Courtyard]!),
+                ) as V3;
+                for (const [k2, hex] of Object.entries(GROUND_HEX))
+                  color = select(g.equal(uint(Number(k2))), lin(hex), color) as V3;
+                return select(g.equal(uint(Ground.Garden)), garden, color) as V3;
+              };
+              const block = mix(colorOf(second), colorOf(first), firstShare).toVar();
+              const isGreen = (g: Node<'uint'>) =>
+                g
+                  .equal(uint(NO_BLOCK))
+                  .or(g.equal(uint(Ground.Garden)))
+                  .or(g.equal(uint(Ground.Park)))
+                  .or(g.equal(uint(Ground.Green)))
+                  .or(g.equal(uint(Ground.Croft)))
+                  .or(g.equal(uint(Ground.Cemetery)));
+              const isLaid = (g: Node<'uint'>) =>
+                g.equal(uint(Ground.Square)).or(g.equal(uint(Ground.Paving)));
+              const grassOf = (g: Node<'uint'>) => select(isGreen(g), float(1), float(0));
+              const dirtOf = (g: Node<'uint'>) =>
+                select(isGreen(g).or(isLaid(g)), float(0), float(1));
+              const blockGrass = mix(grassOf(second), grassOf(first), firstShare);
+              const blockDirt = mix(dirtOf(second), dirtOf(first), firstShare);
+              // The ground varies inside a settlement as it does around it (WP-2.271): patches of 25
+              // to 60 m, broken by the bends. Where few feet go, grass creeps back over a yard, a
+              // lawn is dry here and lush there, and the wild ground shows through the commons.
+              const patchy = sin(x.mul(0.11).add(sin(y.mul(0.083)).mul(1.9)))
+                .add(sin(y.mul(0.127).sub(sin(x.mul(0.071)).mul(2.1))))
+                .mul(0.5)
+                .toVar();
+              const weeds = blockDirt
+                .mul(
+                  smoothstep(-0.34, 0.12, bend.mul(0.6).add(patchy.mul(0.4)).add(worn.mul(0.25))),
+                )
+                .mul(smoothstep(1.5, 5, d))
+                .mul(PATCHES.weeds)
+                .toVar();
+              const lawn = blockGrass.add(weeds).toVar();
+              block.assign(mix(block, lin(0x8a9a60), weeds));
+              block.mulAssign(lawn.mul(patchy.mul(0.06).add(bend.mul(0.05))).add(1));
+              block.assign(
+                mix(
+                  block,
+                  block.mul(vec3(1.14, 1.0, 0.78)),
+                  lawn.mul(smoothstep(0.1, 0.8, patchy.negate())).mul(PATCHES.dry),
+                ),
+              );
+              const wild = smoothstep(0.0, 0.7, patchy.sub(bend.mul(0.35)).add(worn.mul(0.15)))
+                .mul(smoothstep(5, 14, d))
+                .toVar();
               const pathColor = select(
                 kind.equal(uint(StreetKind.Stairs)),
                 lin(0xb0a898),
@@ -480,32 +583,92 @@ export class CityGround {
                 pathColor,
                 lin(0x7a7062),
               );
-              const fp = max(footprint, 0.05);
-              const cover = clamp(float(0.5).sub(d.div(fp)), 0, 1);
-              // Off the blocks and away from the streets: the natural ground (verges, fields).
-              const verge = ground.equal(uint(NO_BLOCK)).and(d.greaterThan(4));
-              out.assign(select(verge, vec4(0, 0, 0, 0.25), vec4(mix(block, street, cover), 1)));
+              // A trodden path has no edge: it thins out, wider here and narrower there. A lane's
+              // edge wanders and frays, where grass creeps in and feet cut the corner; a flight of
+              // steps is laid to its line.
+              const path = kind.equal(uint(StreetKind.Path));
+              const stairs = kind.equal(uint(StreetKind.Stairs));
+              const edge = d
+                .add(
+                  select(
+                    path,
+                    worn.mul(0.22),
+                    select(stairs, float(0), bend.mul(0.42).add(worn.mul(0.2))),
+                  ),
+                )
+                .toVar();
+              const cover = clamp(
+                float(0.5).sub(
+                  edge.div(
+                    max(fp, select(stairs, float(0.05), select(path, float(0.55), float(0.7)))),
+                  ),
+                ),
+                0,
+                1,
+              ).toVar();
+              // How much of the ground is the town's: a pasture gives way to the open ground
+              // raggedly (WP-2.257), a verge within a few meters of the street, a yard at its edge.
+              const share = (t: Node<'uint'>) => float(t.shiftRight(uint(24))).div(255);
+              const croft = uint(Ground.Croft);
+              const fade = float(1).toVar();
+              If(first.equal(croft).or(second.equal(croft)), () => {
+                const inside = mix(
+                  mix(share(t00), share(t10), fx),
+                  mix(share(t01), share(t11), fx),
+                  fy,
+                );
+                const wave = (u: number, v: number, w: number) =>
+                  sin(
+                    x
+                      .mul(u)
+                      .add(y.mul(v))
+                      .add(sin(x.mul(-v).add(y.mul(u)).mul(w)).mul(1.7)),
+                  );
+                const ragged = wave(0.23, 0.14, 1.7)
+                  .add(wave(-0.53, 0.77, 1.3).mul(0.6))
+                  .div(1.6);
+                fade.assign(smoothstep(0.08, 0.96, inside.add(ragged.mul(0.16))));
+              });
+              const ownOf = (g: Node<'uint'>) =>
+                select(
+                  g.equal(uint(NO_BLOCK)),
+                  float(0),
+                  select(
+                    g.equal(croft),
+                    fade.mul(float(1).sub(wild.mul(PATCHES.wild.croft))),
+                    float(1).sub(
+                      wild.mul(
+                        select(
+                          g.equal(uint(Ground.Green)).or(g.equal(uint(Ground.Garden))),
+                          float(PATCHES.wild.lawn),
+                          float(0),
+                        ),
+                      ),
+                    ),
+                  ),
+                ) as F;
+              const by = smoothstep(6, 2.5, d.add(bend.mul(1.4)).add(worn.mul(0.5)));
+              const own = max(mix(ownOf(second), ownOf(first), firstShare), by).toVar();
+              out.assign(
+                select(
+                  own.lessThan(0.004),
+                  vec4(0, 0, 0, 0.25),
+                  vec4(mix(block, street, cover), own.add(2)),
+                ),
+              );
+              if (surface?.open) surface.open.assign(wild);
               if (surface) {
                 // The painted town (WP-2.44, D-246): streets, lanes and paths of beaten earth in
                 // the soil's color, stairs of stone; trodden grass beside the streets and on the
                 // greens, gardens, parks and graveyards; beaten earth in yards, courtyards and
                 // gravel; squares and paving keep their flags, unpainted.
-                const g = int(ground);
-                const green = ground
-                  .equal(uint(NO_BLOCK))
-                  .or(g.equal(int(Ground.Garden)))
-                  .or(g.equal(int(Ground.Park)))
-                  .or(g.equal(int(Ground.Green)))
-                  .or(g.equal(int(Ground.Croft)))
-                  .or(g.equal(int(Ground.Cemetery)));
-                const flags = g.equal(int(Ground.Square)).or(g.equal(int(Ground.Paving)));
-                const blockGrass = select(green, float(1), float(0));
-                const blockDirt = select(green.or(flags), float(0), float(1));
-                const earth = select(kind.equal(uint(StreetKind.Stairs)), float(0), float(1));
-                const on = select(verge, float(0), float(1));
-                surface.soil.assign(earth.mul(cover).mul(on));
-                surface.dirt.assign(mix(blockDirt, earth, cover).mul(on));
-                surface.grass.assign(blockGrass.mul(float(1).sub(cover)).mul(on));
+                const earth = select(stairs, float(0), float(1));
+                const on = select(own.lessThan(0.004), float(0), float(1));
+                // A yard is the place's own soil too, a little paler than a lane's.
+                const yard = max(blockDirt.sub(weeds), 0).toVar();
+                surface.soil.assign(mix(yard.mul(PATCHES.soil), earth, cover).mul(on));
+                surface.dirt.assign(mix(yard, earth, cover).mul(on));
+                surface.grass.assign(lawn.mul(float(1).sub(cover)).mul(on));
               }
               // An earthen settlement (WP-2.210): one dust over lanes, squares and yards, which
               // runs out raggedly into the open ground.
@@ -577,6 +740,7 @@ export class CityGround {
                 });
                 out.assign(vec4(laid, all.add(2)));
                 if (surface) {
+                  if (surface.open) surface.open.assign(0);
                   surface.soil.assign(0);
                   surface.dirt.assign(share);
                   surface.grass.assign(all.sub(share));

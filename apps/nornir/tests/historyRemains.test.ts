@@ -12,7 +12,7 @@ import {
 } from '../src/history';
 import type { Remain, RemainKind } from '../src/history';
 import { offsetBy } from '../src/history/writer/site';
-import type { Ground } from '../src/history/writer/site';
+import type { SiteLand } from '../src/history/writer/site';
 import { finish } from '../src/history/writer/writer';
 
 const snapshot = decodeSnapshot(
@@ -22,7 +22,7 @@ const R = snapshot.source.radius;
 const record = simulateHistory(snapshot);
 const land = oldLandOf(record, snapshot);
 const field = remainsOn(land, record.seed, R, [], () => null);
-const flat: Required<Ground> = {
+const flat: SiteLand = {
   radius: R,
   *prepare() {},
   height: () => 20,
@@ -110,6 +110,49 @@ describe('the small remains of the past', () => {
       expect(laid).toEqual(finish(site.lay(flat)));
       expect(finish(site.lay({ ...flat, wet: () => true }))).toBeTypeOf('string');
       expect(finish(site.lay({ ...flat, taken: () => true }))).toBeTypeOf('string');
+    }
+  });
+
+  it('lie close together round a starting village, and thin out to what is usual', () => {
+    const starts = record.factions.flatMap((f) => f.starts.map((x) => record.settlements[x.settlement])); // prettier-ignore
+    expect(starts.length).toBeGreaterThan(5);
+    /** The way from one to the next (m) for whoever walks round `at` in a circle of radius `far`. */
+    const every = (far: number): number => {
+      let [way, met] = [0, 0];
+      for (const s of starts) {
+        const at = new Vec3d(...s.dir);
+        const n = Math.ceil((2 * Math.PI * far) / 100);
+        const walk = Array.from({ length: n }, (_, k) =>
+          offsetBy(at, far * Math.cos((2 * Math.PI * k) / n), far * Math.sin((2 * Math.PI * k) / n), R),
+        ); // prettier-ignore
+        way += 2 * Math.PI * far;
+        met += field
+          .remains(at, far + 400)
+          .filter((x) => walk.some((d) => d.distanceTo(x.seat) * R < 300)).length;
+      }
+      return way / met;
+    };
+    const by = [600, 1000, 1500, 1900, 3000, 4800, 6000].map(every);
+    if (process.env.SHOW) console.log(starts.length, by.map(Math.round));
+    // About one in twenty then finds no ground in the world.
+    for (const m of by.slice(0, 4)) {
+      expect(m).toBeGreaterThan(290);
+      expect(m).toBeLessThan(400);
+    }
+    expect(by[4]).toBeGreaterThan(by[3]);
+    expect(by[5]).toBeGreaterThan(900);
+  });
+
+  it('never stand in one another, however close they lie', () => {
+    for (const s of record.factions.flatMap((f) => f.starts)) {
+      const all = field.remains(new Vec3d(...record.settlements[s.settlement].dir), 4500);
+      expect(new Set(all.map((x) => x.key)).size).toBe(all.length);
+      expect(new Set(all.map((x) => x.ref)).size).toBe(all.length);
+      for (const [i, a] of all.entries())
+        for (const b of all.slice(0, i))
+          expect(a.seat.distanceTo(b.seat) * R).toBeGreaterThan(
+            REMAINS[a.kind].radius + REMAINS[b.kind].radius,
+          );
     }
   });
 

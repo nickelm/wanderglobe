@@ -27,6 +27,7 @@ import {
   COVER_TILE_LEVEL,
   FILL_STEP_MS,
   GroundCoverLayer,
+  outsideCone,
   placeCoverChunk,
 } from '../src/render/world/ground/groundCoverLayer';
 import { GROUND_KIT } from '../src/render/world/ground/coverKit';
@@ -323,5 +324,34 @@ describe('a fill of the drawn items', () => {
     } finally {
       clock.mockRestore();
     }
+  });
+});
+
+describe('what a turn of the eye leaves out', () => {
+  const ahead = { x: 0, y: 0, z: 1 };
+  const half = 0.6;
+  const out = (angle: number, d: number, reach: number) =>
+    outsideCone(
+      Math.sin(angle) * d,
+      0,
+      Math.cos(angle) * d,
+      ahead,
+      Math.cos(half),
+      Math.sin(half),
+      reach,
+    );
+
+  it('is a small thing past the edge of the view, wherever it stands', () => {
+    for (const angle of [0, 0.3, 0.59]) expect(out(angle, 40, 0)).toBe(false);
+    for (const angle of [0.61, 1.5, 2.5, Math.PI]) expect(out(angle, 40, 0)).toBe(true);
+  });
+
+  it('is a fallen giant only once all of it is past the edge', () => {
+    // 20 m off, its foot 0.4 rad past the edge: 7.8 m of it still reach into view.
+    expect(out(half + 0.4, 20, 7.7)).toBe(true);
+    expect(out(half + 0.4, 20, 7.9)).toBe(false);
+    // Behind the eye, and long enough to lie past it.
+    expect(out(Math.PI, 12, 11)).toBe(true);
+    expect(out(Math.PI, 12, 13)).toBe(false);
   });
 });

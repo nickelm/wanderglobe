@@ -314,6 +314,17 @@ export function drawTrace(g: Ctx, x: number, y: number, kind: TraceKind, theme: 
         g.lineTo(x + 4, y + 0.6);
         g.lineTo(x + 4, y + 3);
         break;
+      case 'aqueduct':
+        // The channel on three arches.
+        g.moveTo(x - 5, y - 3);
+        g.lineTo(x + 5, y - 3);
+        for (const dx of [-3.2, 0, 3.2]) {
+          g.moveTo(x + dx - 1.2, y + 3);
+          g.lineTo(x + dx - 1.2, y);
+          g.arc(x + dx, y, 1.2, Math.PI, 0);
+          g.lineTo(x + dx + 1.2, y + 3);
+        }
+        break;
       case 'cave':
         // The arch of its mouth.
         g.moveTo(x - 3.6, y + 3);

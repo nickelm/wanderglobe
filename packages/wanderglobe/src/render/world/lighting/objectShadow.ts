@@ -326,8 +326,10 @@ export class ObjectShadow {
    * The share of the sun's light that reaches a camera-relative point past the objects,
    * 1 in full sun, for `PlanetLighting.at`. Exactly 1 while the map is off or outside it.
    * `own` (1 or 0, a uniform) says whether `normal` counts or the face's own does, as without one.
+   * `steady` (1 or 0) looks the point up as a face square to the sun: for leaves a few pixels wide,
+   * whose own normal the derivatives give anew each frame, and with it the lookup's offset.
    */
-  visibility(relative: V3, normal?: V3, receive?: F, own?: F): F {
+  visibility(relative: V3, normal?: V3, receive?: F, own?: F, steady?: F): F {
     return Fn(() => {
       const lit = float(1).toVar();
       If(this.on.greaterThan(0.5), () => {
@@ -345,7 +347,8 @@ export class ObjectShadow {
           // The face's normal from the position's derivatives, turned toward the eye: the
           // side of the face that is drawn.
           const n0 = normalize(cross(dFdx(relative), dFdy(relative)));
-          const n = n0.mul(sign(dot(n0, relative)).negate());
+          const seen = n0.mul(sign(dot(n0, relative)).negate());
+          const n = steady ? select(steady.greaterThan(0.5), this.toSun, seen) : seen;
           const nl = dot(n, this.toSun);
           const q = d.add(n.mul(texel.mul(this.normalOffset)));
           const u = dot(q, this.right)

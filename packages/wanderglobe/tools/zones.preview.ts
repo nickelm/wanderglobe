@@ -1,52 +1,67 @@
 /**
- * Zones recomputed on cached eroded worlds, with the current
- * code, without the GPU: reads the worlds `tools/previewWorld.ts` stored in the
- * OS temp directory and prints each one's zone statistics.
+ * The zones of a world as its peoples settled it, for the level map's tool (P-089):
  *
- *   npx vitest run --config vitest.tools.config.ts tools/zones.preview.ts
+ *   GIVEN=<file> SEED=1983 STARTS=<json> OUT=<file> npx vitest run --config vitest.tools.config.ts tools/zones.preview.ts
  *
- * Env: SEEDS (comma list; default every cached world).
+ * Writes (`node:v8`) the graph's lists the director reads, the zones, and for each settlement in STARTS
+ * (`number[]`, its index in what the history gave) the ground's mean slope within 500 m on the 48 m tiles.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { deserialize } from 'node:v8';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { serialize } from 'node:v8';
 import { it } from 'vitest';
-import type { StoredWorld } from '../src/world/worldStore';
-import { segmentZones } from '../src/world/zones';
-import { zoneBands } from '../src/render/map/labels/labelModel';
+import { Vec3d } from '../src/core/vec3d';
+import { groundSlopes } from '../src/world/gpu/groundSlopes';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
+import { tileWonders } from '../src/world/gpu/tileWonders';
+import { groundOptions, wondersOn } from '../src/world/open/foundAshore';
+import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { buildWorld } from '../src/world/worldBuild';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { finalReliefOf } from '../src/world/geography/finalRelief';
+import { dryIndex } from '../src/world/water/worldRivers';
+import { testGpu } from '../tests/gpu/device';
+import { previewGiven, previewWorld } from './previewWorld';
 
-it('recomputes zones on cached worlds', () => {
-  const dir = join(tmpdir(), 'wanderglobe-tools-worlds');
-  const want = process.env.SEEDS?.split(',').map((s) => s.trim());
-  const rows = [
-    '| world | zones | 16–63 km | median km | > 63 km | islets left | continent labels | region labels |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
-  ];
-  for (const file of readdirSync(dir).sort()) {
-    const seed = file.split('-')[0]!;
-    if (want && !want.includes(seed)) continue;
-    const w = deserialize(readFileSync(join(dir, file))) as StoredWorld;
-    const g = w.global;
-    const fin = g.finish;
-    if (!fin.province) continue;
-    const z = segmentZones(
-      g.n,
-      g.height,
-      fin.biome,
-      fin.province,
-      fin.drainage.discharge,
-      1e6,
-      seed,
-    );
-    const d = z.records.map((r) => r.diameter / 1000).sort((a, b) => a - b);
-    const inRange = d.filter((x) => x >= 16 && x <= 63).length;
-    // Zone names the map could show per band, before collisions.
-    const bands = zoneBands(z.records, 1e6);
-    const inBand = (b: string) => bands.filter((x) => x.includes(b as never)).length;
-    rows.push(
-      `| ${file} | ${z.records.length} | ${((100 * inRange) / d.length).toFixed(1)}% | ${d[Math.floor(d.length / 2)]!.toFixed(0)} | ${d.filter((x) => x > 63).length} | ${d.filter((x) => x < 16).length} | ${inBand('continent')} | ${inBand('region')} |`,
-    );
-  }
-  console.log(rows.join('\n'));
-}, 3_600_000);
+it('writes the zones of a world', async () => {
+  const { SEED = '1983', STARTS, OUT } = process.env;
+  const gpu = (await testGpu())!;
+  const params = { ...DEFAULT_PLANET_PARAMS, seed: SEED };
+  const { graph } = buildWorld(params, { resolution: COARSE_RESOLUTION, given: previewGiven });
+  const { world, global } = await previewWorld(
+    gpu,
+    params,
+    COARSE_RESOLUTION,
+    DEFAULT_GLOBAL_RESOLUTION,
+    graph,
+  );
+  finalReliefOf(graph, global, params, previewGiven);
+  const synth = new TileSynthesizer(global.grid, {
+    ...groundOptions(global, world, params),
+    index: dryIndex(global, params),
+    water: 'planned',
+    wonders: tileWonders(wondersOn(graph, global, params.radius)),
+    settlements: tileSettlements(graph.settlements),
+  });
+  const starts = JSON.parse(readFileSync(STARTS!, 'utf8')) as number[];
+  const { settlements, roads, tracks, features } = graph;
+  const { given, points } = settlements;
+  // Where the settlement stands in the end: some are moved to dry land.
+  const at = starts.map((s) => 3 * given!.indexOf(s));
+  const slopes = await groundSlopes(
+    synth,
+    params.radius,
+    at.map((i) => new Vec3d(points[i], points[i + 1], points[i + 2]).normalize()),
+    500,
+  );
+  const { zone, records } = global.finish.zones!;
+  writeFileSync(
+    OUT!,
+    serialize({
+      graph: { settlements, roads, tracks, features },
+      zones: { zone, records },
+      slopes,
+      height: global.height,
+    }),
+  );
+  console.log(SEED, records.length, 'zones; slopes', slopes.map((s) => s.toFixed(3)).join(' '));
+}, 3_000_000);

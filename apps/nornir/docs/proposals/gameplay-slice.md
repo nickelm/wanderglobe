@@ -108,6 +108,8 @@ Nornir's `CharacterController`, cut from today's controller by WP-2.115 and movi
 | Fall   | `KinematicBody` reports the height of a fall when it lands (WP-2.115) and its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall | The engine reports, the game rules                                                                                 |
 | Swim   | surface only, above 1.1 m of water; no breath, no currents; out at a bank up to 0.6 m high                                                                                                                         | Basic, as the brief asks                                                                                           |
 
+Since WP-2.260 slopes change no speed, ground too steep stops the character, and a landing counts square into the ground (D-1484, D-1485).
+
 The numbers are tuning values for feel; WP-2.132 checks them against the test route and the walkability field, which must use the same limits.
 
 **The trouble log** (D-715). In the development build, Nornir logs what a player would call a bug in the land: stuck (forward held for 3 s without 0.5 m of progress), a slide that starts on a path, a block where the ground ahead draws walkable, a fall through, a correction of more than 0.5 m by the "never under the ground" lift. Each entry carries the place and a `?goto=` link, and exports to the review places (`reviewPlaces.json`, in `wanderglobe/dev` after the split), so the terrain packages receive gameplay's findings in the form they already read.
@@ -283,7 +285,7 @@ Phase 3 needs none of the slice to start, and none of its packages depends on it
 6. **Desire paths.** Should phase 3's population wear paths into the world (option C2), so the network follows traffic?
 7. **Knowledge after a jump.** The memory belongs to the character for now; Section 17 asks whether it belongs to the adventurer, the faction or the player.
 8. **The trouble log in play.** Should players of a released build be able to send their trouble log, as a bug report with a place?
-9. **Mounts.** A horse as the first mount (Niklas, 2026-12-18: `https://poly.pizza/m/qvTrSG9pZF`, its license to be read from the source); not in the slice.
+9. **Mounts.** A horse as the first mount (Niklas, 2026-12-18: `https://poly.pizza/m/qvTrSG9pZF`, its license to be read from the source); not in the slice. Now P-085.
 
 ## Decision
 

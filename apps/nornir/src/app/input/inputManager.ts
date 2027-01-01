@@ -2,10 +2,14 @@
  * The input layer (P-019, WP-2.20): keys and the mouse become an intent the world view samples
  * once a frame, through the named actions of actions.ts.
  *
- * - **Keys** are held by physical code. A key typed into a field, or pressed with Ctrl, Alt or
- *   the platform key, triggers nothing (those are the shell's shortcuts).
- * - **Toggles.** Shift toggles run and walk (run by default, D-090); autorun toggles, and
- *   moving forward or back cancels it.
+ * - **Keys** are held by physical code. A key typed into a field, or pressed with the platform key,
+ *   triggers nothing. With Ctrl, Alt or Shift it does what is bound to the two together; else with
+ *   Shift what it does alone, and with Ctrl or Alt nothing but a step.
+ * - **Toggles.** Shift toggles run and walk (run by default, D-090) as it is let go, if no other key
+ *   went down with it; autorun toggles, and moving forward or back cancels it.
+ * - **Changed keys** (`keymap.ts`, P-084). The key itself must go down last: who runs with W and then
+ *   holds Shift does not press Shift W. `capture` hands the next keys or extra mouse button to whoever
+ *   asks for them instead.
  * - **The mouse.** A left or right press over the view takes the pointer lock and holds it while
  *   a button is down, so a drag never reaches the screen's edge; the lock goes when no button
  *   remains. Left drag orbits the camera, right drag is mouselook, both buttons move forward.
@@ -13,6 +17,8 @@
  *   where it began. Raw movement (`unadjustedMovement`) where the browser offers it; motion
  *   spikes over MAX_DELTA pixels in one event, which some browsers send right after locking,
  *   are dropped. The context menu and Mouse 4 and 5's back and forward stay off the view.
+ * - **The other mouse buttons** (the wheel's, 4 and 5) are keys, `Mouse3` to `Mouse5`, over a window of
+ *   the interface too: a heal for whoever's frame the mouse is over.
  * - **Release.** The window losing focus, the page hiding or the lock lost (Escape) releases
  *   every held key and button: no key stays stuck down.
  *
@@ -20,7 +26,8 @@
  * plain events.
  */
 import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from './actions';
-import type { Action, Binding, Chord, InputContext } from './actions';
+import type { Action, Binding, Chord, InputContext, Keymap } from './actions';
+import { chordOf, comboOf, isHeld, mouseCode } from './keymap';
 
 /** A press that moves less than this (px, summed) before its release is a click. */
 export const CLICK_SLOP = 4;
@@ -62,12 +69,16 @@ export interface KeyLike {
   repeat?: boolean;
   ctrlKey?: boolean;
   altKey?: boolean;
+  shiftKey?: boolean;
   metaKey?: boolean;
   target?: unknown;
   preventDefault(): void;
 }
 export interface MouseLike {
   button: number;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
   clientX: number;
   clientY: number;
   movementX: number;
@@ -115,10 +126,19 @@ const STEPS: ReadonlySet<Action> = new Set<Action>([
   'turnRight',
   'jump',
 ]);
+/** The buttons that turn the view; the others are keys. */
+const turnsView = (button: number): boolean => button === 0 || button === 2;
+const isPlace = (a: Action): boolean => /^place\d/.test(a);
+/** What is held, off an event, whose fields are not its own. */
+const held = ({ ctrlKey, altKey, shiftKey }: MouseLike) => ({ ctrlKey, altKey, shiftKey });
 
 export class InputManager {
-  /** Bindings in force (the keybinding dialog replaces them, WP-2.25). */
-  bindings: Readonly<Record<Action, readonly Binding[]>> = DEFAULT_BINDINGS;
+  /** Bindings in force; a player's changes replace them (`keymap.ts`). */
+  bindings: Keymap = DEFAULT_BINDINGS;
+  /** Takes the next keys in place of the game, null for Escape; it ends itself by being taken off. */
+  capture: ((keys: string | null) => void) | null = null;
+  /** Whether Shift is down and nothing went down with it yet. */
+  private shiftAlone = false;
   /** Run is the default state after loading (D-090). */
   run = true;
   /**
@@ -138,6 +158,8 @@ export class InputManager {
   private readonly held = new Set<Action>();
   private readonly keys = new Map<string, Action[]>();
   private readonly buttons = new Set<number>();
+  /** Both buttons run no more, until one of them is let go. */
+  private halted = false;
   private readonly pressedSince = new Set<Action>();
   private press: { button: number; x: number; y: number; moved: number } | null = null;
   private orbit = { dx: 0, dy: 0 };
@@ -162,6 +184,7 @@ export class InputManager {
     });
     on(t.document, 'pointerlockchange', () => this.lockChanged());
     on<MouseLike>(t.element, 'mousedown', (e) => this.mouseDown(e), false);
+    on<MouseLike>(t.window, 'mousedown', (e) => this.sideDown(e), false);
     on<MouseLike>(t.window, 'mouseup', (e) => this.mouseUp(e), false);
     on<MouseLike>(t.window, 'mousemove', (e) => this.mouseMove(e));
     on<WheelLike>(
@@ -187,7 +210,7 @@ export class InputManager {
       t.window,
       'auxclick',
       (e) => {
-        if (this.on && (e.button === 3 || e.button === 4)) e.preventDefault();
+        if (this.on && !turnsView(e.button)) e.preventDefault();
       },
       false,
     );
@@ -227,7 +250,7 @@ export class InputManager {
     this.context = context;
     const live = new Set(CONTEXT_ACTIONS[context]);
     const h = (a: Action) => live.has(a) && this.held.has(a);
-    const bothButtons = this.buttons.has(0) && this.buttons.has(2);
+    const bothButtons = this.buttons.has(0) && this.buttons.has(2) && !this.halted;
     const pressed = new Set([...this.pressedSince].filter((a) => live.has(a)));
     const moving = live.has('moveForward');
     const intent: Intent = {
@@ -261,8 +284,27 @@ export class InputManager {
     return intent;
   }
 
+  /**
+   * Asks for an action as a key does that is pressed once: what a click on the interface does (P-084).
+   * It is in the next intent, if it is live there.
+   */
+  ask(action: Action): void {
+    this.edge(action);
+  }
+
+  /**
+   * Stops the character, whatever is held: a step or a turn counts again once its key is let go and
+   * pressed anew. The mouse goes on turning the view.
+   */
+  halt(): void {
+    for (const a of STEPS) this.held.delete(a);
+    this.autorun = false;
+    this.halted = this.buttons.has(0) && this.buttons.has(2);
+  }
+
   /** Lets go of every key and button, and of the pointer lock. */
   releaseAll(): void {
+    this.shiftAlone = false;
     this.held.clear();
     this.keys.clear();
     this.buttons.clear();
@@ -283,7 +325,7 @@ export class InputManager {
         if (![...this.keys.values()].some((l) => l.includes(a))) this.held.delete(a);
         continue;
       }
-      if (!this.held.has(a)) this.edge(a);
+      if (!this.held.has(a) && a !== 'toggleRun') this.edge(a);
       this.held.add(a);
     }
   }
@@ -299,16 +341,27 @@ export class InputManager {
 
   private keyDown(e: KeyLike): void {
     if (typing(e.target) || e.metaKey) return;
+    if (this.capture && !(isHeld(e.code) && e.code !== '')) {
+      e.preventDefault();
+      if (!e.repeat) this.capture(e.code === 'Escape' ? null : comboOf(e));
+      return;
+    }
+    const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
+    if (!e.repeat) this.shiftAlone = shift;
     // Alt alone would open the browser's menu as it is let go.
     if (this.on && (e.code === 'AltLeft' || e.code === 'AltRight')) e.preventDefault();
-    const chord = e.altKey ? 'alt' : e.ctrlKey ? 'ctrl' : undefined;
-    const actions = chord
-      ? this.chorded(e.code, chord)
-      : actionsFor(this.bindings, { key: e.code });
+    const { actions, chord } = this.doneBy({ key: e.code }, isHeld(e.code) ? {} : e);
     if (actions.length === 0) return;
     // Space and the arrows would scroll the page, Tab would move the focus off the view, and what
-    // goes with Ctrl or Alt is the browser's.
-    if (this.on && (chord || e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')))
+    // goes with Ctrl or Alt is the browser's. A slot's key is no one else's on the page.
+    if (
+      this.on &&
+      (chord ||
+        e.code === 'Space' ||
+        e.code === 'Tab' ||
+        e.code.startsWith('Arrow') ||
+        actions.some(isPlace))
+    )
       e.preventDefault();
     if (e.repeat || this.keys.has(e.code)) return;
     this.keys.set(e.code, actions);
@@ -316,23 +369,56 @@ export class InputManager {
   }
 
   /**
-   * What a key does with Ctrl or Alt held: what is bound to the two together, or else its step or
-   * turn, so that one may set off while a hand is still on Ctrl. The rest is the browser's, and
-   * Ctrl S the page's own.
+   * What a key or a button does with what is held: what is bound to them together; with Shift else what
+   * it does alone; with Ctrl or Alt its step or turn, so that one may set off while a hand is still on
+   * Ctrl. The rest is the browser's, and Ctrl S the page's own.
    */
-  private chorded(key: string, chord: Chord): Action[] {
-    if (!this.on) return [];
+  private doneBy(
+    input: Binding,
+    held: Omit<KeyLike, 'code' | 'preventDefault'>,
+  ): { actions: Action[]; chord: Chord | undefined } {
     const live = CONTEXT_ACTIONS[this.context];
-    const bound = actionsFor(this.bindings, { key, with: chord }).filter((a) => live.includes(a));
-    if (bound.length || (chord === 'ctrl' && key === 'KeyS')) return bound;
-    return actionsFor(this.bindings, { key }).filter((a) => STEPS.has(a) && live.includes(a));
+    const chord = chordOf(held);
+    if (!chord) return { actions: actionsFor(this.bindings, input), chord };
+    if (this.on) {
+      const own = actionsFor(this.bindings, { ...input, with: chord }).filter((a) =>
+        live.includes(a),
+      );
+      if (own.length) return { actions: own, chord };
+    }
+    const alone = actionsFor(this.bindings, input);
+    if (chord === 'shift') return { actions: alone, chord: undefined };
+    const steps = this.on && !(chord.startsWith('ctrl') && 'key' in input && input.key === 'KeyS');
+    return { actions: steps ? alone.filter((a) => STEPS.has(a) && live.includes(a)) : [], chord };
   }
 
   private keyUp(e: KeyLike): void {
-    const actions = this.keys.get(e.code);
+    const actions = this.letGo(e.code);
     if (!actions) return;
-    this.keys.delete(e.code);
+    if (this.shiftAlone && actions.includes('toggleRun')) this.edge('toggleRun');
+    this.shiftAlone = false;
+  }
+
+  /** What the key that is let go did. */
+  private letGo(code: string): Action[] | undefined {
+    const actions = this.keys.get(code);
+    if (!actions) return;
+    this.keys.delete(code);
     this.trigger(actions, false);
+    return actions;
+  }
+
+  /** A button beside the two that turn the view: a key, wherever the mouse is. */
+  private sideDown(e: MouseLike): void {
+    if (!this.on || turnsView(e.button)) return;
+    e.preventDefault();
+    this.shiftAlone = false;
+    const code = mouseCode(e.button);
+    if (this.capture) return this.capture(comboOf({ ...held(e), code }));
+    const { actions } = this.doneBy({ button: e.button }, held(e));
+    if (actions.length === 0 || this.keys.has(code)) return;
+    this.keys.set(code, actions);
+    this.trigger(actions, true);
   }
 
   private mouseDown(e: MouseLike): void {
@@ -340,13 +426,7 @@ export class InputManager {
     // Back to the view: a panel's control gives up the focus, and with it the keys.
     const focused = this.t.document.activeElement as { blur?: () => void } | null | undefined;
     if (focused && focused !== this.t.element && typeof focused.blur === 'function') focused.blur();
-    if (e.button === 3 || e.button === 4) {
-      e.preventDefault();
-      const actions = actionsFor(this.bindings, { button: e.button });
-      for (const a of actions) this.edge(a);
-      return;
-    }
-    if (e.button !== 0 && e.button !== 2) return;
+    if (!turnsView(e.button)) return;
     if (this.rightButtonOnly && e.button !== 2) return;
     e.preventDefault();
     this.buttons.add(e.button);
@@ -355,10 +435,12 @@ export class InputManager {
   }
 
   private mouseUp(e: MouseLike): void {
-    if (this.on && (e.button === 3 || e.button === 4)) {
-      e.preventDefault();
+    if (!turnsView(e.button)) {
+      if (this.on) e.preventDefault();
+      this.letGo(mouseCode(e.button));
       return;
     }
+    this.halted = false;
     if (!this.buttons.delete(e.button)) return;
     const p = this.press;
     if (p && p.button === e.button && p.moved < CLICK_SLOP)

@@ -14,7 +14,7 @@
  */
 import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
-import type { CubeFaceUv } from '../../core/coords';
+import type { CubeFace, CubeFaceUv } from '../../core/coords';
 import { TILE_TEXELS } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { CANOPY_THRESHOLD, cellHash, coniferShare, standAt, tropicalShare } from '../canopy';
@@ -31,9 +31,10 @@ import {
 import type { FloorKind, FloorPattern, FloorPieceKind, PieceSite } from '../forestFloor';
 import { NO_LAKE } from '../gpu/tileSynth';
 import { modelShapes } from '../obstacles/shapes';
-import { COVER_SPLIT, coverOrigin } from './cover';
+import { COVER_SPLIT, COVER_TILE_LEVEL, coverOrigin } from './cover';
 import type { CoverCell, CoverContext, CoverPart, CoverPut, PlacedCover } from './cover';
 import type { CoverGround } from './ground';
+import type { FallenGiant } from './giants';
 import { riverGap } from './rivers';
 import { forestCoverOf } from './trees';
 import type { TrunkSites } from './trunkSites';
@@ -51,6 +52,8 @@ export const PIECE = {
   /** What a trunk takes at the ground, and the lane a body needs between it and a solid. */
   trunk: 1.15,
   lane: 0.65,
+  /** The open ground round a fallen giant where the trees give way for it: the gap it tore. */
+  gap: 5,
   /** How far solids keep off a road's or a path's clearing, and off water. */
   clear: 0.6,
   water: 2,
@@ -151,7 +154,7 @@ interface Want {
 const LEAST: Partial<Record<FloorPieceKind, number>> = { stumps: 5, boulders: 5, snag: 2 };
 
 /** Numbers 0..1 from a hash, one after another. */
-function draws(seed: number): () => number {
+export function draws(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -168,12 +171,46 @@ function smooth(e0: number, e1: number, x: number): number {
 
 const TURN = 2 * Math.PI;
 const SEED_PIECE = 0x3f84d5b5;
+
+/** A place of the set pieces' lattice: its face samples, its rank among its neighbors and its hash. */
+export interface PieceSpot {
+  U: number;
+  V: number;
+  rank: number;
+  hash: number;
+}
+
+/** The place in cell (cu, cv) of a cube face's lattice, from its hash alone; `seed` as `floorPlanter`'s. */
+export function pieceSpot(face: number, cu: number, cv: number, seed: number): PieceSpot | null {
+  const wide = TILE_TEXELS / COVER_SPLIT / PIECE.cells;
+  const last = (TILE_TEXELS * (1 << COVER_TILE_LEVEL)) / wide;
+  if (cu < 0 || cv < 0 || cu >= last || cv >= last) return null;
+  const hash = cellHash(cu, cv, face, (seed ^ SEED_PIECE) | 0);
+  const r = draws(hash);
+  return {
+    U: (cu + 0.08 + 0.84 * r()) * wide,
+    V: (cv + 0.08 + 0.84 * r()) * wide,
+    rank: r(),
+    hash,
+  };
+}
+
+/** Meters per sample in chunk (i, j) of a cube face: its warp makes it less than nominal off its middle. */
+export function pieceMetric(face: CubeFace, i: number, j: number, radius: number): number {
+  const size = TILE_TEXELS * (1 << COVER_TILE_LEVEL);
+  const span = TILE_TEXELS / COVER_SPLIT;
+  const at = (a: number, b: number) =>
+    cubeFaceUvToDirection(face, ((i + a) * span) / size, ((j + b) * span) / size);
+  return (
+    (Math.min(at(1, 0.5).distanceTo(at(0, 0.5)), at(0.5, 1).distanceTo(at(0.5, 0))) * radius) / span
+  );
+}
 const SEED_CELL = 0x1f123bb5;
 
 const ROCKS: readonly FloorKind[] = ['floor-boulder', 'floor-boulder-tall', 'floor-boulder-low'];
 
-/** A piece's things, its main one first; `r` draws, `s` is its place. */
-function layout(kind: FloorPieceKind, s: PieceSite, r: () => number): Want[] {
+/** A piece's things, its main one first; `r` draws, `s` is its place, `size` a giant's where it is given. */
+function layout(kind: FloorPieceKind, s: PieceSite, r: () => number, size?: number): Want[] {
   const out: Want[] = [];
   const wet = floorWet(s);
   const between = (a: number, b: number) => a + (b - a) * r();
@@ -195,7 +232,8 @@ function layout(kind: FloorPieceKind, s: PieceSite, r: () => number): Want[] {
   const ferns = Math.round(smooth(0.2, 0.7, wet) * 10);
   switch (kind) {
     case 'giant': {
-      const S = between(1.15, 1.5) * (1 + 0.2 * s.tropical);
+      const own = between(1.15, 1.5) * (1 + 0.2 * s.tropical);
+      const S = size ?? own;
       const fir = r() < s.conifer;
       add(fir ? 'floor-giant-fir' : 'floor-giant-broad', 0, 0, S, { turn: 0, long: 8 * S });
       // The pit the roots left: ferns and stones behind the plate.
@@ -352,6 +390,20 @@ const SIZE: Partial<Record<FloorKind, readonly [number, number]>> = {
   'cover-mushrooms-red': [0.8, 1.7],
 };
 
+/** How a thing lies: what it rises per meter along its x and its z, and its middle's height (m). */
+interface Lie {
+  lean: number;
+  across: number;
+  h: number;
+}
+
+/** What lies flat on the ground and leans with it both ways, and how far it reaches at scale 1 (m). */
+const FLAT: Partial<Record<FloorKind, number>> = {
+  'floor-branch': 1,
+  'floor-moss': 0.7,
+  'floor-cones': 0.4,
+};
+
 /**
  * Places the forest floor of chunk `part` of the level-9 tile `at.tile` into `put`, a little at a
  * time (it yields after each piece and row of cells); returns the chunk's frame, as
@@ -433,13 +485,7 @@ export function* floorPlanter(
     return uv.face === t.face ? [uv.u * size, uv.v * size] : null;
   };
   /** Meters per sample here: the face's warp makes it less than `sampleM` off its middle. */
-  const metric =
-    (Math.min(
-      dirAt(U0 + span, V0 + span / 2, new Vec3d()).distanceTo(dirAt(U0, V0 + span / 2, d)),
-      dirAt(U0 + span / 2, V0 + span, new Vec3d()).distanceTo(dirAt(U0 + span / 2, V0, d)),
-    ) *
-      R) /
-    span;
+  const metric = pieceMetric(t.face, U0 / span, V0 / span, R);
   const coverAt = forestCoverOf(at, ctx.fieldSeed ?? 0);
   const dataSpan = TILE_TEXELS * (1 << (t.level - at.data.key.level));
   /** Whether face sample `x` lies `edge` samples inside the data under the tile. */
@@ -464,12 +510,18 @@ export function* floorPlanter(
     }
     return h;
   };
+  /** Whether the tree of a site is left out for a giant among the trees. */
+  const gaveWay = (u: number, v: number): boolean =>
+    ctx.giants !== undefined &&
+    forestAt(u, v) >= CANOPY_THRESHOLD &&
+    ctx.giants.over(dirAt(u, v, wayDir));
+  const wayDir = new Vec3d();
   /** The distance (m) from face sample (U, V) to the nearest place a trunk may stand, up to `most`. */
   const trunkGap = (U: number, V: number, most: number): number => {
     let gap = most;
     trunks.forEachNear(t.face, U, V, most / metric, (u, v, crown) => {
       const g = metric * exact.hypot(u - U, v - V);
-      if (g < gap && holds(u, v, crown)) gap = g;
+      if (g < gap && holds(u, v, crown) && !gaveWay(u, v)) gap = g;
     });
     return gap;
   };
@@ -547,37 +599,16 @@ export function* floorPlanter(
   const wide = span / PIECE.cells;
   const cu0 = Math.round(U0 / wide);
   const cv0 = Math.round(V0 / wide);
-  const lastCell = size / wide;
-  interface Spot {
-    U: number;
-    V: number;
-    rank: number;
-    hash: number;
-  }
-  const spots = new Map<number, Spot | null>();
+  const spots = new Map<number, PieceSpot | null>();
   /** Lattice cell (a, b) of the chunk (its neighbors' too): its place, from its hash alone. */
-  const spotAt = (a: number, b: number): Spot | null => {
+  const spotAt = (a: number, b: number): PieceSpot | null => {
     const key = (b + 8) * 64 + a + 8;
     let s = spots.get(key);
-    if (s !== undefined) return s;
-    const cu = cu0 + a;
-    const cv = cv0 + b;
-    const hash = cellHash(cu, cv, t.face, (seed ^ SEED_PIECE) | 0);
-    const r = draws(hash);
-    s =
-      cu < 0 || cv < 0 || cu >= lastCell || cv >= lastCell
-        ? null
-        : {
-            U: (cu + 0.08 + 0.84 * r()) * wide,
-            V: (cv + 0.08 + 0.84 * r()) * wide,
-            rank: r(),
-            hash,
-          };
-    spots.set(key, s);
+    if (s === undefined) spots.set(key, (s = pieceSpot(t.face, cu0 + a, cv0 + b, seed)));
     return s;
   };
   /** Whether the place of cell (a, b) is kept: no better one within `PIECE.apart` of it. */
-  const kept = (a: number, b: number): Spot | null => {
+  const kept = (a: number, b: number): PieceSpot | null => {
     const s = spotAt(a, b);
     if (!s) return null;
     for (let y = -2; y <= 2; y++)
@@ -615,18 +646,28 @@ export function* floorPlanter(
       .addScaled(ax, x / R)
       .addScaled(az, z / R)
       .normalize();
-  /** Whether a thing's solid feet find room at (x, z) of the frame, turned by `turn` in it. */
-  const fits = (w: Want): boolean => {
+  /**
+   * Whether a thing's solid feet find room at (x, z) of the frame, turned by `turn` in it; a `given`
+   * one has no trunks to ask for, only that it lies in the wood where they gave way.
+   */
+  const fits = (w: Want, given = false): boolean => {
+    const main = w.kind === 'floor-giant-fir' || w.kind === 'floor-giant-broad';
     const ct = exact.cos(w.turn);
     const st = exact.sin(w.turn);
     const list = feetOf(w.kind);
+    // A giant in a wood whose trees give way finds its gap made, or takes one that is as wide.
+    const lane = main && ctx.giants ? PIECE.gap : PIECE.lane;
     // The trunks first: they turn most places down, and cost the least to ask.
     for (const f of list) {
       const x = w.x + (f.x * ct - f.z * st) * w.scale;
       const z = w.z + (f.x * st + f.z * ct) * w.scale;
       const s = sample(spot(x, z, q));
       if (!s) return false;
-      const need = f.r * w.scale + PIECE.trunk + PIECE.lane;
+      if (given) {
+        if (forestAt(s[0], s[1]) < CANOPY_THRESHOLD + 0.03) return false;
+        continue;
+      }
+      const need = f.r * w.scale + PIECE.trunk + lane;
       if (trunkGap(s[0], s[1], need + 0.01) < need) return false;
     }
     for (const f of list) {
@@ -637,10 +678,25 @@ export function* floorPlanter(
     }
     return true;
   };
+  /** How what is flat rests on the ground at (x, z), turned by `turn`: its lean both ways, its height. */
+  const rests = (x: number, z: number, turn: number, far: number): Lie => {
+    const ct = exact.cos(turn) * far;
+    const st = exact.sin(turn) * far;
+    const on = (u: number, v: number) =>
+      at.facet(spot(x + ct * u - st * v, z + st * u + ct * v, q));
+    const [w, e, n, s] = [on(-1, 0), on(1, 0), on(0, -1), on(0, 1)];
+    return {
+      lean: (e - w) / (2 * far),
+      across: (s - n) / (2 * far),
+      h: on(0, 0) / 2 + (w + e + n + s) / 8,
+    };
+  };
   /** How a thing of half length `long` lies at (x, z): its lean along its x, and its middle's height. */
-  const lies = (w: Want): { lean: number; h: number } | null => {
+  const lies = (w: Want): Lie | null => {
+    const flat = (FLAT[w.kind] ?? 0) * w.scale;
+    if (flat > 0) return rests(w.x, w.z, w.turn, flat);
     const h0 = at.facet(spot(w.x, w.z, q));
-    if (!w.long) return { lean: 0, h: h0 };
+    if (!w.long) return { lean: 0, across: 0, h: h0 };
     const ct = exact.cos(w.turn);
     const st = exact.sin(w.turn);
     const on = (u: number) => at.facet(spot(w.x + ct * u * w.long!, w.z + st * u * w.long!, q));
@@ -657,7 +713,7 @@ export function* floorPlanter(
       down = Math.min(down, over);
     }
     if (up > 1.1 || down < -0.9) return null;
-    return { lean, h: (a + b) / 2 + 0.55 * up + 0.35 * down };
+    return { lean, across: 0, h: (a + b) / 2 + 0.55 * up + 0.35 * down };
   };
 
   const edge = PIECE.edge / sampleM;
@@ -677,7 +733,7 @@ export function* floorPlanter(
       });
   };
   /** The pieces' middles near the chunk, which the thin cover's solids keep off. */
-  const middles: Spot[] = [];
+  const middles: PieceSpot[] = [];
   for (let b = -1; b <= PIECE.cells; b++)
     for (let a = -1; a <= PIECE.cells; a++) {
       const s = kept(a, b);
@@ -690,7 +746,9 @@ export function* floorPlanter(
       const s = kept(a, b);
       if (!s || !inData(s.U, edge) || !inData(s.V, edge)) continue;
       const r = draws(s.hash ^ 0x5f356495);
-      if (r() < PIECE.empty || forestAt(s.U, s.V) < FLOOR_FULL) continue;
+      // A giant the trees gave way for lies there before the place's own choice.
+      const giant = ctx.giants?.of(t.face, cu0 + a, cv0 + b) ?? null;
+      if ((r() < PIECE.empty && !giant) || forestAt(s.U, s.V) < FLOOR_FULL) continue;
       frameAt(s.U, s.V);
       const h = at.facet(c);
       if (h <= 0.5) continue;
@@ -734,16 +792,19 @@ export function* floorPlanter(
         .slice(0, 3);
       yield;
       let done = false;
-      for (const { kind } of order) {
+      const picks: { kind: FloorPieceKind; given?: FallenGiant }[] = order;
+      if (giant) picks.unshift({ kind: 'giant', given: giant });
+      for (const { kind, given } of picks) {
         const things = layout(
           kind,
           site,
           draws(s.hash ^ (FLOOR_PIECES.indexOf(kind) * 0x9e3779b1)),
+          given?.scale,
         );
         const main = things[0]!;
         const down = exact.atan2(-gz, -gx);
-        const from = r() * TURN;
-        for (let k = 0; k < 28 && !done; k++) {
+        const from = given?.angle ?? r() * TURN;
+        for (let k = 0; k < (given ? 1 : 28) && !done; k++) {
           if (k % 5 === 4) yield;
           // Boulders spread downhill; the rest turn until they fit, moving a little.
           const angle = kind === 'boulders' ? -down : from + (k * TURN) / 9.3;
@@ -754,19 +815,17 @@ export function* floorPlanter(
           if (!mu) continue;
           frameAt(mu[0], mu[1]);
           turned(angle);
-          if (!fits(main)) continue;
+          if (!fits(main, given !== undefined)) continue;
           const lie = lies(main);
           if (!lie) continue;
           // All of it before any of it is put: a ring wants its stumps and a field its boulders.
-          const set: { w: Want; h: number; lean: number }[] = [
-            { w: main, h: lie.h + (main.lift ?? 0), lean: lie.lean },
-          ];
+          const set: (Lie & { w: Want })[] = [{ ...lie, w: main, h: lie.h + (main.lift ?? 0) }];
           let solids = 1;
           let asked = 0;
           for (const w of things.slice(1)) {
             if (++asked % 6 === 0) yield;
             if (w.on) {
-              set.push({ w, h: lie.h + lie.lean * w.x + w.lift!, lean: 0 });
+              set.push({ w, h: lie.h + lie.lean * w.x + w.lift!, lean: 0, across: 0 });
               continue;
             }
             const solid = feetOf(w.kind).length > 0;
@@ -781,11 +840,11 @@ export function* floorPlanter(
             const l = lies(w);
             if (!l) continue;
             if (solid) solids++;
-            set.push({ w, h: l.h + (w.lift ?? 0), lean: l.lean });
+            set.push({ ...l, w, h: l.h + (w.lift ?? 0) });
           }
           if (solids < (LEAST[kind] ?? 1)) continue;
           (cell.d as Vec3d).copy(c);
-          for (const { w, h: height, lean } of set) {
+          for (const { w, h: height, lean, across } of set) {
             // The host reads the water under the point its ground was last asked for.
             at.facet(spot(w.x, w.z, p));
             put(
@@ -797,7 +856,7 @@ export function* floorPlanter(
                 angle: angle - w.turn,
                 shade: 0.9 + 0.2 * r(),
                 height: 0,
-                ...(lean ? { lean: [lean, 0] as const } : {}),
+                ...(lean || across ? { lean: [lean, across] as const } : {}),
               },
               p,
               height,
@@ -859,7 +918,9 @@ export function* floorPlanter(
           const shade = 0.88 + 0.24 * r();
           dirAt(iu, iv, p);
           let lean = 0;
+          let across = 0;
           let hp = at.facet(p);
+          const flat = (FLAT[kind] ?? 0) * scale;
           if (feetOf(kind).length > 0) {
             if (middles.some((m) => exact.hypot(m.U - iu, m.V - iv) * metric < PIECE.room))
               continue;
@@ -888,6 +949,12 @@ export function* floorPlanter(
             }
             if (beside.some((o) => o.p.distanceTo(p) < o.r)) continue;
             if (nearClear || nearWater ? !open(p, hp, 0.3) : hp <= 0.3) continue;
+            if (flat > 0) {
+              frameAt(iu, iv);
+              turned(angle);
+              ({ lean, across, h: hp } = rests(0, 0, 0, flat));
+              at.facet(p);
+            }
           }
           put(
             {
@@ -898,7 +965,7 @@ export function* floorPlanter(
               angle,
               shade,
               height: 0,
-              ...(lean ? { lean: [lean, 0] } : {}),
+              ...(lean || across ? { lean: [lean, across] } : {}),
             },
             p,
             hp,

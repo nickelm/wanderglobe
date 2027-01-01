@@ -8,7 +8,7 @@ import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
 import { toward } from './composeColors';
 import { baysOf, OUT, runOf, UP, type Draft } from './composeDraft';
-import { onSlope, rowsOf, slopeOf, type Slope } from './composeRoof';
+import { onSlope, planeOf, rowsOf, slopeOf, type Slope } from './composeRoof';
 import { FAR, type V3 } from './composeTypes';
 import type { Raised } from './grammarRaised';
 import { rectOf, SIDES, type Side } from './grammarMasses';
@@ -229,6 +229,11 @@ function lay(d: Draft, p: Plane, r: Rng, mends: Rng): void {
   const ke = p.drop / made;
   const rows = rowsOf(s.length, e.size[2] * ke - p.drop, step);
   const mid = (p.low[0] + p.low[1]) / 2;
+  d.roofs.push({
+    ...planeOf(s, p.drop, d.part(field).info.size[1] - 0.05, p.clip),
+    from: p.low[0],
+    to: p.low[1],
+  });
   const reach = (q: number): [number, number] => {
     const t = Math.max(0, Math.min(1, (q + p.drop) / (s.length + p.drop)));
     return [p.low[0] + (p.high[0] - p.low[0]) * t, p.low[1] + (p.high[1] - p.low[1]) * t];

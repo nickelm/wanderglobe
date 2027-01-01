@@ -1,96 +1,101 @@
-/** How a site's stones have aged (P-079, WP-3.8b): what each corner of its mesh is told. */
+/** How a site's stones have aged (P-079, P-083): what each corner of its mesh is told. */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
+import { hexToLinear } from '../src/render/common/models/palettes';
 import { MATERIAL } from '../src/workers/materialKit';
 import { kitModel, mergeParts } from '../src/render/world/infra/bridgeKit';
-import { ageStones } from '../src/render/world/sites/siteLook';
+import { siteGeometry } from '../src/render/world/sites/siteMesh';
 import type { SiteLook, SiteStone } from '../src/world/sites/site';
 import { placeStone, SITE_FOOT } from '../src/world/sites/stones';
 import { at, R } from './madeWorld';
 
-const wall = (x: number, high: number): SiteStone => {
+const stone = (x: number, high: number, o: Partial<SiteStone> = {}): SiteStone => {
   const d = at(x, 0);
   return {
-    dir: [d.x, d.y, d.z],
-    heading: 0,
-    size: [6, 1, high],
-    lean: 0,
-    shape: 'wall',
-    what: 'wall',
+    ...{ dir: [d.x, d.y, d.z], heading: 0, size: [6, 1, high], lean: 0, shape: 'pier' },
+    ...{ what: 'wall', ...o },
   };
 };
+const DUST = [0.5, 0.4, 0.2] as const;
 const grounds = [100, 140];
-function aged(look?: SiteLook) {
-  const parts = [wall(0, 3), wall(20, 1.5)].map((s, i) => placeStone(s, grounds[i]!, R));
-  const g = mergeParts(parts, new Vec3d(...wall(0, 3).dir).scale(R + 100));
-  const plain = Float32Array.from(g.color);
-  const stones = parts.map(({ model }, i) => ({
-    corners: 3 * kitModel(model).triangles,
-    ground: R + grounds[i]!,
-  }));
-  return { g, plain, stones, age: ageStones(g, look, stones) };
+/** Two piers and a wall, on ground 100, 140 and 100 m high. */
+const STONES = [stone(0, 3), stone(20, 1.5), stone(40, 3, { shape: 'wall' })];
+function made(look?: SiteLook, stones = STONES) {
+  const origin = new Vec3d(...stones[0]!.dir).scale(R + 100);
+  const feet = stones.map((_, i) => grounds[i] ?? 100);
+  return siteGeometry(stones, feet, origin, R, look, DUST, () => () => 0);
 }
+const corners = (s: SiteStone): number => 3 * kitModel(placeStone(s, 100, R).model).triangles;
 
 describe("a site's stones", () => {
   it('know their height over their own ground, each stone on its own', () => {
-    const { stones, age } = aged();
+    const { age, position } = made();
     let from = 0;
     [3, 1.5].forEach((high, i) => {
-      const own = Array.from({ length: stones[i]!.corners }, (_, k) => age[(from + k) * 3]!);
+      const n = corners(STONES[i]!);
+      const own = Array.from({ length: n }, (_, k) => age[(from + k) * 4]!);
       expect(Math.max(...own)).toBeGreaterThan(0.85 * high);
       expect(Math.max(...own)).toBeLessThan(high + 0.02);
-      // The wall's own foot; its rubble lies a little deeper.
-      expect(Math.min(...own)).toBeLessThan(-SITE_FOOT * high + 0.02);
-      expect(Math.min(...own)).toBeGreaterThan(-0.6 * high);
-      from += stones[i]!.corners;
+      expect(Math.min(...own)).toBeGreaterThan(-(SITE_FOOT + 0.05) * high);
+      from += n;
     });
-    expect(age.length).toBe(from * 3);
+    // The wall is built after them.
+    expect(position.length / 3).toBeGreaterThan(from);
+    expect(age.length / 4).toBe(position.length / 3);
   });
 
-  it('carry the moss and soot of the host, and take its color', () => {
-    const { g, plain, age } = aged({ moss: 0.5, soot: 0.25, color: '#B4895C' });
-    expect([age[1], age[2]]).toEqual([0.5, 0.25]);
+  it('carry the moss, soot and dust of the host, and take its color', () => {
+    const look = { moss: 0.5, soot: 0.25, dust: 0.75, color: '#B4895C' };
+    const g = made(look);
+    const plain = made();
+    expect([g.age[1], g.age[3]]).toEqual([0.5, 0.75]);
+    expect([...plain.age.subarray(1, 4)]).toEqual([0, 0, 0]);
     // Sandstone: redder than the kit's gray, less blue.
-    expect(g.color[0]! / plain[0]!).toBeGreaterThan(1);
-    expect(g.color[2]! / plain[2]!).toBeLessThan(0.8);
-    const { g: gray, plain: same } = aged();
-    expect(gray.color).toEqual(same);
+    expect(g.color[0]! / plain.color[0]!).toBeGreaterThan(1);
+    expect(g.color[2]! / plain.color[2]!).toBeLessThan(0.8);
+    // The kit's own color where the host names none, its occlusion in it.
+    const origin = new Vec3d(...STONES[0]!.dir).scale(R + 100);
+    const kit = mergeParts([placeStone(STONES[0]!, 100, R)], origin, true);
+    kit.ao.forEach((ao, v) => expect(plain.color[v * 3]!).toBeCloseTo(kit.color[v * 3]! * ao, 6));
   });
 
-  it('have the courses of their tops along the wall, whichever way it runs', () => {
-    for (const heading of [0, 0.6, 2.2]) {
-      const stone = { ...wall(0, 3), heading, lean: 0.03 };
-      const part = placeStone(stone, 100, R);
-      const origin = new Vec3d(...wall(20, 3).dir).scale(R + 100);
-      const g = mergeParts([part], origin, true);
-      const up = origin.clone().normalize();
-      const long = part.x.clone().normalize();
-      let tops = 0;
-      for (let v = 0; v < g.position.length / 3; v++) {
-        const n = new Vec3d(...g.normal.subarray(v * 3, v * 3 + 3));
-        if (n.dot(up) < 0.99) continue;
-        const p = new Vec3d(...g.position.subarray(v * 3, v * 3 + 3));
-        const from = p.add(origin).sub(part.at);
-        // Meters along the wall from its middle, and across it from its near edge.
-        expect(g.paint[v * 3]!).toBeCloseTo(from.dot(long), 2);
-        expect(Math.abs(g.paint[v * 3 + 1]! - from.dot(part.z.clone().normalize()))).toBeLessThan(
-          0.1,
-        );
-        tops++;
+  it('burned by a fire more here than there, but none where there was no fire', () => {
+    const walls = Array.from({ length: 40 }, (_, k) => stone(10 * k, 2));
+    const n = corners(walls[0]!);
+    const soot = (look: SiteLook) => {
+      const { age } = made(look, walls);
+      return walls.map((_, i) => age[i * n * 4 + 2]!);
+    };
+    const got = soot({ soot: 0.8 });
+    expect(Math.min(...got)).toBeLessThan(0.3);
+    expect(Math.max(...got)).toBeGreaterThan(0.8);
+    expect(new Set(soot({}))).toEqual(new Set([0]));
+  });
+
+  it("have earth in the land's color along their feet, without soot", () => {
+    const g = made({ soot: 1, color: '#66666A' }, [stone(0, 3, { shape: 'wall' })]);
+    const [r, , b] = hexToLinear('#66666A');
+    let [earth, wall] = [0, 0];
+    for (let v = 0; v < g.age.length / 4; v++) {
+      const [x, , z] = g.color.subarray(v * 3, v * 3 + 3);
+      if (g.paint[v * 3 + 2] === MATERIAL.earth) {
+        earth++;
+        expect(x! / z!).toBeCloseTo(DUST[0] / DUST[2], 3);
+        expect(g.age[v * 4 + 2]).toBe(0);
+      } else {
+        wall++;
+        expect(x! / z!).toBeCloseTo(r / b, 3);
+        expect(g.age[v * 4 + 2]).toBeGreaterThan(0.2);
       }
-      expect(tops).toBeGreaterThan(20);
     }
+    expect(earth).toBeGreaterThan(30);
+    expect(wall).toBeGreaterThan(100);
   });
 
   it('are of the painted masonry, not of a bare color', () => {
-    for (const id of [
-      'site-wall-a',
-      'site-wall-b',
-      'site-wall-c',
-      'site-gable',
-      'site-pier',
-      'site-tower',
-    ])
-      expect(kitModel(id).material, id).toContain(MATERIAL.stone);
+    expect(kitModel('site-pier').material).toContain(MATERIAL.stone);
+    const { paint } = made(undefined, [stone(0, 3, { shape: 'wall' })]);
+    const kinds = new Set(Array.from({ length: paint.length / 3 }, (_, v) => paint[v * 3 + 2]));
+    expect(kinds).toEqual(new Set([MATERIAL.stone, MATERIAL.none, MATERIAL.earth]));
   });
 });

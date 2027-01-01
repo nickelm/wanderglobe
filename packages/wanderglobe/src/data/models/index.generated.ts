@@ -90,14 +90,14 @@ import m86 from './keep.json';
 import m87 from './kiln.json';
 import m88 from './market-stalls.json';
 import m89 from './monument.json';
-import m90 from './site-gable.json';
-import m91 from './site-pier.json';
-import m92 from './site-stone-boulder.json';
-import m93 from './site-stone-standing.json';
-import m94 from './site-tower.json';
-import m95 from './site-wall-a.json';
-import m96 from './site-wall-b.json';
-import m97 from './site-wall-c.json';
+import m90 from './site-arch.json';
+import m91 from './site-arch-broken.json';
+import m92 from './site-block.json';
+import m93 from './site-conduit.json';
+import m94 from './site-headstone.json';
+import m95 from './site-pier.json';
+import m96 from './site-stone-boulder.json';
+import m97 from './site-stone-standing.json';
 import m98 from './tower-house.json';
 import m99 from './townhouse.json';
 import m100 from './tree-acacia.json';
@@ -229,14 +229,14 @@ export const MODEL_FILES: Readonly<Record<string, unknown>> = {
   kiln: m87,
   'market-stalls': m88,
   monument: m89,
-  'site-gable': m90,
-  'site-pier': m91,
-  'site-stone-boulder': m92,
-  'site-stone-standing': m93,
-  'site-tower': m94,
-  'site-wall-a': m95,
-  'site-wall-b': m96,
-  'site-wall-c': m97,
+  'site-arch': m90,
+  'site-arch-broken': m91,
+  'site-block': m92,
+  'site-conduit': m93,
+  'site-headstone': m94,
+  'site-pier': m95,
+  'site-stone-boulder': m96,
+  'site-stone-standing': m97,
   'tower-house': m98,
   townhouse: m99,
   'tree-acacia': m100,

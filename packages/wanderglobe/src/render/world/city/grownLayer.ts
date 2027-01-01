@@ -100,12 +100,13 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
-import { BANNERS, dyedPack, flaggedPack } from './dyes';
+import { BANNERS, dyedPack, flaggedPack, isFlag, stepsOn } from './dyes';
 import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail, type SkinName } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
 import { PILE_RANGES, PileWorks } from './pileWorks';
+import { crownLights, FESTOON, lampLights } from './festoon';
 import { LANTERN_LOOK } from './lanternLights';
 import type { LanternLights } from './lanternLights';
 import { nightShare, solarHour, windowsAwake } from './nightHours';
@@ -186,6 +187,8 @@ interface PlanState {
   revision: number;
   level: number;
   lanterns: Mesh | null;
+  /** The color each lamp burns in, by its place in the plan's list; null: the pack's. */
+  lights: (readonly [number, number, number] | null)[];
   covered: boolean;
   /** The houses with a room one can enter. */
   rooms: number[];
@@ -253,6 +256,14 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
   return (house, { pack, stone, year, kit, ground, flag }) => {
     if (!pack?.houses[house.type]) throw new Error(`grown: the pack builds no ${house.type}`);
     const build = composeHouse(house, pack, manifest, stone);
+    // The steps on its banners are of a color that shows on them.
+    const canvas = stepsOn(flag);
+    // The banners of a guild hall: their slot is nothing else's on such a house. The shell has its
+    // colors from the build itself, so they go there and not into the shape alone.
+    if (house.type === 'guildhall') build.colors = { ...build.colors, leaf: flag };
+    build.parts = build.parts.map((p) =>
+      isFlag(p.part) ? { ...p, tint: { ...p.tint, canvas } } : p,
+    );
     const age = Math.min(1, Math.max(0, year - house.built) / 300);
     const left = house.state === 'abandoned' ? 0.6 : house.state === 'ruined' ? 0.85 : 0;
     // The ground before an earthen house's corners, where dust and splash reach up its walls.
@@ -274,8 +285,7 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       details: build.parts
         .filter((p) => p.cls !== 'shell')
         .map((p) => ({ ...p, ...placeDetail(build, p) })),
-      // The banners of a guild hall: their slot is nothing else's on such a house.
-      colors: house.type === 'guildhall' ? { ...build.colors, leaf: flag } : build.colors,
+      colors: build.colors,
       lit: build.lit,
       late: build.late,
       soot: house.state === 'burnt' ? 0.5 : house.state === 'scorched' ? 0.25 : 0,
@@ -522,6 +532,7 @@ export class GrownLayer {
       revision: 0,
       level: 1,
       lanterns: null,
+      lights: lampLights(pack, plan.grown.props, plan.grown.lanterns),
       covered: false,
       rooms: g.houses.flatMap((h, k) => (!h.pack && pack?.houses[h.type]?.interior ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
@@ -955,6 +966,7 @@ export class GrownLayer {
       for (const s of this.plans.values()) {
         if (!s.contents.size) continue;
         const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
+        const plain = s.pack?.lamp ?? LANTERN_LOOK.color;
         const all = s.plan.grown.lanterns;
         for (let i = 0; i + 2 < all.length; i += 3) {
           const [x, y] = [all[i]!, all[i + 1]!];
@@ -962,7 +974,7 @@ export class GrownLayer {
             continue;
           if (!burns(i, s.level)) continue;
           const p = planPoint(s.frame, x, y, all[i + 2]!);
-          lights.add(p[0] - eye.x, p[1] - eye.y, p[2] - eye.z);
+          lights.add(p[0] - eye.x, p[1] - eye.y, p[2] - eye.z, s.lights[i / 3] ?? plain);
         }
       }
     lights.finish(night, eye);
@@ -1037,7 +1049,7 @@ export class GrownLayer {
   private makeLanterns(s: PlanState): Mesh | null {
     const all = s.plan.grown.lanterns;
     const { size } = LIGHT_KINDS.lamp!;
-    const color = KIT_LOOK.glow;
+    const color = s.pack?.lamp ?? KIT_LOOK.glow;
     const base: number[] = [];
     const up: number[] = [];
     const offset: number[] = [];
@@ -1049,8 +1061,17 @@ export class GrownLayer {
       base.push(p[0] - s.origin.x, p[1] - s.origin.y, p[2] - s.origin.z);
       up.push(...(s.frame.toSphere(x, y) as V3));
       offset.push(0, 0, 0, z);
-      tint.push(color[0], color[1], color[2], size);
+      tint.push(...(s.lights[i / 3] ?? color), size);
     }
+    // The small lights in the crowns glow in the same draw.
+    if (s.level > 0)
+      for (const l of crownLights(s.pack, s.plan.grown.props)) {
+        const p = planPoint(s.frame, l.x, l.y, 0);
+        base.push(p[0] - s.origin.x, p[1] - s.origin.y, p[2] - s.origin.z);
+        up.push(...(s.frame.toSphere(l.x, l.y) as V3));
+        offset.push(0, 0, 0, l.z);
+        tint.push(...(l.color.map((v) => v * FESTOON.strength) as V3), FESTOON.size);
+      }
     const n = base.length / 3;
     const g = new InstancedBufferGeometry();
     const quad = lightQuad();

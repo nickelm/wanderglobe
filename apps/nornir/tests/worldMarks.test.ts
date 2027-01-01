@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { WorldStore } from '@nickelm/wanderglobe/world';
 import type { OpenedWorld } from '@nickelm/wanderglobe/world';
 import { describe, expect, it, vi } from 'vitest';
-import type { Mark, OldLand, OldRoad } from '../src/history';
+import type { Aqueduct, Homes, Mark, OldLand, OldRoad } from '../src/history';
 import { MARK_STORE, WorldMarks } from '../src/app/worldMarks';
 
 const mark: Mark = {
@@ -13,7 +13,10 @@ const mark: Mark = {
   place: 'height',
   edit: { call: 'addMound', radius: 12, height: 3 } as unknown as Mark['edit'],
   roads: [],
-  look: { color: '#928E89', moss: 0.5, soot: 0 },
+  years: 400,
+  base: 'norse',
+  tree: 'oak-dead',
+  look: { color: '#928E89', moss: 0.5, soot: 0, dust: 0.5 },
 };
 const road: OldRoad = {
   id: 9,
@@ -33,9 +36,29 @@ const land: OldLand = {
   color: ['#928E89'],
   damp: Float32Array.of(0.5),
   reach: Float32Array.of(30),
+  starts: Float32Array.of(0, 0, 1),
   now: 3000,
 };
-const remains = { marks: [mark], roads: [road], land };
+const aqueduct: Aqueduct = {
+  id: 11,
+  name: 'the Aqueduct of Lynag',
+  dir: [0, 0, 1],
+  ruin: 7,
+  runs: false,
+  state: 'broken',
+  cut: true,
+  look: { color: '#928E89', moss: 0.5, soot: 0, dust: 0.5 },
+};
+const homes: Homes = {
+  homes: [],
+  n: 1,
+  land: new Uint8Array(6),
+  folk: new Uint8Array(0),
+  tribes: [],
+  free: new Uint8Array(0),
+  shards: [],
+};
+const remains = { marks: [mark], roads: [road], land, aqueducts: [aqueduct], homes };
 const told = vi.hoisted(() => ({ times: 0, from: null as unknown }));
 vi.mock('../src/app/worldHistory', () => ({
   tellHistory: (from: unknown) => {

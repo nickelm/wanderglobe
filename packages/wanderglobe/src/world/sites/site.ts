@@ -13,11 +13,34 @@ import { Vec3d } from '../../core/vec3d';
 import type { WorldSeed } from '../../core/rng';
 import type { EditOperator, TerrainEdits } from '../edits';
 import type { FineRelief } from '../fineRelief';
+import type { BigForm } from '../forms/bigForms';
 import type { TileData } from '../gpu/tileSynth';
 import { SettlementFrame } from '../settlements/frame';
 import { groundContext, GROUND } from '../settlements/grown/groundOps';
 import type { Reach } from '../settlements/grown/groundOps';
 import { PatchFiller, patchTiles } from '../settlements/grown/groundPatch';
+
+/**
+ * A stretch of a wall come down, a stone set upright, a headstone or a boulder; of the tall ones, a gable with an
+ * empty window, a pier, or a tower's corner, whose two walls meet at the left of its near side. Of an
+ * arcade, a bay with its arch, the stump of one at its left pier, a length of the channel on top,
+ * and a block that still stands: a pier or a wall. Of what lies on the ground, a paved floor and a
+ * pool's round lining, whose height is counted from its bottom.
+ */
+export type SiteShape =
+  | 'wall'
+  | 'standing'
+  | 'headstone'
+  | 'boulder'
+  | 'gable'
+  | 'pier'
+  | 'tower'
+  | 'arch'
+  | 'arch-broken'
+  | 'conduit'
+  | 'block'
+  | 'floor'
+  | 'basin';
 
 /** A stretch of old masonry or a single stone, standing on the edited ground. */
 export interface SiteStone {
@@ -29,11 +52,17 @@ export interface SiteStone {
   size: readonly [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
+  shape: SiteShape;
   /**
-   * A stretch of a wall come down, a stone set upright or a boulder; of the tall ones, a gable with
-   * an empty window, a pier, or a tower's corner, whose two walls meet at the left of its near side.
+   * Where its top is, for what is built to a height of its own rather than on the ground (m over the
+   * sea): `size` then reaches from there down to its foot, wherever the ground is. `ground` is what
+   * lies under it, as the host read it.
    */
-  shape: 'wall' | 'standing' | 'boulder' | 'gable' | 'pier' | 'tower';
+  stands?: { top: number; ground: number };
+  /** A wall that kept its height from end to end. */
+  even?: boolean;
+  /** The share of a floor that is left, 0 to 1; all of it where the host does not say. */
+  kept?: number;
   /** What it is, as a ray's hit and a body's contact name it. */
   what: string;
 }
@@ -45,6 +74,8 @@ export interface SiteLook {
   /** How much moss there is on them, and how much soot of a fire, 0 to 1. */
   moss?: number;
   soot?: number;
+  /** How far dust and earth in the color of the land around have settled on them, 0 to 1. */
+  dust?: number;
 }
 
 /** The ground a site is laid on. */
@@ -58,12 +89,19 @@ export interface SiteGround {
   prepare(dir: Readonly<Vec3d>, size: number): Generator<void>;
   /** Height above the sea (m). */
   height(dir: Readonly<Vec3d>): number;
+  /**
+   * The land's height (m) and whether the sea or a lake covers it, without its small relief, its
+   * roads and its rivers: a thousandth of what `height` costs, for a search over many kilometers.
+   */
+  land(dir: Readonly<Vec3d>): { height: number; wet: boolean };
   /** Whether water stands or flows there. */
   wet(dir: Readonly<Vec3d>): boolean;
   /** How densely trees stand there, 0 to 1. */
   forest(dir: Readonly<Vec3d>): number;
-  /** Whether a settlement, a road or a tunnel's mouth comes within `size` m. */
+  /** Whether a settlement, a road, a tunnel's mouth or a big form comes within `size` m. */
   taken(dir: Readonly<Vec3d>, size: number): boolean;
+  /** Whether a road or a tunnel's mouth itself comes within `size` m, with no room left beside it. */
+  way(dir: Readonly<Vec3d>, size: number): boolean;
 }
 
 /** A site as the host laid it. */
@@ -75,6 +113,32 @@ export interface LaidSite {
   operators: readonly EditOperator[];
   stones: readonly SiteStone[];
   look?: SiteLook;
+  /** Where no trees and no grass grow: lines of unit directions, and how far on both sides (m). */
+  clear?: readonly SiteClearing[];
+  /**
+   * How far the land round it has gone wild: nobody plows within `reach` m of it, and all do again
+   * `fade` m farther out. The fields do not read it yet (P-083).
+   */
+  wild?: { reach: number; fade: number };
+  /** Trees that stand there by the host's will. The world view does not draw them yet (P-083). */
+  trees?: readonly SiteTree[];
+  /** Sites that only this one could name, such as the parts of a line it has found: held from now on. */
+  more?: readonly Site[];
+}
+
+/** A tree of the kit, by its name there. */
+export interface SiteTree {
+  kind: 'oak-dead' | 'fir-dead';
+  /** Unit direction of its foot, the way it faces (rad, clockwise from north), and its size as a share of its own. */
+  dir: readonly [number, number, number];
+  heading: number;
+  scale: number;
+}
+
+export interface SiteClearing {
+  a: readonly [number, number, number];
+  b: readonly [number, number, number];
+  reach: number;
 }
 
 /** A place of the host's. */
@@ -128,6 +192,8 @@ export interface SiteHost {
   tile(key: TileKey): TileData | null | undefined;
   /** The settlements within `reach` m of a place. */
   towns(at: Readonly<Vec3d>, reach: number): readonly SiteTown[];
+  /** The world's big forms: nothing is laid on one or on its skirt. */
+  forms?: readonly BigForm[];
 }
 
 /** The level-6 data tiles a site's ground needs. */
@@ -161,6 +227,12 @@ export function siteGround(host: SiteHost, site: Pick<Site, 'at' | 'reach'>): Si
     const [x, y] = frame.toPlane(t.dir.x, t.dir.y, t.dir.z);
     return { ax: x, ay: y, bx: x, by: y, half: t.radius };
   });
+  const forms = (host.forms ?? [])
+    .filter((f) => at.distanceTo(f.at) * radius < 2 * site.reach + f.shape.reach)
+    .map((f) => {
+      const [x, y] = frame.toPlane(f.at.x, f.at.y, f.at.z);
+      return { ax: x, ay: y, bx: x, by: y, half: f.shape.reach };
+    });
   const lasts = new Vec3d(2, 0, 0);
   let last = { height: -1, wet: true, forest: 0 };
   // The height, the water and the trees of a place are asked one after another.
@@ -182,15 +254,22 @@ export function siteGround(host: SiteHost, site: Pick<Site, 'at' | 'reach'>): Si
           );
     },
     height: (d) => read(d).height,
+    land: (d) => reader.land(d) ?? { height: -1, wet: true },
     wet: (d) => read(d).wet,
     forest: (d) => read(d).forest,
     taken: (d, size) => {
       const [x, y] = frame.toPlane(d.x, d.y, d.z);
       return (
         towns.some((t) => far(t, x, y) < size + SITE.town) ||
+        forms.some((f) => far(f, x, y) < size) ||
         context.roads.some((r) => far(r, x, y) < size + SITE.road) ||
         context.mouths.some((r) => far(r, x, y) < size + GROUND.mouthClear)
       );
+    },
+    way: (d, size) => {
+      const [x, y] = frame.toPlane(d.x, d.y, d.z);
+      const near = (r: Reach) => far(r, x, y) < size;
+      return context.roads.some(near) || context.mouths.some(near);
     },
   };
 }

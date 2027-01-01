@@ -66,6 +66,21 @@ The assets that the game and the engine ship and that someone else made, or that
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/
 - **More.** What it holds, when it was fetched and what was changed: `apps/nornir/assets/PROVENANCE.md`.
 
+## Nornir: the interface's fonts
+
+In `apps/nornir/assets/fonts/`, unchanged from the npm packages named: Alegreya and Alegreya Sans by Juan Pablo del Peral. Both are under the SIL Open Font License 1.1, whose text with the copyright line is beside them in `OFL-Alegreya.txt` and `OFL-AlegreyaSans.txt`. D-698 allows CC0 alone; the exception for fonts is D-1509, open.
+
+| File                                       | Font                               | From                              | sha256                                                             |
+| ------------------------------------------ | ---------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| `alegreya-latin-700-normal.woff2`          | Alegreya, 700, Latin               | `@fontsource/alegreya` 6.0.2      | `8f4b041f802ecd547cbc9c90e4f6fe5403201245d8ac58ef1a130ce5b66d0c74` |
+| `alegreya-latin-ext-700-normal.woff2`      | Alegreya, 700, Latin extended      | `@fontsource/alegreya` 6.0.2      | `60afbdd1eed3cadcfabab8b16a91a098f2838141deea61b1ed41752b29522837` |
+| `alegreya-sans-latin-500-normal.woff2`     | Alegreya Sans, 500, Latin          | `@fontsource/alegreya-sans` 6.0.2 | `3641edd8cc8ab69b47f4a93e56deb03d0351dc142a0ef59b2931708836e1d413` |
+| `alegreya-sans-latin-700-normal.woff2`     | Alegreya Sans, 700, Latin          | `@fontsource/alegreya-sans` 6.0.2 | `2c71b1491caeda4f4da959e27b037d4e7df5ca463c002a8764bc3a4713e2dfbf` |
+| `alegreya-sans-latin-800-normal.woff2`     | Alegreya Sans, 800, Latin          | `@fontsource/alegreya-sans` 6.0.2 | `21be5dd433239ba527bb20ad32fa9b10f442aaaa3bbc65abecbbbdbd2fade5fa` |
+| `alegreya-sans-latin-ext-500-normal.woff2` | Alegreya Sans, 500, Latin extended | `@fontsource/alegreya-sans` 6.0.2 | `4030f427e2bb968f3e64ac104173e5a36b05f1cd363050275d94d72c56097dcc` |
+| `alegreya-sans-latin-ext-700-normal.woff2` | Alegreya Sans, 700, Latin extended | `@fontsource/alegreya-sans` 6.0.2 | `55c4e29bb2149d5aee9984355cf91e74afd4af934ba5a73c89e8bcd690cc618b` |
+| `alegreya-sans-latin-ext-800-normal.woff2` | Alegreya Sans, 800, Latin extended | `@fontsource/alegreya-sans` 6.0.2 | `5955f4fb8ab70554831429b1d2f11855456ba685310ff38c290dd3a143293b91` |
+
 ## Wanderglobe: label fonts
 
 In `packages/wanderglobe/assets/fonts/`, from the npm packages named. All are under the SIL Open Font License 1.1, whose text with the copyright lines is `OFL.txt` in the same folder and ships with the package.

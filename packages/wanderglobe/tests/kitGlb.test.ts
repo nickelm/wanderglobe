@@ -16,7 +16,7 @@ import {
   SLOT_INDEX,
 } from '../src/render/common/kit/kitGlb';
 import { CellWriter, planBasis, UV_SPAN } from '../src/render/common/kit/cellMesh';
-import { layStrip, PlanMesh } from '../src/render/common/kit/paving';
+import { layStair, layStrip, PlanMesh } from '../src/render/common/kit/paving';
 import {
   CELL,
   CellJob,
@@ -300,5 +300,40 @@ describe('the cells of a plan', () => {
     const packed = w.finish();
     for (let i = 0; i < 50; i++)
       expect((packed.kitUv[i]! / 32767) * UV_SPAN).toBeCloseTo(laid.uv[i]!, 2);
+  });
+
+  it('ends a riser where its worn tread begins, so that none shows from above', () => {
+    const mesh = new PlanMesh({ x: 0, y: 0, half: 64, z: 0, frame });
+    layStair(mesh, {
+      street: 0,
+      x0: 0,
+      y0: 0,
+      z0: 0,
+      x1: 1.6,
+      y1: 0,
+      z1: 0.8,
+      halfWidth: 1.5,
+      risers: 4,
+    });
+    const { position: P, normal: N, index: I } = mesh.finish();
+    // Where a triangle covers the point `z` high in the flight's middle, `x` along it.
+    const covers = (i: number, x: number, z: number): boolean => {
+      const c = [0, 1, 2].map((k) => I[i + k]! * 3);
+      if (N[c[0]!]! > -0.99 || Math.abs(P[c[0]!]! - x) > 1e-3) return false;
+      const e = c.map((a, k) => {
+        const b = c[(k + 1) % 3]!;
+        const [ay, az, by, bz] = [P[a + 1]!, P[a + 2]!, P[b + 1]!, P[b + 2]!];
+        return (by - ay) * (1e-4 - az) - (bz - az) * (z - ay);
+      });
+      return e.every((q) => q >= 0) || e.every((q) => q <= 0);
+    };
+    const hit = (x: number, z: number): boolean => {
+      for (let i = 0; i < I.length; i += 3) if (covers(i, x, z)) return true;
+      return false;
+    };
+    for (let k = 0; k < 4; k++) {
+      expect(hit(0.4 * k, 0.2 * (k + 1) - 0.02)).toBe(true);
+      expect(hit(0.4 * k, 0.2 * (k + 1) - 0.006)).toBe(false);
+    }
   });
 });

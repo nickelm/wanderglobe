@@ -447,6 +447,7 @@ export class PlanetLighting {
         normal?: Vec3Node,
         receive?: Node<'float'>,
         own?: Node<'float'>,
+        steady?: Node<'float'>,
       ) => Node<'float'>)
     | null = null;
   /**
@@ -705,10 +706,17 @@ export class PlanetLighting {
    * `shadeDiffuse` call, so the sun's transmittance, the cloud shadow and the
    * sky light are evaluated once per fragment. `normal`, the shading normal where the
    * material has one, tells the objects' shadow map which faces are turned from the sun;
-   * where `own` is given and 0, the face's own normal tells it.
+   * where `own` is given and 0, the face's own normal tells it. `steady` 1 is for small leaves
+   * (`ObjectShadow.visibility`).
    */
-  at(relative: Vec3Node, normal?: Vec3Node, receive?: Node<'float'>, own?: Node<'float'>): LightAt {
-    return this.lightAt(relative, normal, receive, true, own);
+  at(
+    relative: Vec3Node,
+    normal?: Vec3Node,
+    receive?: Node<'float'>,
+    own?: Node<'float'>,
+    steady?: Node<'float'>,
+  ): LightAt {
+    return this.lightAt(relative, normal, receive, true, own, steady);
   }
 
   /**
@@ -727,6 +735,7 @@ export class PlanetLighting {
     receive: Node<'float'> | undefined,
     objects: boolean,
     own?: Node<'float'>,
+    steady?: Node<'float'>,
   ): LightAt {
     const p = this.planetPosition(relative);
     const up = normalize(p) as Vec3Node;
@@ -742,7 +751,7 @@ export class PlanetLighting {
     let shade = terrain;
     let tint: Node<'float'> | undefined;
     if (objects && this.objectShadow) {
-      const objects = this.objectShadow(relative, normal, receive, own).toVar();
+      const objects = this.objectShadow(relative, normal, receive, own, steady).toVar();
       shade = terrain ? (terrain.mul(objects) as Node<'float'>) : objects;
       const half = mix(float(1), objects, OBJECT_TINT);
       tint = (terrain ? terrain.mul(half) : half).toVar() as Node<'float'>;

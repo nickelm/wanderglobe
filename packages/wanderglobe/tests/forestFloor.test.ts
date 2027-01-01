@@ -50,6 +50,7 @@ import {
   treeDataTile,
   TREE_SPLIT,
 } from '../src/world/placement/trees';
+import { FallenGiants } from '../src/world/placement/giants';
 import { TrunkSites } from '../src/world/placement/trunkSites';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { InfraScene } from '../src/render/world/infra/infraScene';
@@ -127,7 +128,7 @@ interface Put {
   lean: readonly [number, number];
 }
 /** Chunks of the tile's middle, placed headless. */
-function place(cells: readonly [number, number][], from = wood) {
+function place(cells: readonly [number, number][], from = wood, giants?: FallenGiants) {
   const items: Put[] = [];
   const pieces: FloorPiece[] = [];
   for (const [i, j] of cells) {
@@ -135,7 +136,7 @@ function place(cells: readonly [number, number][], from = wood) {
       coverGround(t, from, opts),
       { i, j },
       floorSeed(SEED),
-      { ...floor(), note: (p) => pieces.push(p) },
+      { ...floor(), giants, note: (p) => pieces.push(p) },
       (item, p, h) =>
         items.push({
           kind: item.kind,
@@ -156,12 +157,16 @@ const ALL = Array.from({ length: 36 }, (_, k): [number, number] => [
 ]);
 
 /** The trunks' feet over the tile. */
-function trunks(): Vec3d[] {
+function trunks(giants?: FallenGiants): Vec3d[] {
   const out: Vec3d[] = [];
   for (let i = 0; i < TREE_SPLIT; i++)
     for (let j = 0; j < TREE_SPLIT; j++)
-      for (const [key, l] of plantTrees(placementGround(t, wood, opts), SEED, ctx, { i, j })
-        .lists) {
+      for (const [key, l] of plantTrees(
+        placementGround(t, wood, opts),
+        SEED,
+        { ...ctx, giants },
+        { i, j },
+      ).lists) {
         if (key.startsWith('tree-shrub')) continue;
         for (let o = 0; o < l.length; o += INSTANCE_FLOATS)
           out.push(new Vec3d(l[o + 3]!, l[o + 4]!, l[o + 5]!).normalize());
@@ -235,6 +240,49 @@ describe('the forest floor on its own', () => {
     expect(pieceWeights({ ...flat, bowl: 1.5 }, plain).hollow).toBeGreaterThan(2);
   });
 });
+
+describe('the giants among the trees (WP-2.248c)', () => {
+  it('lie where the trees gave way, and move no other tree', () => {
+    const giants = new FallenGiants(SEED, R);
+    const before = trunks();
+    const after = trunks(giants);
+    const at = (d: Readonly<Vec3d>) => `${d.x},${d.y},${d.z}`;
+    const kept = new Set(after.map(at));
+    const gone = before.filter((d) => !kept.has(at(d)));
+    // Every tree left stands where it stood; the ones gone stood in a giant.
+    expect(after.length + gone.length).toBe(before.length);
+    for (const d of gone) expect(giants.over(d)).toBe(true);
+    expect(gone.length).toBeGreaterThan(4);
+    expect(gone.length / before.length).toBeLessThan(0.04);
+
+    const { pieces } = place(ALL, wood, giants);
+    const lying = pieces.filter((p) => p.kind === 'giant');
+    expect(lying.length).toBeGreaterThan(40);
+    // Each lies in a gap of its own: no trunk stands within it.
+    for (const g of lying) {
+      const [t0, t1] = axes(g.at);
+      const [ca, sa] = [Math.cos(g.angle), Math.sin(g.angle)];
+      for (const d of after) {
+        if (d.distanceTo(g.at) * R > 30) continue;
+        const [a, b] = [d.dot(t0) * R, d.dot(t1) * R];
+        const [x, z] = [a * ca + b * sa, a * sa - b * ca];
+        for (const f of feetOf(g.main))
+          expect(Math.hypot(f.x * g.scale - x, f.z * g.scale - z)).toBeGreaterThan(
+            f.r * g.scale + PIECE.trunk + 0.95 * PIECE.gap,
+          );
+      }
+    }
+  });
+});
+
+/** The floor's axes at a piece. */
+function axes(c: Readonly<Vec3d>): [Vec3d, Vec3d] {
+  const t0 = c
+    .clone()
+    .cross(new Vec3d(0.0001, 1, 0.0002))
+    .normalize();
+  return [t0, c.clone().cross(t0)];
+}
 
 describe('the forest floor on the ground', () => {
   let all: ReturnType<typeof place>;
@@ -325,6 +373,48 @@ describe('the forest floor on the ground', () => {
         expect(gapToRoad(p), s.what).toBeGreaterThan(5 + r);
       }
     }
+  });
+
+  it('lays branches, moss and cones along the ground, on every side of a slope', () => {
+    const ground = coverGround(t, wood, opts);
+    const AXIS = new Vec3d(0.0001, 1, 0.0002);
+    let steep = 0;
+    let level = 0;
+    let laid = 0;
+    let lying = 0;
+    for (const it of all.items) {
+      if (!['floor-branch', 'floor-moss', 'floor-cones'].includes(it.kind)) continue;
+      lying++;
+      if (Math.hypot(...it.lean) > 0.2) steep++;
+      // The model's frame at its place, as it is drawn.
+      const t0 = it.p.clone().cross(AXIS).normalize();
+      const t1 = it.p.clone().cross(t0);
+      const [ca, sa] = [Math.cos(it.angle), Math.sin(it.angle)];
+      const ax = t0.clone().scale(ca).addScaled(t1, sa);
+      const az = t0.clone().scale(sa).addScaled(t1, -ca);
+      const far = 0.6 * it.scale;
+      for (const [x, z] of [
+        [far, 0],
+        [-far, 0],
+        [0, far],
+        [0, -far],
+      ] as const) // prettier-ignore
+      {
+        const q = it.p
+          .clone()
+          .addScaled(ax, x / R)
+          .addScaled(az, z / R)
+          .normalize();
+        const h = ground.facet(q);
+        laid += Math.abs(it.h + it.lean[0] * x + it.lean[1] * z - h);
+        level += Math.abs(it.h - h);
+      }
+    }
+    expect(lying).toBeGreaterThan(500);
+    expect(steep).toBeGreaterThan(100);
+    // Within a finger's breadth on average, where they stood off a hand's when they lay level.
+    expect(laid / lying / 4).toBeLessThan(0.02);
+    expect(level).toBeGreaterThan(5 * laid);
   });
 
   /** The records of the floor round the tile's middle, from the rules run headless. */

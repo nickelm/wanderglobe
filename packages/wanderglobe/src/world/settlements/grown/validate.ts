@@ -40,6 +40,7 @@ const EXTRAS = new Set([
   'bowl',
   'raking posts',
   'byre door',
+  'ivy',
 ]);
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -82,7 +83,7 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     number(`${type}.plinth`, h.plinth, 0, 3);
     number(`${type}.jetty`, h.jetty, 0, 1);
     for (const k of ['wing', 'leanTo'] as const) number(`${type}.${k}`, h[k], 0, 1);
-    for (const k of ['hip', 'roundBay', 'windows', 'lit'] as const)
+    for (const k of ['hip', 'roundBay', 'oval', 'windows', 'lit'] as const)
       if (h[k] !== undefined) number(`${type}.${k}`, h[k], 0, 1);
     for (const w of [h.walls, h.upperWalls ?? h.walls])
       if (!w?.length || w.some((q) => !(q.weight > 0))) say(`${type}.walls`, 'no weights');
@@ -190,6 +191,26 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     range('farmsteads.sheds', lie.sheds, 0);
     for (const k of ['frontage', 'depth', 'setback', 'gap'] as const)
       range(`farmsteads.close.${k}`, lie.close[k], k === 'frontage' || k === 'depth' ? 4 : 0);
+  }
+
+  for (const id of Object.values(pack.props ?? {})) if (!id.includes(':')) part('props', id);
+  if (pack.greens) {
+    const { ring, stones, ...parts } = pack.greens;
+    number('greens.ring', ring, 0, 1);
+    if (!stones.length) say('greens.stones', 'none');
+    for (const id of [...stones, ...Object.values(parts)])
+      if (kit && !kit.parts[id]) say('greens', `the kit has no part ${id}`);
+  }
+
+  if (pack.guardian) part('guardian', pack.guardian.part);
+
+  if (pack.festoon) {
+    const { colors, posts, trees, lights } = pack.festoon;
+    if (!colors.length) say('festoon.colors', 'none');
+    for (const c of colors) for (const v of c) number('festoon.colors', v, 0, 1);
+    number('festoon.posts', posts, 0, 1);
+    number('festoon.trees', trees, 0, 1);
+    number('festoon.lights', lights, 1, 400);
   }
 
   if (!pack.warp) say('warp', 'none');

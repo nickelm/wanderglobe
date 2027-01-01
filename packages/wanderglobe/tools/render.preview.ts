@@ -32,6 +32,8 @@
  *          the frame drawn directly, through the bare pipeline, with its stages and with the
  *          test fog, interleaved over n rounds; MSAA=4 draws the world view with four
  *          samples per pixel, as the app does (default none),
+ *        TREES=grown draws the grown trees in the woods (WP-2.248c), TREES=<file.glb> another build of
+ *          them, TREES=standins every kind and shape, made from the oak where the kit has none,
  *        LATE_PATHS=km opens the world of ALIGNMENTS with its roads alone and lays the paths within km
  *          of CAM (or of MAP_AT) after it (WP-2.174b): the view takes them as at a jump, the map draws
  *          their lines and a straight dash for every other one;
@@ -173,6 +175,7 @@
  *          OVERLAY=1 adds the graph debug overlay, TINT=x sets the territory tint opacity;
  *          MAP_HERE=lat,lon,heading (degrees) puts the view's mark there and centers each view
  *          on it (WP-2.88), MAP_AT=lat,lon (degrees) centers each view there without the mark,
+ *          GAME=<file> lays a game's wash and lines over it (node:v8 of { wash, lines }, P-089),
  *          OUT a directory for the images
  *
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
@@ -238,6 +241,8 @@ import { buildFontAtlas, FONT_IDS } from '../src/render/map/labels/fontAtlas';
 import type { FontId } from '../src/render/map/labels/fontAtlas';
 import { labelFontUrls } from '../src/render/map/labels/fontFiles';
 import { WorldMapScene } from '../src/render/map/mapScene';
+import type { MapWash } from '../src/render/map/mapWash';
+import type { GameLine } from '../src/render/map/overlays/gameLines';
 import { CloudLayer } from '../src/render/world/clouds/cloudLayer';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
@@ -312,7 +317,6 @@ import { WATER_VERSION } from '../src/world/water/types';
 import { WaterIndex } from '../src/world/water/waterIndex';
 import { trailDrawn } from '../src/world/walk';
 import type { LaidTrail } from '../src/world/walk';
-import { bigFormsLine, worldBigForms } from '../src/world/forms/worldForms';
 import { riverTerrain } from '../src/world/water/worldRivers';
 import type { TrailScene } from './peakTrailViews.preview';
 import { trailsAt } from './trailsNear';
@@ -323,6 +327,7 @@ import { DrawingPipelines } from '../src/render/common/drawingPipelines';
 import { heightFogTestSource } from '../src/render/world/post/heightFog';
 import { AIR_LOOK, CLOUD_LIGHT } from '../src/render/world/clouds/volumetrics';
 import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
+import { readTrees } from './treeKitFile';
 import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
@@ -390,6 +395,7 @@ import type { SagaStills } from './saga.preview';
 import type { LandscapeSpot } from './landscapeSpots';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { raiseForms } from './previewForms';
 import { tileTuningFromEnv } from './tileTuning';
 import { SNOW_LINE_BIAS, SNOW_LINE_ON } from '../src/render/common/snowLineNode';
 
@@ -1252,6 +1258,8 @@ function biomeShotViews(seed: string): PreviewView[] {
       day: number;
       localHours: number;
       weather: WeatherPreset;
+      /** °C warmer or colder than the day: a winter where none comes. */
+      tempOffset?: number;
       pose: {
         lat: number;
         lon: number;
@@ -1276,6 +1284,7 @@ function biomeShotViews(seed: string): PreviewView[] {
       detail: true,
       at: { lat: s.pose.lat, lon: s.pose.lon },
       day: s.day,
+      tempOffset: s.tempOffset,
       localTime: s.localHours,
       weather: s.weather,
       cirrus: 0.3,
@@ -3364,6 +3373,9 @@ it('renders preview views', { timeout }, async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
+  // TREES=grown as the app's ?trees=grown (WP-2.248c); a .glb or `standins`: treeKitFile.ts.
+  if (process.env.TREES && !process.env.TREES.endsWith('.json'))
+    scene.forest.grow(Promise.resolve(readTrees(process.env.TREES)), head.renderer);
   // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range. Without
   // the surface it moves the painted sea, as a phone draws it.
   const waterSurface =
@@ -3508,23 +3520,14 @@ it('renders preview views', { timeout }, async () => {
       // generator11 draw those generators' tiles (tools/tileTuning.ts).
       tuning: tileTuningFromEnv(),
     });
-  const { index: riverIndex, synth } = await riverTerrain(global, params, makeSynth, {
+  const planned = await riverTerrain(global, params, makeSynth, {
     planned: process.env.WATER !== '0',
     settlements: tileSettlements(built.graph.settlements),
     ...keptGround(params.seed, global.n),
   });
-  // BIG_FORMS=1: the mesa countries (WP-2.155), as the app has them with ?bigForms=1.
-  if (process.env.BIG_FORMS === '1') {
-    const forms = await worldBigForms({
-      params,
-      global,
-      graph: built.graph,
-      index: riverIndex,
-      synth,
-    });
-    await synth.setForms(forms);
-    console.log(bigFormsLine(forms));
-  }
+  const { index: riverIndex, synth } = planned;
+  // The mesa countries (WP-2.155); BIG_FORMS=0 leaves them out.
+  await raiseForms({ params, global, graph: built.graph, ...planned });
   // The Places list's summit and landforms (VIEWS=places, WP-2.85), as the app finds them.
   let placesCache: Place[] | null = null;
   const placesList = async (): Promise<Place[]> => {
@@ -6752,6 +6755,14 @@ it('renders preview views', { timeout }, async () => {
       console.log(
         `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles, ${scene.forest.stats.impostors} impostors (atlas baked in ${scene.forest.stats.bakeMs.toFixed(0)} ms), trees ready to ${scene.forest.stats.ready.toFixed(0)} m; ${scene.terrain.stats.shells} canopy shells`,
       );
+      const { grown } = scene.forest;
+      if (grown) {
+        const { stats: g, baker, bytes } = grown;
+        console.log(
+          `  grown trees: ${g.trees} in ${g.draws} draws, ${g.near} near ones, ${(g.triangles / 1e6).toFixed(2)} M triangles, made in ${g.madeMs.toFixed(0)} ms, gathered in ${g.gatherMs.toFixed(2)} ms (${g.gathers} times); ` +
+            `${grown.layers.length} impostor layers ${(bytes.atlas / 1e6).toFixed(1)} MB, forms ${(bytes.forms / 1e6).toFixed(1)} MB, baked in ${baker.stats.ms.toFixed(0)} ms, ${baker.stats.longest.toFixed(1)} ms at once at most`,
+        );
+      }
     }
     for (const [name, gc] of [
       ['ground cover', scene.groundCover.stats],
@@ -7033,6 +7044,14 @@ async function renderMap(
     scene.setWorld(displayWorld);
     scene.setValleyFloor(global.finish.display.valleyFloor ?? null);
     scene.setGraph(built.graph);
+    if (process.env.GAME) {
+      const { wash, lines } = deserialize(readFileSync(process.env.GAME)) as {
+        wash: MapWash;
+        lines: GameLine[];
+      };
+      scene.setWash(wash);
+      scene.setGameLines(lines);
+    }
     // The paths on the map from the same record the world view draws (WP-2.6 part E).
     if (o.alignments) scene.setAlignments(o.alignments);
     if (o.late) {

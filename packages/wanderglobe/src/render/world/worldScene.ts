@@ -142,6 +142,8 @@ const REST_PATIENCE = 4000;
 
 /** The grass and its roots stand this near the eye at most (m). */
 const GRASS_NEAR = 100;
+/** How far beside a cleared line a tree's crown may stand in it (m). */
+const CROWN_REACH = 12;
 
 export class WorldScene {
   /** The engine profile the view was made with (`WorldSceneOptions.profile`). */
@@ -372,8 +374,8 @@ export class WorldScene {
       renderer.reversedDepthBuffer,
       (options.profile ?? GROUND_PROFILE).budgets.memory.objectShadowTexels,
     );
-    this.lighting.objectShadow = (relative, normal, receive, own) =>
-      this.objectShadows.visibility(relative, normal, receive, own);
+    this.lighting.objectShadow = (relative, normal, receive, own, steady) =>
+      this.objectShadows.visibility(relative, normal, receive, own, steady);
     this.terrain = new TerrainRenderer(this.lighting, this.climate);
     // The tile meshes' data from GPU pages, written on three's own device (WP-2.12c).
     this.terrain.adoptBuffer = bufferAdopter(renderer);
@@ -392,6 +394,7 @@ export class WorldScene {
       this.terrain.land,
       FLOOR_KIT,
     );
+    this.forestFloor.giants = () => this.forest.giants;
     this.grass = new GrassLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
@@ -455,6 +458,28 @@ export class WorldScene {
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
     this.sites = new SiteLayer(this.terrain, this.lighting);
+    // Trees and the shell over them leave the ground a site keeps clear, and what grows low there too.
+    this.sites.onClear = (lines) => {
+      this.terrain.currentWorld?.infra?.keepClear(lines);
+      const R = options.radius;
+      const round = lines.map(({ a, b, reach }) => {
+        const from = new Vec3d(...a);
+        const to = new Vec3d(...b);
+        const far = from.distanceTo(to) / 2 + (reach + CROWN_REACH) / R;
+        return { middle: from.add(to).scale(0.5), far };
+      });
+      const touched = (t: TileKey, more = 0): boolean => {
+        const { c, angle } = tileCap(t);
+        return round.some(({ middle, far }) => c.distanceTo(middle) < angle + far + more / R);
+      };
+      this.forest.dropWhere((t) => touched(t));
+      this.groundCover.dropWhere((t) => touched(t));
+      this.forestFloor.dropWhere((t) => touched(t, FLOOR_KIT.reach));
+      const eye = this.scratch.copy(this.lastEye).normalize();
+      if (round.some(({ middle, far }) => eye.distanceTo(middle) < far + GRASS_NEAR / R))
+        this.grass.refresh();
+      this.terrain.lowerShell((t) => touched(t));
+    };
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     this.openings = new OpeningLayer(this.terrain, this.lighting);
     this.obstacleHost = new SceneObstacles(this, options.radius);
@@ -657,6 +682,8 @@ export class WorldScene {
   }
 
   private samples: Mesh[] | null = null;
+  /** The grown trees the samples were made with. */
+  private sampled: unknown = null;
 
   /**
    * Draws the scene before there is a world in it, with one of each mesh that every world has, so
@@ -667,6 +694,10 @@ export class WorldScene {
     const pipelines = DrawingPipelines.of(this.renderer);
     if (!pipelines || this.terrain.currentWorld) return true;
     const { renderer, scene, camera } = this;
+    // The grown trees' impostors are baked meanwhile; with them the forest has other materials.
+    const grown = this.forest.step();
+    if (this.sampled !== this.forest.grown) this.endAhead();
+    this.sampled = this.forest.grown;
     this.samples ??= [
       ...this.forest.sample(),
       ...this.groundCover.sample(renderer),
@@ -695,7 +726,7 @@ export class WorldScene {
       scene.remove(...this.samples);
       scene.children.forEach((c, i) => (c.visible = had[i]!));
     }
-    return pipelines.skipped === before;
+    return grown && pipelines.skipped === before;
   }
 
   /** Drops what `drawAhead` drew; the pipelines stay with their materials. */
@@ -1052,6 +1083,7 @@ export class WorldScene {
         fovY: (this.camera.fov * Math.PI) / 180,
         aspect: this.camera.aspect,
       };
+      this.forest.step();
       this.forest.update(o.eye, aboveGround, cull);
       this.groundCover.update(
         o.eye,

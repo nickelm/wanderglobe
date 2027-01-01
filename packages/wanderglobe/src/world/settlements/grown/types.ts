@@ -221,6 +221,8 @@ export interface House {
   lowZ: number;
   /** Finished ground before the main door (m), set by the layout; absent, the pack's plinth height under the floor. */
   frontZ?: number;
+  /** A bell tower stands on it: the guild hall of a large town (WP-2.251). */
+  tower?: true;
   /** How far the ground beside a house on posts lies over its doorstep, where it matters (m). */
   rise?: number;
   /**
@@ -336,6 +338,14 @@ export interface Stand {
   facing: number;
 }
 
+/** A settlement's guardian at rest (P-090): the part that stands at its post, looking out along the
+ * way in. `gate` is the name of the wall's gate it stands before; null where there is no wall. */
+export interface Guardian extends Stand {
+  id: string;
+  part: string;
+  gate: string | null;
+}
+
 export type PlaceKind =
   | 'notice board'
   | 'forge'
@@ -347,7 +357,8 @@ export type PlaceKind =
   | 'high seat'
   | 'sparring floor'
   | 'racks'
-  | 'practice post';
+  | 'practice post'
+  | 'kitchen';
 
 /** Something one comes to (WP-2.207): stood before at (x, y), looking at it. */
 export interface Place extends Stand {
@@ -408,10 +419,16 @@ export interface GrownDetail {
   spawns: Spawn[];
   places: Place[];
   walk: WalkNet;
+  /** The ways feet have worn from front doors to their street: x, y per point. */
+  trodden?: number[][];
+  /** Floors no grass grows through: a line's two ends and the reach about it (m). */
+  floors?: [number, number, number, number, number][];
   /** Hearths that smoke: x, y, z of each chimney's mouth. */
   hearths: number[];
   /** Lit lanterns after dark: x, y, z each. */
   lanterns: number[];
+  /** What its pasture runs whole up to: boxes x0, y0, x1, y1 (m) each (`commons.ts`). */
+  ends?: number[];
   /** The standing wall (`SettlementPlan.wall`) is of timber: a palisade on a bank. */
   palisade?: boolean;
   wallMarks?: WallMark[];
@@ -423,6 +440,8 @@ export interface GrownDetail {
   dressing?: Dressing;
   /** A port's harbor (WP-2.201): its wharf, jetties and boats; none where no shore is in reach. */
   harbor?: Harbor;
+  /** Its guardians, each a prop of the plan too (P-090); none where the pack names none. */
+  guardians?: Guardian[];
   /** The bridges its streets cross water on (WP-2.234); none in a settlement on one bank. */
   bridges?: TownBridge[];
 }

@@ -1,6 +1,6 @@
 # P-080: An old world
 
-Status: in build order (WP-3.12 to WP-3.14)
+Status: done (WP-3.12 to WP-3.14)
 Date: 2026-12-30
 Origin: Niklas, 2026-12-30, on the ruins of WP-3.8: "We do want ruins showing up everywhere, including smaller ones and not just big cities. This is an old world. What about the equivalent of Roman aqueducts and villas like in Albion?"
 Phase: 3

@@ -321,7 +321,13 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
           `the fine relief there ${at(band, 0.5).toFixed(3)} median, ${at(band, 1).toFixed(3)} at most`,
       );
       expect(at(band, 1)).toBeGreaterThan(0.1);
-      expect(at(off, 0.95)).toBeLessThan(0.05);
+      // Rocks and logs lie on the mesh's facets. A tree stands on the surface the facets cut across,
+      // which on a wood's humps (WP-2.158) is some decimeters higher or lower: its trunk reaches
+      // 0.9 m down, so it is never off by more than half of that. Its foot on the facets would cost
+      // the placement of a dense wood 80% more.
+      const lying = off.filter((_, i) => drawn[i]!.what !== 'tree' && drawn[i]!.what !== 'shrub');
+      if (lying.length > 0) expect(at(lying, 0.95)).toBeLessThan(0.05);
+      expect(at(off, 1)).toBeLessThan(0.45);
 
       for (const [which, records] of [
         ['fed', fed],

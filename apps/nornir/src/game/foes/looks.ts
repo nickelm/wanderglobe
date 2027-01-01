@@ -8,7 +8,7 @@
  * A foe is told by what it does and carries, never by a skin color: a rövare is any member of any
  * people, in the colors of its people's bands (`foeStyle`). The draug has a look of its own, the
  * pallor and the faded clothes of the dead who will not lie still; it shows no wounds (the tone
- * rules). And every vätte that fights is old, so that nobody takes one for a child
+ * rules). And every kobold that fights is old, so that nobody takes one for a child
  * (`PEOPLE_LOOKS`).
  */
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
@@ -182,7 +182,7 @@ const KIND_LOOKS: Partial<Record<KindId, FoeLook>> = {
 };
 
 /**
- * What a people lays on every foe of its own, whatever its kind. A vätte is as tall as a child, so
+ * What a people lays on every foe of its own, whatever its kind. A kobold is as tall as a child, so
  * one that fights must be seen to be old at first sight and from afar: gray or white hair and a
  * beard, a hard and weathered face with a big nose, brow and jaw, small eyes, a small head on a
  * heavy body, and nothing on the head that would hide the hair and round it. They are all of the

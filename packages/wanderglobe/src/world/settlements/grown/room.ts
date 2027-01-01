@@ -2,7 +2,7 @@
  * The room left between what stands (P-065): every house, step, street, wall, door path and prop
  * of a plan as a rectangle, hashed, so that a thing is only set down where it fits.
  */
-import { hypot, atan2 } from '../../../core/exact';
+import { atan2, cos, hypot, sin } from '../../../core/exact';
 import { SpatialHash } from '../geom';
 import type { Poly } from '../geom';
 import { footprint, footprintCorners, footprintsMeet } from './lines';
@@ -119,4 +119,23 @@ export function inside(
   const c = footprintCorners(f);
   for (let i = 0; i < 8; i += 2) if (!has(c[i]!, c[i + 1]!, p)) return false;
   return true;
+}
+
+/** Half the reach of a garden gate's open leaf, to the back of the part (m). */
+const LEAF = 0.45;
+/** The room to a house an open leaf looks for, best first (m); a body is 0.56 m wide. */
+const LEAF_ROOM = [0.75, 0.6, 0.4];
+
+/**
+ * The angle of a garden gate in a fence that runs along `line`: its leaf stands open to one side,
+ * the roomier, so that a porch leaves a way past it.
+ */
+export function gateAngle(room: Room, x: number, y: number, line: number, stretch: number): number {
+  const [c, s] = [cos(line), sin(line)];
+  /** How many of the wishes the leaf fails on one side. */
+  const tight = (side: number): number => {
+    const leaf = footprint(x - side * s, y + side * c, line, 0.5 * stretch, LEAF);
+    return LEAF_ROOM.filter((gap) => room.meets(leaf, gap, Taken.House)).length;
+  };
+  return tight(-LEAF) < tight(LEAF) ? line + Math.PI : line;
 }

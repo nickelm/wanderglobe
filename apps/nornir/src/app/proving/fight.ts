@@ -26,18 +26,22 @@ import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
 import { armorWorn, LEVELS, PLAIN } from '../../game/classes';
 import type { Build } from '../../game/classes';
+import { partsOf } from '../../game/bars';
 import { arm, Combat } from '../../game/combat';
 import type { CombatEvent, StyleMode } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
-import type { BodyFall } from '@nickelm/wanderglobe/body';
 import { fallHarm } from '../../game/character/controller';
+import type { Landing } from '../../game/character/controller';
+import type { PursuitKind } from '../../game/character/pursuit';
 import type { PlayerCharacter } from '../../game/character/player';
 import { gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
 import { PLACE_ACTIONS } from '../input/actions';
 import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
+import type { BarsHost } from './barsView';
+import type { Moving } from './deedView';
 import { FightView } from './fightView';
 import type { ProvingPlayer } from './player';
 
@@ -79,6 +83,9 @@ export class ProvingFight {
   readonly hunters: Hunters[] = [];
   /** Takes the Hunter's other weapon in hand, the bow or the sword (WP-2.214). */
   onSwap: (() => void) | null = null;
+  /** Turns the player to somebody or sends it after them, and whom it goes after now (`Pursuing`). */
+  onGo: ((how: Moving, id: string) => void) | null = null;
+  goes: (() => { kind: PursuitKind; id: string } | null) | null = null;
   /** Shows what is no refusal: a new thing on the bars (WP-2.244). */
   onSay: ((text: string) => void) | null = null;
   /** Told each of the frame's events: the player's figure acts them. */
@@ -95,7 +102,14 @@ export class ProvingFight {
   constructor(
     readonly ground: ProvingGround,
     private readonly camera: PerspectiveCamera,
-    opts: { seed: number; attempt: number; touch: boolean; styles?: StyleMode },
+    opts: {
+      seed: number;
+      attempt: number;
+      touch: boolean;
+      styles?: StyleMode;
+      /** The bars' place in the game's interface (P-084), null for the interim one. */
+      bars?: BarsHost | null;
+    },
     rise: () => void,
   ) {
     this.combat = new Combat({ seed: opts.seed, attempt: opts.attempt, styles: opts.styles });
@@ -111,8 +125,13 @@ export class ProvingFight {
       this.combat,
       PLAYER,
       {
-        act: (deed) => this.asked.push(() => this.hud.deeds.act(deed)),
+        act: (placed) => {
+          const { deed, on } = partsOf(placed);
+          this.asked.push(() => this.hud.deeds.press(deed, on));
+        },
         swap: () => this.onSwap?.(),
+        go: (how, id) => this.onGo?.(how, id),
+        goes: () => this.goes?.() ?? null,
         say: (text) => this.onSay?.(text),
         choose: (id) => this.asked.push(() => this.hud.deeds.choose(id)),
         assist: (id) => this.asked.push(() => this.assistWith(id)),
@@ -122,6 +141,7 @@ export class ProvingFight {
         rise,
       },
       opts.touch,
+      opts.bars,
     );
   }
 
@@ -175,13 +195,13 @@ export class ProvingFight {
   }
 
   /** Takes what a member of the group fights as the player's own target. */
-  private assistWith(id: string): void {
+  assistWith(id: string): void {
     const { target } = this.combat.get(id);
     if (target !== null) this.combat.select(PLAYER, target);
   }
 
   /** Makes a member the main assist, or leaves that to the tank again. */
-  private follow(id: string): void {
+  follow(id: string): void {
     const { group } = this.hud.deeds;
     if (group) group.chosen = group.chosen === id ? null : id;
   }
@@ -254,8 +274,8 @@ export class ProvingFight {
     this.view.update(dt, PLAYER);
   }
 
-  /** The player came down: what the fall costs, by its speed and the water (D-701). */
-  land(fall: BodyFall): void {
+  /** The player came down: what the fall costs, by its speed into the ground and the water (D-701, D-1485). */
+  land(fall: Landing): void {
     this.combat.fall(PLAYER, fallHarm(fall));
   }
 

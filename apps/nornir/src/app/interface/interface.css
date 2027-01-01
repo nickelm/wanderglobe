@@ -1,0 +1,2038 @@
+/*
+ * The game's interface (P-084). Colors, corners, borders and fonts are the skin's variables
+ * (`skin.ts`), set on `.ni`; sizes are the design's (1456 x 819), made larger or smaller by a window's
+ * transform. Nothing here is moved by its left or top while the game runs, but by transforms.
+ */
+@property --dense {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
+
+.ni {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  line-height: 1.2;
+  color: var(--ink);
+  --lit: 0 0 1px var(--shade), 0 1px 2px var(--shade), 0 0 3px var(--shade), 0 0 4px var(--shade);
+  --glyph-halo: transparent;
+  /* The player's own size of all of it. */
+  --scale: 1;
+}
+
+.ni [hidden] {
+  display: none !important;
+}
+
+.ni button,
+.ni input {
+  font: inherit;
+  color: inherit;
+}
+
+.ni button {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.ni button:focus-visible,
+.ni input:focus-visible {
+  outline: 2px solid var(--chosen);
+  outline-offset: 1px;
+}
+
+/* ---- Windows ---- */
+
+.ni-window {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  transform-origin: 0 0;
+}
+
+.ni-window.ni-off {
+  visibility: hidden;
+}
+
+.ni-back {
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--back) var(--dense), transparent);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+  corner-shape: var(--corner-shape);
+}
+
+/* Words on the world: white, with a dark outline, on as much shade as the layout has. */
+.ni-shade {
+  box-sizing: border-box;
+  color: var(--words);
+  text-shadow: var(--lit);
+  background: color-mix(in srgb, var(--shade) var(--dense), transparent);
+  border-radius: var(--corner);
+}
+
+/* Ink over a background that has grown thin is outlined in that background's color (D-1515). */
+.ni-outlined .ni-back {
+  --glyph-halo: var(--back);
+  text-shadow:
+    0 0 2px var(--back),
+    0 0 2px var(--back),
+    0 0 3px var(--back),
+    0 0 3px var(--back),
+    0 0 4px var(--back),
+    0 0 6px var(--back);
+}
+
+.ni-icon {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.ni-icon-line {
+  stroke-width: var(--stroke);
+  stroke-linecap: var(--stroke-ends);
+}
+
+.ni-icon-halo {
+  stroke: var(--glyph-halo);
+  stroke-width: calc(var(--stroke) + 3);
+}
+
+/* ---- Unlocked ---- */
+
+.ni-cover {
+  display: none;
+  position: absolute;
+  inset: -7px;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  text-shadow: 0 0 3px #000000;
+  background: rgb(20 14 9 / 0.7);
+  border: 2px dashed #ffe08c;
+  border-radius: 6px;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ni-unlocked .ni-cover {
+  display: flex;
+}
+
+.ni-unlocked .ni-window.ni-off {
+  visibility: visible;
+}
+
+.ni-unlocked .ni-window.ni-off > :not(.ni-cover) {
+  visibility: hidden;
+}
+
+.ni-unlocked .ni-off .ni-cover {
+  background: rgb(20 14 9 / 0.35);
+}
+
+/* The lock and the tabs stay in reach: their window is dragged by its edge and its name. */
+.ni-window[data-window='bank'] .ni-cover {
+  inset: -24px -7px -7px;
+  align-items: flex-start;
+  z-index: -1;
+}
+
+.ni-chosen .ni-cover {
+  border-style: solid;
+}
+
+.ni-cover-eye {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 6px;
+  font-size: 12px !important;
+  background: rgb(0 0 0 / 0.6);
+  border: 1px solid #ffe08c;
+  border-radius: 4px;
+}
+
+.ni-toolbar {
+  position: absolute;
+  top: 92px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(760px, calc(100vw / var(--scale) - 24px));
+  zoom: var(--scale);
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  background: var(--back);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+  pointer-events: auto;
+}
+
+.ni-toolbar-what {
+  min-width: 190px;
+  flex: 1;
+}
+
+.ni-toolbar-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.ni-slider {
+  width: 110px;
+  accent-color: var(--accent);
+}
+
+.ni-toolbar-break {
+  flex-basis: 100%;
+}
+
+.ni-toolbar-layouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ni-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 12px;
+  background: transparent;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-small);
+}
+
+.ni-button.ni-main,
+.ni-button[aria-pressed='true'] {
+  color: var(--accentInk);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.ni-button.ni-drop {
+  padding: 2px 8px;
+}
+
+.ni-field {
+  box-sizing: border-box;
+  width: 176px;
+  min-height: 30px;
+  padding: 2px 9px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-small);
+  user-select: text;
+}
+
+/* ---- Bars of health and the like ---- */
+
+.ni-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--fill), var(--fill)) 0 0 / 100% 100% no-repeat;
+  border-radius: inherit;
+}
+
+.ni-bar {
+  position: relative;
+  height: 11px;
+  background: var(--trough);
+  /* How long the whole of it is, whatever lies behind. */
+  outline: 1px solid color-mix(in srgb, var(--edge) 80%, var(--ink));
+  border-radius: 3px;
+}
+
+.ni-health {
+  --fill: var(--health);
+}
+
+.ni-endurance {
+  --fill: var(--endurance);
+}
+
+.ni-mana {
+  --fill: var(--mana);
+}
+
+.ni-number {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.ni-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* An enemy is a diamond, a friend a dot, wherever either is marked. */
+.ni-side {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+}
+
+.ni-side-enemy {
+  background: var(--enemy);
+  transform: rotate(45deg) scale(0.86);
+}
+
+.ni-side-friend {
+  background: var(--friend);
+  border-radius: 50%;
+}
+
+/* ---- Oneself and the two targets ---- */
+
+.ni-targets {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.ni-unit {
+  position: relative;
+  padding: 7px 10px 8px;
+  text-align: left;
+}
+
+.ni-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.ni-target {
+  width: 178px;
+}
+
+.ni-target.ni-nobody {
+  visibility: hidden;
+}
+
+.ni-target .ni-unit {
+  height: 48px;
+  padding: 7px 9px 0;
+  border-bottom-width: 3px;
+}
+
+.ni-target .ni-number {
+  padding-right: 0;
+}
+
+.ni-friend {
+  border-bottom-color: var(--friend);
+}
+
+.ni-friend .ni-bar {
+  border-radius: 6px;
+}
+
+.ni-enemy {
+  --fill: var(--enemy);
+  border-bottom-color: var(--enemy);
+}
+
+.ni-enemy .ni-health {
+  --fill: var(--enemy);
+  border-radius: 0;
+}
+
+.ni-fallen .ni-unit {
+  opacity: 0.75;
+}
+
+.ni-clear {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: var(--back);
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.ni-unit:hover .ni-clear,
+.ni-clear:focus-visible {
+  opacity: 1;
+}
+
+.ni-unit {
+  pointer-events: auto;
+}
+
+.ni-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  margin-bottom: 4px;
+  color: var(--words);
+  font-size: 13px;
+  text-shadow: var(--lit);
+}
+
+.ni-caption .ni-effects {
+  flex-basis: 100%;
+}
+
+.ni-caption button {
+  min-height: 18px;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-shadow: inherit;
+}
+
+.ni-assist {
+  overflow: hidden;
+  max-width: 152px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ni-assist:hover {
+  text-decoration: underline;
+}
+
+.ni-lead {
+  --glyph-halo: var(--shade);
+}
+
+.ni-lead[aria-pressed='true'] .ni-icon-line {
+  fill: var(--wordsTitle);
+  stroke: var(--wordsTitle);
+}
+
+.ni-self {
+  position: relative;
+  width: 225px;
+}
+
+.ni-self .ni-unit {
+  cursor: pointer;
+}
+
+.ni-self .ni-health {
+  height: 15px;
+}
+
+.ni-two {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ni-two .ni-bar {
+  flex: 1;
+  height: 6px;
+}
+
+.ni-self .ni-unit.ni-picked {
+  outline: 2px solid var(--chosen);
+}
+
+.ni-fighting {
+  visibility: hidden;
+}
+
+.ni-in-combat .ni-fighting {
+  visibility: visible;
+}
+
+.ni-self > .ni-effects {
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.ni-cast {
+  position: relative;
+  height: 20px;
+  margin-bottom: 5px;
+  --fill: color-mix(in srgb, var(--dye) 62%, var(--shade));
+  color: var(--words);
+  background: color-mix(in srgb, var(--shade) 80%, transparent);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-small);
+}
+
+.ni-cast-text {
+  position: relative;
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: var(--lit);
+}
+
+/* The time to the next blow, under one's own frame: hatched where the blow has to wait. */
+.ni-swing {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -7px;
+  height: 4px;
+  background: color-mix(in srgb, var(--shade) 70%, transparent);
+  border-radius: 2px;
+  --fill: var(--words);
+}
+
+.ni-swing:not(.ni-goes) .ni-fill {
+  background-image: repeating-linear-gradient(90deg, var(--fill) 0 4px, transparent 4px 8px);
+}
+
+.ni-swing.ni-style {
+  height: 6px;
+  bottom: -8px;
+  --fill: var(--dye);
+}
+
+/* ---- What lies on a fighter ---- */
+
+.ni-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.ni-effect {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 4px 1px 2px;
+  color: #ffffff;
+  font-size: 12px;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: none;
+  background: #221b15;
+  border-radius: 7px;
+}
+
+.ni-effect .ni-icon {
+  --glyph-halo: transparent;
+  color: var(--dye, currentcolor);
+}
+
+/* What harms: squared, with a border. */
+.ni-effect.ni-harm {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--dye, currentcolor);
+}
+
+/* ---- The group ---- */
+
+.ni-group {
+  display: grid;
+  grid-template-columns: 120px 120px;
+  grid-auto-rows: 36px;
+  gap: 4px;
+}
+
+.ni-cell {
+  position: relative;
+  box-sizing: border-box;
+  height: 36px;
+  color: var(--cellInk);
+  text-shadow: var(--lit);
+  background: color-mix(in srgb, var(--cell) var(--dense), transparent);
+  border: 2px solid var(--cell);
+  border-radius: var(--corner);
+  corner-shape: var(--corner-shape);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ni-cell-health {
+  bottom: 4px;
+  border-radius: calc(var(--corner) - 2px) calc(var(--corner) - 2px) 0 0;
+  --fill: var(--health);
+}
+
+.ni-cell[data-state='hurt'] {
+  --state: var(--hurt);
+}
+
+.ni-cell[data-state='hurt'] .ni-cell-health {
+  --fill: var(--hurt);
+}
+
+.ni-cell[data-state='low'] .ni-cell-health {
+  --fill: var(--low);
+}
+
+/* Low: a wedge at the left edge besides the color. */
+.ni-cell[data-state='low']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: solid transparent;
+  border-width: 0 11px 11px 0;
+  border-left: 0;
+  border-top: 11px solid var(--words);
+}
+
+.ni-cell[data-state='fallen'] {
+  opacity: 0.7;
+}
+
+.ni-cell.ni-picked {
+  border-color: var(--chosen);
+  box-shadow: 0 0 0 1px var(--chosen);
+}
+
+.ni-cell-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 29px;
+  padding: 0 7px;
+}
+
+.ni-cell .ni-effects {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.ni-cell .ni-effect {
+  padding: 1px;
+}
+
+/* A cell has no room for the seconds. */
+.ni-cell .ni-effect {
+  font-size: 0;
+}
+
+.ni-cares {
+  color: var(--wordsTitle);
+  font-size: 12px;
+}
+
+.ni-cares:empty,
+.ni-star {
+  display: none;
+}
+
+.ni-leads .ni-star {
+  display: block;
+  color: var(--wordsTitle);
+}
+
+.ni-star .ni-icon-line {
+  fill: currentcolor;
+}
+
+.ni-cell-mana {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--shade);
+  border-radius: 0 0 calc(var(--corner) - 2px) calc(var(--corner) - 2px);
+  --fill: var(--thinMana);
+}
+
+/* ---- The compass ---- */
+
+.ni-compass {
+  text-align: center;
+}
+
+.ni-ribbon {
+  position: relative;
+  height: 30px;
+  margin: 0 auto;
+  overflow: hidden;
+  contain: strict;
+}
+
+.ni-tape {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+
+.ni-tick,
+.ni-point {
+  position: absolute;
+}
+
+.ni-tick {
+  bottom: 5px;
+  width: 1.5px;
+  height: 5px;
+  background: var(--ink);
+  box-shadow: 0 0 2px var(--glyph-halo);
+}
+
+.ni-point {
+  bottom: 5px;
+  width: 40px;
+  margin-left: -20px;
+  font-size: 15px;
+}
+
+.ni-cardinal {
+  font-weight: 800;
+}
+
+/* Where one looks: a notch from above. */
+.ni-caret {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+}
+
+.ni-mark {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+}
+
+.ni-mark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--back);
+  transform: rotate(45deg) scale(0.86);
+}
+
+/* A goal is a hollow diamond, an enemy a full one, a friend a dot. */
+.ni-mark[data-kind='goal']::before {
+  inset: -1px;
+  box-sizing: border-box;
+  background: var(--back);
+  border: 3px solid var(--accent);
+}
+
+.ni-mark[data-kind='enemy']::before {
+  background: var(--enemy);
+}
+
+.ni-mark[data-kind='friend']::before {
+  background: var(--friend);
+  border-radius: 50%;
+  transform: none;
+}
+
+.ni-zone {
+  margin-top: 3px;
+  color: var(--words);
+  font-family: var(--font-title);
+  font-size: 18px;
+  text-shadow: var(--lit);
+}
+
+/* ---- Quests and messages ---- */
+
+.ni-quests {
+  max-width: 260px;
+  padding: 8px 11px 10px;
+  text-align: right;
+}
+
+.ni-quest + .ni-quest {
+  margin-top: 7px;
+}
+
+.ni-quest-name {
+  color: var(--wordsTitle);
+  font-size: 16px;
+}
+
+.ni-sample {
+  margin: -2px 0 3px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ni-messages {
+  width: 330px;
+  padding: 2px 3px;
+}
+
+.ni-message {
+  min-height: 22px;
+  line-height: 22px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/*
+ * ---- Names above heads ----
+ *
+ * No layer of its own for each (`will-change`): with thirty the browser took 2.5 ms a frame to sort
+ * the layers, and half a millisecond to draw them all into one. Each element with a transform or
+ * containment of its own, or a clip, is one more piece to sort in every frame, too; so a bar's fill is a
+ * background of some width with the bar's own corners, a diamond is a square with its corners cut where the browser can do that, and only the
+ * whole layer is contained.
+ */
+
+.ni-plates {
+  position: absolute;
+  inset: 0;
+  contain: strict;
+  zoom: var(--scale);
+}
+
+.ni-plate {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 84px;
+  color: var(--name-friend);
+  font-size: 13px;
+  text-align: center;
+  --fill: color-mix(in srgb, var(--friend) 72%, white);
+  --side: var(--friend);
+}
+
+.ni-plate[data-kind='enemy'],
+.ni-plate[data-kind='chief'] {
+  color: var(--name-enemy);
+  --fill: color-mix(in srgb, var(--enemy) 86%, white);
+  --side: var(--enemy);
+}
+
+.ni-plate[data-kind='chief'] {
+  width: 112px;
+  color: var(--name-chief);
+}
+
+.ni-plate-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 1px;
+  text-shadow: var(--lit);
+}
+
+.ni-plate-name {
+  white-space: nowrap;
+}
+
+.ni-plate .ni-side {
+  width: 7px;
+  height: 7px;
+  background: var(--side);
+  border-radius: 50%;
+  outline: 1px solid var(--shade);
+}
+
+.ni-plate:not([data-kind='friend']) .ni-side {
+  border-radius: 0;
+  transform: rotate(45deg) scale(0.86);
+}
+
+.ni-plate .ni-bar {
+  height: 7px;
+  background: color-mix(in srgb, var(--shade) 80%, transparent);
+  border: 1px solid var(--shade);
+  border-radius: 4px;
+  outline: none;
+}
+
+.ni-plate .ni-fill {
+  border-radius: 3px;
+}
+
+.ni-plate:not([data-kind='friend']) :is(.ni-bar, .ni-fill) {
+  border-radius: 0;
+}
+
+.ni-plate.ni-far {
+  opacity: 0.8;
+  font-size: 12px;
+}
+
+.ni-plate.ni-far .ni-bar {
+  height: 4px;
+}
+
+.ni-plate.ni-picked .ni-bar {
+  height: 8px;
+  outline: 2px solid var(--chosen);
+}
+
+.ni-plate .ni-effects {
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+/* Behind the camera since the last whole view. */
+.ni-plate.ni-gone {
+  visibility: hidden;
+}
+
+/* Of one whose name is off, only what holds it. */
+.ni-plate.ni-bare > :not(.ni-effects) {
+  display: none;
+}
+
+/* ---- The round map ---- */
+
+.ni-map {
+  position: relative;
+  color: var(--words);
+  text-shadow: var(--lit);
+}
+
+.ni-map-ground {
+  display: block;
+  box-sizing: border-box;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+}
+
+.ni-map-north {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* ---- The bank ---- */
+
+.ni-switches {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.ni-switch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+}
+
+.ni-names {
+  gap: 6px;
+  padding-right: 5px;
+}
+
+.ni-side-button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.ni-side-button[aria-pressed='false'] .ni-side {
+  background: none;
+  border: 1.5px solid var(--ink);
+}
+
+.ni-side-button:hover {
+  border-color: var(--edge);
+}
+
+.ni-dim > * {
+  opacity: 0.72;
+}
+
+.ni-switch.ni-dim {
+  border-style: dashed;
+}
+
+.ni-tabs {
+  display: flex;
+  justify-content: space-between;
+  width: 277px;
+  height: 51px;
+  margin-left: auto;
+  padding: 0 5px;
+}
+
+.ni-tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  flex: 1;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--corner-small);
+  text-shadow: inherit;
+}
+
+.ni-tab:hover,
+.ni-switch:hover {
+  color: var(--accentInk);
+  --glyph-halo: transparent;
+  text-shadow: none;
+  background: var(--accent);
+}
+
+.ni-names:hover {
+  color: inherit;
+  background: color-mix(in srgb, var(--back) var(--dense), transparent);
+}
+
+.ni-tab-key {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ---- The quickbars ---- */
+
+.ni-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 21px;
+}
+
+.ni-bar-group {
+  width: 212.6px;
+}
+
+.ni-bar-group-0 {
+  width: 599.4px;
+}
+
+.ni-bars .ni-row {
+  display: grid;
+  grid-template-columns: repeat(5, 39px);
+  grid-auto-rows: 34px;
+  gap: 4.6px 4.4px;
+}
+
+.ni-bars .ni-row[hidden] {
+  display: none;
+}
+
+.ni-bar-group:has(> .ni-row[hidden]) {
+  visibility: hidden;
+}
+
+.ni-bars .ni-bar-group-0 .ni-row {
+  grid-template-columns: repeat(10, 54px);
+  grid-auto-rows: 60px;
+  gap: 6.6px;
+}
+
+.ni-bar-name {
+  margin-bottom: 3px;
+  color: var(--words);
+  text-shadow: var(--lit);
+}
+
+.ni-slot {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  color: var(--tileInk) !important;
+  background: color-mix(in srgb, var(--tile) var(--dense), transparent);
+  border: var(--thin) solid color-mix(in srgb, var(--tileInk) 60%, transparent);
+  border-radius: var(--corner);
+  corner-shape: var(--corner-shape);
+  --tile: var(--tile-plain);
+  /* What its words stand on. */
+  --under: var(--tile);
+}
+
+/* An empty place shows as well, though the bars' own sheet hides one. */
+.ni-bars .ni-row:not([hidden]) .ni-slot {
+  visibility: visible;
+}
+
+.ni-slot[data-tile='blue'] {
+  --tile: var(--tile-blue);
+}
+
+.ni-slot[data-tile='violet'] {
+  --tile: var(--tile-violet);
+}
+
+.ni-slot[data-tile='green'] {
+  --tile: var(--tile-green);
+}
+
+.ni-slot[data-tile='gold'] {
+  --tile: var(--tile-gold);
+}
+
+.ni-slot[data-tile='red'] {
+  --tile: var(--tile-red);
+}
+
+.ni-slot[data-tile='none'] {
+  background: color-mix(in srgb, var(--back) calc(var(--dense) * 0.42), transparent);
+}
+
+.ni[data-tile='outlined'] .ni-slot:not([data-tile='none']) {
+  color: var(--ink) !important;
+  background: color-mix(in srgb, var(--back) var(--dense), transparent);
+  border: var(--strong) solid var(--tile);
+  --under: var(--back);
+}
+
+.ni-slot-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.ni-slot-icon .ni-icon {
+  width: 21px;
+  height: 21px;
+}
+
+.ni-bar-group-0 .ni-slot-icon .ni-icon {
+  width: 29px;
+  height: 29px;
+}
+
+.ni-slot-key {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: lining-nums;
+}
+
+.ni-bar-group-0 .ni-slot-key {
+  top: 1px;
+  right: 5px;
+  font-size: 15px;
+}
+
+.ni-outlined .ni-slot {
+  --glyph-halo: var(--under);
+  text-shadow:
+    0 0 1px var(--under),
+    0 0 2px var(--under),
+    0 0 2px var(--under),
+    0 0 3px var(--under),
+    0 0 4px var(--under);
+}
+
+/* An empty slot's number stands on the world. */
+.ni-slot[data-tile='none'] .ni-slot-key {
+  color: var(--words);
+  text-shadow: var(--lit);
+}
+
+.ni-slot-aim {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+}
+
+.ni-slot[data-aim='enemy'] .ni-slot-aim {
+  background: var(--enemy);
+  transform: rotate(45deg) scale(0.88);
+}
+
+.ni-slot[data-aim='friend'] .ni-slot-aim {
+  background: var(--friend);
+  border-radius: 50%;
+}
+
+.ni-slot-sweep {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: color-mix(in srgb, var(--shade) 62%, transparent);
+  transform-origin: 50% 100%;
+}
+
+/* Each clip and each transform costs a little every frame; so only the slots that wait have them. */
+.ni-slot.ni-waits {
+  overflow: hidden;
+}
+
+.ni-waits .ni-slot-sweep {
+  display: block;
+}
+
+.ni-slot-secs {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: var(--words);
+  font-size: 17px;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: var(--lit);
+}
+
+.ni-slot-secs:empty,
+.ni-slot-badge:empty {
+  display: none;
+}
+
+.ni-slot-badge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding-left: 12px;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The small slots have room for a word only where something is in the way. */
+.ni-row:not(.ni-bar-group-0 *) .ni-slot-badge {
+  padding-left: 0;
+  font-size: 10.5px;
+  line-height: 11px;
+  background: var(--under);
+}
+
+.ni-row:not(.ni-bar-group-0 *) .ni-slot-aim {
+  top: 4px;
+  bottom: auto;
+}
+
+.ni-row:not(.ni-bar-group-0 *) .ni-slot:is(.ni-out, .ni-lacks, .ni-open) .ni-slot-icon {
+  transform: translateY(-3px) scale(0.85);
+}
+
+.ni-row:not(.ni-bar-group-0 *) .ni-slot:not(.ni-out, .ni-lacks, .ni-open) .ni-slot-badge {
+  display: none;
+}
+
+/* What waits shows its seconds alone. */
+.ni-waits .ni-slot-icon {
+  opacity: 0.4;
+}
+
+.ni-waits .ni-slot-badge {
+  display: none;
+}
+
+/*
+ * What cannot be done: pale and struck through. What is out of reach: a dashed red border. What there
+ * is too little for: a dotted one at its foot in the color of what is short. Each has its word too.
+ */
+.ni-slot.ni-short .ni-slot-icon {
+  opacity: 0.4;
+}
+
+.ni-slot.ni-short::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 50%;
+  border-top: 2px solid currentcolor;
+  transform: rotate(-45deg);
+}
+
+.ni-slot.ni-out {
+  border: 2px dashed var(--enemy) !important;
+}
+
+.ni-slot.ni-lacks {
+  border-bottom: 4px dotted var(--mana) !important;
+}
+
+.ni-slot[data-lacks='endurance'] {
+  border-bottom-color: var(--endurance) !important;
+}
+
+/* A style whose moment is now: a thick bright border, and a notch at the top. */
+.ni-slot.ni-open {
+  border: 3px solid var(--accent) !important;
+  box-shadow: 0 0 0 1px var(--shade);
+}
+
+.ni-slot.ni-open::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  border: 6px solid transparent;
+  border-top: 8px solid var(--accent);
+  transform: translateX(-50%);
+}
+
+.ni-slot.ni-held {
+  border: 3px solid var(--chosen) !important;
+  box-shadow: 0 0 0 1px var(--shade);
+}
+
+/* While the slots are being filled. */
+.ni-row.pg-unlocked .ni-slot {
+  cursor: grab;
+}
+
+.ni-row.pg-unlocked .ni-slot.pg-empty {
+  border-style: dashed;
+}
+
+.ni-slot.pg-taken {
+  outline: 2px solid var(--chosen);
+}
+
+/* ---- The quickbinds ---- */
+
+.ni-panel {
+  position: absolute;
+  top: 92px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 400px;
+  max-width: calc(50vw / var(--scale) - 28px);
+  zoom: var(--scale);
+  padding: 14px 16px;
+  background: var(--back);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+  corner-shape: var(--corner-shape);
+  pointer-events: auto;
+}
+
+.ni-quickbinds {
+  right: 22px;
+  max-height: calc(100vh / var(--scale) - 330px);
+  min-height: 260px;
+}
+
+/* ---- The skins and the size ---- */
+
+.ni-look {
+  top: 22px;
+  left: 22px;
+  max-height: calc(100vh / var(--scale) - 44px);
+  overflow-y: auto;
+}
+
+.ni-look-skins {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.ni-look-skin {
+  padding: 6px;
+  text-align: left;
+  background: var(--panel);
+  border: 2px solid var(--edge);
+  border-radius: var(--corner);
+}
+
+.ni-look-skin[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ni-look-strip {
+  height: 26px;
+  border-radius: var(--corner-small);
+}
+
+.ni-look-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 14px;
+}
+
+.ni-look-skin[aria-pressed='false'] .ni-icon {
+  visibility: hidden;
+}
+
+/* Grass, snow and a night behind the same window. */
+.ni-look-sample {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 18px 16px 14px;
+  background: linear-gradient(90deg, #a6cf4a 0 34%, #fbfdff 34% 67%, #04060a 67%);
+  border-radius: var(--corner);
+}
+
+.ni-look-unit {
+  padding: 7px 10px 9px;
+}
+
+.ni-look-unit .ni-mana {
+  height: 6px;
+  margin-top: 4px;
+}
+
+.ni-look-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.ni-look-tile {
+  height: 44px;
+}
+
+.ni-look-sizes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.ni-look-over {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ni-look-sizes .ni-button {
+  justify-content: center;
+  padding: 2px 0;
+}
+
+.ni-quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ni-quick-title {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.ni-quick-line,
+.ni-quick-where,
+.ni-quick-note {
+  color: var(--soft);
+}
+
+.ni-quick-line {
+  min-height: 2.6em;
+}
+
+.ni-quick-rows {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.ni-quick-row {
+  display: grid;
+  grid-template-columns: 158px 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border-radius: var(--corner-small);
+}
+
+.ni-quick-caps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ni-quick-pair {
+  display: flex;
+  gap: 4px;
+}
+
+.ni-quick-key {
+  flex: 1;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.ni-quick-name {
+  font-weight: 700;
+}
+
+.ni-quick-what .ni-field {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  margin-top: 3px;
+}
+
+.ni-quick-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ni-quick-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.ni-quick-note {
+  font-size: 13px;
+}
+
+.ni-offer {
+  position: absolute;
+  top: 92px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 420px;
+  max-width: calc(100vw / var(--scale) - 24px);
+  zoom: var(--scale);
+  padding: 14px 16px;
+  transform: translateX(-50%);
+  background: var(--back);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+  pointer-events: auto;
+}
+
+/* ---- What the fight's own interface still draws: refusals, a fall, the numbers ---- */
+
+.ni :is(.pg-refusal, .pg-fallen) {
+  zoom: var(--scale);
+}
+
+.ni .pg-refusal {
+  padding: 0;
+  color: var(--wordsTitle);
+  font-size: 18px;
+  text-shadow: var(--lit);
+  background: none;
+}
+
+.ni .pg-fallen {
+  color: var(--ink);
+  font-size: 18px;
+  background: var(--back);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+}
+
+.ni .pg-fallen button {
+  min-height: 36px;
+  color: var(--accentInk);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--corner-small);
+}
+
+.ni-floats {
+  font-family: 'Alegreya Sans', Optima, sans-serif;
+  font-variant-numeric: lining-nums;
+}
+
+.ni-floats .pg-float {
+  font-size: calc(17px * var(--scale));
+}
+
+.ni-floats .pg-critical {
+  font-size: calc(30px * var(--scale));
+}
+
+.ni-floats .pg-part {
+  font-size: calc(13px * var(--scale));
+}
+
+/* ---- The main window: the design's measures at 1456 x 819, drawn smaller by `--fit` ---- */
+
+/* It lies over a page's own panels, but not over its lists that open from it. */
+.ni.ni-main-open {
+  z-index: 21;
+}
+
+/* So do the skins, over a page's own panels. */
+.ni:has(> .ni-look:not([hidden])) {
+  z-index: 21;
+}
+
+/* Nothing else is drawn while it is open. */
+.ni-main-open > :is(.ni-plates, .ni-windows, .ni-toolbar) {
+  display: none;
+}
+
+.ni-main-window {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw / var(--fit, 1));
+  height: calc(100vh / var(--fit, 1));
+  transform: scale(var(--fit, 1));
+  transform-origin: 0 0;
+  color: var(--ink);
+  background: var(--back);
+  font-size: 16px;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.ni-main-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: 72px;
+  padding: 0 14px;
+  background: var(--panel);
+  border-bottom: var(--thin) solid var(--edge);
+}
+
+.ni-main-tab,
+.ni-main-close {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 15px 0;
+  color: var(--soft) !important;
+  background: transparent;
+  border: 0;
+  border-bottom: 5px solid transparent;
+  font-size: 18.5px !important;
+}
+
+.ni-main-tab:hover,
+.ni-main-close:hover {
+  color: var(--ink) !important;
+}
+
+.ni-main-tab[aria-selected='true'] {
+  color: var(--ink) !important;
+  border-bottom-color: var(--accent);
+}
+
+.ni-main-close {
+  margin-left: auto;
+}
+
+.ni-main-page {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.ni-main-list {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 23px 18px;
+  overflow-y: auto;
+  scrollbar-color: var(--edge) transparent;
+}
+
+.ni-section-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 14px 0 8px;
+  font-family: var(--font-title);
+  font-size: 20px;
+}
+
+.ni-section-note {
+  color: var(--soft);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.ni-sample-mark {
+  padding: 0 8px;
+  color: var(--accentInk);
+  background: var(--accent);
+  border-radius: var(--corner-small);
+  font-family: var(--font);
+  font-size: 14px;
+}
+
+.ni-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 9px;
+}
+
+.ni-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 76px;
+  min-width: 0;
+  padding: 0 14px 0 9px;
+  text-align: left;
+  background: var(--panel);
+  border: 2px solid transparent;
+  border-radius: var(--corner);
+  corner-shape: var(--corner-shape);
+  /* A finger scrolls the page by it. */
+  touch-action: pan-y !important;
+}
+
+.ni-card:hover {
+  border-color: var(--edge);
+}
+
+.ni-card.ni-chosen-card {
+  border-color: var(--accent);
+}
+
+.ni-tile {
+  display: block;
+  flex: none;
+}
+
+.ni-card-tile {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+.ni-card-tile .ni-slot-icon .ni-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.ni-card-words {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ni-card-name,
+.ni-card-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ni-card-name {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.ni-card-line,
+.ni-card-right {
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.ni-card-bar {
+  display: block;
+  height: 7px;
+  --fill: var(--accent);
+}
+
+.ni-card-bar[data-of='health'] {
+  --fill: var(--health);
+}
+
+.ni-card-bar[data-of='endurance'] {
+  --fill: var(--endurance);
+}
+
+.ni-card-bar[data-of='mana'] {
+  --fill: var(--mana);
+}
+
+.ni-card-right {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 3px;
+  max-width: 40%;
+}
+
+.ni-card-keys {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+/* Not learned yet, or nothing there: a dashed tile, and paler. */
+.ni-later .ni-card-tile {
+  opacity: 0.55;
+}
+
+.ni-later .ni-tile {
+  border-style: dashed;
+}
+
+.ni-later .ni-card-name {
+  color: var(--soft);
+  font-weight: 700;
+}
+
+.ni-main-more {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: 386px;
+  padding: 23px;
+  overflow-y: auto;
+  border-left: var(--thin) solid var(--edge);
+  scrollbar-color: var(--edge) transparent;
+}
+
+.ni-more-tile {
+  width: 104px;
+  height: 104px;
+  border: 3px solid var(--accent);
+}
+
+.ni-more-tile .ni-slot-icon .ni-icon {
+  width: 58px;
+  height: 58px;
+}
+
+.ni-more-tile .ni-slot-aim {
+  width: 14px;
+  height: 14px;
+  left: 7px;
+  bottom: 7px;
+}
+
+.ni-more-button {
+  cursor: grab;
+  touch-action: none;
+}
+
+.ni-more-name {
+  margin-top: 14px;
+  font-family: var(--font-title);
+  font-size: 31px;
+  line-height: 1.1;
+}
+
+.ni-more-lead {
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.ni-more-facts {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.ni-more-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.ni-more-foot {
+  margin-top: auto;
+  padding-top: 16px;
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.ni-main-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  box-sizing: border-box;
+  height: 237px;
+  padding: 0 23px;
+  background: var(--panel);
+  border-top: var(--thin) solid var(--edge);
+}
+
+.ni-main-help {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ni-main-heading {
+  font-family: var(--font-title);
+  font-size: 24px;
+}
+
+.ni-main-says {
+  min-height: 40px;
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.ni-main-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ni-main-bars {
+  display: grid;
+  flex: none;
+  gap: 9px;
+}
+
+.ni-main-line {
+  display: grid;
+  grid-template-columns: 84px max-content;
+  align-items: center;
+  gap: 12px;
+}
+
+.ni-main-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+  font-size: 17px !important;
+}
+
+.ni-main-label[aria-pressed='false'] {
+  color: var(--soft) !important;
+  text-decoration: line-through;
+}
+
+.ni-main-label[aria-pressed='false'] .ni-icon {
+  opacity: 0.35;
+}
+
+.ni-main-bars .ni-row {
+  display: grid;
+  grid-template-columns: repeat(10, 65px);
+  grid-auto-rows: 60px;
+  gap: 9px;
+}
+
+.ni-main-bars .ni-slot {
+  visibility: visible;
+}
+
+.ni-main-bars .ni-slot.pg-empty {
+  border: var(--thin) dashed var(--edge);
+}
+
+:is(.ni-main-bars, .ni .pg-ghost) .ni-slot-icon .ni-icon {
+  width: 31px;
+  height: 31px;
+}
+
+.ni-main-bars .ni-slot-key {
+  top: 1px;
+  right: 5px;
+  font-size: 15px;
+}
+
+/* An empty slot's number stands on the window here, and not on the world. */
+.ni-main-bars .ni-slot[data-tile='none'] .ni-slot-key {
+  color: var(--soft);
+  text-shadow: none;
+}
+
+.ni .pg-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  padding: 0;
+  background: none;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 5px var(--shade));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ni-message {
+    transition: opacity 120ms linear;
+  }
+}
+
+/* ---- Diamonds without a transform, where corners can be cut (see the names above heads) ---- */
+
+@supports (corner-shape: bevel) {
+  .ni :is(.ni-side-enemy, .ni-plate:not([data-kind='friend']) .ni-side),
+  .ni .ni-slot[data-aim='enemy'] .ni-slot-aim {
+    width: 11px;
+    height: 11px;
+    margin: -1px;
+    border-radius: 50%;
+    corner-shape: bevel;
+    transform: none;
+  }
+
+  .ni .ni-mark:not([data-kind='friend'])::before {
+    inset: -1px;
+    border-radius: 50%;
+    corner-shape: bevel;
+    transform: none;
+  }
+}

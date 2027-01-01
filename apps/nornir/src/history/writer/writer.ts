@@ -10,8 +10,8 @@ import { bermOperator, corridorOperator, LAYER } from '@nickelm/wanderglobe/edit
 import type { EditOperator } from '@nickelm/wanderglobe/edits';
 import { clamp, lerp, sine } from '../maths';
 import type { HistoryRecord, Trace, TraceState } from '../record/types';
-import { markOf } from './marks';
-import type { Mark, MarkLook } from './marks';
+import { markOf, wildOf } from './marks';
+import type { DeadTree, Mark, MarkLook } from './marks';
 import { Mason } from './mason';
 import { findSite, offsetBy, ringAt } from './site';
 import type { Ground } from './site';
@@ -25,8 +25,51 @@ export interface Stone {
   size: [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
-  shape: 'wall' | 'standing' | 'boulder' | 'gable' | 'pier' | 'tower';
-  what: 'wall' | 'kerb' | 'marker' | 'milestone';
+  shape:
+    | 'wall'
+    | 'standing'
+    | 'headstone'
+    | 'boulder'
+    | 'gable'
+    | 'pier'
+    | 'tower'
+    // of an aqueduct (`aqueducts.ts`)
+    | 'arch'
+    | 'arch-broken'
+    | 'conduit'
+    | 'block'
+    // on the ground: a paved floor, and a pool's lining, whose height is counted from its bottom
+    | 'floor'
+    | 'basin';
+  /** Where its top is and what ground lies under it (m), where it is built to a height of its own. */
+  stands?: { top: number; ground: number };
+  /** A wall that kept its height from end to end. */
+  even?: boolean;
+  /** The share of a floor that is left, 0 to 1. */
+  kept?: number;
+  what: 'wall' | 'kerb' | 'marker' | 'milestone' | 'aqueduct' | 'floor' | 'grave' | 'fence';
+}
+
+/** A dead tree, as the engine's site names it (`SiteTree`). */
+export interface Tree {
+  kind: DeadTree;
+  dir: [number, number, number];
+  heading: number;
+  scale: number;
+}
+
+/** Where a town buried its dead: open ground in the middle of its graves, for the game to use. */
+export interface Graveyard {
+  dir: [number, number, number];
+  /** How far its graves reach from there (m). */
+  radius: number;
+}
+
+/** A strip of ground kept free of trees and grass: `reach` m on both sides of a line. */
+export interface Clearing {
+  a: [number, number, number];
+  b: [number, number, number];
+  reach: number;
 }
 
 export interface Written {
@@ -42,6 +85,14 @@ export interface Written {
   gates: [number, number, number][];
   /** What its stones are and what the years have done to them, where they are a mark's. */
   look?: MarkLook;
+  /** The ground its floors cover, where no grass grows. */
+  clear?: Clearing[];
+  /** The dead trees that stand there. */
+  trees?: Tree[];
+  /** Where its dead lie, of a town that had a temple. */
+  graveyard?: Graveyard;
+  /** How far round it nobody plows, and over what more the fields come back (m); nothing for a mound. */
+  wild?: { reach: number; fade: number };
   /** What the writer could not do, or left out, in words. */
   notes: string[];
 }
@@ -94,6 +145,23 @@ export const WRITER_TUNING = {
   cut: 2,
   fill: 1.2,
   stretch: 220,
+  /** The height of walls that still hide who stands behind them (m), and how many houses in a hundred keep theirs. */
+  cover: 2.3,
+  sound: 7,
+  /** The share of a hall's floor that is left by the state of its walls; houses keep half of it, and only some. */
+  floor: { standing: 0.95, weathered: 0.85, broken: 0.7, overgrown: 0.5, buried: 0.3 },
+  floored: 0.35,
+  /** A graveyard: a grave's own ground (m), the most graves, and the open middle's radius (m). */
+  grave: { wide: 2.1, long: 3.2, most: 46, open: 3 },
+  /** How many graves still have their stone, and how many of those stones lie. */
+  graves: { standing: [0.95, 0.05], weathered: [0.85, 0.15], broken: [0.7, 0.3], overgrown: [0.55, 0.4], buried: [0.35, 0.6] }, // prettier-ignore
+  /** The wall round the graves: how far outside them, its height and thickness, a piece's length and the ways in (m). */
+  yard: { out: 1.7, tall: 1.15, thick: 0.55, piece: 3.4, gate: 2.4 },
+  /**
+   * Trees that a town's end killed fall within so many years; until then one stands for so many
+   * houses. Later, a tree dies among its graves now and then.
+   */
+  dead: { years: 120, houses: 9, most: 9, later: 0.6 },
 } as const;
 
 const PI = Math.PI;
@@ -168,12 +236,13 @@ export function* writeMark(
   yield;
   const marks =
     edit.call === 'addRuin'
-      ? ruin(site.dir, edit, ground.radius, mark.id, r, mark.roads)
+      ? ruin(site.dir, edit, ground.radius, mark, r)
       : edit.call === 'addVilla'
         ? villa(site.dir, edit, ground.radius, mark.id, r)
         : mound(site.dir, edit, ground.radius, mark.id, r);
   const at = { dir: plain(site.dir), moved: site.moved, radius: edit.radius };
-  return numbered({ trace: mark.id, kind: mark.kind, ...at, ...marks, look: mark.look });
+  const wild = edit.call === 'addMound' ? undefined : wildOf(edit.radius, mark.years);
+  return numbered({ trace: mark.id, kind: mark.kind, ...at, ...marks, look: mark.look, wild });
 }
 
 /** Runs steps to their end. */
@@ -193,21 +262,39 @@ const numbered = (w: Written): Written => ({
   })),
 });
 
-type Marks = Pick<Written, 'operators' | 'stones' | 'gates' | 'notes'>;
+type Marks = Pick<
+  Written,
+  'operators' | 'stones' | 'gates' | 'notes' | 'clear' | 'trees' | 'graveyard'
+>;
 
 function ruin(
   center: Vec3d,
   edit: Extract<Mark['edit'], { call: 'addRuin' }>,
   R: number,
-  ref: number,
+  { id: ref, roads, years, base, tree }: Mark,
   r: Rng,
-  roads: readonly number[],
 ): Marks {
   const T = WRITER_TUNING;
   const left = LEFT[edit.state];
   const operators: EditOperator[] = [];
   const stones: Stone[] = [];
+  const clear: Clearing[] = [];
+  // Dice of their own, so that what was thrown before they came falls as it did.
+  const sound = r.fork('sound');
   const at = (a: number, far: number): Vec3d => offsetBy(center, far * sine(a), far * cosine(a), R);
+  /** A wall that has kept its height. */
+  const whole = (dir: Vec3d, heading: number, long: number, thick: number, tall: number): void => {
+    const height = Math.max(T.cover, tall * left.tall) * sound.range(1, 1.2);
+    stones.push({ dir: plain(dir), heading, size: [long, thick, height], lean: 0, shape: 'wall', even: true, what: 'wall' }); // prettier-ignore
+  };
+  /** Paving on ground `along` by `across` m to both sides of `dir`, clear of grass. */
+  const pave = (dir: Vec3d, heading: number, along: number, across: number, kept: number): void => {
+    stones.push({ dir: plain(dir), heading, size: [2 * along, 2 * across, 0.1], lean: 0, shape: 'floor', kept, what: 'floor' }); // prettier-ignore
+    const [e, n] = [sine(heading), cosine(heading)];
+    const far = Math.max(0, along - across);
+    const end = (k: number): [number, number, number] => plain(offsetBy(dir, k * far * e, k * far * n, R)); // prettier-ignore
+    clear.push({ a: end(-1), b: end(1), reach: across });
+  };
   const wall = (dir: Vec3d, heading: number, long: number, thick: number, tall: number): void => {
     // A wall comes down stretch by stretch: what stands is lower the more of it has gone.
     if (r.nextFloat() > left.walls) return;
@@ -261,8 +348,13 @@ function ruin(
           ref,
         ),
       );
-      for (let q = 1; q < n - 1; q++)
-        wall(at(angle(q), far(angle(q))), angle(q) + PI / 2, r.range(5, 9), 1.8, 4.2);
+      // Somewhere between two gates a stretch of three still stands as it was built.
+      const kept = sound.chance(0.8) ? 1 + sound.int(Math.max(1, n - 4)) : n;
+      for (let q = 1; q < n - 1; q++) {
+        const dir = at(angle(q), far(angle(q)));
+        if (q < kept || q > kept + 2) wall(dir, angle(q) + PI / 2, r.range(5, 9), 1.8, 4.2);
+        else whole(dir, angle(q) + PI / 2, ((to - from) * ring) / (n - 1) + 0.6, 1.8, 3.8);
+      }
     }
   }
 
@@ -271,6 +363,17 @@ function ruin(
   let built = 0;
   // The temple stands in the middle, its gable to the first gate; the guild hall between two ways.
   const temple = hallOf(edit.temple, edit.radius * (edit.walls > 1 ? 0.3 : 0.4));
+  // The dead of the town lie beside it, `rows` of graves; its tower stands on the other side.
+  const yard = {
+    rows: 5,
+    cols: Math.max(6, Math.floor((1.7 * temple.along) / T.grave.wide)),
+    from: temple.across + 4,
+  };
+  const inYard = (a: number, far: number): boolean => {
+    const [x, q] = [far * cosine(a - first), far * sine(a - first)];
+    const half = (yard.cols * T.grave.wide) / 2 + 11;
+    return edit.temple > 0 && Math.abs(x) < half && q < 0 && -q < yard.from + yard.rows * T.grave.long + 11; // prettier-ignore
+  };
   const guild = hallOf(edit.guild, edit.radius * 0.24);
   const guildAt = gateAt(0) + PI / gates;
   const guildFar = edit.radius * 0.6;
@@ -290,14 +393,79 @@ function ruin(
         edit.guild > 0 &&
         Math.abs(far - guildFar) < guild.across + 10 &&
         2 * Math.abs(sine((a - guildAt) / 2)) * far < guild.along + 11;
-      if (onStreet || byGuild || r.nextFloat() < 0.25) continue;
+      if (onStreet || byGuild || inYard(a, far) || r.nextFloat() < 0.25) continue;
       built++;
-      house(at(a, far + r.range(-2, 2)), a + r.range(-0.12, 0.12), r.range(4, 6.5), r.range(3, 4));
+      const sturdy = built % Math.round(100 / T.sound) === 4;
+      const [dir, turn] = [at(a, far + r.range(-2, 2)), a + r.range(-0.12, 0.12)];
+      house(dir, turn, r.range(4, 6.5), r.range(3, 4), sturdy);
     }
   }
   const tall = r.fork('tall');
   if (edit.temple > 0) hall(center, first, temple, edit.temple >= 14 && tall.chance(0.6));
   if (edit.guild > 0) hall(at(guildAt, guildFar), guildAt + PI / 2, guild, false);
+
+  const late = r.fork('graves');
+  const trees: Tree[] = [];
+  const die = (dir: Vec3d): void => {
+    if (tree) trees.push({ kind: tree, dir: plain(dir), heading: late.range(0, 2 * PI), scale: late.range(0.7, 1.1) }); // prettier-ignore
+  };
+  const graveyard = edit.temple > 0 ? graves() : undefined;
+  if (years < T.dead.years)
+    for (let k = Math.min(T.dead.most, Math.ceil(built / T.dead.houses)); k > 0; k--) {
+      // Beside the ways to the gates, where no house stood.
+      const a = gateAt(late.int(gates));
+      const far = edit.radius * late.range(edit.temple > 0 ? 0.55 : 0.2, 0.9);
+      die(at(a + (late.chance(0.5) ? 1 : -1) * (6 / far), far));
+    }
+
+  /** Graves in rows that look the way the temple does, round an open middle. */
+  function graves(): Graveyard {
+    const G = T.grave;
+    const [s, c] = [sine(first), cosine(first)];
+    const { rows, cols, from } = yard;
+    const y = -(from + (rows * G.long) / 2);
+    const place = (x: number, q: number): Vec3d =>
+      offsetBy(center, x * s + q * c, x * c - q * s, R);
+    const [share, lying] = T.graves[edit.state];
+    let dug = 0;
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        const x = (i - (cols - 1) / 2) * G.wide + late.range(-0.2, 0.2);
+        const q = y + (j - (rows - 1) / 2) * G.long + late.range(-0.3, 0.3);
+        const [there, falls] = [late.chance(0.85 * share), late.chance(lying)];
+        const [turn, lean, wide, tall] = [late.range(-0.1, 0.1), late.range(-0.3, 0.3), late.range(0.6, 0.85), late.range(0.75, 1.2)]; // prettier-ignore
+        const open = x * x + (q - y) * (q - y) < G.open * G.open;
+        if (!there || open || dug >= G.most) continue;
+        dug++;
+        // Headstones among the English; elsewhere rough stones, as those peoples set for their dead.
+        const shape = base === 'norse' || base === 'celtic' ? 'standing' : 'headstone';
+        const thick = falls ? 0.36 : shape === 'headstone' ? 0.17 : 0.32;
+        stones.push({ dir: plain(place(x, q)), heading: first + PI / 2 + turn, size: [wide, thick, tall], lean: falls ? (lean < 0 ? -1 : 1) * 1.5 : lean, shape, what: 'grave' }); // prettier-ignore
+      }
+    if (late.chance(T.dead.later))
+      die(place((late.chance(0.5) ? 0.5 : -0.5) * (cols + 4) * G.wide, y + late.range(-4, 4)));
+    // A low wall all round, with a way in from the temple and one across from it.
+    const Y = T.yard;
+    const half = [(cols * G.wide) / 2 + Y.out, (rows * G.long) / 2 + Y.out];
+    const fence = (x: number, q: number, turn: number, long: number): void => {
+      const [stands, low] = [late.chance(share), late.range(0.35, 0.75)];
+      if (!stands && late.chance(0.4)) return;
+      const height = Y.tall * (stands ? late.range(0.92, 1.05) : low);
+      stones.push({ dir: plain(place(x, y + q)), heading: first + turn, size: [long, Y.thick, height], lean: 0, shape: 'wall', even: stands, what: 'fence' }); // prettier-ignore
+    };
+    for (const e of [-1, 1]) {
+      const run = half[0] - Y.gate / 2;
+      const n = Math.round(run / Y.piece);
+      for (let k = 0; k < n; k++)
+        for (const o of [-1, 1])
+          fence(o * (Y.gate / 2 + ((k + 0.5) * run) / n), e * half[1], 0, run / n + 0.05);
+      const m = Math.round((2 * half[1]) / Y.piece);
+      for (let k = 0; k < m; k++)
+        fence(e * half[0], -half[1] + ((k + 0.5) * 2 * half[1]) / m, PI / 2, (2 * half[1]) / m + 0.05); // prettier-ignore
+    }
+    const reach = Math.sqrt(cols * G.wide * cols * G.wide + rows * G.long * rows * G.long) / 2;
+    return { dir: plain(place(0, y)), radius: reach };
+  }
 
   /** A hall of the best masonry the town had: its gable, or its tower too, outlasts all the rest. */
   function hall(dir: Vec3d, heading: number, h: Hall, tower: boolean): void {
@@ -321,6 +489,7 @@ function ruin(
     if (tall.chance(0.3))
       put(-along, 0, -PI / 2, 'gable', [2 * across, 1.3, top * tall.range(0.55, 0.8)]);
     else wall(side(-along, 0), heading + PI / 2, 2 * across, 1.2, 0.3 * height);
+    pave(dir, heading, along - 0.8, across - 0.7, T.floor[edit.state]);
     const n = Math.max(3, Math.round((2 * along) / 6));
     const step = (2 * along) / n;
     for (let k = 0; k < n; k++)
@@ -346,24 +515,41 @@ function ruin(
     }
   }
 
-  function house(dir: Vec3d, heading: number, along: number, across: number): void {
+  function house(
+    dir: Vec3d,
+    heading: number,
+    along: number,
+    across: number,
+    sturdy: boolean,
+  ): void {
     const delta = T.platform * (0.5 + 0.5 * left.bank);
     operators.push(raise(dir, { along, across, heading }, delta, 3.5, ref));
     const s = [sine(heading), cosine(heading)];
     const side = (x: number, y: number): Vec3d =>
       offsetBy(dir, x * s[0] + y * s[1], x * s[1] - y * s[0], R);
+    if (sound.chance(T.floored)) pave(dir, heading, along - 0.6, across - 0.6, 0.5 * T.floor[edit.state]); // prettier-ignore
     const tall = along > 8 ? 7 : 3;
+    // One in so many has kept its back wall and a side.
+    if (sturdy) {
+      whole(side(-along, 0), heading + PI / 2, 2 * across, 0.8, tall);
+      whole(side(-0.2 * along, across), heading, 1.6 * along, 0.8, tall);
+    }
     for (const e of [-1, 1]) {
+      if (sturdy && e < 0) {
+        for (const half of [-1, 1])
+          wall(side((half * along) / 2, -across), heading, along, 0.8, tall);
+        continue;
+      }
       wall(side(e * along, 0), heading + PI / 2, 2 * across, 0.8, tall);
       // The long sides in two pieces each, so that a corner may be all that is left.
       for (const half of [-1, 1])
-        wall(side((half * along) / 2, e * across), heading, along, 0.8, tall);
+        if (!sturdy) wall(side((half * along) / 2, e * across), heading, along, 0.8, tall);
     }
   }
   const ways = Array.from({ length: gates }, (_, k) =>
     plain(at(gateAt(k), edit.radius + T.bank.top + T.bank.height / T.bank.tan)),
   );
-  return { operators, stones, gates: ways, notes: [] };
+  return { operators, stones, gates: ways, notes: [], clear, trees, graveyard };
 }
 
 interface Hall {
@@ -434,15 +620,25 @@ function villa(
   const long = Math.min(6, d - 9);
   m.room(e * (w - 5), 2, long, 2.8, 2.6, 0.6);
   const pool = m.at(-e * (w - 6), 1);
-  m.operators.push(raise(pool, { radius: 2.4 }, -0.9 * lerp(0.4, 1, m.tall), 0.8, ref));
-  for (let k = 0; k < 10; k++) {
-    const a = (k / 10) * 2 * PI;
-    m.wall(-e * (w - 6) + 3.3 * sine(a), 1 + 3.3 * cosine(a), a + PI / 2, 2.1, 0.5, 0.8);
-  }
+  // Dug deeper than its bottom lies: the ground's facets of 3 m would else come through the lining.
+  const deep = 1.85;
+  m.operators.push(raise(pool, { radius: 2.9 }, -deep, 1.2, ref));
+  m.put(-e * (w - 6), 1, 0, { size: [6.4, 6.4, deep + 0.35], lean: 0, shape: 'basin', kept: 0.5 + 0.5 * m.tall, what: 'floor' }); // prettier-ignore
+  const clear: Clearing[] = [{ a: plain(pool), b: plain(pool), reach: 3.6 }];
+  // The hall in the middle is paved, and what is left of it in two rooms beside it.
+  const pave = (x: number, y: number, along: number, across: number, kept: number): void => {
+    m.put(x, y, 0, { size: [2 * along, 2 * across, 0.1], lean: 0, shape: 'floor', kept, what: 'floor' }); // prettier-ignore
+    const far = Math.max(0, along - across);
+    clear.push({ a: plain(m.at(x, y - far)), b: plain(m.at(x, y + far)), reach: across });
+  };
+  const floor = WRITER_TUNING.floor[edit.state];
+  pave(0, back, 3.2, room / 2 - 0.5, floor);
+  for (const k of [-1, 1]) pave(k * room, back, 3.2, room / 2 - 0.5, 0.6 * floor);
   m.room(-e * (w - 5), 1 + 3.3 + 3.6, 2.6, 2.6, 2.6, 0.6);
   m.rubble(0, back, 1.6 * room, 7);
   m.rubble(0, 0, 0.6 * w, 4);
-  return { operators: m.operators, stones: m.stones, gates: [plain(m.at(0, d + 4))], notes: [] };
+  const gates = [plain(m.at(0, d + 4))];
+  return { operators: m.operators, stones: m.stones, gates, notes: [], clear };
 }
 
 export function mound(

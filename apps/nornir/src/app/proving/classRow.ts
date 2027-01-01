@@ -52,7 +52,11 @@ export function nextLine({ class: id, trains }: Trained): LineId | undefined {
 
 export const nextLevel = (level: number): number => STEPS.find((s) => s > level) ?? STEPS[0];
 
-export function classRow(host: { playerClass: Trained; train(of: Trained): void }): HTMLElement {
+export function classRow(host: { playerClass: Trained; train(of: Trained): void }): {
+  el: HTMLElement;
+  /** Shows what the player is now, after another has changed it. */
+  show(): void;
+} {
   const row = document.createElement('div');
   row.className = 'pg-wolves';
   const label = document.createElement('span');
@@ -81,5 +85,5 @@ export function classRow(host: { playerClass: Trained; train(of: Trained): void 
   };
   show();
   row.append(label, one, level, line);
-  return row;
+  return { el: row, show };
 }

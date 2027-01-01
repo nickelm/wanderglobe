@@ -4776,13 +4776,13 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Question.** The controller refuses climbs over 50° on a 0.6 m probe and never slides; the challenge needs steep ground to be a readable "no". **Recommendation.** D-090's speeds (walk 2.5, run 9, swim 4 m/s) applied in Nornir ahead of WP-2.24; the slope over the capsule's footprint (three samples across 1 m); climb to 40°, stand to 46°, slide above it down the fall line at `g (sin θ − μ cos θ)`, capped at 8 m/s with 20% steering; a 0.35 m step only onto climbable ground; a 1.2 m jump only from climbable ground. The walkability field (D-704) takes the same limits as parameters. The figures are tuning values that WP-2.132 checks against seed 1983's upland.
 
-**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment, before WP-2.115, whose `KinematicBody` takes the limits and a footprint as parameters. The climb limit (40°) applies to the grade along the move and the stand and slide limit (46°) to the full gradient, so a path across a steep slope, which edits no ground (D-066), stays walkable along its line. A slide starts above 46° and stops below 43° (hysteresis against the 3 m facets' creases). The slope is read on the surface the feet stand on, snow included (D-251). The jump stays at today's 1.5 m. Uphill, the run speed scales by Tobler's factor normalized to flat ground, never under 40%, so the clock's estimate (D-696) and the controller share one speed model and steep ground costs time as well as being a "no".
+**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment, before WP-2.115, whose `KinematicBody` takes the limits and a footprint as parameters. The climb limit (40°) applies to the grade along the move and the stand and slide limit (46°) to the full gradient, so a path across a steep slope, which edits no ground (D-066), stays walkable along its line. A slide starts above 46° and stops below 43° (hysteresis against the 3 m facets' creases). The slope is read on the surface the feet stand on, snow included (D-251). The jump stays at today's 1.5 m. Uphill, the run speed scales by Tobler's factor normalized to flat ground, never under 40%, so the clock's estimate (D-696) and the controller share one speed model and steep ground costs time as well as being a "no". (In part superseded 2026-12-31: one speed on every slope and a dead stop at too steep ground, D-1484; the same step for every people, D-1486.)
 
 ### D-701 · 2026-12-17 · holds · Fall damage: the engine reports, the game rules
 
 **Recommendation.** `KinematicBody` reports the height of a fall when it lands (P-047, WP-2.115), with its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall; a slide that goes airborne counts from where it left the ground.
 
-**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. `KinematicBody` reports the vertical speed at impact as the primary figure, with the height it equals (v²/2g); it covers jumps, landings on slopes and slides that leave the ground. No damage under 9.9 m/s (5 m), all the health at 20.8 m/s (22 m), linear in v² between. Water catches a fall at the swim depth (D-702), since a channel reaches 1.5 m only where a river is 25 m wide (`riverIndex.ts`).
+**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. `KinematicBody` reports the vertical speed at impact as the primary figure, with the height it equals (v²/2g); it covers jumps, landings on slopes and slides that leave the ground. No damage under 9.9 m/s (5 m), all the health at 20.8 m/s (22 m), linear in v² between. Water catches a fall at the swim depth (D-702), since a channel reaches 1.5 m only where a river is 25 m wide (`riverIndex.ts`). (In part superseded 2026-12-31: the speed square into the ground counts in place of the vertical one, D-1485.)
 
 ### D-702 · 2026-12-17 · holds · Swimming at a basic level
 
@@ -8687,9 +8687,13 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-29: "The flags: blue for Midgard (equivalent), i.e. norse, green for Hibernia (Celtic), and red for Albion (English)."). The flags and banners of a settlement take the color of its realm: blue where the realm rests on Norse, green on Celtic, red on English (D-1339). It replaces the guild's red of D-1391 and D-1406 as the one color every guild hall wears; the rest of both holds. **Consequence.** The engine takes a color per settlement and knows no realm; the game says which (Rule 16). WP-2.235.
 
-### D-1432 · 2026-12-29 · open · Flags where no realm is given
+### D-1432 · 2026-12-29 · holds · Flags where no realm is given
 
 **Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. On seed 1983 Snatael, Puradach and Othlay are all Nordic to the engine, so all three fly blue until the game sets green and red. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
+
+**Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the flags."). As recommended.
+
+**As built.** The engine does not know the realms, so it goes by the houses: earthen and raised-timber settlements fly undyed linen with dark steps until the game gives another color (`bannerOf`, `dyes.ts`). Longhouses fly blue wherever they stand and the north's other houses red. Until now the climate's style chose, so on seed 1983 the longhouse city Rosmaet flew red and half-timbered Meiga blue. Green waits for the game, since the engine cannot tell a Celtic town from an English one. The steps on a blue, green or red flag are now pale in every town. In the north they took the color of the hall's own cloth, sometimes brick red on green.
 
 ### D-1433 · 2026-12-29 · holds · Where palms grow
 
@@ -8697,21 +8701,46 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-30 (Niklas, signing off the flags and palms: "Yes"). As built.
 
-### D-1434 · 2026-12-29 · open · A guild hall one sees from afar
+### D-1434 · 2026-12-29 · holds · A guild hall one sees from afar
 
 **Question** (Niklas in Puradach, 2026-12-29: "We may need to make guild halls more prominent with a clock tower or similar so you can see them from afar in a big town like Puradach."). **Today.** The hall is the longest house by the square, two stories high, and in a large town the roofs before it hide it. **Recommendation.** From 4,000 people on, the hall gets a tower at one end, about twice as high as its roof, with a bell and the realm's banner, in each kit's own way: timber on stone in the north, a stepped mud tower, a tall open lookout on posts. A bell and no clock, since the world is pre-industrial and a bell can be heard as well.
 
-### D-1435 · 2026-12-29 · open · A kitchen behind the bar
+**Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the bell tower."). As recommended (WP-2.251).
+
+**As built** (`composeTower.ts`; `tower` in a guild hall's rule, 4,000 in every pack). The tower stands on the hall's roof at the end nearer its door, clear of chimneys, vents and ladders, so a plan needs no more ground and the rooms under it stay as they are. In the north and among the Norse it is boarded between posts, with an open bell loft, a rail and a shingled spire; on earthen halls it is mud in three steps with a flat head on four piers; on raised ones four leaning posts carry a thatched lookout. Its top lies 15 to 23 m over the floor, against 8 to 11 m for the hall. A banner hangs on each side, none on an abandoned hall, and a ruined hall has no tower. It is drawn at every distance, as one more box among the farthest. On seed 1983 all 21 towns of 4,000 people and more have one. Nobody climbs it and the bell has no sound yet.
+
+**Signed off** 2026-12-30 (Niklas: "The bell towers look great.").
+
+### D-1435 · 2026-12-29 · holds · A kitchen behind the bar
 
 **Question** (Niklas, 2026-12-29: "Behind the bar in a guild hall should likely be an opening into the kitchen where we can put a chef/cook. And let the player walk in there too."). **Today.** An inn and a guild hall of the north are one room with an upper floor; the bar stands against a closed wall. **Recommendation.** A doorway beside the bar into a room of about 4 by 5 m with a cooking hearth, a table, shelves and a back door, in the guild hall and the inn alike, with a place for the cook as plain data.
 
-### D-1436 · 2026-12-29 · open · Streets on uneven and steep ground
+**Decided** 2026-12-30 (Niklas: "Yes about smithy and kitchen."). As recommended.
+
+**As built** (WP-2.252; `interiorKitchen.ts`). The last 3.6 m of the house behind the bar, 9 m wide, are parted off by a wall with an open way 2 m wide, so that a troll walks through too. In it stand a cooking hearth, a table, shelves, stores and the cook's place (`kitchen` in the game's places). A guild hall has no bar: its kitchen lies behind the racks, under the gallery. The northern houses keep their size and lose a little of the room; a longhouse's guild hall is 2.4 m longer than before. The back door is drawn inside and out, with steps to the yard, and stays shut: to open it, the yard behind it would have to be kept free and joined to the walk net. Where the ground lies more than a meter below the floor, or the wall has no room, there is none. Earthen and raised-timber inns and halls have no rooms yet, and so no kitchens.
+
+**Signed off** 2026-12-30 (Niklas: "Look at those kitchens; later, we'll put an NPC in there who can sell food and teach you to cook."). The cook's place is in the plan's data as `kitchen`; who stands there and what they sell and teach is the game's.
+
+### D-1436 · 2026-12-29 · holds · Streets on uneven and steep ground
 
 **Question** (Niklas, 2026-12-29: "Even the street in the town could perhaps undulate a bit...? Or maybe that is asking for trouble." and "I am curious how streets work out in mountainous areas."). **Today.** Streets lie on graded beds; where the ground is steep the plots stand on benches with walls up to 2.5 m, and lanes climb by flights of steps. **Recommendation.** First pictures of the steepest towns of seeds 3 and 1983, to see what is wrong. A gentle swell along the streets, some 0.2 m over 30 to 50 m, is safe where houses stand clear of the bed; it comes with WP-2.230, which rebuilds the beds anyway, and stays out of squares and off doors that open on the street.
 
 **Since WP-2.230** (built 2026-12-30). A town's main street is the laid road, so it is as straight as the road is: 1,009 houses of 71 towns on seed 1983 stood on that road's paving, now none, but a street that wound between the houses by up to 3.4 m no longer does. **Recommendation.** Keep the road's line now; let the roads themselves bend a little inside towns at the next generator bump, since that moves the laid roads.
 
-**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open.
+**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open; pictures of the steepest towns come first (Niklas, 2026-12-30: "Agree with your recommendations.").
+
+**What the pictures show** (WP-2.253, 2026-12-30; the towns of seeds 3 and 1983 with the steepest ground under them, by the median slope). Shawarsonn (3, 3,500 people, 41%), Thaechor (1983, 31%), Tortant (1983, 24%), Meiga (1983, 8,600 people, 23%) and Keshaw (3, 21%); pictures of all but Tortant. The lanes hold up: they climb by flights of steps, and the houses stand level on plinths or posts. Four things look wrong:
+
+1. The main street runs straight down the mountainside. In Shawarsonn it drops about 320 m in 844 m with hardly a bend, 38%, where a real road would turn back and forth.
+2. Where a lane of steps meets the main street or another flight, slabs lie on the paving at a slant, with open edges (Shawarsonn, Keshaw).
+3. The town's grass ends against the wild ground in a polygon with hard edges (Shawarsonn).
+4. Inside a town's wall, bare forest floor stays where the trees are gone (Shawarsonn).
+
+A fifth is mended: seen from above, worn stone steps showed ragged dark lines, since their fronts stood 1.2 cm over the hollow of the tread (`layStair`).
+
+**Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Keep small-scale relief on flat ground inside towns as a package of its own, after (a): the world track's session reports that Niklas likes the rolling ground in the ruins of Lienar Thraeth and wants it for the living cities too (2026-12-30), and likewise small hills under some villages, where the land has them, as under the Ruins of Inifoze. First measure how much a lane, a yard and a house's edge can bear before doors, steps and paving suffer.
+
+**Decided** 2026-12-30 (Niklas: "Yes to all four […] These stairs too. We do want villages that can be built in the mountains; lots of visual interest."). As recommended, in this order: the slabs and the ground's edges (WP-2.257), paths from the lanes to the doors, the roofs' shapes for a runner (D-1428), then natural ground inside settlements; the roads bend at the next generator bump (WP-2.255).
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 
@@ -8885,6 +8914,184 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-30 (Niklas: "Yes to both. Proceed. Merge to main. The bolgs look great. I will turn to game UI later for details."). As recommended: ten places, a bind may choose whoever is hurt worst, one press is one act, Shift with a number stays free for binds. He gives details of the interface later, so what is built keeps to data that is easy to change.
 
+### D-1483 · 2026-12-30 · superseded · A main window with tabs, whose signs go to the bars
+
+**Question** (Niklas, 2026-12-30: "DAoC UI had a tabbed main window where almost every item and ability could be turned into a button to place on a quickbar"). Today the book (WP-2.244) is one long list of what a character can do; attributes, equipment and the group stand in other panels of the proving ground, and nothing of them goes to a bar. **Recommended** (P-074, section 6): the book grows into one window with the original's six tabs (Attributes, Inventory, Skills, Spells, Styles, Group), and whatever has a sign in it can go to a place on a bar or have a key. It comes before the frames that move.
+
+**Superseded** 2026-12-31 by D-1507: Niklas's own design has seven tabs in a window that fills the screen.
+
+### D-1507 · 2026-12-31 · holds · The game's interface follows Niklas's design
+
+**Decision** (Niklas, 2026-12-31, a brief with a design of four pages). The interface is built after it (P-084), in five stages (WP-2.261 to WP-2.265), with a stop for his review after the second. It is a DOM overlay in `apps/nornir`, driven by a read-only view of the game's state; its actions go through the input layer's action map. Skin, layout and bindings are stored apart, and changing one never affects another. Two targets stand side by side, a friend at the left and an enemy at the right, and selecting one never clears the other. The look must not resemble any existing game. It replaces P-074's sections 3, 5 and 6, D-1483, and the "manuscript style" of D-713.
+
+### D-1508 · 2026-12-31 · holds · Windows hang from the nearest edge
+
+**Decision** (WP-2.261). A window's place is stored as a distance from the nearest edge or the middle of the screen, across and down, and not as a share of the screen: windows keep their distances to each other as the browser is resized, and a last step holds each within the screen. On a screen smaller than 1,280 by 700 px all of the interface is drawn smaller, down to 70%.
+
+### D-1509 · 2026-12-31 · holds · Fonts under the Open Font License
+
+**Question.** The design is set in Alegreya and Alegreya Sans, which are under the SIL Open Font License 1.1. D-698 lets Nornir ship CC0 assets alone. The OFL allows shipping the files with a program, sold or not, with the license beside them; it forbids selling the fonts by themselves. The engine ships three fonts under it. **Recommended.** D-698 gains this exception for fonts. The code uses the two meanwhile, listed in `apps/nornir/assets/PROVENANCE.md`; without them the system's humanist face stands in.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1510 · 2026-12-31 · holds · The letters of the seven tabs
+
+**Question.** The design gives P, I, K, L, B, N and G to the tabs of the main window. On the proving ground P copied the place, and K, B, N and G were old keys of slots on the second bar (P-074). **Recommended**, and so in the code where the interface is on: the tabs have their letters, copying the place is Alt with P, and the four slots keep Ctrl with their number and whatever key a player gives them. In the world P still copies the view, until the interface is there.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1511 · 2026-12-31 · holds · Without a friendly target, a friendly ability goes to oneself
+
+**Decision** (Niklas, 2026-12-31; provisional, he may revise it). A heal or a gift goes to the friendly target, and to the player where there is none. Built in WP-2.263. Before, a heal without a chosen friend went to whoever of the group was hurt worst (D-1347); that stays available as a slot's choice of person (D-1523).
+
+### D-1512 · 2026-12-31 · holds · Slot 1 may hold Stick and Face in one
+
+**Decision** (Niklas, 2026-12-31; provisional, he may revise it). One action sticks to the target with a melee weapon drawn, and faces it when casting or with a ranged weapon. Both also exist on their own. Built in WP-2.263 (D-1525, D-1526).
+
+### D-1513 · 2026-12-31 · holds · Where the interface goes first
+
+**Question.** Fights are on the proving ground, and the world has none yet. A phone has a layout of its own there, which the design does not cover. **Recommended**, and so in the code: the proving ground on a computer has the new interface; the world gets it when the main window stands (after WP-2.264), with its map and the names of its places; the phone keeps the interim one until it has a design.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended for the world; the phone is set aside (D-1521).
+
+### D-1514 · 2026-12-31 · holds · The interface may take 1 ms a frame
+
+**Decision** (Niklas, 2026-12-31). Under 1 ms a frame on average with eight in the group and thirty health bars above heads. It replaces the 0.3 ms of D-714 for the interface.
+
+### D-1515 · 2026-12-31 · holds · Ink gets an outline when its background is thin
+
+**Decision** (WP-2.261, for the brief's "text stays readable over snow, night and bright grass at every opacity setting"). Where a window's background alone gives its text less than 4.5 to 1 over the worst of the three grounds, the text has an outline of the background's color, and reads against that. A test checks each skin at each opacity.
+
+### D-1516 · 2026-12-31 · holds · When a horse comes, and how fast it is
+
+**Question** (P-085). The original gives everyone a horse at level 35, at 135% of a run, and a better one at 150%. Niklas wants one soon after the start area. **Recommended**: the first at about level 10, at 135% (12 m/s), the better one at level 35, at 150% (13.5 m/s). The early date departs from the original, because our distances are longer.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1517 · 2026-12-31 · holds · A horse is called, and a hit ends the ride
+
+**Question** (P-085). Is a horse a call or an animal that stands in the world? **Recommended**: the original's call. Five seconds standing still, then in the saddle; a hit, an attack or a harmful spell puts the rider on the ground; it does not add to a speed song.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1518 · 2026-12-31 · holds · Which horse
+
+**Question** (P-085). Niklas chose a model on poly.pizza whose license could not be read from here. **Recommended**: the horse of Quaternius's CC0 animal pack, where our wolf comes from, until Niklas confirms the other's license.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1519 · 2026-12-31 · holds · The field glass is an item, eight times
+
+**Question** (P-086). The original has none. **Recommended**: an item raised while standing still, 8 times the magnification, which also names the places it shows.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1520 · 2026-12-31 · holds · What a tag tells
+
+**Question** (P-086). **Recommended**: one enemy at a time, by pointing at it for a second; the group sees its kind and level while one of them has it in sight and for 30 seconds more, 8 at the most. The hidden cannot be tagged, and between groups a tag gives no more than a name.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1522 · 2026-12-31 · holds · The water's depth sets the speed, not the body's height
+
+**Question.** Niklas, 2026-12-31: kobolds and lurikeen should move as fast as people, also when they swim. A body of one meter swims in water of 0.63 m, and did so at 4 m/s where a man runs at 9. **Recommended**, and so in the code: in water up to 1.1 m deep, a man's wading depth, everybody moves at the speed of the land, whether it wades or swims; in deeper water everybody moves at a swimmer's 4 m/s, also a troll or a firbolg who can still stand there. So all cross the same river in the same time, and only the pose tells them apart. This replaces the open half of D-1486.
+
+**Decided** 2026-12-31 (Niklas: "I approve your recommendations above. Sign off."). Holds as recommended.
+
+### D-1523 · 2026-12-31 · holds · A key presses a slot, and there is one set of keys
+
+**Question.** In WP-2.259 a key did a thing on a chosen person, for each class apart (D-1448). Niklas's brief has keys that press slots. **Recommended**, and so in the code (WP-2.263): a key presses a slot, whatever stands in it; whom it is for is kept with the slot; and the player has one set of keys for all classes, since a hand learns the place and not the spell. Taken keys swap. The keys made with WP-2.259 are not carried over. The second bar's old letters (F, J, U, minus and equals) are free.
+
+**Decided** 2026-12-31 (Niklas: "I approve your recommendations above. Sign off."). Holds as recommended.
+
+### D-1524 · 2026-12-31 · holds · Where a new character's things stand
+
+**Question.** Slot 1 is now for _Stick_ or _Face_ (D-1512), so what stood there moves. **Recommended**, and so in the code: the four styles or the first spells stand in 2 to 5; _Second wind_ goes from 5 to Alt with 1; _Face_, _Stick_ and _Follow_ alone stand on Alt with 2, 3 and 4. All the rest stays. Bars that a player has already filled keep their order and get the new things in free slots.
+
+**Decided** 2026-12-31 (Niklas: "I approve your recommendations above. Sign off."). Holds as recommended.
+
+### D-1525 · 2026-12-31 · holds · For whom slot 1 is Face, and for whom Stick
+
+**Question.** The brief: _Stick_ with a melee weapon drawn, _Face_ when casting or with a ranged weapon. A Healer holds a mace and mostly casts. **Recommended**, and so in the code: _Face_ for the Runemaster, the Spiritmaster, the Healer, the Shaman and a Hunter with the bow in hand; _Stick_ for all others and for a Hunter with the spear. The slot shows the picture of the one it now is.
+
+**Decided** 2026-12-31 (Niklas: "I approve your recommendations above. Sign off."). Holds as recommended.
+
+### D-1526 · 2026-12-31 · holds · How Stick and Follow behave
+
+**Question.** The brief leaves the distances and the end open. **Recommended**, and so in the code: _Stick_ holds 1.4 m between the bodies, _Follow_ 3 m; both take up the other's speed. They end when the player moves, turns or jumps, when either dies, at 80 m, or with _Face_. A cast is not broken off by them: the player stands until it is done. _Follow_ goes after the friendly target, or the enemy where there is none. While they last, the right mouse button turns the camera alone. Neither finds a way round a wall.
+
+**Decided** 2026-12-31 (Niklas: "I approve your recommendations above. Sign off."). Holds as recommended.
+
+### D-1541 · 2026-12-31 · holds · The main window is for quiet, and bars change only there
+
+**Question.** The brief wants the window out of combat, and slots that nobody moves by accident in a fight. **Recommended**, and so in the code (WP-2.264): the window does not open in a fight, and shuts when one begins, with a line that says so. Slots are filled, moved and cleared in it and nowhere else, so the main view needs no lock for them. The character stands still while it is open.
+
+**Decided** 2026-12-31 (Niklas: "Agree and sign off. Please proceed."). Holds as recommended.
+
+### D-1542 · 2026-12-31 · holds · A slot with an item puts it on, in a fight too
+
+**Question.** The brief lets any item go into a slot and does not say what it does there. **Recommended**, and so in the code: it puts the item on, or takes it in hand; what was in its way goes into the bag. One that is worn already says so. This works in a fight as well: OpenDAoC's code has no refusal for it that we found, only for potions and the like. Armor changed in the middle of a fight is the doubtful case; it could be refused later.
+
+**Decided** 2026-12-31 (Niklas: "Agree and sign off. Please proceed."). Holds as recommended.
+
+### D-1543 · 2026-12-31 · holds · The bag holds samples until the game gives things out
+
+**Question.** Nothing in the game gives an item yet. **Recommended**, and so in the code: fifteen things from the item generator, the same every time, one of each way to fight and some to wear, under the mark _Sample_. The bag lasts as long as the page; what is worn is the character's and is kept. Figures that no rule reads yet are left out of an item's facts.
+
+**Decided** 2026-12-31 (Niklas: "Agree and sign off. Please proceed."). Holds as recommended.
+
+### D-1544 · 2026-12-31 · holds · Specialization shows the points, and spends them by plan
+
+**Question.** In the original a player spends points rank by rank. Here each class has a plan that spends them (D-1244). **Recommended**, and so in the code: the page shows each line's rank, its cost, the cost of the next rank and what the line gives; a caster may send the points to another line, as before. Spending them rank by rank becomes a package of its own after the interface.
+
+**Decided** 2026-12-31 (Niklas: "Agree and sign off. Please proceed."). Holds as recommended.
+
+### D-1545 · 2026-12-31 · holds · The book of the bars goes
+
+**Question.** WP-2.244's book lists all that can stand in a slot, and the main window now does that by tabs. **Recommended**, and so in the code: the new interface has no book; the interim one (`?ui=interim`, and touch) keeps it.
+
+**Decided** 2026-12-31 (Niklas: "Agree and sign off. Please proceed."). Holds as recommended.
+
+### D-1563 · 2026-12-31 · holds · Skins are chosen in a panel over the game, and are on at once
+
+**Question.** The design has quickbinds and skins side by side on a page of their own. **Recommended**, and so in the code: two panels at the edges of the screen, quickbinds at the right (as in WP-2.263) and skins at the left (Alt with I), so that the slots stay in reach and the game behind them shows the skin. The design's picture of a landscape is a strip of grass, snow and night behind the same window.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
+
+### D-1564 · 2026-12-31 · holds · The size of the interface is neither the skin's nor a layout's
+
+**Question.** The brief asks for a scale setting, and a layout has a size for each window already. **Recommended**, and so in the code: one size for all of it, 80, 90, 100, 110, 125 or 150%, on top of what the screen gives and of each window's own; it goes for every layout and skin. Above 110% the first layout's windows overlap on a screen of 1456 × 819. The panel says so and offers to unlock them, instead of moving windows that the player has placed.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
+
+### D-1565 · 2026-12-31 · holds · A bar's full part is told by its brightness as well
+
+**Question.** In _Vellum_ endurance and its empty part were equally bright (1.1 to 1), and health in _Night_ nearly so; somebody who sees no colors could not read them. **Recommended**, and so in the code: at least 2.4 to 1 between the full and the empty part in every skin, held by a test. The empty part is light in _Vellum_, as in the design, and dark in the others, with a thin border; _Vellum_'s endurance and mana are a little darker than in the design.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
+
+### D-1521 · 2026-12-31 · holds · No phone, tablet or controller for now
+
+**Decision** (Niklas, 2026-12-31: "We can maybe forget the phone and tablet. Not sure this will even run on them", and "forget the phone for now (and also the controller) support. It is too complex"). Nornir is made for a computer with a keyboard and a mouse. What works by touch today stays where it is, and nobody extends, tests or designs for it. New parts may leave it out.
+
+### D-1484 · 2026-12-31 · holds · One speed on every slope, and a dead stop at ground too steep
+
+**Question.** Niklas wants one speed on all slopes and an immediate stop where the ground is too steep; D-700 slowed a run uphill to 40% at the least and let a refused body go on along the slope. **Recommended**, and so in the code (WP-2.260): a run, a walk and the attempt's clock (D-696) take no notice of the grade. A climb over 40° stops the character dead. So does a step up or across onto ground over 46°, which it used to climb by a hand's breadth and slide off, again and again. One allowance: whoever runs at under 20° to the foot of a steep slope goes on along it, or every bank beside a path would be a snare. Rock walls in a tunnel, trunks, walls and ledges still let one pass. The slide (over 46°) stays.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1485 · 2026-12-31 · holds · A landing counts by the speed square into the ground
+
+**Question.** Niklas wants less harm from running downhill. D-701 counts the speed straight down, so a jump at a run down a 39° slope cost most of one's health. **Recommended**, and so in the code (WP-2.260): the speed square into the ground counts, by D-701's figures. That jump costs nothing on any slope one can climb. Uphill a landing never costs more than on flat ground. On a deck, a roof or a stone the whole speed counts, as before.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+
+### D-1486 · 2026-12-31 · holds · Every people moves alike
+
+**Question.** Niklas wants the same jump for every people; the speeds are the same already. A troll still stepped higher, and needed a wider gap. **Recommended**, and so in the code (WP-2.260): speeds, jump, step, gap, climb and falls are a man's for all. Two things still go by a body's height: how low a roof it fits under, and how deep it wades before it swims. The second makes a vätte swim, at 4 m/s, where a troll runs. **To decide**: whether that stays, or whoever wades deeper than a vätte does slows down to a swimmer's speed.
+
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended; on water he said more, D-1522.
+
 ### D-1449 · 2026-12-30 · holds · The forest floor and the trees before the fields
 
 **Question** (WP-2.231, WP-2.245, WP-2.248). What follows the forest floor on the world track: rolling fields and then the trees, as recommended, or the trees first?
@@ -9036,3 +9243,175 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Question.** The game opened with one fixed kind of weather, `fair`, whatever the climate and the season, though the weather model runs all the while and can be chosen as `live`. Which should a new game have? **Recommendation.** `live`: the pillar of a living world asks for weather that changes, and the choice of a fixed kind stays on the start screen, in the debug panel and in `?weather=`.
 
 **Decided** 2026-12-30 (Niklas: "Live weather by default"). Holds as recommended. A saved game keeps the weather it was saved with, and the benchmark in the browser keeps `fair`, so that its runs compare.
+
+### D-1493 · 2026-12-30 · holds · The history says why a town has an aqueduct, and the ground says where it runs
+
+**Decision** (WP-3.14, P-080). A town of 2,600 people or more with hills near it may have water brought in, more often away from a river and in the thirty years after a siege, a drought, a famine or a plague. The record names the town, whoever ordered it, the reason, the year and what ended it: age, an army, or the end of the town. It says neither where the spring is nor how long the channel runs, because the history knows the land only to a few kilometers. All its chance comes from a stream of its own, so the towns, realms and names of a world stay as they were and `HISTORY_VERSION` stays 14; `MARK_FORMAT` 5 has a kept world tell its marks again.
+
+### D-1494 · 2026-12-30 · holds · An aqueduct finds its line in the land, from the town outward
+
+**Decision** (WP-3.14). The search starts at the town's edge and climbs 2 m with every kilometer. It passes over a 200 m lattice of the land within 12 km, prefers ground that needs neither tall arches nor deep digging, keeps off water, other towns and ruins, and ends where the channel meets a hillside, 3 to 6.5 km out where it can. The line then loses the bends that save little. The search depends on the land alone, so the line is the same from whichever side the player comes. In the world view an aqueduct is one site that finds the line and names further sites, one for every 600 m of it; the engine's sites gained that and three other abilities for it (a height of their own, a cheap look at the land, ground kept free of trees), all of which know nothing of aqueducts.
+
+**Rationale.** Roman channels fell between a few decimeters and a few meters in a kilometer; two is within that range and keeps the arches near a town of a height that is seen from afar.
+
+### D-1495 · 2026-12-30 · holds · Arches in bays of 12 m, in up to three rows
+
+**Decision** (WP-3.14). Where the channel runs 5.6 m above the ground or more it stands on arches, below that on a wall, and in the ground it is a covered channel with a shaft about every 70 m. One bay is 12 m from pier to pier. Where the channel's floor is 21.5 m up it gets a second row, and at 37.5 m a third, each thicker than the one above. Over a road one arch spans two to four bays, so no pier stands on it. A wall that a road crosses is left open there. A tower stands at the town's end and a spring house at the other.
+
+### D-1496 · 2026-12-30 · holds · A dry aqueduct falls in stretches
+
+**Decision** (WP-3.14). The share of the bays that fell follows from the ruin's state, from an eighth of one that still stands to four fifths of a buried one. Bays fall 2 to 12 at a time and leave stumps, short piers and rubble. Where an army cut it, a gap of 6 to 14 bays lies near the town. Trees keep 9 m off an aqueduct in use and 4.5 m off a dry one.
+
+### D-1428 · 2026-12-30 · holds · Roofs hold a body by the ground's own rule
+
+**Question** (WP-2.246 (a)). Longhouses' roofs fall at 42° to 49° and the northern houses' at 36° to 50°, while Nornir's body slides on more than 46°. Do roofs get a limit of their own, so that every low one bears a runner? **Recommendation.** Yes, 52° for roofs; the ground's limit stays.
+
+**Decided** 2026-12-30 (Niklas: "It's okay to slide off a steep roof; that should be the same regardless of whether it is terrain or roof. I just want the right shape for the collision."). One limit for ground and roofs: a body stands on a turf roof and slides off steep thatch. The collision follows the drawn shape of the roof.
+
+### D-1497 · 2026-12-30 · holds · A ruin's walls are built stone by stone in code
+
+**Decision** (WP-3.18, P-083). Walls, gables and towers of a host's sites no longer come from stretched models. Each is a grid of cells the size of a stone, 0.62 by 0.42 m, and every cell stands or has fallen. The mesh follows the edge between the two and breaks it; the arches of doors and windows keep a dressed edge. The boxes a body meets cover the same cells, merged where their tops lie within half a meter.
+
+**Rationale.** Niklas found the gable "too blocky" and accepts that organic ruins cost polygons. A model stretched from 1 m to 16 m stretches its steps with it, so no better model would have helped. Only the outline costs triangles here: a wall takes about 200, a temple's gable about 1,900.
+
+### D-1498 · 2026-12-30 · holds · Soot in patches, dust in the color of the land
+
+**Decision** (WP-3.18, P-083). Smoke grays a stone before soot blackens it, the soot hides the stone's grain, and each wall has its own share, a fifth of them hardly any. Dust and earth in the color of the ground settle on what faces up and at the foot, more with age (all of it after 1,200 years) and more in dry land. The stone keeps the color of its bedrock, up to 45% of the land's color mixed in by the same dust. Its shaded side takes the least light a house's wall takes, and more light from the ground where the ground is bright, as sand is.
+
+**Rationale.** Niklas wants Halacar sooty where it was black, accepts the bedrock's color in the desert, and asks that the stones be weathered "so they are not so stark against the surroundings".
+
+### D-1499 · 2026-12-30 · holds · Floors, a lined pool, and walls to hide behind
+
+**Decision** (WP-3.18, P-083). Temples and guild halls keep between 30 and 95% of their paving by the ruin's state, a third of the houses keep half as much, and earth has drifted onto all of it. No grass grows there. A villa's pool has a kerb, sides and a tiled bottom with silt on one side. Of the town walls between two gates, three neighboring pieces stand at an even height in four cases out of five, and one house in fourteen keeps its back wall and a side; all of these are 2.3 m high or more.
+
+**Rationale.** Niklas asked for paved temples, broken floors in houses, a pool lined with stone, and some walls of even height as full cover from arrows and spells.
+
+### D-1500 · 2026-12-30 · holds · The land round a ruin goes wild with its age
+
+**Decision** (P-083). A site says how far round it nobody plows (`LaidSite.wild`). For the first 50 years that is the ruin itself; it then grows evenly and reaches 3.5 times the ruin's radius, and at least 300 m more than it, after 300 years. The world track makes the fields read it, and near a living town that town's fields win.
+
+### D-1501 · 2026-12-31 · holds · A town with a temple buried its dead beside it
+
+**Decision** (WP-3.19, P-083). Beside the temple, on the side away from its tower, lies a graveyard of five rows, 46 graves at most, round an open middle of 3 m. The state of the ruin decides how many graves keep their stone (95% where walls stand, 35% where they are buried) and how many of those stones lie (5 to 60%). English and unallied peoples set headstones; Norse and Celtic ones set rough upright stones. No house stands on the graves. A dry-stone wall 1.15 m high goes round them, with a way in from the temple and one across from it; its pieces fall as the headstones do. The site names the middle (`Written.graveyard`), and `graveyardNear` finds the nearest one to any place, laying the ruins that could hold it.
+
+**Rationale.** Niklas asked for tombstones, "some pushed over", for a graveyard as a place where the dead wake, and, once he had seen it, for "a fence or stone barrier around it". Whether they wake there is for the game to decide; the history names the place.
+
+### D-1502 · 2026-12-31 · holds · Trees stand dead where a town fell within 120 years
+
+**Decision** (WP-3.19, P-083). A dead tree falls within about 120 years. Until then a ruin has one for every nine houses, nine at most, beside its old ways; later only the graveyard may have one, in six ruins of ten. The district's climate picks an oak or a fir, and deserts, tundra and ice have none. A site lists them (`LaidSite.trees`); the world track draws them from its tree kit and gives them solids.
+
+### D-1503 · 2026-12-31 · holds · Small remains lie closer together round a starting village
+
+**Decision** (WP-3.19, P-083). Within 2 km of each of the villages where a player may begin, each quarter of a lattice cell may hold one more small remain, none wider than 40 m, so that a walk passes one every 300 to 400 m. The extra ones thin out evenly and end at 4 km. They follow the peoples who lived there, as all small remains do, and near a start none moves more than 60 m for better ground, so that no two meet.
+
+**Rationale.** Niklas wants many small old things near where play begins. Three candidate villages a faction get them, since the director has not chosen among them yet.
+
+### D-1527 · 2026-12-31 · holds · Villages of the Celtic realm look their own
+
+**Decision** (P-087; Niklas, 2026-12-31). Settlements of the Celtic realm get a style pack of their own in two stages. First the village on the northern houses: open pavilions, one slender tower with a pointed cap in a village and up to three in a town, wattle and hedges, pale lamps, and on the green either a great old tree or a ring of plain standing stones, one of the two per settlement (WP-2.266). Then oval houses, two half-round ends on a short middle under one thatch (WP-2.267). True round houses wait for P-069's round homesteads. Towns keep a wall, as a turf bank with a hedge and timber gates. All peoples of the realm share the one look first; variations by people may follow.
+
+**Rationale.** Celtic and English cultures build with the same pack today, so only names and flags tell them apart. An oval house reads as round from a hill at about a third of the cost, and its rooms, doors and walking keep their rules.
+
+### D-1429 · 2026-12-31 · holds · The grown trees: default by the bench, bare impostors in winter, phones later
+
+**Question** (WP-2.248's open questions). When do the grown trees become the default, what do their impostors cost in memory, and what do phones draw? **Recommendation.** On by default once `?bench=woods-leafy,woods-fir` shows on the G14 that they cost at most 1 ms more than the older trees; behind `?trees=grown` until then. Bake the bare trees' impostors only in winter, which saves about 45 MB of 134 MB. Saplings and bushes from the same grower in a small package of their own. Phones and tablets keep the older trees for now and get a lighter version later.
+
+**Decided** 2026-12-31 (Niklas: "Yes, signed off. Go ahead."). Holds as recommended, with WP-2.248 signed off. He liked the conifer wood's wider spacing, which stays.
+
+### D-1430 · 2026-12-31 · holds · Ground that rolls under the trees before dappled light
+
+**Question.** What follows the trees? Dappled light (WP-2.232a, D-1426) was next. **Decided** 2026-12-31 (Niklas: "maybe we save dappled lights for later and do the next more important thing. How are we with the fine detail in terrain? I expect forests to be somewhat uneven when you walk around; these forests are like a village green. There should be small undulation."). WP-2.158 comes first and gives woods a relief of their own, on the vertices the ground already has. WP-2.232a follows later.
+
+### D-968 · 2026-12-31 · holds · The rolling woods are judged before finer ground is built
+
+**Question** (WP-2.158). The finest vertices are 3 m apart, so no shape shorter than about 8 m shows. Is one more tile level needed, with vertices 1.5 m apart near the walker? **Recommendation.** Judge the woods' new relief first. Build the finer level as a package of its own only if the ground still looks too smooth underfoot.
+
+**Decided** 2026-12-31 (Niklas: "Yes, merge and signing off. Now proceed to mesas. I will see rolling woods later on G14."). Holds as recommended, with WP-2.158 signed off before its run on the G14.
+
+### D-969 · 2026-12-31 · holds · Mesa country is on by default
+
+**Question** (WP-2.155, after D-967). The forms were merged switched off, until the sluggishness in play was solved (WP-2.175). **Decided** 2026-12-31 (Niklas: "I thought we had decided mesas/buttes were fine? If so, can we bring them in?", then "Now proceed to mesas."). The next step of WP-2.155 turns them on in every new world, with a new generator version and the contract's types. The contract's digests are shown before and after, and move only once he has approved them.
+
+### D-970 · 2027-01-01 · holds · WP-2.155 signed off: mesa country is on `main` at generator 46, and the contract names its forms
+
+**Question** (WP-2.155, stage 5 (a) and (b)). May the contract gain `WorldForms`, `FormCountry`, `BigForm` and `BigFormKind`, and does `?bigForms=0` stay? **Recommendation.** Yes to the types: the director and the historian will need to name a mesa. The nine digests are the same at 46 as at 45, since the graph of the coarse pass has no forms. Keep the switch until the package has run on the G14. **Decided** 2027-01-01 (Niklas: "I will try mesa country tomorrow. Signing off so I can try on main.", asked for the merge with the four types). Holds as recommended. The package is signed off on headless evidence; his run on the G14 is owed.
+
+### D-1549 · 2026-12-31 · holds · Peoples with Celtic roots build with the greens
+
+**Decision** (P-087, D-1527). The history names the pack `celtic-greens` for every culture on a Celtic base, wherever it lives, as it names `norse-longhouses` for the Norse (D-1469). `HISTORY_VERSION` rises to 15, so that a world kept from before is settled anew; its towns, names and past stay the same, and only the Celtic ones are built differently.
+
+### D-1528 · 2026-12-31 · holds · Every realm's villages have a guardian of their own
+
+**Decision** (P-090). Niklas, on the sketches of the tree that wakes: "I like the look." And: "The other realms also need a guardian." The Celtic guardian is the tree of P-090: three roots, no face, a light in the hollow, two unequal boughs. The Norse realm gets a bergrese and the English a church grim, as the proposal's table has them; their looks are settled on pictures of their own. Whether a guardian rests and what its kills give is D-1529. The part that rests is built first (WP-2.272).
+
+### D-1529 · 2027-01-01 · holds · A guardian rests until something comes, and its kills give nothing
+
+**Decision** (P-090, questions 2 and 4). Niklas, at the sign-off of WP-2.272: "Agree with your recos." A guardian stands at its post as a tree, a heap of boulders or a carved hound until a monster comes near or attacks someone inside; then it wakes, fights, goes back and closes. What it kills gives the player no experience and no loot.
+
+**Rationale.** A guardian that walks rounds must be animated in every village in view, and nothing is left to discover. Kills that paid would have the guardian do a player's hunting.
+
+### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
+
+**Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
+
+**Rationale.** D-044 foresaw this for the time when the director begins. Until now only the renderer and the map read zones, and nothing that plans did.
+
+### D-1551 · 2026-12-31 · holds · Levels rise along a way, and the country beside it by how peopled it is
+
+**Decision** (P-089, option B; Niklas, 2026-12-31). Each realm has a way of about 150 km by road from its start, along which the levels rise from 1 to 50 (level 5 at 2.5 km, 10 at 8, 20 at 25, 30 at 55, 40 at 95), meant for about 40 hours of play. The land is cut into named areas, 3 km wide at level 1 and 17 km at level 50, each with a band of three to seven levels. Beside the ways a place has its level from how peopled the country is for 45 km around, ranked over the homelands: the most peopled tenth is for levels up to 20 and the emptiest eighth for 46 and up. Round a shard it is always near 50, and near a start never higher than the way at that distance.
+
+**Rationale.** The proposal asked for the distance to towns and roads. On seed 1983 that gave a homeland that was nearly all level 50 (it has 67 towns in the whole world), and with villages counted it gave a speckled map where neighbors differed by twenty levels. The peopled country varies slowly, so a player can read it, and the ranking gives every world land for all levels.
+
+### D-1552 · 2026-12-31 · holds · How a start and its way are chosen
+
+**Decision** (WP-3.20). Of the three villages the history offers a realm, the director takes one with a whole way before it and a mean slope of at most 15% within 500 m, and among those the best by the history's judgment, its slope and the land round it. The host measures the slope, since the graph does not know it (Rule 9). The way is the road, of some hundreds, that passes the most sights and zones, goes farthest and ends in wild land; it is marked down for foreign land, for the sea and for coming back near itself. It passes through the capital where that costs little.
+
+### D-1553 · 2026-12-31 · holds · A settlement that nobody lives in is not handed to the engine
+
+**Decision** (WP-3.20). `worldGiven` leaves out a settlement with nobody in it above the ground; one under the ground needs its least number of people above, as before. No `HISTORY_VERSION` changes, since a world with such a settlement could not be built.
+
+**Rationale.** The engine refuses a settlement of no people, and seed 99 has one: the whole world failed to build because of a single empty village.
+
+### D-1554 · 2026-12-31 · holds · Every village a hero can begin in has a hundred people over the ground, and with them an inn
+
+**Decision** (Niklas, 2026-12-31: small starts are fine "if there are the basic amenities"). A dwelling under the ground that the history names as a start sends at least 100 people up (`START_TUNING.least`), whatever its other mouths would hold. `HISTORY_VERSION` 16. The level map's check fails for a start with fewer than 90.
+
+**Rationale.** The engine builds a smithy from 60 people on, a shrine from 70 and an inn from 90, so the starts at the mouth of a hall, with 34 to 51 people, had none of the three. Test villages of 40 people never had one; of 100 people, English and Celtic villages had all three on every ground tried, but Norse, earthen and stilt villages lacked one of them in 2 to 6 cases of 20. The engine had chosen a lot each time and given the service up where the building did not fit on it; now the only inn, smithy or shrine of a place moves to the next lot with the room (`buildElsewhere`, `grown/houses.ts`), and `tests/villageServices.test.ts` holds five building styles to it on four grounds. From 100 on a place is also a village on the map rather than a hamlet. Two to seven settlements of a world change, and no realm lost a start.
+
+### D-1555 · 2026-12-31 · holds · A walk begins with a realm, and an area's name shows as one enters it
+
+**Decision** (WP-3.21, P-089). The start screen offers the three realms above all else; choosing one asks for a character if there is none and puts the hero in the middle of the start's village, turned toward its way. "Walk here" and the places stay under _Walk elsewhere_. An area's name and levels stand over the world for five seconds: after three seconds in the area, no sooner than 20 seconds after the last title, and not again within three minutes. The challenge shows none.
+
+**Rationale.** Borders wave by some hundred meters, so a title at every crossing would repeat itself for whoever walks along one. The realm is not yet written into the save: nothing asks for it before the foes (WP-3.22) and the experience (WP-3.23).
+
+### D-1556 · 2026-12-31 · holds · The levels are colors on the world map, through a hook that knows nothing of levels
+
+**Decision** (WP-3.21). The map takes a wash of color by region and lines from a game (`setWash`, `setGameLines`); Nornir lays its levels with them, from green to violet over 41% of the land's own color, and the three ways as dashed lines. While they show, the map's night falls at 30% of its strength, since a level that cannot be read at night is no use to who begins there. Pointing at a realm on the start screen turns the map to its way. All areas show, with a switch on the start screen that the browser remembers. They show from the first visit (Niklas, 2027-01-01). When the hero's knowledge of the world exists (WP-3.16), only the areas it knows will show.
+
+**Rationale.** Another game on the same world would show its own regions, so the engine gets the drawing and the game keeps the meaning (Rule 16).
+
+### D-1557 · 2026-12-31 · holds · The level map is made once in a worker, from slopes of the exact ground
+
+**Decision** (WP-3.21). The page measures the nine starts' slopes, where the villages stand once those at sea are moved to dry land, on the level-6 tiles of the bare ground (`groundSlopes`, `TileSynthesizer.bare`). A worker then makes the map and after it the area of each cell, 1,024 to a face edge. Both are kept with the ruins under the world's key with `DIRECTOR_VERSION`. The offline tool measures the same ground of the same world.
+
+**Rationale.** The height function without tiles knows the ground only every 1.5 km, too coarse for a village. The tiles as they are drawn differ in their last digits from GPU to GPU, and they carry streams and big forms that arrive while the world opens, so a start could have hung on the moment of asking. The kernel of the bare ground is exact (D-1010). Before this, the tool used villages not yet moved ashore and a ground without the valley floors: it measured 3% at Luanenaeth, where the game measures 19%, and named another start for Meigaruan than the game did.
+
+### D-1558 · 2027-01-01 · holds · Who camps where: worked out from the seed near the hero, and steadily along the ways
+
+**Decision.** Signed off by Niklas on 2027-01-01 with WP-3.22a, as recommended. A few beasts for the rain forest, where Traleth begins, follow WP-3.22.
+
+**Question.** Where do foes live, and which? D-1238 leaves who camps where to the history and the level to the place. **Recommended**, and so in the code (WP-3.22a): a group in most squares of 620 m, worked out from the seed when a hero comes near and never stored; along the three ways one group in every 1,350 m, in sight of the road and too far off to attack. Wolves come by the biome, robbers by the race of the place or the tribe no realm rules (D-1015), draugar by the ruins. None stands within 150 m of a village's houses, whose reach was measured on 240 grown villages. Up to level 5 nearly all groups are ones a hero alone can beat.
+
+**Rationale.** A loose scatter alone left gaps of up to eight and a half minutes on the ways. With the steady line, a group comes into sight every 2.3 to 2.6 minutes on all 30 ways of ten seeds, and never more than 4 minutes apart.
+
+### D-1559 · 2027-01-01 · holds · Fights in the walk before the first mount
+
+**Decision.** Niklas, 2027-01-01: "Yes... you mean fighting afoot? Not sure we will have mounted combat." So fights on foot come before riding. Nobody fights from the saddle; whether anyone ever does is left open.
+
+**Question.** The world's walk has no fights: no combat rules, no target, no health to lose. Foes need all three (WP-3.22b), and the fight's session has the first mount (WP-2.276) next. **Recommended** by both sessions: the fights first. That session builds the fight in the walk; the director's part (WP-3.22a) and the joining of the two (WP-3.22c) are the history session's.
+
+### D-1590 · 2027-01-01 · holds · The fine tiles' kernel walks the edits from one place, and the fine tiles wait for it
+
+**Decision** (Niklas, 2026-12-30: "Yes", and after his runs "Please go ahead and merge to main"; 2026-12-31: "It plays very well. 28 fps common but very good. No stutter."). The kernel of the fine terrain tiles (`detailKernel.ts`) is D-565's flat walk everywhere: one call into the edit stack, in a loop over the fifteen queries of a vertex's stencil, with the same arithmetic and the same heights to the bit (`tests/gpu/detailKernel.test.ts`); `?detailWgsl=current` gives the text as it was. In Nornir the fine tiles wait for that kernel and the CPU builds none meanwhile (`TerrainRenderer.detailWaits`, `?detailWait=0` as before): the compile begins with the build, the tiles from level 5 down stay coarse until it is there, and an arrival's cover stays with "Preparing the ground for this machine…" and the time it has taken. The tools, the tests and a kernel made again (a change of the fine relief) keep the CPU's tiles. The data tiles' kernel and the bare ground's two stay as they are (Niklas, 2026-12-31: "Perhaps keep them as they are?").
+
+**Rationale.** On the G14 (Chrome on Direct3D, seed 1983, 2026-12-30) the kernel took 450.9, 544.5 and 433.5 s to compile; it was 1.5 s on 2026-12-13 (D-565). Until it was there the CPU built every tile below the bake and every tile with edits on the page's own thread, which stood for up to 43.3 s at a time: the minutes at 1 to 3 frames a second after "Walk here". Direct3D's compiler inlines every call. The walk of the edits was called from many places, so each feature added to the edits since D-565 multiplied through them: 38,057 statements inlined, against 5,407 for the flat walk, which compiled in 27.2 s there and in 13.3 to 48.6 s beside a loading, with nothing waiting for it. The tools run on Vulkan, which does not inline so, and never showed it; `tools/kernelText.preview.ts` now counts what an inlining compiler is given for the fine tiles', the data tiles' and the bare ground's kernels. By that count the data tiles' kernel is 8,634 statements and the bare ground's at level 6, whose every operation the exact rewrite makes a call (D-1010), 23,131; they compile in 15 to 26 s, and the build waited 0.0 to 1.1 s for them. Folding their calls would save at most some 28% of the bare ground's and 40% of the data tiles', and the data tiles' kernel is not exact: another text may move drawn heights by fractions of a millimeter, the roads with them, which would take a new `GENERATOR_VERSION` and new digests.

@@ -77,6 +77,25 @@ export interface Clip {
   d: number;
 }
 
+/** One slope of a roof as it was laid, straight: its wall line, and how the covering lies on it. */
+export interface RoofPlane {
+  /** A point on the wall line, the direction along it and the level one out of the house. */
+  o: V3;
+  along: V3;
+  out: V3;
+  /** (rad) */
+  pitch: number;
+  /** The covering's extent along `along`, below the wall line and up the slope from it (m). */
+  from: number;
+  to: number;
+  drop: number;
+  length: number;
+  /** How far the covering's top stands out of the plane (m). */
+  top: number;
+  /** The cuts it is laid with: indices into `HouseBuild.clips`. */
+  clip: number[];
+}
+
 /** A flat convex face the kit cannot give, counterclockwise seen from its front. */
 export interface Face {
   /** xyz per corner. */
@@ -189,7 +208,9 @@ export interface InteriorSpot {
     | 'sparring floor'
     | 'racks'
     | 'practice post'
-    | 'notice board';
+    | 'notice board'
+    /** In the kitchen, between the table and the fire: the cook's place. */
+    | 'cook';
   at: V3;
   facing: V3;
 }
@@ -233,6 +254,17 @@ export interface HouseStair {
   terrace: V3;
 }
 
+/** A bell tower that rises out of a hall's roof (build frame, m): its middle, its half width, and
+ * where its foot, its eaves and its top lie over the ground floor. */
+export interface HouseTower {
+  x: number;
+  z: number;
+  half: number;
+  foot: number;
+  eaves: number;
+  top: number;
+}
+
 export interface HouseBuild {
   type: HouseType;
   state: HouseState;
@@ -243,6 +275,8 @@ export interface HouseBuild {
   faces: Face[];
   boxes: BoxPiece[];
   clips: Clip[];
+  /** The slopes of its roofs, for `roofs.ts`. */
+  roofs: RoofPlane[];
   warp: WarpParams;
   /** The house's color per slot (sRGB hex). */
   colors: Record<Slot, string>;
@@ -270,6 +304,8 @@ export interface HouseBuild {
   niches?: HouseNiche[];
   /** On posts: the underside of its floor (m, under 0), and whether it has no walls. */
   raised?: { under: number; open: boolean };
+  /** Its bell tower (`composeTower.ts`). */
+  tower?: HouseTower;
   /** Whether its front is open under a lean-to, for the street to look into. */
   bay: boolean;
   /** Places outside where someone stands at work, in the straight frame. */

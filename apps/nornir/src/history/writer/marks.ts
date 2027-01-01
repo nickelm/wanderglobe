@@ -4,12 +4,17 @@
  * Plain data, for the world database.
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
-import type { HistoryRecord, ProposedEdit, Trace } from '../record/types';
+import type { Base, HistoryRecord, ProposedEdit, Trace } from '../record/types';
 import type { HistorySnapshot, PlaceKind } from '../snapshot/format';
+import { BIOMES } from '../snapshot/tables';
+import type { BiomeName } from '../snapshot/tables';
 import { headingTo, offsetBy } from './site';
 import { clamp, lerp, sine } from '../maths';
 import { ARMY } from '../sim/estates';
 import { BURNED } from '../sim/peoples';
+
+/** The engine's kit has these two (`SiteTree`). */
+export type DeadTree = 'oak-dead' | 'fir-dead';
 
 /** The edits the writer lays as a player comes near. */
 export type SiteEdit = Extract<ProposedEdit, { call: 'addRuin' | 'addMound' | 'addVilla' }>;
@@ -26,6 +31,12 @@ export interface Mark {
   edit: SiteEdit;
   /** The headings in which the roads of the past left it (rad), the oldest first. */
   roads: number[];
+  /** How long it has lain there (years). */
+  years: number;
+  /** What its people came from, which shows in how they buried their dead. */
+  base: Base | null;
+  /** The dead trees of the land round it, null where hardly any grow. */
+  tree: DeadTree | null;
   look: MarkLook;
 }
 
@@ -36,6 +47,8 @@ export interface MarkLook {
   /** How much moss there is on them, and how much soot, 0 to 1. */
   moss: number;
   soot: number;
+  /** How far the dust and earth of the land around have settled on them, 0 to 1. */
+  dust: number;
 }
 
 export const MARK_TUNING = {
@@ -56,6 +69,13 @@ export const MARK_TUNING = {
   /** Moss by the state of the ruin where the land is damp enough, and from which moisture to which it comes. */
   moss: { standing: 0.35, weathered: 0.6, broken: 0.8, overgrown: 1, buried: 0.9 },
   damp: [0.22, 0.6],
+  /**
+   * The land round a ruin goes wild: nothing but the ruin before the first of these years, and from
+   * the second on so many times its radius, and so much more than it at least (m).
+   */
+  wild: { from: 50, to: 300, times: 3.5, least: 300 },
+  /** Dust in damp land and in dry, and what share of it lies there from the first year; all of it after so many. */
+  dust: { damp: 0.4, dry: 1, first: 0.45, years: 1200 },
   /** What is left of a fire's soot after so many years. */
   soot: { years: 2000, least: 0.55 },
 } as const;
@@ -85,8 +105,28 @@ export function markOf(
         : 'height',
     edit,
     roads: ruin ? roadsOf(record, trace) : [],
+    years: trace.age,
+    base: ruin ? record.cultures[record.settlements[trace.settlement].culture].base : null,
+    tree: land ? treeOf(land, trace.region) : 'oak-dead',
     look: lookOf(record, trace, land?.regions.moisture[trace.region] ?? MARK_TUNING.damp[1]),
   };
+}
+
+/** Land where hardly a tree grows, so that none has died there either. */
+const BARE: readonly BiomeName[] = [
+  ...(['ice sheet', 'tundra', 'cold desert', 'hot desert', 'rocky desert'] as const),
+  ...(['red rock desert', 'fog desert', 'mangrove'] as const),
+];
+const FIRS: readonly BiomeName[] = ['taiga', 'alpine meadow'];
+
+/** Which tree stands dead in a district. */
+export function treeOf(
+  { regions }: Pick<HistorySnapshot, 'regions'>,
+  region: number,
+): DeadTree | null {
+  const biome = BIOMES[regions.biome[region]];
+  if (BARE.includes(biome)) return null;
+  return FIRS.includes(biome) || regions.temperature[region] < 4 ? 'fir-dead' : 'oak-dead';
 }
 
 /** The color of a stone by its name; gray for those without one of their own. */
@@ -98,13 +138,28 @@ export function dampOf(moisture: number): number {
   return clamp((moisture - from) / (to - from), 0, 1);
 }
 
+/** How far the land round a ruin of `radius` m has gone wild `years` after it was left (m); its last third fades. */
+export function wildOf(radius: number, years: number): { reach: number; fade: number } {
+  const W = MARK_TUNING.wild;
+  const most = Math.max(W.times * radius, radius + W.least);
+  const reach = lerp(radius, most, clamp((years - W.from) / (W.to - W.from), 0, 1));
+  return { reach, fade: reach / 3 };
+}
+
+/** How much dust lies on stones left `age` years ago in land as damp as `dampOf` has it. */
+export function dustOf(age: number, damp: number): number {
+  const D = MARK_TUNING.dust;
+  return lerp(D.dry, D.damp, damp) * lerp(D.first, 1, clamp(age / D.years, 0, 1));
+}
+
 /** What `trace`'s stones look like today, `damp` being the moisture of the land there (0 to 1). */
-function lookOf(record: HistoryRecord, trace: Trace, damp: number): MarkLook {
+export function lookOf(record: HistoryRecord, trace: Trace, damp: number): MarkLook {
   const T = MARK_TUNING;
   return {
     color: colorOf(trace.stone),
     moss: T.moss[trace.state] * dampOf(damp),
     soot: burned(record, trace) ? lerp(1, T.soot.least, clamp(trace.age / T.soot.years, 0, 1)) : 0,
+    dust: dustOf(trace.age, dampOf(damp)),
   };
 }
 

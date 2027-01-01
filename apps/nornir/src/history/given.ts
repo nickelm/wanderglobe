@@ -5,8 +5,8 @@
  */
 import type { StyleName, WorldGiven } from '@nickelm/wanderglobe/contract';
 import { settlementPlan } from './plan';
-import type { PlannedSettlement } from './plan';
-import type { HistoryRecord } from './record/types';
+import type { PlannedSettlement, SettlementPlan } from './plan';
+import type { Base, HistoryRecord } from './record/types';
 import { stockEntity } from './sim/gazetteer';
 import type { HistorySnapshot } from './snapshot/format';
 
@@ -21,8 +21,11 @@ const STYLE_OF: readonly (readonly [words: RegExp, style: StyleName])[] = [
 export const styleOf = (building: string): StyleName | undefined =>
   STYLE_OF.find(([words]) => words.test(building))?.[1];
 
-/** The engine's houses for a people with Norse roots, wherever it lives (D-1469). */
-const NORSE_PACK = 'norse-longhouses';
+/** The engine's houses for a people by its roots, wherever it lives: Norse (D-1469) and Celtic (D-1527). */
+const PACKS: Partial<Record<Base, string>> = {
+  norse: 'norse-longhouses',
+  celtic: 'celtic-greens',
+};
 
 /** The fewest people over a hall or dwelling that a place is built for (the engine's smallest hamlet). */
 const LEAST_ABOVE = 12;
@@ -30,13 +33,25 @@ const LEAST_ABOVE = 12;
 export const peopleAbove = (s: Pick<PlannedSettlement, 'people' | 'under' | 'above'>): number =>
   s.under ? s.above : s.people;
 
+/** The settlements the engine builds, in the order it is given them, with the whole plan. */
+export function settledOf(
+  record: HistoryRecord,
+  snapshot: Readonly<HistorySnapshot>,
+): SettlementPlan {
+  const plan = settlementPlan(record, snapshot);
+  // Of a hall in the mountain the engine builds what stands over it: the gate village.
+  // Of a village whose last people are leaving nothing is built.
+  return {
+    ...plan,
+    settlements: plan.settlements.filter((s) => peopleAbove(s) >= (s.under ? LEAST_ABOVE : 1)),
+  };
+}
+
 export function worldGiven(
   record: HistoryRecord,
   snapshot: Readonly<HistorySnapshot>,
 ): Required<WorldGiven> {
-  const { settlements: all, roads } = settlementPlan(record, snapshot);
-  // Of a hall in the mountain the engine builds what stands over it: the gate village.
-  const settlements = all.filter((s) => !s.under || s.above >= LEAST_ABOVE);
+  const { settlements, roads } = settledOf(record, snapshot);
   const byEntity = new Map(record.names.map((n) => [n.entity, n.text]));
   const stock = (what: 'hamlet' | 'country', culture: number): string[] => {
     const out: string[] = [];
@@ -58,7 +73,7 @@ export function worldGiven(
     },
     cultures: record.cultures.map((c) => ({
       style: styleOf(c.building),
-      ...(c.base === 'norse' ? { pack: NORSE_PACK } : {}),
+      ...(c.base && PACKS[c.base] ? { pack: PACKS[c.base] } : {}),
       names: stock('hamlet', c.id),
       country: stock('country', c.id),
     })),

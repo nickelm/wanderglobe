@@ -291,8 +291,7 @@ export class Wolves {
       jumpHeight: 0,
       bodyHeight: n.height,
       radius: n.radius,
-      // The player's own rules of WP-2.122: a wolf runs uphill as fast, and never swims (the gate).
-      uphillMin: 1,
+      // The player's own rules of WP-2.122: a wolf never swims (the gate).
       swimDepth: Infinity,
       deflect: false,
     };

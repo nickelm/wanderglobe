@@ -1,0 +1,189 @@
+/**
+ * Layouts (P-084, D-1508): where each window of the interface stands, how large it is, how dense its
+ * background, and whether it shows. Plain data, read back from the browser with care; no function here
+ * changes what it is given, and nothing here knows of skins or of what the slots hold.
+ *
+ * A window hangs from the nearest edge of the screen, or from its middle, a distance away. So windows
+ * keep their distances to each other as the browser is resized, and `boxOf` holds each on the screen.
+ */
+export const WINDOW_IDS = [
+  'group',
+  'compass',
+  'map',
+  'quests',
+  'messages',
+  'targets',
+  'bars',
+  'bank',
+] as const;
+export type WindowId = (typeof WINDOW_IDS)[number];
+
+export const WINDOW_NAMES: Readonly<Record<WindowId, string>> = {
+  group: 'Group',
+  compass: 'Compass',
+  map: 'Map',
+  quests: 'Quests',
+  messages: 'Messages',
+  targets: 'Friendly target, you, enemy target',
+  bars: 'Quickbars',
+  bank: 'Main window tabs',
+};
+
+export type Edge = 'start' | 'middle' | 'end';
+const EDGES: readonly Edge[] = ['start', 'middle', 'end'];
+
+/** Where a window hangs along one axis: `start` is left or top; from `middle`, `off` is its center's. */
+export interface Hang {
+  readonly from: Edge;
+  /** px, before the interface is drawn larger or smaller. */
+  readonly off: number;
+}
+
+export interface Place {
+  readonly x: Hang;
+  readonly y: Hang;
+  /** 1 for the design's size. */
+  readonly size: number;
+  /** The background's opacity, 0 to 1. */
+  readonly back: number;
+  readonly shown: boolean;
+}
+
+export interface Layout {
+  readonly windows: Readonly<Record<WindowId, Place>>;
+  /** Whose names stand over their heads. */
+  readonly names: { readonly enemies: boolean; readonly friends: boolean };
+  /** Whether the second and the third bar show; their keys work all the same. */
+  readonly bars: { readonly ctrl: boolean; readonly alt: boolean };
+}
+
+export const SIZES = { least: 0.7, most: 1.6 };
+/** The screen that the design is drawn for; on a smaller one all is drawn smaller, down to `least`. */
+export const SCREEN = { width: 1280, height: 700, least: 0.7 };
+
+const at = (
+  x: readonly [Edge, number],
+  y: readonly [Edge, number],
+  back: number,
+  shown = true,
+): Place => ({
+  x: { from: x[0], off: x[1] },
+  y: { from: y[0], off: y[1] },
+  size: 1,
+  back,
+  shown,
+});
+
+export const DEFAULT_LAYOUT: Layout = {
+  windows: {
+    group: at(['start', 22], ['start', 22], 0.72),
+    compass: at(['middle', 0], ['start', 14], 0.72),
+    map: at(['end', 22], ['start', 152], 0.72, false),
+    quests: at(['end', 22], ['start', 22], 0.5),
+    messages: at(['start', 24], ['end', 122], 0),
+    targets: at(['middle', 0], ['end', 99], 0.76),
+    bars: at(['middle', 0], ['end', 17], 0.9),
+    bank: at(['end', 22], ['end', 106], 0.72),
+  },
+  names: { enemies: true, friends: true },
+  bars: { ctrl: true, alt: true },
+};
+
+/** The sizes of the whole interface that a player may choose, over what the screen gives it. */
+export const SCALES = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const;
+
+/** How much larger or smaller than designed all is drawn on this screen. */
+export const fitOf = (width: number, height: number): number =>
+  Math.max(SCREEN.least, Math.min(1, width / SCREEN.width, height / SCREEN.height));
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+const clamp = (v: number, least: number, most: number): number =>
+  Math.max(least, Math.min(most, v));
+
+function along({ from, off }: Hang, own: number, screen: number, scale: number): number {
+  const d = off * scale;
+  const want = from === 'start' ? d : from === 'end' ? screen - own - d : (screen - own) / 2 + d;
+  // What is larger than the screen begins at its beginning.
+  return clamp(want, 0, Math.max(0, screen - own));
+}
+
+/** Where a window's upper left corner is on the screen (px); `own` its size as drawn. */
+export const boxOf = (
+  p: Place,
+  own: Size,
+  screen: Size,
+  scale: number,
+): { x: number; y: number } => ({
+  x: Math.round(along(p.x, own.width, screen.width, scale)),
+  y: Math.round(along(p.y, own.height, screen.height, scale)),
+});
+
+/** So near the middle (px) that a window dropped there hangs from it. */
+const NEAR = 8;
+function hang(corner: number, own: number, screen: number, scale: number): Hang {
+  const spot = clamp(corner, 0, Math.max(0, screen - own));
+  const middle = spot + own / 2;
+  const from: Edge = middle < screen / 3 ? 'start' : middle > (2 * screen) / 3 ? 'end' : 'middle';
+  if (from === 'start') return { from, off: spot / scale };
+  if (from === 'end') return { from, off: (screen - own - spot) / scale };
+  const off = middle - screen / 2;
+  return { from, off: Math.abs(off) < NEAR ? 0 : off / scale };
+}
+
+/** The same window with its upper left corner here. */
+export const placedAt = (
+  p: Place,
+  corner: { x: number; y: number },
+  own: Size,
+  screen: Size,
+  scale: number,
+): Place => ({
+  ...p,
+  x: hang(corner.x, own.width, screen.width, scale),
+  y: hang(corner.y, own.height, screen.height, scale),
+});
+
+/** The layout with something of a window changed. */
+export const withWindow = (l: Layout, id: WindowId, change: Partial<Place>): Layout => ({
+  ...l,
+  windows: { ...l.windows, [id]: { ...l.windows[id], ...change } },
+});
+
+const record = (x: unknown): Record<string, unknown> =>
+  typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {};
+const number = (x: unknown, least: number, most: number, or: number): number =>
+  typeof x === 'number' && Number.isFinite(x) ? clamp(x, least, most) : or;
+const yes = (x: unknown, or: boolean): boolean => (typeof x === 'boolean' ? x : or);
+
+/** Reads a layout from JSON; whatever is missing or cannot be is as in the default one. */
+export function readLayout(raw: unknown): Layout {
+  const { windows, names, bars } = record(raw);
+  const d = DEFAULT_LAYOUT;
+  const hangOf = (x: unknown, or: Hang): Hang => {
+    const { from, off } = record(x);
+    return EDGES.includes(from as Edge) && typeof off === 'number' && Number.isFinite(off)
+      ? { from: from as Edge, off: clamp(off, -10_000, 10_000) }
+      : or;
+  };
+  const place = (id: WindowId): Place => {
+    const p = record(record(windows)[id]);
+    const or = d.windows[id];
+    return {
+      x: hangOf(p.x, or.x),
+      y: hangOf(p.y, or.y),
+      size: number(p.size, SIZES.least, SIZES.most, or.size),
+      back: number(p.back, 0, 1, or.back),
+      shown: yes(p.shown, or.shown),
+    };
+  };
+  const n = record(names);
+  const b = record(bars);
+  return {
+    windows: Object.fromEntries(WINDOW_IDS.map((id) => [id, place(id)])) as Layout['windows'],
+    names: { enemies: yes(n.enemies, true), friends: yes(n.friends, true) },
+    bars: { ctrl: yes(b.ctrl, true), alt: yes(b.alt, true) },
+  };
+}

@@ -303,14 +303,15 @@ export function growSettlement(
   const { blocks, parcels } = blocksOf(t, lots, plots, (k) => Math.max(0, ...(tall.get(k) ?? [])));
   for (const b of buildings) b.block = parcels[b.parcel]!.block;
   const streets = streetsOf(t, beds);
-  const between = commonsOf(
+  const { pasture, ends } = commonsOf(
     blocks,
     streets,
     (k) => t.net.ways[beds.list[k]!.way]!.halfWidth,
     patch,
+    t.walls.filter((w) => w.standing).at(-1)?.ring ?? null,
   );
-  for (let k = 0; k < between.length; k += 4) {
-    const [x0, y0, x1, y1] = between.slice(k, k + 4) as [number, number, number, number];
+  for (let k = 0; k < pasture.length; k += 4) {
+    const [x0, y0, x1, y1] = pasture.slice(k, k + 4) as [number, number, number, number];
     blocks.push({
       polygon: [x0, y0, x1, y0, x1, y1, x0, y1],
       district: District.Civic,
@@ -339,6 +340,7 @@ export function growSettlement(
     pads: [],
     metrics: measure(t, streets, drafts, 0),
     grown: {
+      ends,
       pack: pack.id,
       past,
       specialty: input.specialty ?? null,
@@ -386,7 +388,7 @@ export function growSettlement(
     if (works) plan.grown.harbor = works;
   }
   const own = rng(seed, 'settlements/grown/life').fork(input.key);
-  const works = layDefenses(plan, kit, ground, own.fork('defenses'));
+  const works = layDefenses(plan, kit, ground, own.fork('defenses'), pack.props);
   const builds = houses.map((h) => buildHouse(h, pack, past.stone));
   const life = bringLife({
     plan,
@@ -398,6 +400,7 @@ export function growSettlement(
     wet: (x, y) => patchWater(patch, x, y),
     rng: own,
     laid: input.laid,
+    ring: standing?.ring,
   });
   const game = gameData({
     plan,
@@ -413,6 +416,9 @@ export function growSettlement(
   plan.grown.props = [...works.props, ...life.props];
   plan.grown.lanterns = [...works.lanterns, ...life.lanterns];
   plan.grown.hearths = life.hearths;
+  if (life.guardians.length) plan.grown.guardians = life.guardians;
+  if (life.floors.length) plan.grown.floors = life.floors;
+  plan.grown.trodden = [...game.trodden, ...life.worn];
   if (pack.massive) {
     const dust = rng(seed, 'settlements/grown/dressing').fork(input.key);
     plan.grown.dressing = dressGround(plan, builds, life.room, ground, dust);

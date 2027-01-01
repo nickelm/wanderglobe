@@ -1,0 +1,288 @@
+{
+  "person": {
+    "line": "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21c0-5 4-7 8-7s8 2 8 7"
+  },
+  "bag": {
+    "line": "M5 9h14l2 12H3zM8.5 9V7a3.5 3.5 0 0 1 7 0v2"
+  },
+  "star": {
+    "line": "M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z"
+  },
+  "sword": {
+    "line": "M20 4h-4l-8 8 4 4 8-8zM6 12l6 6M8 16l-4 4"
+  },
+  "book": {
+    "line": "M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14"
+  },
+  "branch": {
+    "line": "M12 21v-8M12 13C8 12 6 9 6 4M12 13c4-1 6-4 6-9M16 9l4 1"
+  },
+  "people": {
+    "line": "M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-5 3-7 7-7s7 2 7 7M16 4a4 4 0 0 1 0 8M18 14c3 1 4 3 4 7"
+  },
+  "names": {
+    "line": "M4 5h16v6H4zM12 11v9M9 20h6"
+  },
+  "map": {
+    "line": "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"
+  },
+  "locked": {
+    "line": "M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4"
+  },
+  "unlocked": {
+    "line": "M6 11h12v9H6zM8 11V7a4 4 0 0 1 7.5-2"
+  },
+  "check": {
+    "line": "M5 13l4 4L19 7"
+  },
+  "eye": {
+    "line": "M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7s-7-2-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"
+  },
+  "spear": {
+    "line": "M4 20L14 10M12 8l9-5-5 9zM6 11l3 1M12 18l1-3"
+  },
+  "bolt": {
+    "line": "M13 2L5 14h6l-1 8 8-12h-6z"
+  },
+  "roots": {
+    "line": "M12 3v11M12 8l5-4M12 8L7 4M12 14l6 7M12 14l-6 7"
+  },
+  "spiral": {
+    "line": "M13 12a1.5 1.5 0 1 0-1.5 1.6c2.3 0 3.6-1.6 3.6-3.4 0-2.4-1.9-4-4.3-4-3 0-5 2.4-5 5.3 0 3.6 2.8 6 6.2 6 4.3 0 7-3.2 7-7.2"
+  },
+  "leaf": {
+    "line": "M5 19C4 9 10 4 20 4c0 10-5 16-15 15zM4 21l10-11"
+  },
+  "sprig": {
+    "line": "M12 21V9M12 15c-5 0-8-3-8-8 5 0 8 3 8 8zM12 10c0-4 3-7 8-7 0 5-3 8-8 7z"
+  },
+  "cross": {
+    "line": "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"
+  },
+  "plus": {
+    "line": "M12 5v14M5 12h14"
+  },
+  "crosses": {
+    "line": "M12 3v8M8 7h8M6 13v7M2.5 16.5h7M18 13v7M14.5 16.5h7"
+  },
+  "heart": {
+    "line": "M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20z"
+  },
+  "quickHeart": {
+    "line": "M14 20c-5-4-7-6-7-9a3.7 3.7 0 0 1 7-1.5 3.7 3.7 0 0 1 7 1.5c0 3-2 5-7 9zM2 8h3M1 12h3M2 16h4"
+  },
+  "shield": {
+    "line": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"
+  },
+  "shieldBlow": {
+    "line": "M10 3l7 3v6c0 5-4 8-7 9-3-1-7-4-7-9V6zM20 5l2-2M20 12h2M20 18l2 2"
+  },
+  "boot": {
+    "line": "M9 3h5v10l6 4v4H7v-5c2-3 2-5 2-8z"
+  },
+  "chain": {
+    "line": "M9.5 14.5l5-5M8 11l-3 3a3.5 3.5 0 0 0 5 5l3-3M16 13l3-3a3.5 3.5 0 0 0-5-5l-3 3"
+  },
+  "brokenChain": {
+    "line": "M8 11l-3 3a3.5 3.5 0 0 0 5 5l3-3M16 13l3-3a3.5 3.5 0 0 0-5-5l-3 3M5 5l3 3M16 16l3 3"
+  },
+  "flame": {
+    "line": "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 4 1-2 2-4 1-8z"
+  },
+  "axe": {
+    "line": "M5 21L15 5M12 9c-1-3 0-5 2-7 4 0 7 3 7 7-2 2-4 2-6 1z"
+  },
+  "bow": {
+    "line": "M7 3c9 2 13 7 12 16M7 3l12 16M3 21L14 10M14 10l-4 .5M14 10l-.5 4"
+  },
+  "shard": {
+    "line": "M12 2l5 8-5 12-5-12zM7 10h10M12 10v12"
+  },
+  "burst": {
+    "line": "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19"
+  },
+  "ring": {
+    "line": "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"
+  },
+  "cloud": {
+    "line": "M7 15a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.5 1A3.6 3.6 0 0 1 17 15zM8 18v3M12 18v3M16 18v3"
+  },
+  "stone": {
+    "line": "M4 18l2-9 7-5 6 6 1 8zM13 4l-2 7 8 3M11 11l-6 3"
+  },
+  "horn": {
+    "line": "M4 10v5c5 0 9 2 13 6V4c-4 4-8 6-13 6zM20 9v6"
+  },
+  "wind": {
+    "line": "M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h6"
+  },
+  "quick": {
+    "line": "M14 2L8 13h5l-1 9 8-12h-6zM3 6h4M2 11h3M3 16h3"
+  },
+  "swap": {
+    "line": "M4 8h14l-4-4M20 16H6l4 4"
+  },
+  "aim": {
+    "line": "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 1v6M12 17v6M1 12h6M17 12h6"
+  },
+  "up": {
+    "line": "M12 19V5M6 11l6-6 6 6"
+  },
+  "gift": {
+    "line": "M12 15V4M7 9l5-5 5 5M4 15v5h16v-5"
+  },
+  "rise": {
+    "line": "M3 20h18M6 20a6 6 0 0 1 12 0M12 11V3M9 6l3-3 3 3"
+  },
+  "guard": {
+    "line": "M9 3l6 2v5c0 4-3 6-6 7-3-1-6-3-6-7V5zM18 21c0-4-1-6-3-7M18 12a3 3 0 1 0 0-6"
+  },
+  "close": {
+    "line": "M6 6l12 12M18 6L6 18"
+  },
+  "armor": {
+    "line": "M7 3L3 7l3 3v11h12V10l3-3-4-4c-1 3-9 3-10 0zM12 9v12"
+  },
+  "moon": {
+    "line": "M20 14A9 9 0 1 1 10 4a7 7 0 0 0 10 10z"
+  },
+  "drop": {
+    "line": "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"
+  },
+  "hourglass": {
+    "line": "M6 3h12M6 21h12M7 3l10 18M17 3L7 21"
+  },
+  "stunned": {
+    "line": "M12 2l2.6 6.6 7 .5-5.4 4.5 1.8 6.9-6-3.8-6 3.8 1.8-6.9L2.4 9.1l7-.5z"
+  },
+  "chevrons": {
+    "line": "M4 4l8 8-8 8M12 4l8 8-8 8"
+  },
+  "mushroom": {
+    "line": "M3 12a9 8 0 0 1 18 0zM10 12v7a2 2 0 0 0 4 0v-7"
+  },
+  "flask": {
+    "line": "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"
+  },
+  "weak": {
+    "line": "M3 5v8M6 3v12M18 3v12M21 5v8M6 9h12M9 18l3 3 3-3"
+  },
+  "hand": {
+    "line": "M8 15V6M11 14V3M14 14V4M17 14V7M8 11l-3-2M8 15h9M9 18l3 3 3-3"
+  },
+  "sign.strength": {
+    "name": "Weakened",
+    "color": "#ff8f86",
+    "line": "M3 5v8M6 3v12M18 3v12M21 5v8M6 9h12M9 18l3 3 3-3"
+  },
+  "sign.dexterity": {
+    "name": "Clumsy",
+    "color": "#f2c14e",
+    "line": "M8 15V6M11 14V3M14 14V4M17 14V7M8 11l-3-2M8 15h9M9 18l3 3 3-3"
+  },
+  "sign.sluggish": {
+    "name": "Swings slower",
+    "color": "#a7b6ff",
+    "line": "M6 3h12M6 21h12M7 3l10 18M17 3L7 21"
+  },
+  "sign.slow": {
+    "name": "Slowed",
+    "color": "#8fd0ff",
+    "line": "M8 3v11l9 1v3H5V3zM3 21h18"
+  },
+  "sign.stun": {
+    "name": "Stunned",
+    "color": "#ffe08a",
+    "line": "M12 2l2.6 6.6 7 .5-5.4 4.5 1.8 6.9-6-3.8-6 3.8 1.8-6.9L2.4 9.1l7-.5z"
+  },
+  "sign.sleep": {
+    "name": "Asleep",
+    "color": "#b9b4ff",
+    "line": "M20 14A9 9 0 1 1 10 4a7 7 0 0 0 10 10z"
+  },
+  "sign.root": {
+    "name": "Rooted",
+    "color": "#d2b56a",
+    "line": "M12 3v9M3 12h18M12 12v9M12 14l-5 6M12 14l5 6"
+  },
+  "sign.bleed": {
+    "name": "Bleeding",
+    "color": "#ff7a6b",
+    "line": "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"
+  },
+  "sign.sick": {
+    "name": "Resurrection sickness",
+    "color": "#c5d86d",
+    "line": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 9.5h.01M15.5 9.5h.01M8 16.5c2-3 6-3 8 0"
+  },
+  "sign.diseased": {
+    "name": "Diseased",
+    "color": "#d3d25a",
+    "line": "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"
+  },
+  "sign.blight": {
+    "name": "Blighted",
+    "color": "#a5da43",
+    "line": "M3 12a9 8 0 0 1 18 0zM10 12v7a2 2 0 0 0 4 0v-7"
+  },
+  "sign.renewal": {
+    "name": "Renewal",
+    "color": "#8ff0a4",
+    "line": "M12 8v8M8 12h8M20 12a8 8 0 1 1-3-6.2M17 2v4h-4"
+  },
+  "sign.strong": {
+    "name": "Strengthened",
+    "color": "#f2c85a",
+    "line": "M12 18V4M6 10l6-6 6 6M5 21h14"
+  },
+  "sign.haste": {
+    "name": "Swings faster",
+    "color": "#ffd88a",
+    "line": "M20 4L9 15M7 13l4 4M4 20l4-4M3 5h7M3 9h4"
+  },
+  "sign.armor": {
+    "name": "Armored",
+    "color": "#7fe0f0",
+    "line": "M7 3L3 7l3 3v11h12V10l3-3-4-4c-1 3-9 3-10 0zM12 9v12"
+  },
+  "sign.ward": {
+    "name": "Warded",
+    "color": "#c9dbff",
+    "line": "M12 2l8 3v6c0 5-3 9-8 11-5-2-8-6-8-11V5z"
+  },
+  "sign.speed": {
+    "name": "Faster",
+    "color": "#a8e6a0",
+    "line": "M4 4l8 8-8 8M12 4l8 8-8 8"
+  },
+  "helm": {
+    "line": "M5 19v-6a7 7 0 0 1 14 0v6h-4v-5H9v5zM12 6V3M12 14v5"
+  },
+  "shoulders": {
+    "line": "M3 16c0-6 3-9 8-9v9zM21 16c0-6-3-9-8-9v9zM5 19h5M14 19h5"
+  },
+  "glove": {
+    "line": "M7 21v-8L5 9l2-1 2 3V4h2v6M11 10V3h2v7M13 10V4h2v7M15 11V6h2v9l-2 6zM7 18h8"
+  },
+  "legs": {
+    "line": "M7 3h10l1 18h-4l-2-11-2 11H6zM7 6h10"
+  },
+  "cloak": {
+    "line": "M9 4h6l5 17c-3-1-5 0-8 0s-5-1-8 0zM9 4c1 2 5 2 6 0M12 8v9"
+  },
+  "belt": {
+    "line": "M2 9h20v6H2zM9 7h6v10H9zM12 12h5"
+  },
+  "dagger": {
+    "line": "M19 5l-2-1-7 7 3 3 7-7zM8 9l7 7M10 14l-5 5M4 18l2 2"
+  },
+  "mace": {
+    "line": "M14 10l-9 9M16 4l1 2 2-1-1 2 2 1-2 1 1 2-2-1-1 2-1-2-2 1 1-2-2-1 2-1-1-2 2 1z"
+  },
+  "staff": {
+    "line": "M6 21L15 8M15 8c-3-3 0-6 3-5s2 5-1 5"
+  },
+  "quiver": {
+    "line": "M8 9h8l-1 12H9zM10 9V3M14 9V4M8 5l2-2 2 2M12 6l2-2 2 2M8 13h8"
+  }
+}
