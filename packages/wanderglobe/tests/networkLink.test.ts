@@ -143,6 +143,70 @@ describe('links', () => {
   });
 });
 
+describe('a road in a settlement (WP-2.255)', () => {
+  const level = () => 100;
+  const ends = task([-9000, 9000]);
+  const ground = { height: level, seed: 5 };
+  const planOf = (towns?: readonly [number, number]) =>
+    alignLink({ ...ends, ...(towns ? { towns } : {}) }, ground, R);
+  /** The line's points within `reach` m of its first end: along and across the way out. */
+  const near = (l: ReturnType<typeof planOf>, reach: number): [number, number][] => {
+    const h = Math.hypot(1, 0.37);
+    return Array.from({ length: l.design.length }, (_, i) => {
+      const [x, y] = frame.toPlane(
+        new Vec3d(l.points[i * 3]!, l.points[i * 3 + 1]!, l.points[i * 3 + 2]!),
+      );
+      return [(x + 9000 + 0.37 * (y + 3330)) / h, (y + 3330 - 0.37 * (x + 9000)) / h] as [
+        number,
+        number,
+      ];
+    }).filter(([a]) => a < reach);
+  };
+  /** How far the one line strays from the other. */
+  const sway = (p: [number, number][], q: [number, number][]) =>
+    Math.max(
+      ...p.map(([x, y]) =>
+        Math.min(
+          ...q.slice(1).map(([bx, by], i) => {
+            const [ax, ay] = q[i]!;
+            const [ex, ey] = [bx - ax, by - ay];
+            const t = ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey);
+            const f = Math.min(1, Math.max(0, t));
+            return Math.hypot(x - ax - f * ex, y - ay - f * ey);
+          }),
+        ),
+      ),
+    );
+
+  it('bends by some meters either side and holds the middle', () => {
+    const [straight, bent] = [planOf(), planOf([600, 0])];
+    const p = near(bent, 600);
+    const off = sway(p, near(straight, 1200));
+    expect(off).toBeGreaterThan(5);
+    expect(off).toBeLessThan(25);
+    expect(Math.hypot(...p[0]!)).toBeLessThan(0.01);
+    // No bend is tighter than the class allows.
+    for (let i = 1; i + 1 < p.length; i++) {
+      const [u, v] = [p[i - 1]!, p[i]!].map((q, k) => [p[i + k]![0] - q[0], p[i + k]![1] - q[1]]);
+      const turn = Math.abs(
+        Math.atan2(u![0]! * v![1]! - u![1]! * v![0]!, u![0]! * v![0]! + u![1]! * v![1]!),
+      );
+      const long = (Math.hypot(u![0]!, u![1]!) + Math.hypot(v![0]!, v![1]!)) / 2;
+      expect(long / Math.max(turn, 1e-9)).toBeGreaterThan(ROUTE_CLASSES.local.minRadius);
+    }
+  });
+
+  it('leaves the other end and a road between no towns as they were', () => {
+    const far = (l: ReturnType<typeof planOf>) => Array.from(l.points.slice(-30));
+    expect(far(planOf([600, 0]))).toEqual(far(planOf()));
+    expect(Array.from(planOf([0, 0]).points)).toEqual(Array.from(planOf().points));
+  });
+
+  it('is the same on every run', () => {
+    expect(Array.from(planOf([600, 300]).points)).toEqual(Array.from(planOf([600, 300]).points));
+  });
+});
+
 describe('structures', () => {
   /** A cliff 300 m high across the whole band at x = 0: no class climbs it within its grade. */
   const cliff = (d: Readonly<Vec3d>) => {

@@ -8,7 +8,7 @@
  *   `FIELD_BOUNDARY.reach` (less round a hamlet), works enclosed or small walled fields (systems.ts)
  *   behind walls or hedges, the cell's site and the points 90 m round it are farmland (the
  *   furlongs' test: habitability and a farmable biome), and its site lies off every settlement's
- *   built-up ground. Open fields keep their headlands, terraces their risers (WP-2.64b; the stone
+ *   built-up ground and outline. Open fields keep their headlands, terraces their risers (WP-2.64b; the stone
  *   faces are the renderer's), basins and fences are not built (D-770).
  * - **The edges.** Each edge of a bounded cell's polygon is a wall or a hedge, the cell's style,
  *   drawn once: by the cell whose key sorts first where both sides are bounded, by the bounded one
@@ -29,7 +29,7 @@
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { cellHash, FIELD_CELL, hashBits, SEED_FIELD, voronoi } from '../canopy';
-import { VILLAGE_MIN_POPULATION } from '../graph/graph';
+import { URBAN_VERTICES, VILLAGE_MIN_POPULATION } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import { CHANNEL_PROTECTION } from '../edits/channels';
 import type { FarmlandContext, LineSource } from './furlongs';
@@ -45,7 +45,7 @@ export const FIELD_BOUNDARY = {
   /** How far a village's (town's, city's) bounded fields reach from its center, and a hamlet's. */
   reach: 1500,
   hamletReach: 700,
-  /** Kept clear round every settlement's built-up radius. */
+  /** Kept clear round every settlement's built-up radius and its outline (D-1409). */
   townClear: 25,
   /** Clearance beyond a line's half width: path, road, river (beyond its protected bank). */
   clear: { path: 0.9, road: 2.5, river: 4 } as Record<LineSource['kind'], number>,
@@ -72,6 +72,9 @@ export const FIELD_BOUNDARY = {
   /** From this half width on (m) a path is a cart's, which takes no stile (WP-2.191a). */
   cart: 1,
 } as const;
+
+/** The most of its built-up radius a settlement's outline reaches (`settlementInput`). */
+const OUTLINE_MOST = 1.5;
 
 const SEED_BOUND = 0x51c3e7;
 const SEED_WEAR = 0x2b9d41;
@@ -117,7 +120,46 @@ export interface CellBoundaries {
 export interface BoundaryContext extends FarmlandContext {
   /** Each settlement's boundary style (systems.ts's `BoundaryStyle`). */
   boundary: Uint8Array;
+  /** Each settlement's outline (`graph.urban`), `URBAN_VERTICES` unit directions each; none: its built-up circle. */
+  outlines?: Float64Array;
 }
+
+/** A settlement's ground in a local frame: its built-up circle and its outline, both kept clear. */
+interface TownGround {
+  x: number;
+  y: number;
+  r: number;
+  ring: number[] | null;
+}
+
+/** The ground of settlement `i` in frame `f`: no boundary stands on it nor `townClear` m round it (D-1409). */
+function townGround(ctx: BoundaryContext, i: number, f: Frame): TownGround {
+  const sp = ctx.settlements.points;
+  const q = new Vec3d(sp[i * 3]!, sp[i * 3 + 1]!, sp[i * 3 + 2]!);
+  const [x, y] = toLocal(f, q, ctx.radius);
+  const r = builtUpRadius(ctx.settlements.population[i]!);
+  let ring: number[] | null = null;
+  if (ctx.outlines && ctx.outlines.length >= (i + 1) * URBAN_VERTICES * 3) {
+    ring = [];
+    for (let k = 0; k < URBAN_VERTICES; k++) {
+      const o = (i * URBAN_VERTICES + k) * 3;
+      q.set(ctx.outlines[o]!, ctx.outlines[o + 1]!, ctx.outlines[o + 2]!);
+      const [vx, vy] = toLocal(f, q, ctx.radius);
+      const d = exact.hypot(vx - x, vy - y);
+      // No farther than a settlement's plan goes (`settlementInput`).
+      const t = d > 0 ? Math.min(1, (OUTLINE_MOST * r) / d) : 0;
+      ring.push(x + (vx - x) * t, y + (vy - y) * t);
+    }
+  }
+  return { x, y, r, ring };
+}
+
+const onTown = (t: TownGround, x: number, y: number): boolean => {
+  const clear = FIELD_BOUNDARY.townClear;
+  const d = exact.hypot(x - t.x, y - t.y);
+  if (d < t.r + clear) return true;
+  return t.ring !== null && d < OUTLINE_MOST * t.r + clear && polySd(t.ring, x, y) < clear;
+};
 
 /** A bounded cell's facts: its settlement, style and system. */
 export interface BoundedCell {
@@ -168,13 +210,15 @@ function decideCell(cell: readonly number[], ctx: BoundaryContext): BoundedCell 
   const sp = ctx.settlements.points;
   const pop = ctx.settlements.population;
   const near = ctx.settlementsNear(up, B.reach + 2000);
+  const f = frameAt(up);
   let best = -1;
   let bestD = Infinity;
   for (const i of near) {
     const dot = up.x * sp[i * 3]! + up.y * sp[i * 3 + 1]! + up.z * sp[i * 3 + 2]!;
     const dist = exact.acos(Math.min(1, dot)) * R;
     // Off every built-up ground.
-    if (dist < builtUpRadius(pop[i]!) + B.townClear) return null;
+    const most = OUTLINE_MOST * builtUpRadius(pop[i]!) + B.townClear;
+    if (dist < most && onTown(townGround(ctx, i, f), 0, 0)) return null;
     if (dist < bestD) {
       bestD = dist;
       best = i;
@@ -187,7 +231,6 @@ function decideCell(cell: readonly number[], ctx: BoundaryContext): BoundedCell 
   const style = ctx.boundary[best]! as BoundaryStyle;
   if (style !== BoundaryStyle.Wall && style !== BoundaryStyle.Hedge) return null;
   // Farmland at the site and round it, as the furlongs ask.
-  const f = frameAt(up);
   const p = new Vec3d();
   for (const [x, y] of [
     [0, 0],
@@ -260,21 +303,20 @@ export function cellBoundaries(
     });
   }
   // The settlements' built-up ground near, in the frame.
-  const towns: { x: number; y: number; r: number }[] = [];
+  const towns: TownGround[] = [];
   {
     const sp = ctx.settlements.points;
     const c = new Vec3d();
     for (const i of ctx.settlementsNear(site, B.reach + 2000)) {
       c.set(sp[i * 3]!, sp[i * 3 + 1]!, sp[i * 3 + 2]!);
-      const r = builtUpRadius(ctx.settlements.population[i]!) + B.townClear;
-      if (exact.acos(Math.min(1, c.dot(site))) * R > r + FIELD_CELL * 2) continue;
-      const [x, y] = toLocal(f, c, R);
-      towns.push({ x, y, r });
+      const most = OUTLINE_MOST * builtUpRadius(ctx.settlements.population[i]!) + B.townClear;
+      if (exact.acos(Math.min(1, c.dot(site))) * R > most + FIELD_CELL * 2) continue;
+      towns.push(townGround(ctx, i, f));
     }
   }
   /** Whether (x, y) is kept clear: a line's clearance (but `skip`'s), the built-up ground. */
   const blocked = (x: number, y: number, skip?: LocalLine): boolean => {
-    for (const t of towns) if (exact.hypot(x - t.x, y - t.y) < t.r) return true;
+    for (const t of towns) if (onTown(t, x, y)) return true;
     for (const l of lines) {
       if (l === skip) continue;
       if (Math.abs(lineDistance(l.points, x, y)) < l.clear) return true;

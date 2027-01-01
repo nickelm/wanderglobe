@@ -186,6 +186,8 @@ export interface LinkTask {
   cls: ClassKey;
   /** Tried in order where `cls` finds no route. */
   fallback: readonly ClassKey[];
+  /** How far (m) the settlement at the first and at the last anchor reaches along it; 0 for none. */
+  towns?: readonly [number, number];
 }
 
 /**
@@ -249,6 +251,35 @@ export const WANDER_FADE = {
   curve: [1.5, 3] as const,
   /** How far either way the tightest curve is looked for (m). */
   curveReach: 400,
+};
+
+/**
+ * The bends of a road inside a settlement (WP-2.255, D-1436), where the wander is faded out: two
+ * seeded sines across the routed line, from the settlement's middle to past its edge.
+ */
+export const TOWN_BEND = {
+  /** The widest shift (m) in a village and in a city, whose reaches (m) are `of`. */
+  amp: [9, 17] as const,
+  of: [250, 1000] as const,
+  /** The first sine's wavelengths (m) in a village, `wide` times them in a city. */
+  wave: [180, 260] as const,
+  wide: 1.6,
+  /** The second sine's wavelength is `second` of the first's, its height `less` of it. */
+  second: 0.57,
+  less: 0.35,
+  /** It comes in between these distances from the middle (m), and ends this far past the edge. */
+  from: [20, 75] as const,
+  past: 110,
+  /** Nothing within the first distance (m) of a river crossing, all from the second. */
+  crossing: [50, 130] as const,
+  /** Its curvature and the routed line's stay under 1 / the class's tightest radius, over this. */
+  spare: 1.15,
+  /** How far either way (m) the routed line's own curve and open water are looked for. */
+  reach: 40,
+  /** The masks are smoothed over this (m). */
+  smooth: 40,
+  /** The plan's thinning tolerance there (m): a street shows its corners. */
+  plan: 0.25,
 };
 
 /** Ground costs per meter on top of 1. */
@@ -389,6 +420,8 @@ export interface LinkPlan {
   expansions: number;
   /** A track's: the slope of the steepest hillside its line crosses (`GROUND_TUNING.hill`). */
   hill?: number;
+  /** How far from its ends (m) a road is in a settlement, where its plan is kept finer (`TOWN_BEND`). */
+  towns?: readonly [number, number];
 }
 
 /** Whether a track's line meets ground that the level-5 relief does not tell well enough. */
@@ -708,7 +741,9 @@ export function planLink(
   }
   // 2b. Roads that wind wander a little off the routed line.
   if (G.seed !== undefined) {
+    const bends = townBends(points, s, cls, routedCrossings, G, task, radius);
     wander(points, s, cls, routedCrossings, G, task, radius);
+    bends?.(points);
     for (let i = 1; i < points.length; i++)
       s[i] = s[i - 1]! + points[i]!.distanceTo(points[i - 1]!) * radius;
   }
@@ -779,6 +814,7 @@ export function planLink(
     violations,
     expansions,
     hill,
+    ...(task.towns ? { towns: task.towns } : {}),
   };
 }
 
@@ -986,6 +1022,8 @@ export function profileLink(
     design,
     (i) => structure[i] !== structure[i - 1] || cls[i] !== cls[i - 1],
     radius,
+    LINK_TUNING.tolerance,
+    plan.towns && inTowns(s, plan.towns),
   );
   const m = keep.length;
   const out: AlignedLink = {
@@ -1121,6 +1159,8 @@ export function thin(
   hard: (i: number) => boolean,
   radius: number,
   { plan, profile }: { plan: number; profile: number } = LINK_TUNING.tolerance,
+  /** The plan's own tolerance at a point, where it is another. */
+  planAt: (i: number) => number = () => plan,
 ): number[] {
   const n = points.length;
   const keep = new Uint8Array(n);
@@ -1153,7 +1193,7 @@ export function thin(
       const across = nl > 0 ? (Math.abs(points[i]!.dot(normal)) / nl) * radius : 0;
       const t = span > 0 ? (s[i]! - s[i0]!) / span : 0;
       const dz = Math.abs(z[i]! - (z[i0]! + (z[i1]! - z[i0]!) * t));
-      const e = Math.max(across / plan, dz / profile);
+      const e = Math.max(across / planAt(i), dz / profile);
       if (e > worst) {
         worst = e;
         at = i;
@@ -1275,6 +1315,107 @@ function sortCrossings(flat: number[]): Float64Array {
     recs.push(flat.slice(i, i + CROSSING_FIELDS));
   recs.sort((a, b) => a[0]! - b[0]!);
   return Float64Array.from(recs.flat());
+}
+
+/** The plan's tolerance along a road of arc lengths `s` that reaches `towns` m into its settlements. */
+function inTowns(s: readonly number[], towns: readonly [number, number]): (i: number) => number {
+  const total = s[s.length - 1]!;
+  const reach = towns.map((t) => (t > 0 ? t + TOWN_BEND.past : -1));
+  return (i) =>
+    s[i]! < reach[0]! || total - s[i]! < reach[1]! ? TOWN_BEND.plan : LINK_TUNING.tolerance.plan;
+}
+
+/** The routed line's radius of curvature at each point (m), from the turn over its neighbors. */
+function bendRadii(points: readonly Vec3d[], radius: number): Float64Array {
+  const n = points.length;
+  const bend = new Float64Array(n).fill(Infinity);
+  for (let i = 1; i + 1 < n; i++) {
+    const [a, b, c] = [points[i - 1]!, points[i]!, points[i + 1]!];
+    const [ux, uy, uz] = [b.x - a.x, b.y - a.y, b.z - a.z];
+    const [vx, vy, vz] = [c.x - b.x, c.y - b.y, c.z - b.z];
+    const [lu, lv] = [exact.hypot(ux, uy, uz), exact.hypot(vx, vy, vz)];
+    const turn = exact.acos(Math.min(1, (ux * vx + uy * vy + uz * vz) / (lu * lv)));
+    if (turn > 1e-9) bend[i] = (((lu + lv) / 2) * radius) / turn;
+  }
+  return bend;
+}
+
+/**
+ * The bends of a road in the settlements at its ends (`TOWN_BEND`), as a shift to apply to the
+ * plan once it has wandered; null where there is none. It keeps off the middle, where the ways
+ * meet, off river crossings and open water, and off curves the routed line has already.
+ */
+function townBends(
+  points: readonly Vec3d[],
+  s: readonly number[],
+  cls: readonly number[],
+  crossings: readonly { at: Vec3d }[],
+  G: AlignGround,
+  task: LinkTask,
+  radius: number,
+): ((plan: Vec3d[]) => void) | null {
+  const T = TOWN_BEND;
+  const n = points.length;
+  if (!task.towns || n < 5 || Math.max(...task.towns) <= 0) return null;
+  const total = s[n - 1]!;
+  const root = rng(G.seed!, 'alignment').fork(`bend/${task.network}/${task.line}`);
+  const ends = task.towns.map((reach, e) => {
+    const r = root.fork(e === 0 ? 'from' : 'to');
+    const city = smooth(T.of[0], T.of[1], reach);
+    const wave = r.range(T.wave[0], T.wave[1]) * (1 + (T.wide - 1) * city);
+    return {
+      // No farther than the link's middle, where the other end's begin.
+      reach: Math.min(reach, 0.5 * total - T.past),
+      amp: T.amp[0] + (T.amp[1] - T.amp[0]) * city,
+      k: [(2 * Math.PI) / wave, (2 * Math.PI) / (T.second * wave)] as const,
+      phase: [r.range(0, 2 * Math.PI), r.range(0, 2 * Math.PI)] as const,
+    };
+  });
+  const radii = bendRadii(points, radius);
+  const mask = new Float64Array(n);
+  const off = new Float64Array(n);
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const e = s[i]! <= 0.5 * total ? 0 : 1;
+    const t = ends[e]!;
+    const d = e === 0 ? s[i]! : total - s[i]!;
+    if (t.reach <= T.from[1] || d > t.reach + T.past || cls[i] === UNROUTED) continue;
+    const tight = ROUTE_CLASSES[CLASS_KEYS[cls[i]!]!].minRadius;
+    const curve = t.amp * (t.k[0] * t.k[0] + T.less * t.k[1] * t.k[1]);
+    const spare = 1 / (T.spare * tight) - curve;
+    let m = smooth(T.from[0], T.from[1], d) * (1 - smooth(t.reach, t.reach + T.past, d));
+    if (spare <= 0) m = 0;
+    for (const c of crossings)
+      m = Math.min(m, smooth(T.crossing[0], T.crossing[1], c.at.distanceTo(points[i]!) * radius));
+    let room = 1;
+    for (let way = -1; way <= 1 && m > 0; way += 2)
+      for (let j = i; j >= 0 && j < n && Math.abs(s[j]! - s[i]!) <= T.reach; j += way) {
+        room = Math.min(room, smooth(1, 2, radii[j]! * spare));
+        if (G.cover && G.cover(points[j]!) & COVER_WATER) room = 0;
+      }
+    m *= room;
+    mask[i] = m;
+    any ||= m > 0;
+    off[i] =
+      t.amp * (exact.sin(t.k[0] * d + t.phase[0]) + T.less * exact.sin(t.k[1] * d + t.phase[1]));
+  }
+  if (!any) return null;
+  const half = Math.max(1, Math.round(T.smooth / Math.max(1, s[1]! - s[0]!)));
+  const even = mask.map((_, i) => {
+    let sum = 0;
+    for (let j = i - half; j <= i + half; j++) sum += mask[Math.min(n - 1, Math.max(0, j))]!;
+    return sum / (2 * half + 1);
+  });
+  return (plan) => {
+    const moved = plan.map((q, i) => {
+      if (i === 0 || i === n - 1 || even[i]! <= 0) return q;
+      const [a, b] = [plan[i - 1]!, plan[i + 1]!];
+      const across = new Vec3d(b.x - a.x, b.y - a.y, b.z - a.z).cross(q).normalize();
+      const m = (even[i]! * off[i]!) / radius;
+      return new Vec3d(q.x + m * across.x, q.y + m * across.y, q.z + m * across.z).normalize();
+    });
+    moved.forEach((q, i) => (plan[i] = q));
+  };
 }
 
 /**

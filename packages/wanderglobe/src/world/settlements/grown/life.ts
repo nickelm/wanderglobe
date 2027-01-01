@@ -141,7 +141,11 @@ export class Life {
   private claim(): void {
     const { plan, room } = this;
     const g = plan.grown;
-    plan.streets.forEach((s, k) => room.strip(Taken.Street, s.points, g.streets[k]!.halfWidth));
+    // A street's paving is round at its ends.
+    plan.streets.forEach((s, k) => {
+      const half = g.streets[k]!.halfWidth;
+      room.strip(Taken.Street, s.points, half, false, half);
+    });
     for (const w of g.walls) room.strip(Taken.Terrace, w.points, 0.45);
     for (const s of g.stairs)
       room.take(Taken.Street, between(s.x0, s.y0, s.x1, s.y1, s.halfWidth + 0.2));

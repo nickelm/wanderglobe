@@ -21,6 +21,8 @@ import {
   wearAt,
 } from '../src/world/farmland';
 import type { BoundaryContext, BoundedCell, LineSource } from '../src/world/farmland';
+import { URBAN_VERTICES } from '../src/world/graph/graph';
+import { builtUpRadius } from '../src/world/graph/urban';
 import { localFrame } from '../src/world/edits/frame';
 
 const R = 500_000;
@@ -123,6 +125,31 @@ const toLocalLine = (l: LineSource) => {
 };
 
 describe('field boundaries', () => {
+  it('keep off the outline of a settlement, which reaches past its built-up circle (D-1409)', () => {
+    const plain = { ...context(BoundaryStyle.Hedge, FieldSystem.Enclosed), linesNear: () => [] };
+    const r0 = builtUpRadius(400);
+    // A long place: 1.4 times as far to the east and west, less to the north and south.
+    const out = (a: number) => r0 * (1 + 0.4 * Math.cos(2 * a));
+    const outlines = new Float64Array(URBAN_VERTICES * 3);
+    for (let k = 0; k < URBAN_VERTICES; k++) {
+      const a = (k / URBAN_VERTICES) * 2 * Math.PI;
+      const d = at(out(a) * Math.cos(a), out(a) * Math.sin(a));
+      outlines.set([d.x, d.y, d.z], 3 * k);
+    }
+    const count = (ctx: BoundaryContext): number => {
+      let n = 0;
+      for (const c of cells(ctx, 700))
+        for (const l of cellBoundaries(c, ctx).lines)
+          for (let k = 0; k < l.points.length; k += 3) {
+            const [x, y] = local(new Vec3d(l.points[k]!, l.points[k + 1]!, l.points[k + 2]!));
+            if (Math.hypot(x, y) < 0.97 * out(Math.atan2(y, x))) n++;
+          }
+      return n;
+    };
+    expect(count(plain)).toBeGreaterThan(5);
+    expect(count({ ...plain, outlines })).toBe(0);
+  });
+
   for (const style of [BoundaryStyle.Wall, BoundaryStyle.Hedge]) {
     const name = style === BoundaryStyle.Wall ? 'walls' : 'hedges';
     const ctx = context(

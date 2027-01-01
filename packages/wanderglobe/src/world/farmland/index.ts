@@ -106,6 +106,7 @@ export class FarmlandWorld implements BoundaryContext {
   readonly fieldSeed: number;
   readonly fields: SettlementFields;
   readonly settlements: { points: Float64Array; population: Float32Array; system: Uint8Array };
+  readonly outlines?: Float64Array;
   /** The drawn ground's height (m) at a direction, or null; the caller sets it. */
   ground: (d: Readonly<Vec3d>) => number | null = () => null;
   private readonly maps: FieldMaps;
@@ -122,6 +123,7 @@ export class FarmlandWorld implements BoundaryContext {
     const s = i.graph.settlements;
     this.fields = settlementFields(i.graph, i.maps, i.radius, i.seed);
     this.settlements = { points: s.points, population: s.population, system: this.fields.system };
+    if (i.graph.urban) this.outlines = i.graph.urban.points;
     this.towns = new SphereBuckets(16_000, i.radius);
     for (let k = 0; k < s.cells.length; k++)
       this.towns.add(s.points[k * 3]!, s.points[k * 3 + 1]!, s.points[k * 3 + 2]!, k);
