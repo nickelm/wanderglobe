@@ -33,6 +33,14 @@ describe('a hero of any version', () => {
     expect(h.place?.near?.name).toBe('Freksolm');
   });
 
+  it('has what it found and did, from the version on that keeps them', () => {
+    const h = hero(raw('2027-01c-v1.json'));
+    expect(h.pack).toMatchObject({ coins: 123, goods: { foxPelt: 4 } });
+    expect(h.pack?.items).toHaveLength(1);
+    expect(h.log?.evenings[0].kills.rav).toBe(9);
+    expect(h.names).toEqual({ v: 1, last: 'Laeknir', title: 'Battle Enforcer' });
+  });
+
   it('comes back from the newest as it was, to the letter', () => {
     const h = hero(raw(NEWEST));
     expect(writeHero(h)).toEqual(raw(NEWEST));

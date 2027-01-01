@@ -7,12 +7,17 @@
  * changes no hero, but for its looks, which the player changes for good wherever that is done.
  */
 import { newSaveId } from '../saves';
+import { putBy } from '../../game/finds';
+import type { Pack } from '../../game/finds';
 import type { CharacterRecord } from '../../game/character/record';
 import type { HeroRead, HeroRecord, PlacePart, Realm } from '../../game/hero';
 import type { HeroStore } from './store';
 
 /** What the page knows of the hero now; null while there is nothing worth keeping (a fight, a fall). */
-export type Look = () => Pick<HeroRecord, 'training' | 'learned' | 'bars' | 'place'> | null;
+export type Look = () => Pick<
+  HeroRecord,
+  'training' | 'learned' | 'pack' | 'log' | 'bars' | 'place'
+> | null;
 
 /** Seconds of play between two writings. */
 export const KEEP_EVERY = 60;
@@ -129,9 +134,14 @@ export class HeroKeeper {
   }
 
   /** The hero looks or is dressed otherwise, on a journey or not. */
-  async dress(character: CharacterRecord): Promise<void> {
+  async dress(character: CharacterRecord, pack?: Pack): Promise<void> {
     if (!this.now) return;
-    this.now = { ...this.now, character };
+    // What was taken off is in the bag now, so the two are kept together; the creator has no bag.
+    const bag =
+      pack && this.going
+        ? pack
+        : putBy(this.now.character.equipment, character.equipment, this.now.pack);
+    this.now = { ...this.now, character, ...(bag ? { pack: bag } : {}) };
     await this.write();
   }
 

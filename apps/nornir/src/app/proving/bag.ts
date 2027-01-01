@@ -1,10 +1,11 @@
 /**
- * What the player carries on the proving ground (P-084, WP-2.264): what it wears is its character's, and
- * the bag holds samples from the item generator, the same ones every time, for the game gives out nothing
- * yet. The bag lasts as long as the page.
+ * What the player carries (P-084, WP-2.264): what it wears is its character's. A hero on its journey has its
+ * own things in the bag (`hold`, WP-3.39). Anybody else, on the proving ground or on a visit, has samples
+ * from the item generator, the same ones every time, for as long as the page lasts.
  */
 import { peopleById } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
+import type { Good } from '../../game/finds';
 import { carriedItem, putOn, REFUSAL_TEXT, SLOTS, takeOff, wornAt } from '../../game/items';
 import type { CarryResult, Item, PartCatalog, Slot } from '../../game/items';
 import { madeItem } from './armory';
@@ -30,6 +31,13 @@ const SAMPLES = [
 ] as const;
 const LEVEL = 50;
 
+/** So many of a thing. */
+export interface Counted {
+  id: string;
+  name: string;
+  sort: Good['sort'] | 'coins';
+}
+
 export interface Wearer {
   character(): PlayerCharacter;
   change(c: PlayerCharacter): void;
@@ -37,6 +45,8 @@ export interface Wearer {
 
 export class Bag {
   private lies: readonly Item[] = [];
+  private samples: readonly Item[] = [];
+  private own = false;
 
   constructor(private readonly wearer: Wearer) {}
 
@@ -44,9 +54,29 @@ export class Bag {
   fill(catalog: PartCatalog): void {
     const { appearance } = this.wearer.character();
     const people = peopleById(appearance.people)!;
-    this.lies = SAMPLES.flatMap(
+    this.samples = SAMPLES.flatMap(
       (what) => madeItem(what.split('.')[0], `bag/${what}`, catalog, people, LEVEL) ?? [],
     );
+    if (!this.own) this.lies = this.samples;
+  }
+
+  /** What is only counted: hides, meat, coins, as they are said. Nobody has any without a hero's bag. */
+  counted: () => readonly Counted[] = () => [];
+
+  /** Whether what is in it is for trying only. */
+  get isSample(): boolean {
+    return !this.own;
+  }
+
+  /** The bag is a hero's own, with this in it; null for the samples again. */
+  hold(items: readonly Item[] | null): void {
+    this.own = items !== null;
+    this.lies = items ?? this.samples;
+  }
+
+  /** One thing more. */
+  add(item: Item): void {
+    this.lies = [...this.items, item];
   }
 
   private get carried() {

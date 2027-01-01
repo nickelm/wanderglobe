@@ -201,6 +201,10 @@ export function heldSpeeds(equipment: Equipment): number[] {
 export const gearSwiftness = (equipment: Equipment): number =>
   Object.values(equipment.items).reduce((s, i) => s + (i?.stats.swiftness ?? 0), 0) / 100;
 
+/** The health that what one wears adds (points), before the most that a level allows. */
+export const gearHealth = (equipment: Equipment): number =>
+  Object.values(equipment.items).reduce((s, i) => s + (i?.stats.health ?? 0), 0);
+
 /** The weapon class that animates the body; `unarmed` with empty hands or a sheathed weapon. */
 export type ActiveWeapon = WeaponClass | 'unarmed';
 
