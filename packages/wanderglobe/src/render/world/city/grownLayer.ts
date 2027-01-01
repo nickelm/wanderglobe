@@ -100,6 +100,7 @@ import {
   KitSlots,
   landWeather,
   shellMaterial,
+  SPIN_ROUND,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
 import { BANNERS, driedPack, dyedPack, flaggedPack, isFlag, stepsOn } from './dyes';
@@ -339,10 +340,12 @@ export class GrownLayer {
   private readonly plans = new Map<number, PlanState>();
   private readonly slots = new KitSlots();
   private readonly nearBand = ALWAYS();
+  private readonly wheelBand = ALWAYS();
   private readonly plantBand = ALWAYS();
   private readonly shell: MeshBasicNodeMaterial;
   private readonly paving: MeshBasicNodeMaterial;
   private readonly parts: KitPools;
+  private readonly wheels: KitPools;
   private readonly plants: KitPools;
   private readonly impostors: KitImpostors | null;
   /** The materials of packs with a skin of their own, made when a plan of theirs is first drawn. */
@@ -379,10 +382,9 @@ export class GrownLayer {
     this.weather = w;
     this.shell = shellMaterial(lighting, w, false, this.room);
     this.paving = shellMaterial(lighting, w, true);
-    this.parts = new KitPools(
-      instanceMaterial(lighting, w, this.slots, 'built', this.room),
-      this.nearBand,
-    );
+    const built = instanceMaterial(lighting, w, this.slots, 'built', this.room);
+    this.parts = new KitPools(built, this.nearBand);
+    this.wheels = new KitPools(built, this.wheelBand);
     this.plants = new KitPools(
       instanceMaterial(lighting, w, this.slots, 'tree'),
       this.plantBand,
@@ -397,7 +399,7 @@ export class GrownLayer {
       this.lanternRange,
       this.lanternBrightness,
     );
-    this.group.add(this.parts.group, this.plants.group);
+    this.group.add(this.parts.group, this.wheels.group, this.plants.group);
     if (this.impostors) this.group.add(this.impostors.group);
     this.setRanges({});
   }
@@ -411,6 +413,7 @@ export class GrownLayer {
     Object.assign(this.ranges_, some);
     const r = this.ranges_;
     this.nearBand.set(-2, -1, r.near - r.nearFade, r.near);
+    this.wheelBand.set(-2, -1, r.mid - r.midFade, r.mid);
     // Without impostors the trees' meshes end at their range.
     this.plantBand.set(-2, -1, r.plants - r.plantFade / 2, r.plants + r.plantFade / 2);
     this.impostors?.setRanges(r);
@@ -745,11 +748,11 @@ export class GrownLayer {
   }
 
   private sinks(s: PlanState): CellSinks {
-    const { paving, plants } = this;
+    const { paving, plants, wheels } = this;
     const { pack } = s.source;
     const name: SkinName | null = pack?.massive ? 'earth' : pack?.damp ? 'damp' : null;
-    if (!name) return { shell: this.shell, paving, parts: this.parts, plants };
-    return { ...this.skin(name), paving, plants };
+    if (!name) return { shell: this.shell, paving, parts: this.parts, wheels, plants };
+    return { ...this.skin(name), paving, plants, wheels };
   }
 
   /** The materials of a skin, made on the first call. */
@@ -814,6 +817,7 @@ export class GrownLayer {
     const queue: { s: PlanState; cell: Cell; score: number }[] = [];
     for (const s of this.states()) this.choose(s, eye, heightAboveGround, queue);
     this.build(queue);
+    this.slots.clock.value = (this.effects?.time ?? 0) % SPIN_ROUND;
     this.raise();
     this.impostors?.update(eye);
     for (const s of this.states()) this.place(s, eye);
@@ -929,6 +933,8 @@ export class GrownLayer {
       if (cell.job.step()) continue;
       const job = cell.job;
       cell.job = null;
+      // A middle cell wants a place among the instances' only where a wheel turns in it.
+      if (job.instances.size > 0 && cell.slot < 0) cell.slot = this.slots.take();
       job.finish(this.sinks(s), cell.slot, s.level);
       if (cell.mesh) {
         if (cell.level === Level.Far) castShadows(cell.mesh, 'buildings');
@@ -1261,6 +1267,7 @@ export class GrownLayer {
     }
     for (const [pools, casts, at] of [
       [this.parts, false, 5],
+      [this.wheels, false, 5],
       ...[...this.skins.values()].map((k) => [k.parts, false, 5] as const),
       [this.plants, true, 6],
     ] as const) {
@@ -1286,6 +1293,7 @@ export class GrownLayer {
     this.clear();
     this.updateSmoke(null);
     this.parts.clear();
+    this.wheels.clear();
     this.plants.clear();
     this.impostors?.dispose();
     this.shell.dispose();

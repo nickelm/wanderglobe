@@ -349,7 +349,7 @@ export interface InstanceDress {
   /** Share of panes that light, and how late they burn (`Dress.late`; absent, 1). */
   lit: number;
   late?: number;
-  /** Rise over run along the part's x. */
+  /** Rise over run along the part's x, or what `turning` makes of a wheel's speed. */
   grade: number;
   /** How deep its foot goes under its own height (m). */
   sink: number;

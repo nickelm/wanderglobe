@@ -5440,6 +5440,8 @@ Built (2027-01-01). `forestNear` takes the mean of the forest map within 8 km of
 
 World track (D-1471). The wheel of a working mill turns with the water under it. _Done when_ the paddles in the water move as fast as the stream, and the wheel of an abandoned mill stands still.
 
+**Built** (2027-01-01). The plan knows how fast each mill's stream runs, from its width and its fall, and which way; 15 mills measured have water at 0.05 to 4 m/s. The vertex shader turns the wheel, so a turning mill costs nothing on the processor and one more draw call for the lot. Out to 105 m it turns; beyond, the wheel is not drawn, as before. It stops with the world's clock. The wheel's rim keeps to 0.35 to 1.8 m/s, so that it neither creeps nor whirls in the slowest and the wildest of them (`tests/mill.test.ts`). Needs no new world. Not measured: frame time on a real GPU.
+
 ### WP-2.305 Building files that load and unload
 
 World track (D-1470), before WP-2.239. _Done when_ a walk in an English village fetches no Norse or Celtic file, a kit that no settlement near needs gives its memory back, and the files together are smaller than the one is today, with no difference in the pictures.

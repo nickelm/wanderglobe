@@ -629,6 +629,16 @@ function forge(d: Draft, w: Walls, r: Rng, f: Features): void {
   f.smokes.push({ part: k, at: info.anchors.smoke ?? [0, info.size[1], info.size[2] / 2] });
 }
 
+/** The fastest the rim of a wheel goes (m/s), however wild the stream, and the slowest. */
+const RIM = [0.35, 1.8] as const;
+
+/** How fast a wheel in running water turns (rad/s), `flow` the water's speed toward its +x (m/s). */
+export function wheelSpin(flow: number, radius: number): number {
+  if (flow === 0) return 0;
+  // Its foot goes with the water.
+  return (Math.sign(flow) * Math.min(RIM[1], Math.max(RIM[0], Math.abs(flow)))) / radius;
+}
+
 /** The mill's wheel on the side of its water, its foot in the stream, its axle through the wall. */
 function wheel(d: Draft, r: Rng): void {
   const side = d.house.lowSide ?? 'back';
@@ -643,7 +653,9 @@ function wheel(d: Draft, r: Rng): void {
     water === undefined
       ? Math.max(-drop + radius - 0.45, -drop * 0.5)
       : water - floorZ + radius - 0.5;
-  d.put('mill-wheel', onRun(run, run.length * 0.5, axle, 0.1), facing(run.out), [1, 1, 1], r);
+  d.put('mill-wheel', onRun(run, run.length * 0.5, axle, 0.1), facing(run.out), [1, 1, 1], r, {
+    spin: d.house.state === 'abandoned' ? 0 : wheelSpin((d.house.flow ?? 0) * run.ax[0], radius),
+  });
   d.solid(
     'wheel',
     'block',

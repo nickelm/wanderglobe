@@ -43,6 +43,7 @@ import type { Slot, StylePack } from '../../../world/settlements/grown/stylePack
 import type { GrownPlan, House, Prop } from '../../../world/settlements/grown/types';
 import type { Quat, V3 } from '../../../world/settlements/grown/warp';
 import { BANNERS, isFlag, stepsOn } from './dyes';
+import { turning } from './kitMaterial';
 import type { KitMeshState } from './kitMaterial';
 import {
   boxMesh,
@@ -120,6 +121,8 @@ export interface PlacedPart {
   scale: Readonly<V3>;
   seed: number;
   tint?: Partial<Record<Slot, string>>;
+  /** It turns about its own z (rad/s): a mill's wheel in running water. */
+  spin?: number;
 }
 
 /**
@@ -306,6 +309,8 @@ export interface CellSinks {
   shell: MeshBasicNodeMaterial;
   paving: MeshBasicNodeMaterial;
   parts: KitPools;
+  /** The wheels that turn, drawn as far as the middle level. */
+  wheels: KitPools;
   plants: KitPools;
 }
 
@@ -434,7 +439,12 @@ export class CellJob {
     for (const d of shape.details) {
       const own = d.tint ? { ...dress, colors: slotColors({ ...shape.colors, ...d.tint }) } : dress;
       const stand = partBasis(basis, d.at, d.turn);
-      if (level === Level.Near) this.instance(d.part, stand, d.scale, d.seed, own, 0, 0);
+      if (d.spin) {
+        // No merged mesh turns: the middle level's cell has the wheel for the near one's too.
+        const reach = src.ranges.mid + 1;
+        if (level === Level.Mid)
+          this.instance(d.part, stand, d.scale, d.seed, own, turning(d.spin), 0, reach);
+      } else if (level === Level.Near) this.instance(d.part, stand, d.scale, d.seed, own, 0, 0);
       else this.merge(d.part, 1, stand, d.scale, d.seed, own, 0, 0);
     }
   }
@@ -675,7 +685,7 @@ export class CellJob {
       mesh.renderOrder = cell.level === Level.Near ? 0 : paving ? 1 : cell.level;
       cell.mesh = mesh;
     }
-    const pools = cell.level === Level.Plants ? sinks.plants : sinks.parts;
+    const pools = poolsOf(cell.level, sinks);
     for (const [key, { part, lod, floats }] of this.instances) {
       const g = this.src.kit.packed(part, lod);
       if (g) cell.held.push(pools.add(key, g, floats, slot));
@@ -685,6 +695,10 @@ export class CellJob {
     return cell.mesh !== null || cell.held.length > 0;
   }
 }
+
+/** Where a cell's instances are. */
+const poolsOf = (level: Level, sinks: CellSinks): KitPools =>
+  level === Level.Plants ? sinks.plants : level === Level.Mid ? sinks.wheels : sinks.parts;
 
 /** Frees what a cell draws (its slot is the caller's). */
 export function dropCell(cell: Cell, sinks: CellSinks): void {
@@ -696,7 +710,7 @@ export function dropCell(cell: Cell, sinks: CellSinks): void {
     });
   }
   cell.mesh = null;
-  (cell.level === Level.Plants ? sinks.plants : sinks.parts).free(cell.held);
+  poolsOf(cell.level, sinks).free(cell.held);
   cell.held = [];
   cell.built = false;
 }

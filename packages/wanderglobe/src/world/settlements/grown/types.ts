@@ -250,6 +250,11 @@ export interface House {
   footing?: number;
   /** The level of the water (m) behind a mill, in which its wheel stands. */
   water?: number;
+  /**
+   * How fast that water runs along the house toward its +x (m/s), which turns the wheel; absent
+   * where it stands still.
+   */
+  flow?: number;
   /** The side whose ground lies lowest, where an exposed lower story has its door; absent, the back. */
   lowSide?: 'front' | 'back' | 'left' | 'right';
   /** Stories above the ground floor's level, the attic not counted. */

@@ -438,6 +438,10 @@ function buildOn(
       house.wing = wing?.wing ?? null;
       house.forecourt = setback;
       if (lot.claim?.water !== undefined) house.water = lot.claim.water;
+      if (lot.claim?.flow) {
+        const [fx, fy] = lot.claim.flow;
+        house.flow = fx * exact.cos(angle) + fy * exact.sin(angle);
+      }
       touch(b, house, f, party);
       return { house, lot, feet: wing ? [f, wing.foot] : [f], yard: false };
     }

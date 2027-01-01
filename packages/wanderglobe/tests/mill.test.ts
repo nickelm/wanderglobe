@@ -16,10 +16,10 @@ const KIT = northJson as unknown as KitManifest;
 const LEVELS: [number, number] = [9.4, 8.6];
 const LINE = [70, -500, 70, 500];
 
-const village = (half: number, wet = true) => {
+const village = (half: number, wet = true, levels = LEVELS) => {
   const patch = made(560, (x) => (Math.abs(x - 70) < half + 1 ? 8.5 : 10), 9);
   const site = place('mill', 700, patch, {
-    brooks: [{ points: LINE, halfWidth: half, ...(wet ? { levels: LEVELS } : {}) }],
+    brooks: [{ points: LINE, halfWidth: half, ...(wet ? { levels } : {}) }],
   });
   return growSettlement(site.input, site.patch, 1983, NORTH);
 };
@@ -61,6 +61,30 @@ describe('a mill', () => {
       }
     });
   }
+
+  it('has a wheel that turns with the stream', () => {
+    const wheelOf = (h: House) =>
+      composeHouse(h, NORTH, KIT, RockKind.Granite).parts.find((p) => p.part === 'mill-wheel')!;
+    /** The way the wheel's foot goes in the plan (m/s, north). */
+    const north = (h: House): number => {
+      const { spin = 0, turn: q } = wheelOf(h);
+      // The wheel's own x in the house's frame, whose x and −z are the plan's along and left.
+      const [x, z] = [1 - 2 * (q[1] * q[1] + q[2] * q[2]), 2 * (q[0] * q[2] - q[3] * q[1])];
+      return spin * 2.1 * (x * Math.sin(h.angle) - z * Math.cos(h.angle));
+    };
+    const mills = (levels: [number, number]) =>
+      village(3, true, levels).grown.houses.filter((h) => h.type === 'mill');
+    const slow = mills(LEVELS);
+    expect(slow.length).toBeGreaterThan(0);
+    // The stream runs from its first point to its last, northward.
+    for (const h of slow) expect(north(h)).toBeGreaterThan(0.3);
+    const fast = mills([14, 4]);
+    expect(Math.abs(north(fast[0]!))).toBeGreaterThan(1.2 * Math.abs(north(slow[0]!)));
+    expect(Math.abs(north(fast[0]!))).toBeLessThan(2);
+    // Nobody lets the water on at a mill that is given up; on a lake nothing runs.
+    expect(wheelOf({ ...slow[0]!, state: 'abandoned' }).spin).toBeUndefined();
+    expect(wheelOf({ ...slow[0]!, flow: undefined }).spin).toBeUndefined();
+  });
 
   it('is not built at a dry wash, nor at a brook too small for a wheel', () => {
     expect(millsOf(3, false)).toHaveLength(0);
