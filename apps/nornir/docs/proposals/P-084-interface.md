@@ -128,6 +128,8 @@ With stage 5, on a slower server, the signed-off stage 4 measured 1.04 to 1.15 m
 
 WP-2.275 on the proving ground, against stage 5 in turns on one server: 1.07 to 1.10 ms and 1.12 to 1.27 ms, so nothing dearer; the server was slower than at stage 5, and both miss 1 ms on it. In the world there are no names or group to draw. There the place is looked up every 0.4 s, 0.4 ms each time among 16,171 settlements; the round map draws the world map two or three times after each 2.5 km, only while it is shown. The round map's drawing is not measured on a real graphics card.
 
+With WP-3.22b and the signs of strength beside the names: 0.99 and 1.06 ms in two runs, no dearer than WP-2.275 and at the edge of the budget on a server without a graphics card. Every word keeps a contrast of 4.5 in all four skins over grass, snow and night at every background; a fallen member's name and one key had missed it over snow without a background, and no longer do.
+
 ## Questions for Niklas (answered)
 
 1. **Fonts under the OFL** (D-1509). D-698 allows CC0 assets alone. Recommended: allow fonts under the OFL as well; the engine ships three already.

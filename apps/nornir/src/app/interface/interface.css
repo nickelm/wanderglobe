@@ -614,7 +614,7 @@
 }
 
 .ni-cell[data-state='fallen'] {
-  opacity: 0.7;
+  opacity: 0.85;
 }
 
 .ni-cell.ni-picked {
@@ -1200,7 +1200,7 @@
 /* An empty slot's number stands on the world. */
 .ni-slot[data-tile='none'] .ni-slot-key {
   color: var(--words);
-  text-shadow: var(--lit);
+  text-shadow: var(--lit), var(--lit);
 }
 
 .ni-slot-aim {
