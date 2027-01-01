@@ -83,21 +83,39 @@ export class Strengths {
     return ended || changed;
   }
 
-  private add(): void {
-    const sum: Gifts = {};
-    const edges: number[] = [];
-    const less = new Set<string>();
-    for (const [a, b] of ONE_OF) {
+  /** What each that is felt adds to one kind of gift, the greatest first where not all of them count whole. */
+  parts(kind: keyof Gifts): { held: Held; adds: number }[] {
+    const all = [...this.held.values()].flatMap((h) => {
+      const adds = h.felt && !this.lesser(h) ? h.does.gives[kind] : undefined;
+      return adds === undefined ? [] : [{ held: h, adds }];
+    });
+    if (kind !== 'haste' && kind !== 'edge') return all;
+    all.sort((a, b) => b.adds - a.adds);
+    return all.map(({ held, adds }, i) => ({
+      held,
+      adds: kind === 'edge' ? adds / 2 ** i : i === 0 ? adds : 0,
+    }));
+  }
+
+  /** Whether the other of its kind lies here too, and is felt in its place. */
+  lesser({ spell, felt }: Held): boolean {
+    return ONE_OF.some(([a, b]) => {
+      if (!felt || (spell.id !== a && spell.id !== b)) return false;
       const [one, other] = [this.held.get(a), this.held.get(b)];
-      if (one?.felt && other?.felt) less.add(size(one.does.gives) < size(other.does.gives) ? a : b);
+      if (!one?.felt || !other?.felt) return false;
+      return (size(one.does.gives) < size(other.does.gives) ? a : b) === spell.id;
+    });
+  }
+
+  private add(): void {
+    const kinds = new Set(
+      [...this.held.values()].flatMap((h) => Object.keys(h.does.gives) as (keyof Gifts)[]),
+    );
+    const sum: Gifts = {};
+    for (const kind of kinds) {
+      const parts = this.parts(kind);
+      if (parts.length) sum[kind] = parts.reduce((s, x) => s + x.adds, 0);
     }
-    for (const { felt, does, spell } of this.held.values()) {
-      if (!felt || less.has(spell.id)) continue;
-      for (const [k, x] of Object.entries(does.gives) as [keyof Gifts, number][])
-        if (k === 'edge') edges.push(x);
-        else sum[k] = k === 'haste' ? Math.max(sum[k] ?? 0, x) : (sum[k] ?? 0) + x;
-    }
-    if (edges.length) sum.edge = edges.sort((a, b) => b - a).reduce((s, x, i) => s + x / 2 ** i, 0);
     this.sum = sum;
   }
 }
