@@ -3,6 +3,26 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-3.38",
+      "date": "2027-01-01",
+      "name": "Freksolm: the well, where a fallen hero wakes",
+      "look": "This is a visit and teaches nothing. To climb, make a hero on the start screen (M) and choose Taureem: it begins at level 1 here. Strike a fox on the road northwest; the message says what it taught. Fall, and you wake facing this well with all you had.",
+      "eye": {
+        "lat": 51.323315,
+        "lon": 113.841673,
+        "height": 1.8,
+        "heading": 32.4,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 46,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.158",
       "date": "2026-12-31",
       "name": "a wood that rolls: a mossy knoll",
@@ -769,46 +789,6 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.299",
-      "date": "2027-01-01",
-      "name": "the cliff that cost nothing",
-      "look": "Walk south over the edge, or jump: 68 m down a steep face, which cost nothing before and now kills; aslant it costs most of your health. A bank of some meters stays free. Turn the camera in the middle of the screen: no words from the browser. Your name is larger.",
-      "eye": {
-        "lat": -25.200667,
-        "lon": 101.299483,
-        "height": 1.8,
-        "heading": 181.7,
-        "pitch": -14.4
-      },
-      "clock": {
-        "day": 172,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.291a",
-      "date": "2027-01-01",
-      "name": "the main window at Denog Erthin",
-      "look": "Open it with ?class=lightTank&level=30 in the address. P, then Strength, Your swing or Evade: the right side takes the number apart. L: a heading opens and closes its line; the axe in hand is open. With ?class=shaman, B shows the spells by line.",
-      "eye": {
-        "lat": 35.9605,
-        "lon": -74.846,
-        "height": 1.8,
-        "heading": 0,
-        "pitch": 0
-      },
-      "clock": {
-        "day": 172,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-17"
-    },
-    {
-      "seed": "1983",
       "package": "WP-3.21",
       "date": "2026-12-31",
       "name": "Freksolm: where Taureem begins",
@@ -1003,6 +983,46 @@
       "clock": {
         "day": 200,
         "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.291a",
+      "date": "2027-01-01",
+      "name": "the main window at Denog Erthin",
+      "look": "Open it with ?class=lightTank&level=30 in the address. P, then Strength, Your swing or Evade: the right side takes the number apart. L: a heading opens and closes its line; the axe in hand is open. With ?class=shaman, B shows the spells by line.",
+      "eye": {
+        "lat": 35.9605,
+        "lon": -74.846,
+        "height": 1.8,
+        "heading": 0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.299",
+      "date": "2027-01-01",
+      "name": "the cliff that cost nothing",
+      "look": "Walk south over the edge, or jump: 68 m down a steep face, which cost nothing before and now kills; aslant it costs most of your health. A bank of some meters stays free. Turn the camera in the middle of the screen: no words from the browser. Your name is larger.",
+      "eye": {
+        "lat": -25.200667,
+        "lon": 101.299483,
+        "height": 1.8,
+        "heading": 181.7,
+        "pitch": -14.4
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
       },
       "settled": "given",
       "history": "nornir-17"

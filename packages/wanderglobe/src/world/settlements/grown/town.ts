@@ -36,7 +36,8 @@ export interface Lot {
   /** Walking distance from the heart (m). */
   net: number;
   /** A building this lot is kept for. */
-  claim: { type: HouseType; trade: string | null } | null;
+  /** `water`: the level (m) of the water a mill stands at. */
+  claim: { type: HouseType; trade: string | null; water?: number } | null;
   /** Given up: merged into a neighbor. */
   gone: boolean;
   /** Laid at once with its neighbors, all alike. */

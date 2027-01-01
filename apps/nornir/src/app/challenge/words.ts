@@ -73,12 +73,16 @@ export function cardText(
   attempt: Attempt | null,
   to: ToGoal | null,
   killer: string | null = null,
+  wakes: string | null = null,
 ): CardText {
   if (card === 'fallen' || !attempt || !to)
     return {
       title: 'You died',
-      lines: [killer ? `${killer} killed you.` : 'The fall killed you.'],
-      go: 'Rise where the walk began',
+      lines: [
+        killer ? `${killer} killed you.` : 'The fall killed you.',
+        ...(wakes ? ['You keep all you have and all you have learned.'] : []),
+      ],
+      go: wakes ? `Wake ${wakes}` : 'Rise where the walk began',
     };
   const r = attempt.record;
   const { village, peak } = r.challenge;

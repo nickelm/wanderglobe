@@ -19,6 +19,7 @@ import { BASES, CLASSES, classNamed, LEVELS, trainable } from '../classes';
 import type { BaseId, ClassId, LineId } from '../classes';
 import { readCharacter } from '../character/record';
 import type { CharacterReadOptions, CharacterRecord } from '../character/record';
+import type { Learned } from './climb';
 
 /** The container's version: it changes only when parts are renamed or split. */
 export const HERO_VERSION = 1;
@@ -26,6 +27,7 @@ export const HERO_VERSION = 1;
 export const TRAINING_VERSION = 1;
 export const BARS_VERSION = 1;
 export const PLACE_VERSION = 1;
+export const LEARNED_VERSION = 1;
 
 /** The realms one may begin in, by what they are like; their names are each world's own. */
 export const REALMS = ['norse', 'celtic', 'english'] as const;
@@ -45,6 +47,14 @@ export interface BarsPart {
   v: 1;
   sets: Record<string, Bars>;
   hidden: number[];
+}
+
+/**
+ * What the hero has learned since its level (points), and what counts once and has counted: each with the
+ * seed of its world before it (`learning.ts`).
+ */
+export interface LearnedPart extends Learned {
+  v: 1;
 }
 
 /** A settlement the hero was near: its name holds where its place does not. */
@@ -92,6 +102,7 @@ export interface HeroRecord {
   realm?: Realm;
   character: CharacterRecord;
   training?: TrainingPart;
+  learned?: LearnedPart;
   bars?: BarsPart;
   place?: PlacePart;
   /** The parts this build could not read, as they came. */
@@ -139,6 +150,15 @@ const readTraining: Reader<TrainingPart> = (raw, notes) => {
   notes.push(`there is no ${String(raw.class)} any more; the hero is a ${CLASSES[heir].name.one}`);
   return trainingOf({ class: heir, level });
 };
+
+const readLearned: Reader<LearnedPart> = ({ v, into, done }) =>
+  v === 1 && finite(into) && Array.isArray(done)
+    ? {
+        v: LEARNED_VERSION,
+        into: Math.max(0, into),
+        done: done.filter((d): d is string => typeof d === 'string'),
+      }
+    : null;
 
 const readBarsPart: Reader<BarsPart> = (raw) => {
   if (raw.v !== 1 || !isObject(raw.sets)) return null;
@@ -214,9 +234,10 @@ export function readHero(raw: unknown, character?: CharacterReadOptions): HeroRe
     return undefined;
   };
   const training = part('training', readTraining, 'the hero’s class and level');
+  const learned = part('learned', readLearned, 'what the hero had learned');
   const bars = part('bars', readBarsPart, 'what stood on the bars');
   const place = part('place', readPlace, 'the hero’s place');
-  const known = new Set([...OWN, 'training', 'bars', 'place']);
+  const known = new Set([...OWN, 'training', 'learned', 'bars', 'place']);
   for (const [key, kept] of Object.entries(parts)) if (!known.has(key)) unread[key] = kept;
   const realm = REALMS.find((r) => r === raw.realm);
   return {
@@ -231,6 +252,7 @@ export function readHero(raw: unknown, character?: CharacterReadOptions): HeroRe
       ...(realm ? { realm } : {}),
       character: looks,
       ...(training ? { training } : {}),
+      ...(learned ? { learned } : {}),
       ...(bars ? { bars } : {}),
       ...(place ? { place } : {}),
       ...(Object.keys(unread).length ? { unread } : {}),
