@@ -5030,7 +5030,7 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 ### WP-2.275 The interface in the world
 
-**Status: waits for sign-off** (P-084, section 10; D-1513; open: D-1566 to D-1569). In the walk on a computer. Scope:
+**Status 2027-01-01: signed off** (P-084, section 10; D-1513, D-1566 to D-1569). In the walk on a computer. Scope:
 
 - **One interface, two hosts** (`proving/playerInterface.ts`): what both pages need, stores, keys, bars and the main window, apart from the proving ground's fight (`proving/gameInterface.ts`) and the walk (`world/worldInterface.ts`).
 - **Where one is** (`world/placeNames.ts`): the name of the place from the world graph, a message on entering another, the settlements round it on the ribbon and the name of the one ahead.
@@ -5399,7 +5399,7 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.21 The level map in the game** (P-089). "Begin here", the title on entering an area, bands on the world map, the map made in a worker and kept with the world. _Done when:_ from a new hero to the first step outside takes no more than choosing a realm; walking the first 10 km of each realm shows a title at every border and never two within 20 s. Built 2026-12-31 and signed off 2027-01-01 (D-1554 to D-1557); report in `docs/history/levels.md`.
 - **WP-3.22 Foes in the land** (P-089). _Done when:_ on the first 10 km of a way a camp or a beast is in sight every two to three minutes; none stands within 150 m of a village; frame time grows by less than 1 ms. In three parts, agreed with the fight's session on 2027-01-01:
   - **WP-3.22a Who lives where**, and waking them round the hero, headless. Signed off 2027-01-01 (D-1558); report in `docs/history/foes.md`.
-  - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save. It comes before riding (D-1559).
+  - **WP-3.22b The fight in the walk**, by the fight's session once WP-2.275 is on `main`: the combat rules, targets and bars over the ground, the foes' figures on any ground, the hero's death, health in the save; a sprint that costs endurance, chases that end, and the con colors (D-1580, D-1581). It comes before riding (D-1559).
   - **WP-3.22c The two joined**: the groups of the land come to life in the walk, on the roads as they are drawn; the measurements of the package's _done when_ in the browser.
 - **WP-3.23 Experience** (P-089). _Done when:_ a simulated hero reaches level 5 in one evening (2 to 3 hours) and level 50 in about 40; gray foes give nothing. To be agreed with the same sessions first.
 

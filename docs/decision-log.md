@@ -9070,21 +9070,29 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
 
-### D-1566 · 2026-12-31 · open · The world's interface has no targets and no bars over the ground
+### D-1566 · 2026-12-31 · holds · The world's interface has no targets and no bars over the ground
 
 **Question.** The world has no fights yet: nothing to target, nobody in the group, no use for a slot. **Recommended**, and so in the code: the walk shows the compass, the name of the land, the round map where one wants it, messages, quests and oneself; the main window opens with its seven tabs and fills the same bars as on the proving ground, which stay hidden over the ground until there is something to use them on. No sample quests or targets stand in the world. The map and the free camera show no interface. `?ui=interim` has the explorer's lines back.
 
-### D-1567 · 2026-12-31 · open · The class last played is kept in the browser
+**Decided** 2027-01-01 (Niklas: "yes"). Holds as recommended.
+
+### D-1567 · 2026-12-31 · holds · The class last played is kept in the browser
 
 **Question.** A character has a people, a look and gear, but no class: on the proving ground the address or the panel says it. The main window in the world needs one. **Recommended**, and so in the code: the class, level and line that one was last, on either page, kept in the browser; an address goes before it, and who was nothing yet is the plain Berserker of level 50. It moves into the character's record once a character begins at level 1.
 
-### D-1568 · 2026-12-31 · open · A place is called by the smallest thing with a name
+**Decided** 2027-01-01 (Niklas: "ok"). Holds as recommended.
+
+### D-1568 · 2026-12-31 · holds · A place is called by the smallest thing with a name
 
 **Question.** Several named things hold one spot: a town, a wood, a range, a land. **Recommended**, and so in the code: the settlement within its fields, else the smaller of the wood or moor and the range or plain, else the land; for a swimmer the water first. A new name counts after a second, so that a border does not flicker, and a message says _You enter …_. The ribbon has the three nearest settlements of 100 people or more within 8 km, and the words of the one that one looks at stand under the zone's name.
 
-### D-1569 · 2026-12-31 · open · Alt with O lists the places, F1 the keys
+**Decided** 2027-01-01 (Niklas: "hmm; don't we have zone names? But you may be right..."). Holds as built. There are zones with names since the level map came into the game (WP-3.21, D-1555), after this was built: an area's name and levels show over the world as one enters it, and the compass names the smaller place. WP-3.22b puts a proposal for the two together before him.
+
+### D-1569 · 2026-12-31 · holds · Alt with O lists the places, F1 the keys
 
 **Question.** The seven tabs take L, the list of places, in the world too (D-1510). **Recommended**, and so in the code: the list is on Alt with O, copying the view on Alt with P, the keys' help is hidden until F1, and H shows the coordinates alone, since the interface has a compass and a map.
+
+**Decided** 2027-01-01 (Niklas: "ok"). Holds as recommended.
 
 ### D-1521 · 2026-12-31 · holds · No phone, tablet or controller for now
 
@@ -9425,3 +9433,17 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision.** Niklas, 2027-01-01: "Yes... you mean fighting afoot? Not sure we will have mounted combat." So fights on foot come before riding. Nobody fights from the saddle; whether anyone ever does is left open.
 
 **Question.** The world's walk has no fights: no combat rules, no target, no health to lose. Foes need all three (WP-3.22b), and the fight's session has the first mount (WP-2.276) next. **Recommended** by both sessions: the fights first. That session builds the fight in the walk; the director's part (WP-3.22a) and the joining of the two (WP-3.22c) are the history session's.
+
+### D-1580 · 2027-01-01 · holds · One who sprints gets away, and a foe that reaches nobody gives up
+
+**Decision** (Niklas, 2027-01-01: "most MMOs have mobs that you can outrun if you sprint to escape. I am not convinced we need mobs that run faster than a sprinting player. You can of course run out of endurance... A mob that is chasing but not hitting the player should give up after a while because they are unable to reach the player ... It might make sense that there are special mobs that are fast"). Three rules. The player can sprint, which costs endurance. No ordinary foe is faster than one who sprints; a few special kinds may be. A chase in which the foe reaches nobody for a while ends, and the group goes home.
+
+**What the original does**, by OpenDAoC: a sprint is 1.3 times the speed; each time endurance comes back, it takes 5 more than that; it needs more than 10 to begin and ends at 5. A monster leaves a fight after 25 s in which it neither struck nor was struck, and the time does not run while it is held. Below a third of its health a monster slows, down to a fifth of its speed.
+
+**What is ours today:** the player runs 9 m/s and has no sprint. Vargar chase at 11 m/s (D-708), the others at 7.5; a chase ends 150 and 100 m from where it began. Measured on 2027-01-01 with a hero who runs from two vargar without a sprint: none lived to 325 m. WP-3.22b builds the three rules and says what it makes of the vargar's speed, which D-708 set.
+
+### D-1581 · 2027-01-01 · holds · A foe's color says how it compares, and a gray one leaves one alone
+
+**Decision** (Niklas, 2027-01-01: "Green con or blue con would be easier, orange harder, red much harder, and purple very hard (much higher level). Gray mobs would not attack you even if aggressive and do not give XP"). A foe's level against one's own gives one of seven colors, as in the original: gray, green, blue, yellow, orange, red, purple. A gray foe never attacks first and is worth no experience.
+
+**What it needs:** the original's table of how many levels each color spans at each level, the color and a sign beside the name (the interface never signals by color alone), and foes that ask for it before they wake. WP-3.22b builds the color and the gray foes' peace; the experience is WP-3.23's.
