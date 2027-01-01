@@ -476,7 +476,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
   - [x] _A small log stuck out of the slope_ at -13.918622, 146.549057: the understory's logs lay level. They follow the ground under their ends now, as the forest floor's do.
   - [x] _The two red slabs_ (`cover-slab`), too regular: a rounded outcrop of the same sandstone.
   - [ ] _Flowers._ Meadows nearly full of them by climate and season, each with its own sorts and colors, and other land without; daisies over old ruins.
-  - [ ] _Charred woods_ round a burnt city, by how long ago it burned (with the history session, and the dead trees of D-1502).
+  - [ ] _Charred woods_ round a burnt city, by how long ago it burned (with the history session, and the dead trees of D-1502). The shape agreed: `LaidSite.burnt?: { years; reach }`, full years since the fire and how far from `dir` it went at most (m), added by this track and filled in by the history session; what stands of `trees` within it is charred as well.
   - He agrees with the order: ferns, then the ground's shiver (WP-2.228), then the river banks.
 - **Niklas's walk on the G14, 2026-12-31** (branch at 78bf78e0, `?trees=grown`). The grown trees, their hand-over to impostors and canopy, the fallen giants and the boulders are good; 20 to 28 fps, no stutter. To do:
   - [ ] _Snow._ The forest's floor shows through as dirty snow, and its edge against a clearing's white snow is a hard line. Later: tracks in the snow, and sinking in by its depth.
