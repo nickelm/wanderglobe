@@ -146,6 +146,8 @@ export interface WholeRule {
   room: { x: number; z: number; top: number; cut?: [number, number, number] };
   /** The opening in the roof over its middle (half sizes, m). */
   open: { x: number; z: number };
+  /** It has no walls: the day comes in on every side, and its fire lights the eaves and the stair. */
+  airy?: boolean;
 }
 
 /** One building type's grammar: masses, roof and the parts that dress it. */

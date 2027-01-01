@@ -76,6 +76,8 @@ export const ROOM_LOOK = {
   glare: 4,
   /** A figure takes the room's light whole from this deep inside its box (m). */
   step: 0.7,
+  /** How far the light of a hall without walls reaches past its floor: to its eaves and stair (m). */
+  past: 2.2,
 } as const;
 
 /** How the light falls at a share `night` of the night (0 to 1), from `ROOM_LOOK`'s two ends. */
@@ -101,7 +103,7 @@ export const lightAt = (
 /** What a room is lit by: its box and lights in the house's build frame. */
 export type LitRoom = Pick<
   Interior,
-  'rooms' | 'lights' | 'fire' | 'unglazed' | 'open' | 'cut' | 'tint'
+  'rooms' | 'lights' | 'fire' | 'unglazed' | 'open' | 'airy' | 'cut' | 'tint'
 > & {
   /** The kit built it whole: only what is marked as inside is lit by it, whatever its box holds. */
   marked?: boolean;
@@ -110,8 +112,8 @@ export type LitRoom = Pick<
 /** The room of a composed house. */
 export function litRoomOf(b: HouseBuild): LitRoom | null {
   if (!b.interior) return null;
-  const { rooms, lights, fire, unglazed, open, cut, tint, whole } = b.interior;
-  return { rooms, lights, fire, unglazed, open, cut, tint, marked: !!whole };
+  const { rooms, lights, fire, unglazed, open, airy, cut, tint, whole } = b.interior;
+  return { rooms, lights, fire, unglazed, open, airy, cut, tint, marked: !!whole && !airy };
 }
 
 /** A box no rain or snow falls in (build frame, m; from its floor to its ceiling). */
@@ -304,11 +306,19 @@ export class RoomLight {
     const mid = [0, 1, 2].map((k) => (box.min[k]! + box.max[k]!) / 2) as [number, number, number];
     const o = this.center.value;
     put(...mid, o);
-    this.half.value.set(mid[0] - box.min[0], mid[1] - box.min[1], mid[2] - box.min[2]);
+    const past = room.airy ? ROOM_LOOK.past : 0;
+    this.half.value.set(
+      mid[0] - box.min[0] + past,
+      mid[1] - box.min[1],
+      mid[2] - box.min[2] + past,
+    );
     this.marked.value = room.marked ? 1 : 0;
     this.warm.value.fromArray(room.tint ?? ROOM_LOOK.warm);
-    this.cut.value.set(...(room.cut ?? [0, 0, 1]));
-    this.opening.value.set(room.open?.x ?? 0, room.open?.z ?? 0);
+    const [a, c, most] = room.cut ?? [0, 0, 1];
+    this.cut.value.set(a, c, most + past);
+    // Without walls the day comes in everywhere, as it does under an open roof.
+    if (room.airy) this.opening.value.set(this.half.value.x, this.half.value.z);
+    else this.opening.value.set(room.open?.x ?? 0, room.open?.z ?? 0);
     this.axes.forEach((axis, k) => {
       put(mid[0] + Number(k === 0), mid[1] + Number(k === 1), mid[2] + Number(k === 2), axis.value);
       axis.value.sub(o).normalize();

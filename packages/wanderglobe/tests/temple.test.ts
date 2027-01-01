@@ -135,7 +135,8 @@ describe.each(WITH)('the temple of %s', (id) => {
   it('is lit through its roof, and rain falls through the opening alone', () => {
     const { b } = temple(id);
     const room = litRoomOf(b)!;
-    expect(room.marked).toBe(true);
+    // A hall without walls is lit whole, its shell too.
+    expect(room.marked).toBe(!b.interior!.airy);
     const { min, max } = room.rooms[0]!;
     const { open, cut = [0, 0, 1] } = b.interior!;
     const shelters = sheltersOf(b);

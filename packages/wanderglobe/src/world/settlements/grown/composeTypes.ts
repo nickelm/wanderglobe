@@ -195,6 +195,8 @@ export interface Interior {
   whole?: true;
   /** An opening in the roof over the room's middle (half sizes, m): sky and rain come in by it. */
   open?: { x: number; z: number };
+  /** It has no walls. */
+  airy?: true;
   /** The room's walls where its box has none: |x| · a + |z| · b < c. */
   cut?: [number, number, number];
   /** The color of its light (linear), where it is not a flame's. */

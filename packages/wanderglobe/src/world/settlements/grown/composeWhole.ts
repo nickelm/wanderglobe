@@ -239,6 +239,7 @@ function inside(
     rooms: [{ min: [-x, 0, -z], max: [x, top, z] }],
     whole: true,
     open: whole.open,
+    ...(whole.airy ? { airy: true as const } : {}),
     ...(cut ? { cut } : {}),
     // Ice lights the room pale, whatever burns beside it.
     ...(house.sign?.aspect === 'ice' && glows ? { tint: [0.6, 0.72, 0.82] as V3 } : {}),
