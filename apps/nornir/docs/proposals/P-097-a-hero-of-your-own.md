@@ -229,5 +229,5 @@ Accepted (Niklas, 2027-01-01: "Yes to all four, start with the lasting save. But
 - **The Warrior**: points, mail, shout and the free change of weapons, D-1629 to D-1631. Part 2 above is right but for its plate, its stag, its 2,548 points and its three plans.
 - **Groups** grow with the level: D-1632, open, for the talk about chapter 3.
 - **Robbers drop things made by chance**: D-1610.
-- **Feedback into this chat.** He asked for a window on the session, or "just a way to copy the view". F2 opens the note as before; Ctrl Enter keeps it and copies it as one picture, with the words, the place, the hour and the link written under it, to paste into the chat.
+- **Feedback into this chat.** He asked for a window on the session, or "just a way to copy the view". F2 opens the note as before; Enter keeps it and copies it (D-1660) as one picture, with the words, the place, the hour and the link written under it, to paste into the chat.
 - **Saves may break** if they must: "in the worst case, even fully broken, in which case we create a new save manually at the right level; the goal is to playtest". The promise of Part 3 stands; a day's work to keep an old save is not owed.

@@ -208,7 +208,8 @@ describe('a skin', () => {
       for (const on of [s.back, s.panel])
         expect(contrastOf(ink, on)).toBeGreaterThanOrEqual(READABLE);
     // What stands on the world is always outlined in the shade's color.
-    for (const ink of [s.words, s.wordsTitle, s.cellInk, ...Object.values(s.names)])
+    // The blue among the messages' colors is the thin line's.
+    for (const ink of [s.words, s.wordsTitle, s.cellInk, s.thinMana, ...Object.values(s.names)])
       expect(contrastOf(ink, s.shade)).toBeGreaterThanOrEqual(READABLE);
     expect(contrastOf(s.accentInk, s.accent)).toBeGreaterThanOrEqual(READABLE);
     if (s.icons.tile === 'filled')

@@ -52,9 +52,10 @@ export const PLACE_ACTIONS: readonly PlaceAction[] = Array.from(
 
 /**
  * What the interface does (P-084), by key or by a click on it, which asks for the same action
- * (`InputManager.ask`): the seven tabs of the main window, the friends of the group and oneself as the
+ * (`InputManager.ask`): the eight tabs of the main window, the friends of the group and oneself as the
  * friendly target, that friend's own target and its lead of the group, the names above heads, the round
- * map, the windows' lock, the next layout, the list of quickbinds, the skins and the full screen.
+ * map, the windows' lock, the next layout, the list of quickbinds, the skins, the
+ * messages' tabs and the full screen.
  */
 export const TAB_ACTIONS = [
   'tabCharacter',
@@ -64,6 +65,7 @@ export const TAB_ACTIONS = [
   'tabMagic',
   'tabSpecialization',
   'tabGroup',
+  'tabGame',
 ] as const;
 export type TabAction = (typeof TAB_ACTIONS)[number];
 /** The cells of the group's window, eight at the most. */
@@ -94,6 +96,7 @@ export const INTERFACE_ACTIONS = [
   'nextLayout',
   'quickbinds',
   'look',
+  'talk',
   'fullScreen',
 ] as const;
 export type InterfaceKey = (typeof INTERFACE_ACTIONS)[number];
@@ -192,10 +195,10 @@ export const DEFAULT_BINDINGS: Keymap = {
   ) as unknown as Record<BookmarkAction, readonly Binding[]>),
 };
 
-const TAB_KEYS = ['KeyP', 'KeyI', 'KeyK', 'KeyL', 'KeyB', 'KeyN', 'KeyG'];
+const TAB_KEYS = ['KeyP', 'KeyI', 'KeyK', 'KeyL', 'KeyB', 'KeyN', 'KeyG', 'F1'];
 
 /**
- * The keys where the interface is on (D-1510): the seven letters of its tabs, taken from whatever had
+ * The keys where the interface is on (D-1510): the letters of its tabs and F1, taken from whatever had
  * them on the ground, and its switches with Alt. Copying the place moves from P to Alt with P, the
  * list of places from L to Alt with O. In the free camera, which has no interface, the letters stay as they were.
  */

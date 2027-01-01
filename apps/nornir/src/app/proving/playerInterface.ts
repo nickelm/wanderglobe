@@ -16,7 +16,8 @@ import type { InputManager } from '../input/inputManager';
 import { comboName } from '../input/keyNames';
 import { loadFonts } from '../interface/fonts';
 import { Interface, WHOLE } from '../interface/interface';
-import { MESSAGES, TAKEN } from '../interface/notes';
+import { Sayings } from '../interface/talk';
+import type { MessageKind } from '../interface/talk';
 import { barNames, capOf, firstKeys, offer, Quickbinds } from '../interface/quickbinds';
 import { isSkin } from '../interface/skin';
 import type { SkinId } from '../interface/skin';
@@ -25,7 +26,9 @@ import type { SlotLook } from '../interface/slot';
 import { tileOf } from '../interface/mainWindow';
 import { KeyStore, LayoutStore, ScaleStore, SkinStore } from '../interface/stores';
 import type { Keeper } from '../interface/stores';
-import type { GameView, MessageView, Motion } from '../interface/view';
+import { keyList } from '../interface/keyList';
+import type { KeyLine } from '../interface/keyList';
+import type { GameView, Motion } from '../interface/view';
 import type { Bag } from './bag';
 import type { BarsHost, BarsView, PlaceButton } from './barsView';
 import { WHOM_NAMES } from './barsView';
@@ -36,7 +39,6 @@ import { currentCharacter } from '../character/current';
 import { itemLook } from './itemLook';
 import { mainHost, MainPages } from './mainPages';
 import type { FightOf } from './mainPages';
-import type { TakenWords } from './takenText';
 
 /** How long what was said last stands in the main window (s). */
 const NEWS = 4;
@@ -54,6 +56,8 @@ export interface Raised {
   script(): void;
   /** The page's own keys, which a slot may take. */
   readonly others?: Readonly<Record<string, string>>;
+  /** What its own keys do, for the list of keys. */
+  readonly keyLines?: readonly KeyLine[];
 }
 
 /** The names of a class, with a capital letter, and its level. */
@@ -72,7 +76,7 @@ export abstract class PlayerInterface implements BarsHost {
   private rows: readonly HTMLElement[] = [];
   private raised: Raised | null = null;
   protected ui: Interface | null = null;
-  protected readonly said: { text: string; at: number; taken?: MessageView['taken'] }[] = [];
+  protected readonly sayings = new Sayings();
   /** The page's clock (s), for the messages. */
   protected now = 0;
   /** When the whole of it was drawn last (ms). */
@@ -171,6 +175,9 @@ export abstract class PlayerInterface implements BarsHost {
           .filter(Boolean)
           .join(', '),
       refuse: (text) => this.say(text),
+      ask: (a) => this.input.ask(a),
+      keyOf: (a) => this.keyOf(a),
+      keys: () => keyList(this.keysKept.map, on.keyLines),
     });
     const ui = (this.ui = new Interface(
       document.body,
@@ -183,7 +190,7 @@ export abstract class PlayerInterface implements BarsHost {
           pages,
           on,
           () => {
-            const last = this.said.at(-1);
+            const last = this.sayings.all.at(-1);
             return last && this.now - last.at < NEWS ? last.text : '';
           },
           () => (this.drawn = -Infinity),
@@ -259,21 +266,9 @@ export abstract class PlayerInterface implements BarsHost {
     return keys ? comboName(keys) : '';
   }
 
-  /** Puts a few words into the messages. */
-  say(text: string): void {
-    const last = this.said.at(-1);
-    if (last?.text === text) last.at = this.now;
-    else this.said.push({ text, at: this.now });
-    if (this.said.length > MESSAGES.most) this.said.shift();
-  }
-
-  /** Tells of health that one lost: each time, for two blows may be alike. */
-  protected sayTaken({ text, critical }: TakenWords): void {
-    const { said } = this;
-    const told = said.filter((m) => m.taken);
-    if (told.length >= TAKEN) said.splice(said.indexOf(told[0]), 1);
-    else if (said.length >= MESSAGES.most) said.shift();
-    said.push({ text, at: this.now, taken: critical ? 'critical' : 'hit' });
+  /** Puts a few words into the messages; which tabs show them goes by their kind. */
+  say(text: string, kind: MessageKind = 'game', strong = false): void {
+    this.sayings.say(text, kind, this.now, strong);
   }
 
   /** Does what the keys and the clicks asked the interface for. Returns whether the main window was open. */
@@ -306,10 +301,5 @@ export abstract class PlayerInterface implements BarsHost {
       if (ui.tab) ui.showMain();
       else ui.show(this.view(forward), now);
     } else if (!ui.tab) ui.move(this.motion(forward));
-  }
-
-  /** The messages as they stand. */
-  protected get messages(): GameView['messages'] {
-    return this.said.map(({ text, at, taken }) => ({ text, age: this.now - at, taken }));
   }
 }

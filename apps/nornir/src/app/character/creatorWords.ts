@@ -2,6 +2,9 @@
 import type { FaceSlider } from '../../game/character/appearance';
 import type { Slider } from '../../game/character/peoples';
 
+/** What a class is for in a group. */
+export const ROLE_WORDS = { tank: 'Tank', damage: 'Damage', healer: 'Healer' } as const;
+
 export const PEOPLE_WORDS: Readonly<Record<string, string>> = {
   human: 'Of middle height and every build.',
   dvarg: 'Short and broad, heavy of bone.',

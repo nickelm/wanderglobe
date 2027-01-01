@@ -3,7 +3,7 @@
  * tape is drawn once, one and a half times round, and slides; the marks are moved on their own.
  */
 import { DEG } from '@nickelm/wanderglobe/core';
-import { el, Slot, textOf } from './dom';
+import { el, shownOf, Slot, textOf } from './dom';
 import type { GameView, MarkView } from './view';
 
 const PX = 3.25;
@@ -32,6 +32,25 @@ export function aheadOf(heading: number, marks: readonly MarkView[]): string {
   return words;
 }
 
+/** How wide a tag is, guessed from its letters, so that nothing is measured (px). */
+const wide = (tag: string): number => 8 + 6.4 * tag.length;
+/**
+ * Which marks have room for their tags: the nearest first, and none over another. It goes by the bearings
+ * alone, so that no tag comes and goes as one turns.
+ */
+export function roomFor(marks: readonly MarkView[]): ReadonlySet<MarkView> {
+  const has = new Set<MarkView>();
+  for (const m of [...marks].sort((a, b) => a.away - b.away)) {
+    const { tag } = m;
+    if (!tag) continue;
+    const free = [...has].every(
+      (o) => Math.abs(offOf(m.bearing, o.bearing)) * PX >= (wide(tag) + wide(o.tag!)) / 2,
+    );
+    if (free) has.add(m);
+  }
+  return has;
+}
+
 export class Compass {
   readonly el = el('ni-compass');
   private readonly ribbon = el('ni-back ni-ribbon');
@@ -42,7 +61,16 @@ export class Compass {
   private readonly slide = new Slot<number>(
     (tenths) => (this.tape.style.transform = `translateX(${(-tenths / 10) * PX}px)`),
   );
-  private readonly marks: { el: HTMLElement; kind: Slot<string>; at: Slot<number | null> }[] = [];
+  private readonly tags = el('ni-tags');
+  private readonly tagged = shownOf(this.tags);
+  private fitted: readonly MarkView[] | null = null;
+  private room: ReadonlySet<MarkView> = new Set();
+  private readonly marks: {
+    kind: Slot<string>;
+    at: Slot<number | null>;
+    tag: Slot<string>;
+    tagAt: Slot<number | null>;
+  }[] = [];
 
   constructor() {
     for (let d = -90; d <= 450; d += 15) {
@@ -62,7 +90,8 @@ export class Compass {
     this.place = textOf(place);
     const ahead = el('ni-ahead');
     this.ahead = textOf(ahead);
-    this.el.append(this.ribbon, zone, place, ahead);
+    this.tags.style.width = this.ribbon.style.width;
+    this.el.append(this.ribbon, this.tags, zone, place, ahead);
   }
 
   show(
@@ -75,23 +104,42 @@ export class Compass {
     this.slide.set(Math.round(10 * degrees(heading)));
     while (this.marks.length < marks.length) {
       const mark = el('ni-mark');
+      const tag = el('ni-tag', 'span');
       this.ribbon.append(mark);
+      this.tags.append(tag);
+      const slide = (e: HTMLElement, more: string) =>
+        new Slot<number | null>((x) => {
+          e.hidden = x === null;
+          if (x !== null) e.style.transform = `translateX(${x}px)${more}`;
+        });
       this.marks.push({
-        el: mark,
         kind: new Slot((k) => (mark.dataset.kind = k)),
-        at: new Slot((x) => {
-          mark.hidden = x === null;
-          if (x !== null) mark.style.transform = `translateX(${x}px)`;
-        }),
+        at: slide(mark, ''),
+        tag: textOf(tag),
+        tagAt: slide(tag, ' translateX(-50%)'),
       });
     }
+    // Between two whole views only the heading is another.
+    if (marks !== this.fitted) {
+      this.fitted = marks;
+      this.room = roomFor(marks);
+      this.tagged.set(this.room.size > 0);
+    }
+    const { room } = this;
     this.marks.forEach((m, i) => {
       const mark = marks[i];
-      if (!mark) return void m.at.set(null);
+      if (!mark) {
+        m.at.set(null);
+        m.tagAt.set(null);
+        return;
+      }
       m.kind.set(mark.kind);
       const off = offOf(mark.bearing, heading);
-      // What lies beyond the ribbon waits at its end.
-      m.at.set(Math.round(Math.max(-HALF + 2, Math.min(HALF - 2, off)) * PX));
+      // What lies beyond the ribbon waits at its end, without its words.
+      const at = Math.round(Math.max(-HALF + 2, Math.min(HALF - 2, off)) * PX);
+      m.at.set(at);
+      m.tag.set(mark.tag ?? '');
+      m.tagAt.set(room.has(mark) && Math.abs(off) < HALF - 4 ? at : null);
     });
     this.ahead.set(aheadOf(heading, marks));
   }

@@ -1,5 +1,5 @@
 /**
- * The bank at the lower right (P-084): the seven tabs of the main window with their keys, and over them
+ * The bank at the lower right (P-084): the eight tabs of the main window with their keys, and over them
  * the names above heads (for enemies, for friends and for oneself), the round map, and the windows' lock.
  */
 import { TAB_ACTIONS } from '../input/actions';

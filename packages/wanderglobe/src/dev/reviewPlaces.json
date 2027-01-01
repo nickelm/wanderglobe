@@ -852,7 +852,7 @@
       "package": "WP-3.22c",
       "date": "2027-01-01",
       "name": "Freksolm: the foxes by the road",
-      "look": "Seven foxes of level 1. They leave you alone until you strike one; each comes back four minutes after it fell. Walk here from the village's middle: 350 m northwest.",
+      "look": "Ten foxes of level 1. They leave you alone until you strike one; each comes back four minutes after it fell. Walk here from the village's middle: 350 m northwest.",
       "eye": {
         "lat": 51.340289,
         "lon": 113.802993,
@@ -963,6 +963,26 @@
       "clock": {
         "day": 200,
         "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.291b",
+      "date": "2027-01-01",
+      "name": "Freksolm: the landmarks on the compass",
+      "look": "On foot, turn round: the ribbon has pins for the middle of the village and its inn, each with a word under it, and the name and the distance of the one ahead. F1 lists the keys.",
+      "eye": {
+        "lat": 51.323069,
+        "lon": 113.841423,
+        "height": 1.8,
+        "heading": 109.0,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
       },
       "settled": "given",
       "history": "nornir-17"
