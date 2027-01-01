@@ -5261,6 +5261,14 @@ World track (P-081, D-1467; Niklas, 2026-12-30: "Maybe ambient occlusion is need
 
 World track, at the next generator bump (D-1436), since it moves the laid roads. A road bends gently between its gates in a settlement, and the street with it. _Done when_ main streets wind on seeds 3 and 1983 and no house stands on the paving.
 
+**Built** 2027-01-01, with WP-2.279, at generator version 47. `TOWN_BEND` (`networks/link.ts`) lays two seeded sines across a road where a settlement holds it: 9 m either side in a village to 17 m in a city, none at the middle, at a river crossing, by open water or on a curve the road has already. Over 30 settlements of 100 to 12,300 people on seed 1983 (18 with a road of some length in them) the road is a street over its whole length in 17 and over 48 of 58 points at Olgael; a stretch of 200 m bows by 22 m at the median; of 13,525 houses none stands on the paving, no door is lost and no road meets a wall without a gate. An older fault is mended with it (D-1532): a road that ends at the settlement's own point, as most do, was not followed by the street. Lamps and other things keep off the outer corner of a street's bend and its rounded end.
+
+### WP-2.279 Fields follow their country and stop at the settlement's edge
+
+World track (D-1399, D-1409), with WP-2.255 since both change the land. The fields round a settlement are those of its style region's kit or of its people's own; no hedge or wall of the fields stands within a settlement's outline. _Done when_ no settlement farms in a way its kit does not know, and the hedge at Thol Tho (seed 3) is gone.
+
+**Built** 2027-01-01. 510 of 16,171 settlements change their field system on seed 1983 and 3,562 of 12,864 on seed 3. Of the 92 towns with hedged or walled fields on the two seeds 24 had such boundaries inside their outline, 33 km together (Rosmaet 4.1 km, Makaabad 4.6 km); now none has. The regions are found once for the towns and the fields (0.2 s).
+
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
 World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.

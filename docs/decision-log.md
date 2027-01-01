@@ -8647,6 +8647,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: with the next change that bumps `GENERATOR_VERSION`.
 
+**Built** 2027-01-01 (WP-2.279, generator version 47). A settlement keeps its interim style's fields where its country's kit knows that style, and takes the kit's first style otherwise. 510 of 16,171 settlements change their field system on seed 1983 (3%), 3,562 of 12,864 on seed 3 (28%), where much of the land lies in regions of raised timber.
+
 ### D-1400 · 2026-12-29 · holds · How names learn the kit
 
 **Question** (D-1266). The history names its peoples before the engine makes regions, so names cannot read a region's kit from the graph. **Recommendation.** Add `kitForClimate` and the kits' ids to the contract when the naming package starts, so that the history applies the same majority rule to each people. It changes the contract, which needs Niklas's approval (D-680).
@@ -8676,6 +8678,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.229). The field boundaries do not know the planned settlements: at Thol Tho a tall hedge runs along the town's edge and hides the houses from the road. **Recommendation.** Draw no boundary within a planned settlement's outline, for every kit, in the package that makes fields follow their region (D-1399).
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.229: "Hedges [s]top at settlements edge, yes"). As recommended.
+
+**Built** 2027-01-01 (WP-2.279, generator version 47). No boundary within a settlement's outline plus 25 m, for every kit.
 
 ### D-1410 · 2026-12-29 · holds · Villages on piles in the wet tropics
 
@@ -8741,6 +8745,8 @@ A fifth is mended: seen from above, worn stone steps showed ragged dark lines, s
 **Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Keep small-scale relief on flat ground inside towns as a package of its own, after (a): the world track's session reports that Niklas likes the rolling ground in the ruins of Lienar Thraeth and wants it for the living cities too (2026-12-30), and likewise small hills under some villages, where the land has them, as under the Ruins of Inifoze. First measure how much a lane, a yard and a house's edge can bear before doors, steps and paving suffer.
 
 **Decided** 2026-12-30 (Niklas: "Yes to all four […] These stairs too. We do want villages that can be built in the mountains; lots of visual interest."). As recommended, in this order: the slabs and the ground's edges (WP-2.257), paths from the lanes to the doors, the roofs' shapes for a runner (D-1428), then natural ground inside settlements; the roads bend at the next generator bump (WP-2.255).
+
+**Built in part** 2027-01-01 (WP-2.255, generator version 47). The roads bend within a village, a town or a city, 9 m either side in a village to 17 m in a city, and the main streets with them.
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 
@@ -9391,6 +9397,12 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Bearing on D-1529.** There a guardian rests until something comes. Rounds are added to that: when it walks and when it rests is settled with that package. That its kills give nothing stays.
 
 **Rationale.** A defender is only as good as what it defends against, so its rules follow those of the monsters. A guardian is one or at most four to a place; guards make a gate look kept every day.
+
+### D-1532 · 2027-01-01 · holds · The main street follows a road that ends at the settlement's point
+
+**Found** (WP-2.255). Since WP-2.230 a main street takes the line of the laid road, but the search along the road stopped at once where a road began or ended exactly at the settlement's own point, as most do. In such places the street was laid on a guessed line beside the road, and at Karveg the road met the town wall without a gate. WP-2.230's count of houses on the paving did not show it, since the road's paving was kept free all the same.
+
+**Decision.** The road is followed from its very end. Plans of most towns on a road change with it, which the new world version allows for.
 
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
