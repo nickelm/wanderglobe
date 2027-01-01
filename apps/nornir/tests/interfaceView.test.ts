@@ -30,6 +30,7 @@ describe('what is shown', () => {
     name: id,
     side: 'enemy',
     chief: false,
+    con: 'yellow',
     health: 1,
     away: 10,
     target: false,

@@ -1,5 +1,10 @@
-/** The round map (P-084), an option beside the compass: the ground from above, north up, drawn at most ten times a second. */
-import { el } from './dom';
+/**
+ * The round map (P-084), an option beside the compass: the ground from above, north up, drawn at most ten
+ * times a second. The wheel over it, its two buttons and their keys take it closer and farther out.
+ */
+import type { Action } from '../input/actions';
+import { button, el, Slot } from './dom';
+import { ZOOMS } from './layout';
 import { skinVars } from './skin';
 import type { Skin } from './skin';
 import type { MapView, MarkView } from './view';
@@ -15,8 +20,9 @@ export class RoundMap {
   private readonly ctx = this.canvas.getContext('2d');
   private last = -Infinity;
   private colors: Record<string, string> = {};
+  private readonly zoom: Slot<number>;
 
-  constructor() {
+  constructor(ask: (a: Action) => void, keyOf: (a: Action) => string) {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     this.canvas.width = this.canvas.height = SIDE * ratio;
     this.canvas.style.width = this.canvas.style.height = `${SIDE}px`;
@@ -27,7 +33,28 @@ export class RoundMap {
       ctx.arc(SIDE / 2, SIDE / 2, SIDE / 2 - 0.5, 0, 2 * Math.PI);
       ctx.clip();
     }
-    this.el.append(this.canvas, el('ni-map-north', 'span', 'N'));
+    const step = (a: 'mapCloser' | 'mapFarther', name: string, sign: string) =>
+      button('ni-map-step', `${name} (${keyOf(a)})`, () => ask(a), sign);
+    const closer = step('mapCloser', 'Closer', '+');
+    const farther = step('mapFarther', 'Farther out', '−');
+    this.zoom = new Slot((now) => {
+      closer.disabled = now <= ZOOMS.least;
+      farther.disabled = now >= ZOOMS.most;
+      this.last = -Infinity;
+    });
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (e.deltaY) ask(e.deltaY < 0 ? 'mapCloser' : 'mapFarther');
+      },
+      { passive: false },
+    );
+    this.el.append(
+      this.canvas,
+      el('ni-map-north', 'span', 'N'),
+      el('ni-map-steps', 'div', closer, farther),
+    );
   }
 
   dress(skin: Skin): void {
@@ -35,11 +62,18 @@ export class RoundMap {
     this.last = -Infinity;
   }
 
-  show(map: MapView | null, heading: number, marks: readonly MarkView[], now: number): void {
+  show(
+    map: MapView | null,
+    zoom: number,
+    heading: number,
+    marks: readonly MarkView[],
+    now: number,
+  ): void {
     const { ctx, colors } = this;
+    this.zoom.set(zoom);
     if (!ctx || now - this.last < EVERY) return;
     this.last = now;
-    const px = SIDE / (map?.shows ?? ACROSS);
+    const px = SIDE / ((map?.shows ?? ACROSS) * 2 ** zoom);
     const c = SIDE / 2;
     ctx.clearRect(0, 0, SIDE, SIDE);
     ctx.fillStyle = colors['--shade'];

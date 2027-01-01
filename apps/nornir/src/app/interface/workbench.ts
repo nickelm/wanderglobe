@@ -20,6 +20,7 @@ import { classOf } from '../proving/classRow';
 import { lookOf } from '../proving/deedLook';
 import { itemLook } from '../proving/itemLook';
 import { mainHost } from '../proving/mainPages';
+import type { ConId } from './con';
 import { el } from './dom';
 import { loadFonts } from './fonts';
 import { Interface, WHOLE } from './interface';
@@ -125,6 +126,7 @@ const plateAt = (i: number, now: number) => {
   };
 };
 
+const CONS: readonly ConId[] = ['yellow', 'gray', 'red', 'blue', 'purple', 'orange', 'green'];
 const foes = Array.from({ length: count }, (_, i) => ({
   id: `foe${i}`,
   name: i === 1 ? 'Raider Chief' : i % 6 === 3 ? 'Ketil' : 'Raider',
@@ -132,6 +134,7 @@ const foes = Array.from({ length: count }, (_, i) => ({
   chief: i === 1,
   health: [1, 0.83, 0.57, 0.94, 0.4, 0.72][i % 6],
   away: 6 + 1.7 * i,
+  con: i % 6 === 3 ? null : CONS[(5 * i) % CONS.length],
 }));
 
 let friend: string | null = 'Ragna';
@@ -181,13 +184,14 @@ function castAt(now: number): CastView | null {
 function view(now: number): GameView {
   const unitOf = (id: string | null): TargetView | null => {
     const m = GROUP.find((x) => x.id === id);
-    if (m) return { ...m, line: '12 m' };
+    if (m) return { ...m, line: '12 m', con: null };
     const f = foes.find((x) => x.id === id);
     if (!f) return null;
     return {
       ...member(f.name, f.health, null),
       id: f.id,
       line: 'on Ketil · 21 m',
+      con: f.con,
       effects: [effect('sign.sluggish', '9')],
     };
   };
@@ -213,6 +217,7 @@ function view(now: number): GameView {
     })),
     heading: headingAt(now),
     zone: 'The Ashen Ford',
+    place: 'Skarholm · Levels 24–27',
     marks: [
       { kind: 'goal', bearing: -0.45, away: 260 },
       { kind: 'enemy', bearing: -0.95, away: 21, target: true },

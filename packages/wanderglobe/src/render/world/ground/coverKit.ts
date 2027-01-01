@@ -105,7 +105,7 @@ export const COVER_RANGE: Readonly<Record<CoverKind, number>> = {
   'cover-boulder-small': 300,
   'cover-boulder': 650,
   'cover-boulder-lichen': 650,
-  'cover-slab': 700,
+  'cover-slab': 480,
   'cover-boulder-large': 800,
   // The understory (WP-2.54b).
   'cover-fern': 120,

@@ -1,24 +1,30 @@
 {
-  "name": "Sandstone slab",
-  "class": "cover",
+  "name": "Sandstone outcrop",
+  "class": "floor",
   "scheme": "sandstone",
   "groups": {
     "rock": "patch"
   },
   "parts": [
     {
-      "type": "box",
+      "type": "blob",
       "group": "rock",
-      "center": [0, 0.25, 0],
-      "size": [2.6, 0.7, 1.8],
-      "yaw": 8
+      "center": [0.1, 0.02, 0],
+      "radius": [1.45, 0.56, 1.0],
+      "sides": 10,
+      "stacks": 5,
+      "waves": 0.2,
+      "seed": 41
     },
     {
-      "type": "box",
+      "type": "blob",
       "group": "rock",
-      "center": [-0.25, 0.8, 0.1],
-      "size": [1.8, 0.5, 1.3],
-      "yaw": -6
+      "center": [-0.5, 0.12, 0.16],
+      "radius": [0.86, 0.82, 0.74],
+      "sides": 8,
+      "stacks": 5,
+      "waves": 0.18,
+      "seed": 12
     }
   ]
 }

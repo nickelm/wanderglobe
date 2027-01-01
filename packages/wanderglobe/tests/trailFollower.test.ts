@@ -266,6 +266,24 @@ describe('the trails as the player goes about', () => {
     expect([paths.pace, paths.yields, s.layer.pace]).toEqual([0, true, 0]);
     s.look();
     expect([paths.pace, paths.yields]).toEqual([1, false]);
+    // On the map the tiles take turns with the frames: two light ones between their calls.
+    const spare = () => (paths as unknown as { spare(): boolean }).spare();
+    const frames = (...ms: number[]) => {
+      for (const t of ms) {
+        now += t;
+        s.look();
+      }
+    };
+    expect(spare()).toBe(false);
+    frames(16, 90, 16);
+    expect(spare()).toBe(false);
+    frames(16);
+    expect([spare(), spare()]).toEqual([true, false]);
+    frames(30, 30);
+    expect(spare()).toBe(true);
+    // The walk has its own say (`hold`).
+    s.stand(4500);
+    expect([spare(), spare()]).toEqual([true, true]);
   });
 
   it('end with their world', () => {

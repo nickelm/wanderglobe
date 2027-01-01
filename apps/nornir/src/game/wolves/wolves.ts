@@ -51,6 +51,7 @@ import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../character/controller';
 import type { CharacterGround, CharacterTuning } from '../character/controller';
 import type { BodyObstacles, KinematicBody } from '@nickelm/wanderglobe/body';
+import { isGray } from '../combat';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
 import { along } from '../foes/steer';
 import { PLAIN, shareAt } from '../classes';
@@ -105,6 +106,10 @@ export class WolfPack {
   slotBase = 0;
   /** Seconds some wolf of the pack has been held in this chase. */
   heldTotal = 0;
+  /** When one of them last bit or was struck, or could not act, in this chase (the rules' clock, s). */
+  lastBlow = 0;
+  /** How far it follows, where its host says so (m). */
+  leash: number | null = null;
   /** The pack's leader (a jättevarg), the last of `wolves`, if it was spawned with one. */
   leader: Wolf | null = null;
   /** How many of its wolves, the leader apart, have fallen in this fight. */
@@ -229,6 +234,9 @@ export interface PackOptions {
   leader?: boolean;
   /** The level of all of them, the place's to say (D-1238); the tables' own when left out. */
   level?: number;
+  /** What its decisions are drawn by, and how far it follows (m), as the foes' (`SpawnOptions`). */
+  key?: string;
+  leash?: number;
 }
 
 export class Wolves {
@@ -257,7 +265,7 @@ export class Wolves {
   private packCount = 0;
   private events: WolfEvent[] = [];
   /** What was spawned since the last clear, for the reset: a pack that fell whole too. */
-  private placed: { home: Vec3d; size: number; opts: PackOptions }[] = [];
+  private placed: { id: number; home: Vec3d; size: number; opts: PackOptions }[] = [];
 
   constructor(opts: WolvesOptions) {
     this.n = opts.numbers ?? WOLVES;
@@ -326,7 +334,9 @@ export class Wolves {
     const id = this.packCount++;
     const { level = PLAIN.level } = opts;
     const share = shareAt(level);
-    const pack = new WolfPack(id, home.clone().normalize(), size, this.rolls.fork(String(id)));
+    const rolls = this.rolls.fork(opts.key ?? String(id));
+    const pack = new WolfPack(id, home.clone().normalize(), size, rolls);
+    pack.leash = opts.leash ?? null;
     for (let i = 0; i < size + (opts.leader ? 1 : 0); i++) {
       // The leader comes after the wolves and draws from its own fork, so theirs are as before.
       const lead = i === size;
@@ -379,7 +389,7 @@ export class Wolves {
       this.emit({ type: 'spawn', time: this.time, id: wid, pack: id });
     }
     this.packs.push(pack);
-    this.placed.push({ home: pack.home.clone(), size, opts });
+    this.placed.push({ id, home: pack.home.clone(), size, opts });
     return pack;
   }
 
@@ -388,6 +398,14 @@ export class Wolves {
     for (const p of this.packs) for (const w of p.wolves) this.removeWolf(w);
     this.packs.length = 0;
     this.placed = [];
+  }
+
+  /** Takes one pack out of the fight and the scene, and out of the reset. */
+  dismissPack(pack: WolfPack): void {
+    const at = this.packs.indexOf(pack);
+    if (at >= 0) this.packs.splice(at, 1);
+    for (const w of pack.wolves) this.removeWolf(w);
+    this.placed = this.placed.filter((p) => p.id !== pack.id);
   }
 
   /** Whether a jättevarg's pack was spawned since the last clear, fallen by now or not. */
@@ -504,6 +522,7 @@ export class Wolves {
               break;
           }
         this.turnOn(w);
+        if (w.fighting) this.noteBlow(w);
         if (!w.removed) this.pose(w);
       }
       if (held) pack.heldTotal += dt;
@@ -511,10 +530,14 @@ export class Wolves {
       if (pack.target !== null) {
         // One who fell leaves the fight to whoever else has angered them.
         if (!this.living(pack.target)) pack.target = this.nextOf(pack) ?? pack.target;
-        let home = !this.living(pack.target) || pack.heldTotal >= this.n.held.giveUp;
+        let home =
+          !this.living(pack.target) ||
+          pack.heldTotal >= this.n.held.giveUp ||
+          now - pack.lastBlow >= this.combat.n.chase.quits;
         if (!home && pack.chaseStart)
           for (const w of pack.wolves)
-            if (w.fighting && this.flat(w, pack.chaseStart) > this.n.leash) home = true;
+            if (w.fighting && this.flat(w, pack.chaseStart) > (pack.leash ?? this.n.leash))
+              home = true;
         if (home) this.goHome(pack);
         else if (!pack.fighting && !pack.wolves.some((w) => w.state === 'flee')) {
           pack.target = null;
@@ -525,6 +548,14 @@ export class Wolves {
     // Packs whose wolves have all left.
     for (let i = this.packs.length - 1; i >= 0; i--)
       if (this.packs[i].wolves.every((w) => w.removed)) this.packs.splice(i, 1);
+  }
+
+  /** When the pack last had to do with anybody, as the foes' (`../foes/foes.ts`, D-1580). */
+  private noteBlow(w: Wolf): void {
+    const { combat, time } = this;
+    const kept = w.fighter.out(combat.time) !== null || w.fighter.rooted(combat.time);
+    const last = kept ? time : time - (combat.time - w.fighter.lastFight);
+    w.pack.lastBlow = Math.max(w.pack.lastBlow, last);
   }
 
   // Whom they attack (WP-2.198), as the foes do (`../foes/foes.ts`).
@@ -810,6 +841,7 @@ export class Wolves {
       pack.chaseStart = w.controller.spot.clone();
       pack.heldTotal = 0;
       pack.fallen = 0;
+      pack.lastBlow = this.time;
       // The slots start from the side the pack comes from.
       const { e, nn } = this.toward(w, t.feet);
       pack.slotBase = Math.atan2(-e, -nn);
@@ -910,7 +942,7 @@ export class Wolves {
 
   // --- Seeing and moving --------------------------------------------------------------------
 
-  /** The nearest player-side fighter the wolf sees within its aggro range, or null. */
+  /** The nearest player-side fighter the wolf sees within its aggro range and is not gray to, or null. */
   private spot(w: Wolf): string | null {
     const range = this.night ? this.n.aggro.night : this.n.aggro.day;
     let best: string | null = null;
@@ -918,7 +950,7 @@ export class Wolves {
     for (const f of this.combat.fighters.values()) {
       if (f.spec.side !== 'player' || f.dead) continue;
       const dist = f.feet.distanceTo(w.fighter.feet);
-      if (dist > range || dist >= bestDist) continue;
+      if (dist > range || dist >= bestDist || isGray(f, w.fighter)) continue;
       if (!this.combat.sight(w.fighter, f)) continue;
       best = f.id;
       bestDist = dist;

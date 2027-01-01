@@ -35,6 +35,7 @@ export type { Build, Built } from './build';
 export {
   armorWorn,
   evasionAt,
+  fightsLeft,
   guardOf,
   heaviestAt,
   ranksAt,

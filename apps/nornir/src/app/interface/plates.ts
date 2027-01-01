@@ -1,9 +1,10 @@
 /**
  * Names and health bars above heads (P-084): apart for enemies and friends, for those near enough, and
  * for so many at the most; one's target is always among them. An enemy's bar is squared with a diamond
- * before the name, a friend's rounded with a dot. Whoever is held keeps the sign of it over its head with
+ * before the name and its con behind it, a friend's rounded with a dot. Whoever is held keeps the sign of it over its head with
  * the names off, so that nobody wakes a foe unawares (WP-2.222).
  */
+import { ConSign } from './con';
 import { el, fillOf, flagOf, Slot, textOf } from './dom';
 import { Effects } from './effects';
 import type { Motion, PlateView } from './view';
@@ -43,6 +44,7 @@ class Plate {
   private readonly gone = flagOf(this.el, 'ni-gone');
   private readonly at = new Slot<string>((t) => (this.el.style.transform = t));
   private readonly holds = new Effects(3, 18);
+  private readonly con = new ConSign(12);
 
   constructor() {
     const name = el('ni-plate-name', 'span');
@@ -51,7 +53,7 @@ class Plate {
     this.health = fillOf(fill);
     this.el.append(
       this.holds.el,
-      el('ni-plate-head', 'div', el('ni-side', 'span'), name),
+      el('ni-plate-head', 'div', el('ni-side', 'span'), name, this.con.el),
       el('ni-bar', 'div', fill),
     );
   }
@@ -61,6 +63,7 @@ class Plate {
     this.name.set(p.name);
     this.health(p.health);
     this.kind.set(p.side === 'enemy' && p.chief ? 'chief' : p.side);
+    this.con.set(p.con);
     this.target.set(p.target);
     this.far.set(p.away > PLATES.far && !p.target);
     this.holds.show(p.holds);
