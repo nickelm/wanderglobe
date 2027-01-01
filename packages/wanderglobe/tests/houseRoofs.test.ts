@@ -66,7 +66,7 @@ function slabTops(slabs: readonly RoofSlab[]): Tops {
 const ROOFING = /eave|field|ridge$|lean-to-bay|porch-|dormer|hip-cone|chimney|smoke-hood/;
 
 /** The slots of a covering. */
-const COVERING = new Set([SLOT_INDEX.shingle, SLOT_INDEX.turf]);
+const COVERING = new Set([SLOT_INDEX.shingle, SLOT_INDEX.turf, SLOT_INDEX.thatch]);
 
 describe('the roofs of grown houses as slabs', () => {
   for (const id of [

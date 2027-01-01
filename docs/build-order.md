@@ -5406,6 +5406,10 @@ World track (D-1536), after WP-2.238. The three realms build in their own style 
 
 World track (P-077, D-1533), after WP-2.238. The same for `celtic-greens`. _Done when_ as for WP-2.238.
 
+**Built** 2027-01-01, for Niklas to judge from pictures. A round house under thatch whose posts are six living trees (`temple_grove.py`); their boughs carry the roof, and their crowns leaf in a ring round the sky. Measured on all 19 Celtic places of seed 1983 with 1,000 people and more, as its history of today settles them (`tools/temples.preview.ts`): each has its temple, 17 to 101 m from its market, with a door a body can walk to; no other door is lost; houses are 0.3% fewer over all. A man of 1.8 m and a troll of 3.2 m walk in and to both healers under every faith (`tests/temple.test.ts`). The lights in its leaves hang at points that the kit gives (`spark-*`, `houseLights`). On a slope a temple's floor may stand 2 m over the ground before its door, half a meter more than another house's: at Meiga and Linar Paenar Baech the hill behind came in over the floor by 7 and 26 cm. Plans of these towns change, the stored world does not, so the world version stays. The ancient Celts held groves sacred, so a ring of trees comes nearer to a historical place of worship than the other temples do.
+
+**Signed off** 2027-01-01, from pictures (Niklas: "Okay with the sacred groves", "I approve of the Celtic temple: looks great. Merge to main please."). Its leaves are to come from the new trees (WP-2.294).
+
 ### WP-2.239 Temples: earthen courts and raised timber
 
 World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.

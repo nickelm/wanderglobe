@@ -447,8 +447,9 @@ function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
     const h = d.house;
     const f = d.feet[0]!;
     const plinth = ruleOf(packOf(t.pack, h), h.type).plinth;
+    const whole = packOf(t.pack, h).houses[h.type]?.whole;
     // Before the door, or before the stoop of a house that has a deep one.
-    const before = f.hv + (packOf(t.pack, h).houses[h.type]?.whole?.before ?? 0) + 0.6;
+    const before = f.hv + (whole?.before ?? 0) + 0.6;
     const doorX = f.x + before * f.uy;
     const doorY = f.y - before * f.ux;
     const door = ground(doorX, doorY);
@@ -469,7 +470,9 @@ function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
         }
       }
     }
-    const floor = Math.max(door + plinth, Math.min(hi + 0.12, door + plinth + 1.1));
+    // A temple's wide floor may stand higher: the hill behind it must not come in over the floor.
+    const most = door + plinth + (whole ? 1.6 : 1.1);
+    const floor = Math.max(door + plinth, Math.min(hi + 0.12, most));
     d.buried = hi - floor > 0.3;
     h.floorZ = floor;
     h.lowZ = Math.min(lo, floor);

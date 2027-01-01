@@ -225,6 +225,8 @@ export const EXPECTED_TEMPLES: Readonly<Record<string, Expected>> = {
   'temple-long-room': whole([11.6, 9.4, 21.2], 'board'),
   'temple-crown': { ...whole([19, 13.6, 20.5], 'stone'), opening: [2.6, 3.3] },
   'temple-crown-room': whole([14.4, 10.4, 15.2], 'stone'),
+  'temple-grove': { ...whole([19, 17.5, 20.5], 'stone'), opening: [2.6, 3.3] },
+  'temple-grove-room': whole([15.4, 9.6, 15.9], 'stone'),
   'sign-hearth': whole([2.5, 2.4, 2.5], 'stone'),
   'sign-fire': whole([2.3, 1.8, 2.3], 'iron'),
   'sign-ice': whole([2.7, 2.7, 2.5], 'stone'),
