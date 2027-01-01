@@ -71,6 +71,13 @@ const BASE_RANGE = {
   forestFloor: GROUND_PROFILE.layers.forestFloor.range[1],
 };
 
+/** The cover's flowers from before the meadows (WP-2.160b). */
+const FLOWER_TUFTS = [
+  'cover-flowers-cream',
+  'cover-flowers-yellow',
+  'cover-flowers-violet',
+] as const;
+
 /** The shared build budget's lease names of the layers on it. */
 const LEASES: Partial<Record<LayerName, string>> = {
   cover: 'cover',
@@ -99,6 +106,16 @@ const WRITERS: Record<LayerName, (s: Host, b: LayerBudget, was: LayerBudget | nu
     g.rangeScale = b.range[1] / BASE_RANGE.grass;
     g.maxAltitude = b.ceiling ?? Infinity;
     if (was && (!b.enabled || !sameRange(was, b))) g.release();
+  },
+  // The flowers: their heads in the carpet, and the meadows' color in the ground's shader. The old
+  // tufts of flowers keep their places and are drawn only without them.
+  flowers: (s, b, was) => {
+    const f = s.grass.flowers;
+    f.enabled = b.enabled;
+    f.range = b.range[1];
+    s.terrain.land.bloom.strength.value = on(b.enabled);
+    s.groundCover.hide(b.enabled ? FLOWER_TUFTS : []);
+    if (was && !b.enabled) f.release();
   },
   // The cover: its chunks and each kind's mesh; the roots' GPU tables stay.
   cover: (s, b, was) => {

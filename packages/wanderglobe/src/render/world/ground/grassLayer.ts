@@ -37,6 +37,8 @@
  *   through them; the layers sink into the ground over the last third of their range while
  *   their shade turns to the ground's own, so the carpet ends in the painted ground without a
  *   line or a pattern of dots.
+ * - **Flowers** (WP-2.160b). The same pass writes what flowers at each node (`bloom.ts`), and the
+ *   heads stand in the carpet from it (`flowerLayer.ts`).
  * - **Wind.** The weather's air at the eye's ground point (`airVelocity`), across the ground;
  *   gusts roll over the meadow as waves along the wind at about half its speed (WIND_WAVE and
  *   a longer swell), each clump stirring slowly at its own phase. The phases advance on the
@@ -53,7 +55,7 @@ import {
   StorageBufferAttribute,
   Vector3,
 } from 'three/webgpu';
-import type { ComputeNode, Node, StorageBufferNode } from 'three/webgpu';
+import type { ComputeNode, Node, StorageBufferNode, WebGPURenderer } from 'three/webgpu';
 import {
   attribute,
   clamp,
@@ -106,6 +108,7 @@ import { dataTileFor, lakeSampler } from '../../common/terrain/tileMesh';
 import { TOWN_GREEN, TOWN_PARK } from '../city/cityLayer';
 import { riverGap, riverStretches } from '../forest/forestLayer';
 import type { RiverStretch } from '../forest/forestLayer';
+import { FlowerLayer } from './flowerLayer';
 import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
@@ -120,6 +123,7 @@ import { PAINT_LAYER } from '../../../workers/paintKit';
 import type { CoverAir } from './groundCoverLayer';
 import { GROUND_PROFILE } from '../../../profiles/ground';
 import { dropMesh } from '../../common/dropMesh';
+import type { CullView } from '../../common/terrain/quadtree';
 
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
@@ -400,6 +404,8 @@ export class GrassLayer {
     lag: 0,
     bare: 0,
   };
+  /** The flowers in the carpet (WP-2.160b), a layer of its own in the profile. */
+  readonly flowers: FlowerLayer;
   /** The anchor of the field the GPU's buffers hold, and whether the shells' mesh has them. */
   private gpuAnchor: Vec3d | null = null;
   private shellsFilled = false;
@@ -432,8 +438,12 @@ export class GrassLayer {
     ) as Record<InputName, StorageBufferAttribute>,
     /** Per node: the ground's shaded albedo and how much grows (clumps). */
     albedo: new StorageBufferAttribute(new Float32Array(NODES * 4), 4),
-    /** Per node: the kind's height and width, the shells' density, the scrub's share. */
-    kind: new StorageBufferAttribute(new Float32Array(NODES * 4), 4),
+    /**
+     * Per node: the kind's height and width, the shells' density, the scrub's share; and after
+     * all of those, per node, what flowers there: how densely, which (`packSorts`), the grass's
+     * height round it. One buffer, for the pass has the eight that a stage may bind.
+     */
+    kind: new StorageBufferAttribute(new Float32Array(NODES * 2 * 4), 4),
   };
   private kernel: ComputeNode | null = null;
   private readonly u = {
@@ -461,7 +471,19 @@ export class GrassLayer {
   constructor(
     private readonly terrain: TerrainRenderer,
     private readonly lighting: PlanetLighting,
-  ) {}
+  ) {
+    this.flowers = new FlowerLayer(lighting, terrain.land.bloom);
+    this.flowers.setGround({
+      pos: this.gpu.inputs.pos,
+      slope: this.gpu.inputs.slope,
+      albedo: this.gpu.albedo,
+      kind: this.gpu.kind,
+      nodes: NODES,
+      n: this.u.n as unknown as Node<'int'>,
+      sway: (foot, up, phase) => this.sway(foot, up, phase),
+    });
+    this.group.add(this.flowers.group);
+  }
 
   setInfrastructure(scene: InfraScene | null): void {
     this.infra = scene;
@@ -488,6 +510,7 @@ export class GrassLayer {
     heightAboveGround: number,
     air?: CoverAir,
     renderer?: { compute(node: ComputeNode): unknown },
+    view?: CullView,
   ): void {
     const opts = this.terrain.meshOptions();
     const show =
@@ -585,6 +608,8 @@ export class GrassLayer {
     this.u.shellRange.value = t.shells;
     this.updateAir(ground, f.anchor, R, dt, air);
     for (const m of [this.clumps, this.shells]) if (m) placeCameraRelative(m, f.anchor, eye);
+    if (renderer && this.stats.computes > 0)
+      this.flowers.update(eye, f, view, renderer as WebGPURenderer);
     this.stats.lag = this.gpuAnchor ? this.gpuAnchor.distanceTo(f.anchor) : 0;
     this.stats.bare = this.shells && !this.shellsFilled ? 1 : 0;
     this.stats.clumpMs = 0;
@@ -909,7 +934,7 @@ export class GrassLayer {
       StorageBufferNode<'vec4'>
     >;
     const outAlbedo = storage(this.gpu.albedo, 'vec4', NODES);
-    const outKind = storage(this.gpu.kind, 'vec4', NODES);
+    const outKind = storage(this.gpu.kind, 'vec4', NODES * 2);
     return Fn(() => {
       const k = instanceIndex;
       If(k.lessThan(u.count), () => {
@@ -994,6 +1019,15 @@ export class GrassLayer {
           float(green),
         );
         outAlbedo.element(k).assign(vec4(albedo, density));
+        // What flowers here, where the grass may stand: a town's greens are mown.
+        const tall = mix(
+          shape((s) => s.height),
+          float(1),
+          float(green),
+        ).mul(mix(0.55, 1, min(density.mul(1.3), 1)));
+        outKind
+          .element(k.add(NODES))
+          .assign(vec4(g.flowers.mul(keep).mul(mix(1, 0.3, float(green))), g.sorts, tall, 0));
         outKind.element(k).assign(
           vec4(
             mix(
@@ -1029,7 +1063,11 @@ export class GrassLayer {
     shell.setAttribute('gFlat', new BufferAttribute(new Float32Array(6), 2));
     shell.setIndex([0, 1, 2]);
     clump.instanceCount = shell.instanceCount = 0;
-    return [new Mesh(clump, this.materials.clump), new Mesh(shell, this.materials.shell)];
+    return [
+      new Mesh(clump, this.materials.clump),
+      new Mesh(shell, this.materials.shell),
+      ...this.flowers.sample(renderer as WebGPURenderer),
+    ];
   }
 
   /** The clumps: one instance per cell of the lattice at `spacing` round the field. */
@@ -1129,7 +1167,7 @@ export class GrassLayer {
   /** Read-only views of the field's buffers for the materials. */
   private nodes() {
     const ro = (a: StorageBufferAttribute) =>
-      storage(a, 'vec4', NODES).toReadOnly() as unknown as StorageBufferNode<'vec4'>;
+      storage(a, 'vec4', a.count).toReadOnly() as unknown as StorageBufferNode<'vec4'>;
     return {
       pos: ro(this.gpu.inputs.pos),
       up: ro(this.gpu.inputs.up),
@@ -1375,6 +1413,7 @@ export class GrassLayer {
     }
     this.clumps = null;
     this.shells = null;
+    this.flowers.release();
     this.stats.clumps = 0;
     this.stats.shellTriangles = 0;
     this.stats.triangles = 0;
@@ -1385,5 +1424,6 @@ export class GrassLayer {
     this.materials?.clump.dispose();
     this.materials?.shell.dispose();
     this.clumpModel.dispose();
+    this.flowers.dispose();
   }
 }

@@ -495,6 +495,8 @@ export class GroundCoverLayer {
   enabled = true;
   /** Scales every kind's range (quality tiers; 1 = laptop). */
   rangeScale = 1;
+  /** Kinds that keep their places and are not drawn (`hide`). */
+  private hidden: ReadonlySet<string> = new Set();
   /** Where the kinds with a simpler form change to the first (m), the next moving with it; null: their own. */
   simpleFrom: number | null = null;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
@@ -1515,7 +1517,7 @@ export class GroundCoverLayer {
       let capacity = 0;
       for (const c of this.chunks.values()) {
         const data = c.lists.get(kind);
-        if (!data) continue;
+        if (!data || this.hidden.has(kind)) continue;
         // Chunks wholly out of range or out of view are skipped: a sphere round the chunk's
         // ground, wide enough for its relief.
         const center = this.center.copy(c.origin).scale(1 + (c.lift * ex) / c.origin.length());
@@ -1847,6 +1849,12 @@ export class GroundCoverLayer {
     g.setAttribute('softColor', new InterleavedBufferAttribute(soft, 3, 3));
     g.setAttribute('tint', new BufferAttribute(geo.tint, 1));
     g.setAttribute('part', new BufferAttribute(geo.part, 1));
+  }
+
+  /** Leaves kinds undrawn whose place something else has taken; what is placed stays. */
+  hide(kinds: readonly ItemKind[]): void {
+    this.hidden = new Set(kinds);
+    this.dirty = true;
   }
 
   /** Drops every chunk (world or infrastructure change). */
