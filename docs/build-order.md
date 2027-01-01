@@ -4176,6 +4176,8 @@ The ferns are calmer than today's. The bushes are not at a walk's pace: painted 
 2. Ferns still cast no shadow in the objects' shadow map, as before. Recommended: leave it, since a hollow would add its ferns to every shadow pass.
 3. If the dry bushes shimmer on the G14, paint their leaves (`openKit.ts`, the `dry` tiles) a third larger.
 
+**Merged for the test, not signed off** (2027-01-01, Niklas: "Merge with ferns").
+
 ### WP-2.160b Flower meadows
 
 World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01-01: "I could see some meadows being virtually filled with flowers (maybe depending on time of year and climate for different sorts and colors)", "Other areas maybe not (no flowers)", "overgrown ruins with [...] daisies everywhere"). Flower heads on the grass carpet, drawn by the GPU from the same field as the blades, and their color on the ground farther out, so a flowering hillside reads from afar. Files: `src/render/world/ground/` (`grassLayer.ts`, a module of its own for the flowers), `src/render/world/terrain/paintedGround.ts`, `src/profiles/ground.ts`.
@@ -4195,11 +4197,15 @@ World track, on `claude/vigilant-bohr-26kl2c`, beside WP-2.160a (Niklas, 2027-01
 
 **Open questions.** (1) Which sites carry daisies: recommended, those with standing walls and headstones in green country, by the site's own radius at strength 0.9; not every mound. (2) On a phone the flowers are off altogether; recommended to keep that until the G14's figure is known, then to try the far color alone. (3) Flowers by the field's edges and on fallow land: none on any farmed plot but pasture today; recommended as a later step with the farmland's own package. **Decided** 2027-01-01 as recommended (D-1619).
 
+**Merged for the test, not signed off** (2027-01-01, Niklas: "Flowers with the ferns").
+
 ### WP-2.293 The map's names and marks
 
 World track, on `claude/vigilant-bohr-26kl2c` (Niklas, 2027-01-01: "I think overall there are too many labels shown; it gets too cluttered", "We should do a better job of marking the important towns and villages"). Fewer names and larger, a yellow dot for each city, town and village, and shields that a game sets on places of its own (`setGamePlaces`). Files: `src/render/map/labels/`, `src/render/map/overlays/`, `mapScene.ts`.
 
 **Built** 2027-01-01. Round Freksolm on seed 1983 a view that named 518 places names some 40, in type a quarter to a half larger; hamlets have no name. Dots shrink toward the horizon, and the night leaves marks their color. `visual-style.md` (Labels, and Places in Part II) has the figures; `tools/labelSheet.preview.ts` draws the names without a GPU. Niklas on its frames: "The new map looks good, the shields and place names too." Its rules are D-1617; the realms' first villages have their shields since the same evening (`apps/nornir/src/app/levels/shields.ts`).
+
+**Merged for the test, not signed off** (2027-01-01, Niklas: "Merge labels too").
 
 ### WP-2.296 Roads that keep out of rivers
 
@@ -5246,11 +5252,27 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 ### WP-2.291 The main window tells more, and the messages sort themselves
 
-**Status 2027-01-01: a built, waits for sign-off; b and c planned**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
+**Status 2027-01-01: a signed off 2027-01-01; b next, then c**, each with its own sign-off (P-084, section 11; D-1605, D-1606). The larger points of Niklas's walk on the G14.
 
 - **WP-2.291a Lines that open, and details that add up.** Styles and Magic as areas that open and close by line (Sword, Axe, Hammer, Left Axe, Parry, which has no styles); in the details on the right, what strength and the others do to one's damage and defense in numbers of the rules, and what each buff adds to what. _Done when_ every number shown comes from the rules' own functions, and a test holds the sum of the parts to the whole.
 - **WP-2.291b Messages in tabs.** Combat in a tab of its own; which window shows which kind and in what color is the player's, kept with the layout. A sign on the plate for an animal that is not hostile (the history track's WP-3.22c gives the fact). _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
 - **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+
+### WP-2.299 Falls, the cursor and one's own name
+
+**Status 2027-01-01: signed off** (D-1633 to D-1635). Three points from Niklas's play that are felt at every step, before WP-2.291b.
+
+- **Falls.** A cliff is one fall to its foot, slid, hopped or dropped, and a slope at the foot no longer softens it (`game/character/fall.ts`).
+- **The cursor.** A drag hides it; the browser's lock, and with it the browser's words, comes at the screen's edge alone.
+- **One's own name** is larger, with room for a last name, a title and a guild.
+
+**Done when** a fall from 25 m kills on any ground, the cliff of Niklas's report kills straight down, a run and a jump down any slope one can climb cost nothing, and a drag in the middle of the screen brings no words.
+
+### WP-2.292 Worlds and heroes, the first screens
+
+**Status 2027-01-01: planned**, after WP-2.291 (P-094, D-1636). In parts, each with its own sign-off: the worlds, with a small globe each; the heroes of a world, without a limit to their number, as they stand in the record (D-1611); entering a world, in full screen, with the map round the hero while the ground settles (the picture is WP-2.295's, world track); the creator, which shows the starting attributes and gives out the free points. It takes the place of today's list (`app/hero/heroBox.ts`).
+
+**Done when** a player opens the page, chooses or makes a world and a hero, and walks, without seeing the explorer's screen of today.
 
 ### WP-2.190 Grown settlements
 

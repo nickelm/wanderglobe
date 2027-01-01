@@ -63,6 +63,8 @@ export interface MemberView extends UnitView {
 export interface PlateView {
   readonly id: string;
   readonly name: string;
+  /** Smaller, under the name: a title, a guild. */
+  readonly under?: readonly string[];
   readonly side: 'enemy' | 'friend' | 'self';
   /** Larger: one that leads others. */
   readonly chief: boolean;
