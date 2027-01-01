@@ -13,10 +13,19 @@ export const HUNG = {
   /** A hung lamp is of the tree within this of it (m, at the tree's scale 1). */
   reach: 4.2,
   /** The air under a lamp over the ground (m), and how much longer a lamp is than its light hangs low. */
-  over: 2.1,
+  over: 2.2,
   length: 1.25,
   /** The least between two lamps of a tree (m). */
-  gap: 1.3,
+  gap: 1.6,
+  /**
+   * What a place costs (m): for each radian off the lamp's own side, for each meter higher than it need
+   * be or that it lacks of room, and what it gains for each meter out from the bole and for facing outward.
+   */
+  aside: 2,
+  high: 0.9,
+  lacks: 20,
+  out: 0.8,
+  facing: 1,
   /** Another lamp's light is this near a lamp's own axis (m). */
   own: 0.3,
 } as const;
@@ -83,8 +92,9 @@ function lightOf(lanterns: ArrayLike<number>, p: Prop): number {
 }
 
 /**
- * The place under a tree's crown nearest to where a lamp of this length hung, clear of the others, the
- * ground and the leaves below; where there is none such, the one with the most air under it.
+ * A place for a lamp of this length under a tree's crown, clear of the others, the ground and the leaves
+ * below: on the side it hung on, low and out at the rim, where it is seen and no limb runs. Where no
+ * place has all the room, the one that lacks least; never one that another lamp has.
  */
 function hangingPlace(
   tree: Prop,
@@ -94,17 +104,29 @@ function hangingPlace(
 ): HangingPlace | null {
   let best: HangingPlace | null = null;
   let least = Infinity;
-  let most: HangingPlace | null = null;
+  const side = Math.atan2(p.y - tree.y, p.x - tree.x);
   for (const q of crownPlaces(tree.part.slice(5), tree.seed, tree.scale).under) {
     const at = turned(q, tree);
-    if (!most || q.free > most.free) most = at;
-    if (q.free < length + 0.2 || q.z < length + HUNG.over) continue;
-    if (used.some((u) => Math.hypot(u.x - at.x, u.y - at.y) < HUNG.gap)) continue;
-    // Low in the crown is where it is seen from.
-    const d = Math.hypot(at.x - p.x, at.y - p.y) + 0.35 * (q.z - length - HUNG.over);
+    const apart = Math.min(...used.map((u) => Math.hypot(u.x - at.x, u.y - at.y, u.z - at.z)));
+    if (apart < 0.3) continue;
+    const spare = q.z - length - HUNG.over;
+    const lacks =
+      Math.max(0, length + 0.2 - q.free) + Math.max(0, -spare) + Math.max(0, HUNG.gap - apart);
+    const [x, y] = [at.x - tree.x, at.y - tree.y];
+    const r = Math.hypot(x, y) || 1;
+    const off = Math.abs(
+      Math.atan2(Math.sin(Math.atan2(y, x) - side), Math.cos(Math.atan2(y, x) - side)),
+    );
+    const facing = (at.nx * x + at.ny * y) / r;
+    const d =
+      HUNG.aside * off +
+      HUNG.high * Math.max(0, spare) +
+      HUNG.lacks * lacks -
+      HUNG.out * r -
+      HUNG.facing * facing;
     if (d < least) [best, least] = [at, d];
   }
-  return best ?? most;
+  return best;
 }
 
 /** Points on a grown crown for its small lights, as `crownPoints` has them on the older models. */
