@@ -186,7 +186,7 @@ import { FixedStep } from './input/fixedStep';
 import { InputManager, stillOf } from './input/inputManager';
 import { FreeCamera, parseCam, viewQuery } from './freeCamera';
 import { ChaseControls } from './input/chaseControls';
-import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
+import { OrientationHud, headingOf, hudCopyBlock, hudModes, pitchOf } from './hud';
 import type { HudSnapshot } from './hud';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
@@ -214,7 +214,9 @@ import { downloadJson, downloadText, troubleReview } from './troubleReport';
 import { ChallengeGame, PLAYER, slotOf } from './challenge';
 import { Heroes } from './hero';
 import { COPY_STORE, HERO_STORE, HeroStore } from './hero/store';
-import { nearest, trainingOf } from '../game/hero';
+import { heroWords } from './hero/heroBox';
+import { NOTE_STORE, Notes } from './notes';
+import { nearest, placeWords, trainingOf } from '../game/hero';
 import type { HeroRecord, Realm } from '../game/hero';
 import { classOf, levelOf } from './proving/classRow';
 import { ClassStore } from './proving/classStore';
@@ -287,7 +289,7 @@ function storeFollow(v: ViewGuiParams['cameraFollow']): void {
 const UI_KEYS =
   '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · left drag orbits · right drag looks · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback<br>' +
   '<kbd>P I K L B N G</kbd> the main window · <kbd>M</kbd> world map · <kbd>Alt M</kbd> round map · <kbd>Alt I</kbd> skin and size · <kbd>Alt K</kbd> move the windows · <kbd>Alt B</kbd> quickbinds<br>' +
-  '<kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>F9</kbd> fly · <kbd>Alt O</kbd> places · <kbd>H</kbd> coordinates · <kbd>Alt P</kbd> copy the view · <kbd>Ctrl S</kbd> save · <kbd>F1</kbd> hides this';
+  '<kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>F9</kbd> fly · <kbd>Alt O</kbd> places · <kbd>H</kbd> coordinates · <kbd>Alt P</kbd> copy the view · <kbd>Ctrl S</kbd> save · <kbd>F2</kbd> a note · <kbd>F1</kbd> hides this';
 /** The map camera's altitude over a spot when the map opens. */
 const MAP_ALTITUDE = 350 * KM * PLANET_SCALE;
 
@@ -913,7 +915,7 @@ async function main(): Promise<void> {
         hero.visible = true;
         loadHero();
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save · <kbd>F2</kbd> a note';
         if (ui) helpKeys.innerHTML = UI_KEYS;
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
@@ -1023,7 +1025,9 @@ async function main(): Promise<void> {
   const askedLevel = query.has('foeLevel') ? levelOf(query.get('foeLevel')) : null;
   /** Enters the walk: a save's challenge goes on where it stood; any other walk has none. */
   const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
-    const journey = heroes.hero ? at?.journey : undefined;
+    // `?class=` and `?level=` try something: they never touch the player's own.
+    const tried = ['class', 'level', 'line'].some((k) => query.has(k));
+    const journey = heroes.hero && !tried ? at?.journey : undefined;
     if (journey) heroes.arm();
     else heroes.visit();
     startWalk(dir, at, heading, feet);
@@ -1041,9 +1045,7 @@ async function main(): Promise<void> {
       at?.heading ?? heading ?? 0,
       askedLevel ?? fight.playerClass.level,
     );
-    // `?class=` and `?level=` try something: they never touch the player's own.
-    if (journey && !['class', 'level', 'line'].some((k) => query.has(k)))
-      heroes.setOut(journey.realm, journey.anew);
+    if (journey) heroes.setOut(journey.realm, journey.anew);
     writeUrl();
   };
   /** A hero's health and vigor, whose record has the shares of them that are left. */
@@ -1596,6 +1598,11 @@ async function main(): Promise<void> {
       if (!fair()) stepRate(e.code === 'Period' ? 1 : -1);
       return;
     }
+    if (e.code === 'F2' && !e.repeat && shown) {
+      e.preventDefault();
+      notes.begin();
+      return;
+    }
     if (ui && e.code === 'F1' && viewParams.mode === 'walk') {
       e.preventDefault();
       keysListed = !keysListed;
@@ -1791,7 +1798,13 @@ async function main(): Promise<void> {
     teleported = true;
   };
   // The world cache, which creates the saves' store with it in a new database (WP-2.116).
-  const store = new WorldStore(indexedDB, [SAVE_STORE, MARK_STORE, HERO_STORE, COPY_STORE]);
+  const store = new WorldStore(indexedDB, [
+    SAVE_STORE,
+    MARK_STORE,
+    HERO_STORE,
+    COPY_STORE,
+    NOTE_STORE,
+  ]);
   /** The ruins and mounds of the worlds' histories (P-079). */
   const marks = new WorldMarks();
   globe.sites.onRefused = (site, why) =>
@@ -2661,6 +2674,33 @@ async function main(): Promise<void> {
         : '',
     };
   };
+  /** F2: a note with a picture and the place (P-097). */
+  let heard = false;
+  const notes = new Notes({
+    device: gpu.device,
+    canvas: renderer.domElement,
+    told: () => {
+      const { hero } = heroes;
+      const at = viewParams.mode === 'fly' ? globe.observer.spot : currentPlace()?.dir;
+      const near = at && benchWorld && nearest(benchWorld.graph.settlements, at, radius);
+      return {
+        view: hudCopyBlock(hudState(true)),
+        where: [levels.area?.name, near && placeWords({ near })].filter(Boolean).join(', '),
+        hour: formatLocalDate(gameTime, cameraLon(), orbitParams, calendar),
+        hero: hero ? `${heroWords(hero).who}${heroes.keeper.onJourney ? '' : ' (on a visit)'}` : '',
+      };
+    },
+    listen: (on) => {
+      if (on) {
+        heard = input.enabled;
+        input.releaseAll();
+        input.enabled = false;
+      } else input.enabled = heard;
+    },
+    save: downloadText,
+    say: notify,
+    box: start.notes,
+  });
   /** Copies the view block and toasts how it went. */
   const copyTheView = () => {
     void hud
@@ -2779,7 +2819,7 @@ async function main(): Promise<void> {
     if (intent.pressed.has('places') && !fair()) panel.toggle();
     if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding;
     if (viewParams.mode === 'walk') ui?.act(intent.pressed);
-    reads = ui?.reading === true;
+    reads = ui?.reading === true || notes.open;
     if (reads) input.halt();
     if (viewParams.mode !== 'walk' || reads) actionMenu.open = false;
     else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
@@ -2962,6 +3002,7 @@ async function main(): Promise<void> {
     }
     visit.frame();
     drawn?.();
+    notes.drawn();
     bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;

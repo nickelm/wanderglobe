@@ -1,6 +1,6 @@
 # P-097: A hero of your own, and saves that last
 
-Status: open
+Status: in build order (WP-3.37 to WP-3.39)
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01 (below); continues P-093 (one starting area first) and P-089 (experience)
 Phase: 3
@@ -40,13 +40,19 @@ We cut the way from 1 to 50 into chapters. Your hero plays the one that is finis
 
 A chapter has a last level. Whoever reaches it before the next is ready stops there and keeps everything.
 
+### Companions, from about level 10
+
+Chapter 3 begins with a group (Niklas, 2027-01-01; D-1616). Until then the hero is alone, and chapters 1 and 2 are balanced for one. Around level 10 the first foes appear that one hero cannot beat, and adventurers of the realm who would come along. You find them, follow them on the map, and ask them to join. The rules are decided: a group of five with you in it (D-1350), nobody above your own level (D-1351), a way to you that takes time (D-1352), orders and plans (D-1353, D-1354).
+
+Open is whether you may also become one of them. The record does not stand in the way of either answer: each hero is a record of its own, and the browser keeps several. I would play the group without it first and decide at the end of chapter 3, when we know whether orders are enough.
+
 ### Chapter 1, minute by minute
 
 About two hours. You begin as a viking, a mystic, a seer or a rogue, the four base classes we already have (D-1149).
 
 | Minute     | Level | What you do                                                                               | What you learn                                       |
 | ---------- | ----- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 0 to 5     | 1     | Make a hero, wake by the well of Freksolm at half past five in the afternoon              | Where home is                                        |
+| 0 to 5     | 1     | Make a hero, wake by the well of Freksolm at half past three in the afternoon             | Where home is                                        |
 | 5 to 15    | 1     | Foxes along the road, 350 m out                                                           | To strike, to rest                                   |
 | 15 to 35   | 2     | Bjäror behind the barns, then the hinds in their clearing                                 | To chase; the first new style or spell               |
 | 35 to 65   | 3     | The stag, the aurochs in the pasture                                                      | To last through a long fight; the first find to wear |
@@ -54,7 +60,7 @@ About two hours. You begin as a viking, a mystic, a seer or a rogue, the four ba
 | 100 to 120 | 5     | The bäckahäst at the sandy bend, or smoke over the trees and the robbers' camp            | That some foes come to you                           |
 | The end    | 5     | The leader falls. You choose a class                                                      | Who you will be                                      |
 
-The hour is part of the design. In mid-August the sun sets at Freksolm about a quarter past seven, so dusk falls just as you reach the wolves. Nobody has to explain the night.
+The hour is part of the design. Seed 1983 opens on 13 February at Freksolm, where the sun sets about ten to five, so dusk falls just as you reach the wolves. Nobody has to explain the night. (Corrected 2027-01-01: the first draft had mid-August, which holds for the south, where this world's main continent lies.)
 
 ### What a level takes
 
@@ -214,4 +220,4 @@ Unless you object, I also take these as settled: no loss at a fall below level 6
 
 ## Decision
 
-Open.
+Accepted (Niklas, 2027-01-01: "Yes to all four, start with the lasting save. But remember that, maybe around L10 or so, we should likely start to group up with AI group members that we can track/recruit and maybe eventually switch to (not 100% sure about this anymore)."). D-1611 to D-1616. WP-3.37 is built first.

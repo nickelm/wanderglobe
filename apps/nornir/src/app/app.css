@@ -388,6 +388,10 @@
   flex: 1 0 100%;
 }
 
+.wg-heroes {
+  margin-bottom: 10px;
+}
+
 .wg-hero-chosen {
   border-left: 2px solid #ffb347;
   padding-left: 8px;

@@ -65,6 +65,8 @@ export class StartScreen {
   readonly realms: HTMLDivElement;
   /** The heroes (`hero/`). */
   readonly heroes: HTMLDivElement;
+  /** The player's notes (`notes/`). */
+  readonly notes: HTMLDivElement;
   readonly options: StartOptions = { timeOfDay: 10, weather: 'live', history: true };
   private readonly seedInput: HTMLInputElement;
   private readonly status: HTMLDivElement;
@@ -113,6 +115,8 @@ export class StartScreen {
       <div class="wg-row"><button class="wg-primary wg-walk" disabled>Walk here</button></div>
       <div class="wg-note">Or start at a place: the walk begins in front of it, facing it.</div>
       <div class="wg-start-places"></div>
+      <h2>Notes</h2>
+      <div class="wg-notes"></div>
       <h2>Saved walks</h2>
       <div class="wg-saves"></div>
       <div class="wg-row">
@@ -126,6 +130,7 @@ export class StartScreen {
     this.offer = q<HTMLDivElement>('.wg-offer');
     this.realms = q<HTMLDivElement>('.wg-begin');
     this.heroes = q<HTMLDivElement>('.wg-heroes-box');
+    this.notes = q<HTMLDivElement>('.wg-notes');
     this.seedInput = q<HTMLInputElement>('.wg-seed');
     this.seedInput.value = seed;
     this.status = q<HTMLDivElement>('.wg-status');

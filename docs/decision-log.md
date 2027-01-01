@@ -9611,6 +9611,8 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question** (Niklas, 2027-01-01: "I'd like the Norse player to see snow pretty soon since the realm is Midgard"; "we could randomize time and date (or progress it automatically from when you created the world on a speeded calendar; we discussed 10x)"). **What the code has.** Every world opens in mid-August and its clock runs at one second a second, so nobody sees a winter. Freksolm's coldest month has a mean of −1 °C, and the ground is white from −5 °C: midwinter there gives a dusting. Along the realm's road late January has −4 °C at 26 km, −5 at 38, −6 at 51 and −15 at 155 km. **Recommended**: (1) the calendar runs ten times as fast as the day, counted from the world's making, so that a year takes 36.5 days while a day stays a day; (2) a new world begins on a random day; (3) cold spells, which lower the air by some 4 °C for a few days and turn Freksolm white several times a winter. All three are the engine's (the first is D-159's) and belong to the world track.
 
+**Corrected** (2027-01-01, WP-3.37). A world opens in mid-August of its main continent's hemisphere. That of seed 1983 lies in the south, so Freksolm opens on 13 February, in its late winter, and the clock leaves it there. The cold of the recommendation's third part is what is missing, and a moving calendar would bring the summer.
+
 ### D-1602 · 2027-01-01 · holds · The game waits while the main window is open
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). While the main window is open, the world's clock, the rules, the foes and the character stand still, in the middle of a jump too, in the world and on the proving ground. Before, only the keys rested and a foe could come meanwhile. The window still does not open in a fight: a pause there would be a way out of every one. A world shared on a server (D-1371) could not wait, so nothing in the rules counts on it.
@@ -9622,3 +9624,27 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1604 · 2027-01-01 · holds · The map in the corner, and one's own name
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.
+
+### D-1611 · 2027-01-01 · holds · A hero is kept apart from the world
+
+**Decision** (P-097; Niklas, 2027-01-01: "Yes to all four, start with the lasting save. But remember that, maybe around L10 or so, we should likely start to group up with AI group members that we can track/recruit and maybe eventually switch to (not 100% sure about this anymore)."). A hero has a record of its own (`game/hero/record.ts`): name, people and looks, realm, class and level, bars, time played, and the place where it stands. Each part has its own version and its own reader. A part that a build cannot read stays in the record untouched and is written back, so an older build loses nothing of a newer one's. A class that is gone becomes another of the same base. **The rule from here on**: every package that adds to the hero adds a part or a version, a reader for the form before, and a file under `tests/data/heroes/`; a file there is never edited. Whether a finished game ties heroes to one world (P-094) stays open.
+
+### D-1612 · 2027-01-01 · holds · A walk is the hero's own way or a visit
+
+**Decision** (WP-3.37). The hero moves only on its own way: by _Begin here_, by _Go on_, and by what it walks from there. A click on the map, the list of places, a link, a saved walk, a test with `?level=` or `?class=` and the challenge are visits. They borrow the hero's looks and change nothing in its record. _Go on_ brings the hero back to where it stood. **Why**: Niklas tests the world and plays his hero in the same browser, and a test must never cost him an evening.
+
+### D-1613 · 2027-01-01 · holds · When a hero is kept, and its copies
+
+**Decision** (WP-3.37). The record is written once a minute, on opening the map, on leaving the page and on Ctrl S, never in a fight or after a fall. The last ten states stay beside it: one for each level, one for each time the hero sets out, one before a changed world. Any of them can be taken up again. A hero let go leaves its copies, so it can be brought back. A hero goes out to a file and comes in from one. When two windows play the same hero, the one that wrote last goes on and the other stops writing.
+
+### D-1614 · 2027-01-01 · holds · A hero wakes in a changed world
+
+**Decision** (P-097; WP-3.37). A record names the generator and the history it stood in. When either has changed, its three numbers count for nothing. The hero wakes in the settlement it was nearest to, by name; if that is gone, in the starting village of its realm; in a world without realms, in the settlement nearest to where it stood. One line says what happened.
+
+### D-1615 · 2027-01-01 · holds · A viking chooses a weapon and trains the shield
+
+**Decision** (P-097; Niklas: yes to all four). A viking chooses hammer, sword or axe when it is made and trains the shield from level 1. Built in WP-3.38.
+
+### D-1616 · 2027-01-01 · open · Companions from about level 10, and whether to become one
+
+**Decision** (Niklas, 2027-01-01, quoted in D-1611). Heroes walk alone at first. From about level 10 they find adventurers, follow them and ask them along, by the rules of D-1350 to D-1354. **Open**: whether the player may switch to one of them (D-198, D-1351), of which Niklas is no longer sure. Recommendation: play the group without it in chapter 3, then decide.
