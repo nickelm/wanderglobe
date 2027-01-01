@@ -235,6 +235,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import { DEVICE_PROFILE, GROUND_PROFILE } from '../src/profiles';
 import { WorldScene } from '../src/render/world/worldScene';
+import type { BloomSpot } from '../src/render/world/ground/bloom';
 import { DEFAULT_GRASS, GRASS_MODES, TIP_CONTRAST } from '../src/render/world/ground/grassLayer';
 import type { GrassMode } from '../src/render/world/ground/grassLayer';
 import { strikeAtPlace } from '../src/render/world/weather/lightning';
@@ -329,6 +330,7 @@ import { heightFogTestSource } from '../src/render/world/post/heightFog';
 import { AIR_LOOK, CLOUD_LIGHT } from '../src/render/world/clouds/volumetrics';
 import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { readTrees } from './treeKitFile';
+import { placesFromEnv } from './mapPlaces';
 import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
@@ -3762,13 +3764,24 @@ it('renders preview views', { timeout }, async () => {
   // SITES=<module>: what a host puts on the world (P-079, tools/hostSites.ts). A still waits for
   // what is near, so a site takes one frame.
   scene.sites.budgetMs = 10_000;
-  await setHostSites(scene, built.graph.settlements);
+  await setHostSites(scene, built.graph.settlements, record ? [record] : []);
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   if (late) scene.addWalks([], late.laid);
   scene.terrainReady = true;
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
   scene.settings.fineScales = parseFineScales(process.env.FINE_SCALE).scales;
   switchOff(scene, process.env.OFF);
+  // BLOOM_SPOTS=<json>: places that flower more, as old ruins will (WP-2.160b): a list of
+  // { lat, lon (rad), radius (m), strength, sort }.
+  if (process.env.BLOOM_SPOTS) {
+    const spots = JSON.parse(readFileSync(process.env.BLOOM_SPOTS, 'utf8')) as (Omit<
+      BloomSpot,
+      'at'
+    > & { lat: number; lon: number })[];
+    spots.forEach((s, k) =>
+      scene.grass.flowers.setSpot(`spot ${k}`, { ...s, at: latLonToDirection(s.lat, s.lon) }),
+    );
+  }
   // TERRACE_FACES=1: the terraces' draped stone faces (WP-2.64c), off by default (D-772).
   scene.fieldBoundaries.stoneFaces = process.env.TERRACE_FACES === '1';
   switchOn(scene, process.env.TRY);
@@ -6470,6 +6483,13 @@ it('renders preview views', { timeout }, async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      if (scene.grass.flowers.group.visible) {
+        const bunches = await scene.grass.flowers.count(head.renderer);
+        const { drawCalls, triangles } = head.renderer.info.render;
+        console.log(
+          `${v.name}: ${bunches} bunches of flowers, ${scene.grass.flowers.stats.triangles} triangles in one draw; the last pass ${drawCalls} draws, ${triangles} triangles`,
+        );
+      }
       if (waterSurface) {
         const w = waterSurface.stats;
         const ms = (x: number) => (x / Math.max(1, w.built)).toFixed(1);
@@ -7049,6 +7069,7 @@ async function renderMap(
     scene.setWorld(displayWorld);
     scene.setValleyFloor(global.finish.display.valleyFloor ?? null);
     scene.setGraph(built.graph);
+    scene.setGamePlaces(placesFromEnv(built.graph.settlements));
     if (process.env.GAME) {
       const { wash, lines } = deserialize(readFileSync(process.env.GAME)) as {
         wash: MapWash;

@@ -2658,6 +2658,7 @@ export class TerrainRenderer {
   }
 
   setWorld(world: TerrainWorld | null): void {
+    this.land.bloom.clearSpots();
     this.world = world;
     this.bandShade.value = this.bandDrawn && world?.fineRelief ? 1 : 0;
     world?.fineRelief?.setScales(this.scalesAsked);
@@ -3933,6 +3934,7 @@ export class TerrainRenderer {
   private placePaint(eye: Readonly<Vec3d>): void {
     if (!this.world) return;
     if (sagaStudy.compiled) this.placeDeepAir(eye);
+    this.land.bloom.choose(eye, this.world.radius);
     const under = this.heightAt(eye);
     this.paint.setEye(
       eye,

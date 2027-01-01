@@ -8,10 +8,10 @@
  *   kept while near; the cells' decisions are cached across chunks.
  * - **Drawing.** One instanced mesh per kit model (ten), plus one merged mesh of the terraces'
  *   faces: at most eleven draws. Each mesh's instances live in a pool that is never copied whole:
- *   a chunk's far blocks get a range of the far pools when it is built, and each of its sixteen
- *   squares (`BLOCKS`) a range of the near pools while the eye is within `nearRange` and a margin
- *   of it; a range is written once and uploaded alone (`addUpdateRange`), and freed (zeroed) when
- *   it goes, at most `uploadMs` of it a frame. Instances hold their ends about their chunk's origin;
+ *   a chunk's far blocks get a range of the far pools when it is built, and each of its squares
+ *   (`BLOCKS`) a range of the near pools while the eye is within `nearRange` and a margin of what
+ *   it holds; a range is written once and uploaded alone (`addUpdateRange`), and freed (zeroed)
+ *   when it goes, at most `uploadMs` of it a frame. Instances hold their ends about their chunk's origin;
  *   each chunk has a slot in a uniform array that holds its origin less the eye (float64 first,
  *   every frame), so nothing is re-anchored as the eye moves (Rule 4). The vertex stage keeps a
  *   near instance within `nearRange` and a far block from there to `range`, shrinking into the
@@ -141,10 +141,16 @@ const RESCAN_M = 40;
 /** The chunks' slots in the offsets' uniform array. */
 const SLOTS = 256;
 /**
- * A square's near instances go up when its middle comes within the near range and this much
- * (m: its half diagonal and a margin), and down beyond the second.
+ * A square's near instances go up when the nearest of them may come within the near range and this
+ * much (m), and down beyond the second.
  */
-const BLOCK_MARGIN = [130, 190] as const;
+const BLOCK_MARGIN = [60, 120] as const;
+/**
+ * The far strip begins this much (m) within the near range. Each form goes by the middle of its own
+ * piece, and a far block is four near ones long: where both ended on the range, up to half a block
+ * of a line lay under neither.
+ */
+const FAR_LAP = 8;
 /** The squares are weighed again each time the eye has moved this far (m). */
 const PLACE_STEP_M = 4;
 /** The kit's leaf clusters (m), a hedge's normal lean and its leaves' contrast. */
@@ -379,7 +385,11 @@ interface Built {
   farUp: boolean;
   /** Per square, per near model, the range's start (−1 none); null while the square is down. */
   blocks: (number[] | null)[];
-  /** How many squares are up, and the farthest square's center from the origin (m). */
+  /** Whether it takes the place of one that had squares up, which then go up at once. */
+  instead: boolean;
+  /** How many squares within the near range are not up yet: the far strip stands in for them. */
+  missing: number;
+  /** How many squares are up, and how far its instances reach from the origin (m). */
   up: number;
   reach: number;
 }
@@ -532,8 +542,8 @@ export class FieldBoundaryLayer {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
     m.name = `field ${family}`;
     const slot = attribute('iSlot', 'float');
-    const offset = (this.offsets.element(int(max(slot, 0))) as unknown as Node<'vec4'>)
-      .xyz as unknown as V3;
+    const place = this.offsets.element(int(max(slot, 0))) as unknown as Node<'vec4'>;
+    const offset = place.xyz as unknown as V3;
     const A = attribute('iA', 'vec3').add(offset);
     const B = attribute('iB', 'vec3').add(offset);
     const up = normalize(attribute('iUp', 'vec3'));
@@ -576,12 +586,13 @@ export class FieldBoundaryLayer {
         .mul(prm.x) as F;
     m.positionNode = Fn(() => {
       const dist = length(mid);
-      // Near instances within the near range, far blocks from there to the range; the far strip
-      // shrinks into the ground over the last of it. Freed instances (no height) fold away.
+      // Near instances within the near range, far blocks from there (and `w` m within it) to the
+      // range; the far strip shrinks into the ground over the last of it. Freed instances (no
+      // height) fold away.
       const far = kit.y.greaterThan(0.5);
       const keep = select(
         far,
-        dist.greaterThanEqual(this.nearU).and(dist.lessThan(this.rangeU)),
+        dist.greaterThanEqual(this.nearU.sub(place.w)).and(dist.lessThan(this.rangeU)),
         dist.lessThan(this.nearU),
       ).and(prm.x.greaterThan(0));
       const k = smoothstep(this.rangeU, this.rangeU.sub(this.fade), dist);
@@ -925,9 +936,10 @@ export class FieldBoundaryLayer {
     this.stats.ms = performance.now() - t0;
   }
 
-  /** A built chunk takes a slot; its far blocks go up with the next uploads. */
+  /** A built chunk takes a slot; its far blocks go up when it is next placed, this same frame. */
   private adopt(key: string, chunk: BoundaryChunk): void {
     const was = this.chunks.get(key);
+    const instead = (was?.up ?? 0) > 0;
     if (was) this.drop(key, was);
     if (this.freeSlots.length === 0) {
       // The least recently used chunk out of reach gives its slot up.
@@ -946,8 +958,10 @@ export class FieldBoundaryLayer {
       far: BOUNDARY_MODELS.map(() => -1),
       farUp: false,
       blocks: chunk.blocks.map(() => null),
+      instead,
+      missing: 0,
       up: 0,
-      reach: Math.max(0, ...chunk.blocks.map((bk) => bk.center.length())),
+      reach: Math.max(0, ...chunk.blocks.map((bk) => bk.center.length() + bk.reach)),
     });
     this.placeDirty = true;
   }
@@ -987,6 +1001,15 @@ export class FieldBoundaryLayer {
     b.up++;
   }
 
+  private farUp(b: Built): void {
+    b.far = b.chunk.counts.map((n, model) =>
+      n > 0 && FAR_MODELS.has(model)
+        ? this.pools[model]!.add(b.chunk.data[model]!, 0, n, b.slot)
+        : -1,
+    );
+    b.farUp = true;
+  }
+
   /**
    * The chunks' offsets from the eye, and their ranges up and down: far blocks once built, a
    * square's near instances within the near range and its margin, nearest first, while the
@@ -1000,7 +1023,8 @@ export class FieldBoundaryLayer {
     const o = new Vec3d();
     for (const b of this.chunks.values()) {
       o.copy(b.chunk.origin).sub(eye);
-      v[b.slot]!.set(o.x, o.y, o.z, 0);
+      const at = v[b.slot]!;
+      at.set(o.x, o.y, o.z, at.w);
     }
     // The squares are weighed again only when the eye has moved a few meters, a chunk has come
     // or gone, or uploads are left over: a still eye costs the offsets alone.
@@ -1015,12 +1039,13 @@ export class FieldBoundaryLayer {
     this.placedAt = new Vec3d().copy(eye);
     const up: { b: Built; k: number; d: number }[] = [];
     for (const b of this.chunks.values()) {
+      if (!b.farUp) this.farUp(b);
+      b.missing = 0;
       o.copy(b.chunk.origin).sub(eye);
       const od = o.length();
-      if (!b.farUp) up.push({ b, k: -1, d: od - near });
       // A chunk wholly beyond the squares' reach takes them all down; one wholly within it with
       // every square up has nothing to weigh.
-      if (od > near + 600 || od - b.reach > near + BLOCK_MARGIN[1]) {
+      if (od - b.reach > near + BLOCK_MARGIN[1]) {
         if (b.up > 0)
           for (let k = 0; k < b.blocks.length; k++) if (b.blocks[k]) this.blockDown(b, k);
         continue;
@@ -1028,31 +1053,34 @@ export class FieldBoundaryLayer {
       if (b.up === b.blocks.length && od + b.reach < near + BLOCK_MARGIN[0]) continue;
       const blocks = b.chunk.blocks;
       for (let k = 0; k < blocks.length; k++) {
-        const c = blocks[k]!.center;
+        const { center: c, reach } = blocks[k]!;
         const x = o.x + c.x;
         const y = o.y + c.y;
         const z = o.z + c.z;
-        const d = Math.sqrt(x * x + y * y + z * z);
+        const d = Math.sqrt(x * x + y * y + z * z) - reach;
         if (b.blocks[k] && d > near + BLOCK_MARGIN[1]) this.blockDown(b, k);
-        else if (!b.blocks[k] && d < near + BLOCK_MARGIN[0]) up.push({ b, k, d: d - near });
+        else if (!b.blocks[k] && d < near + BLOCK_MARGIN[0]) {
+          up.push({ b, k, d });
+          if (d < near) b.missing++;
+        }
       }
     }
-    up.sort((a, b) => a.d - b.d);
+    up.sort((a, b) => Number(b.b.instead) - Number(a.b.instead) || a.d - b.d);
     let left = up.length;
-    // At least one upload a frame, then as many as the frame's upload time allows.
+    // What a chunk built anew had up goes up at once, in place of the old one's; then at least one
+    // upload a frame, and as many as the frame's upload time allows.
     const u0 = performance.now();
-    for (const { b, k } of up) {
-      if (left < up.length && performance.now() - u0 > this.uploadMs) break;
+    let budgeted = 0;
+    for (const { b, k, d } of up) {
+      if (!b.instead && budgeted++ > 0 && performance.now() - u0 > this.uploadMs) break;
       left--;
-      if (k >= 0) this.blockUp(b, k);
-      else {
-        b.far = b.chunk.counts.map((n, model) =>
-          n > 0 && FAR_MODELS.has(model)
-            ? this.pools[model]!.add(b.chunk.data[model]!, 0, n, b.slot)
-            : -1,
-        );
-        b.farUp = true;
-      }
+      this.blockUp(b, k);
+      if (d < near) b.missing--;
+    }
+    // Where a square within the near range still waits, its chunk's far strip stands in for it.
+    for (const b of this.chunks.values()) {
+      b.instead = false;
+      v[b.slot]!.w = b.missing > 0 ? near : FAR_LAP;
     }
     // The counts.
     let nearN = 0;

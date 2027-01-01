@@ -1,6 +1,6 @@
 # P-099: Houses of the stuff at hand
 
-Status: in build order
+Status: done
 Date: 2027-01-01
 Origin: Niklas, 2027-01-01, in Satholow: "It looks good. But maybe we need to mix in some earthen houses too. My question is: how do these people get all this wood?" The same day in Dedond, "maybe again need some earthen houses to be realistic", and in Crauveig, "lots of wood and in a desert; may need to mix in earthen houses too".
 Phase: 2

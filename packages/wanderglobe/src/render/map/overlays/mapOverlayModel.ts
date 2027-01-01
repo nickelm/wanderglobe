@@ -89,7 +89,11 @@ export type MarkShape =
   | 'bridge'
   | 'star'
   | 'figure'
-  | 'pointer';
+  | 'pointer'
+  | 'dot'
+  | PlaceShield;
+/** The shields a game marks its places with: round, long and oval, or pointed at the foot. */
+export type PlaceShield = 'shield-round' | 'shield-oval' | 'shield-pointed';
 /** In code order: a shape's index is its code in the layer's shader, so new shapes go last. */
 export const MARK_SHAPES: readonly MarkShape[] = [
   'arrowhead',
@@ -104,6 +108,10 @@ export const MARK_SHAPES: readonly MarkShape[] = [
   'star',
   'figure',
   'pointer',
+  'dot',
+  'shield-round',
+  'shield-oval',
+  'shield-pointed',
 ];
 
 /** A mark lying on the map at a point: its own frame is `axis` (along) and the left of it. */

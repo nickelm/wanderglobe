@@ -6,6 +6,8 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { GENERATOR_VERSION } from '@nickelm/wanderglobe/world';
 import { defaultPlayer, playerOf, recordOf } from '../../game/character/player';
+import type { PlayerCharacter } from '../../game/character/player';
+import type { Pack } from '../../game/finds';
 import { wakesAt } from '../../game/hero';
 import type { BarsPart, HeroRecord, Realm, Start, Towns, TrainingPart } from '../../game/hero';
 import { historyKey } from '../../history/version';
@@ -27,6 +29,10 @@ export interface HeroesHost {
   box: HTMLElement;
   /** How the hero and its place are now, null where that is not to be kept. */
   look: Look;
+  /** What the hero carries besides what it wears, a fight or not; none on a page without one. */
+  pack(): Pack | undefined;
+  /** The walk is a visit from here on. */
+  visits(): void;
   /** Gives the page's fighter a hero's class, level and bars. */
   train(training: TrainingPart | null, bars: BarsPart | null): void;
   /** What the browser had of a class and bars before there were heroes. */
@@ -89,7 +95,7 @@ export class Heroes {
       const { hero } = this.keeper;
       const now = recordOf(c);
       if (this.guest || !hero || clone(now) === clone(hero.character)) return;
-      void this.keeper.dress(now).then(() => this.list());
+      void this.keeper.dress(now, this.host.pack()).then(() => this.list());
     });
     this.ready = this.begin(recalled).catch(this.failed);
   }
@@ -225,6 +231,13 @@ export class Heroes {
     this.waking = null;
     if (guest) this.guest = true;
     void this.keeper.leave().then(() => this.list());
+    this.host.visits();
+  }
+
+  /** Wears something on a visit, which the hero does not keep. */
+  tries(c: PlayerCharacter): void {
+    this.guest = true;
+    setCurrentCharacter(c);
   }
 
   /** The class and bars the hero's walk begins with. */

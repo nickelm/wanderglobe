@@ -404,7 +404,8 @@ export function fitStart(
   };
 }
 
-const ORIGIN = 'starting';
+/** How the seed of a piece of a starting set begins. */
+export const ORIGIN = 'starting';
 
 function item(p: Piece, key: string, choice: StartingChoice): Item {
   const type = itemType(p.type)!;

@@ -35,7 +35,8 @@
  * others, not a line across the view) and in the particle's own radii (a
  * flake in a gale stays a flake). Rain leans with the wind because the wind
  * is part of the velocity; it takes half of it (`ParticleLook.carried`), so
- * that it still falls more than it flies in a gale. A particle is never
+ * that it still falls more than it flies in a gale, and for the same reason
+ * a runner's own speed shows in it by a fifth (`shownShare`). A particle is never
  * drawn thinner than about a pixel; one that would be is drawn fainter
  * instead. Its opacity falls off elliptically from the middle of the quad (no
  * texture), fades close to the lens (and a layer thins out by itself past
@@ -109,7 +110,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import type { Meters, Seconds } from '../../../core/units';
+import type { Meters, MetersPerSecond, Seconds } from '../../../core/units';
 import { Vec3d } from '../../../core/vec3d';
 import {
   IRRADIANCE_MU_MIN,
@@ -171,6 +172,16 @@ const WARM_COVER = 0.3;
 const JUMP_DISTANCE: Meters = 50;
 /** Time constant of the camera velocity's smoothing (s). */
 const VELOCITY_SMOOTHING: Seconds = 0.08;
+/**
+ * How much of the camera's own speed the streaks show: a runner sees the rain fall nearly as one who
+ * stands does (the eye makes up for its own steps), and a flier all of it (m/s).
+ */
+const SHOWN = { runner: 0.2, from: 12, full: 60 };
+/** The share of the camera's velocity that a streak shows at `speed`. */
+export function shownShare(speed: MetersPerSecond): number {
+  const t = Math.max(0, Math.min(1, (speed - SHOWN.from) / (SHOWN.full - SHOWN.from)));
+  return SHOWN.runner + (1 - SHOWN.runner) * t * t * (3 - 2 * t);
+}
 /** The longest a streak's half-length gets (m), however fast the camera flies. */
 export const MAX_HALF_STREAK: Meters = 1;
 /**
@@ -858,6 +869,7 @@ export class Precipitation {
     this.lastEye.copy(eye);
     this.hasLast = true;
     const velocity = this.velocityOverride ?? this.cameraVelocity;
+    const shown = shownShare(velocity.length());
 
     const up = this.up.copy(eye).normalize();
     const east = this.eastward.set(0, 1, 0).cross(up);
@@ -932,7 +944,8 @@ export class Precipitation {
       field.geometry.instanceCount = count;
       field.uDrift.value.set(field.drift.x, field.drift.y, field.drift.z);
       field.uFall.value.set(field.fall.x, field.fall.y, field.fall.z);
-      field.uShared.value.set(shared.x - velocity.x, shared.y - velocity.y, shared.z - velocity.z);
+      shared.addScaled(velocity, -shown);
+      field.uShared.value.set(shared.x, shared.y, shared.z);
       field.uVaried.value.set(varied.x, varied.y, varied.z);
       field.uLook.value.set(look.exposure, look.sizeMin, look.sizeMax);
       // A kind fades in from nothing, so that it does not start with a pop.

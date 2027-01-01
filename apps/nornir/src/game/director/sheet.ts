@@ -11,6 +11,7 @@ import { latLonToDirection, rng, Vec3d } from '@nickelm/wanderglobe/core';
 import type { WorldSeed } from '@nickelm/wanderglobe/core';
 import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import type { Triple } from '../../history/homes';
+import type { SureId } from '../finds';
 import type { Temper } from '../wolves';
 import type { Haunt, Haunts, HauntBy } from './haunts';
 import { span } from './near';
@@ -38,6 +39,8 @@ export interface SheetPlace {
   fire?: boolean;
   /** The place it leads, by its id: its first fall counts for more (WP-3.38). */
   leads?: string;
+  /** What the first of them to fall surely leaves, once to each hero (WP-3.39). */
+  find?: SureId;
   /** One that roams goes round these in place of staying `at`. */
   round?: readonly Spot[];
 }
@@ -119,6 +122,7 @@ export const FREKSOLM: Sheet = {
       over: 20,
       at: [150, 690],
       levels: [3, 3],
+      find: 'cloak',
       range: 35,
     },
     {
@@ -155,6 +159,7 @@ export const FREKSOLM: Sheet = {
       over: 10,
       at: [-380, -335],
       levels: [5, 5],
+      find: 'arms',
       range: 15,
     },
     {
@@ -181,6 +186,7 @@ export const FREKSOLM: Sheet = {
       over: 8,
       at: [1751, 397],
       levels: [6, 6],
+      find: 'chest',
       leads: 'lager',
     },
     {
@@ -193,6 +199,7 @@ export const FREKSOLM: Sheet = {
       over: 0,
       at: [-430, 760],
       levels: [3, 3],
+      find: 'cloak',
       range: 14,
       round: [
         [-430, 760],

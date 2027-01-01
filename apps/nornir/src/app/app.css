@@ -380,6 +380,27 @@
 
 /* The heroes: the one that walks is marked, and its buttons stand under its name. */
 .wg-heroes .wg-save-row,
+.wg-hero-log-title {
+  margin-top: 0.6rem;
+  font-weight: 600;
+}
+
+.wg-hero-log {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.8rem;
+  margin: 0.3rem 0;
+  font-size: 0.85em;
+}
+
+.wg-hero-log dt {
+  opacity: 0.7;
+}
+
+.wg-hero-log dd {
+  margin: 0;
+}
+
 .wg-hero-more .wg-save-row {
   flex-wrap: wrap;
 }

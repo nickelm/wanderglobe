@@ -1,5 +1,6 @@
-"""The forest floor's saplings and bushes (WP-2.159): small plants of their own proportions, a thin stem,
-few branches and leaves that are seen singly, in sprays. Lengths in meters at scale 1, y up, the foot at 0.
+"""The forest floor's saplings and bushes (WP-2.159) and the open land's bushes (WP-2.160a): small plants
+of their own proportions, a thin stem, few branches and leaves that are seen singly, in sprays. Lengths
+in meters at scale 1, y up, the foot at 0. The ferns are in ferns.py.
 
 A plant is tubes of wood and sprays. A spray is a card with one painted twig on it (sprayKit.ts), which
 hangs at its foot: the engine turns it round that point, so it never leaves its branch. All shapes of a
@@ -16,14 +17,16 @@ import numpy as np
 from .curves import rng, smooth, unit
 
 #: The sprays' tiles in the engine's atlas (sprayKit.ts SPRAY_SHEET), and how many a side.
-TILES = {"broad": (0, 1), "birch": (2,), "hazel": (3,), "fir": (4, 5), "far": (6,), "farfir": (7,)}
+TILES = {"broad": (0, 1), "birch": (2,), "hazel": (3,), "fir": (4, 5), "far": (6,), "farfir": (7,),
+         # The ferns' and the open land's bushes' own atlas (openKit.ts OPEN_SHEET).
+         "small": (3,), "cushion": (4,), "dry": (5, 6), "drycushion": (7,)}
 GRID = 3
 #: The longest arm from a spray's foot to a corner that a byte can hold (m); `reach` in the file.
 REACH = 0.8
 #: As in export.py: the radius a byte of 255 stands for (m).
 GIRTH = 2.55
-#: What a plant may cost, triangles: near, far.
-BUDGET = (250, 60)
+#: What a plant may cost, triangles: near, far, and farthest where it has such a form.
+BUDGET = (250, 60, 32)
 #: How far the stems reach under the ground (m).
 BELOW = 0.14
 UP = np.array([0, 1.0, 0])
@@ -58,6 +61,10 @@ class Plant:
     sprays: list = field(default_factory=list)
     #: The far form's tubes: which of the near ones, with how many sides and pieces.
     far_tubes: list = field(default_factory=list)
+    #: The far form's sprays and the farthest one's, which has no wood, where the plant lays them itself.
+    coarse: list = field(default_factory=list)
+    #: The longest arm of its sprays (m).
+    reach: float = REACH
 
 
 def turn(a):
@@ -228,6 +235,89 @@ def bush(key, leaf, reach=(0.16, 0.6), tall=(1.0, 0.7), droop=0.25, spray_len=0.
     return plant
 
 
+def mound(key, leaf, far, high=1.26, wide=1.05, lobes=4, spray_len=0.42, slim=0.95, stems=4, count=104, girth=0.016, lift=0.5, out_=0.5,
+          lump=0.62, loose=0.2, squat=1.0, full=10):
+    """A bush in the open, which has light all round it: leaves from the ground up, in a few soft lumps
+    that grow into one another. Each spray stands on a stem's lump and looks out of it, and a few round
+    ones (`full` of the `count`) fill the inside, so that one does not look through."""
+    r = rng(key)
+    plant = Plant("furrowed", leaf, far, 24, reach=1.2)
+    a = r.uniform(0, 6.28)
+    # The lumps: one in the middle, the tallest, and the others round it, lower.
+    balls = [(np.array([0, high * 0.46, 0]), np.array([wide * 0.62, high * 0.54, wide * 0.62]))]
+    for i in range(lobes - 1):
+        way = turn(a + 2 * np.pi * (i + r.uniform(-0.2, 0.2)) / (lobes - 1))
+        size = lump * r.uniform(0.82, 1.15)
+        tall = high * r.uniform(0.3, 0.44) * squat
+        balls.append((way * (wide - wide * size * 0.92) + UP * tall * 0.72, np.array([wide * size, tall, wide * size])))
+    for i in range(stems):
+        c = balls[i % len(balls)][0]
+        tip = c + UP * 0.1
+        level = tip * (1, 0, 1)
+        foot = unit(level + 1e-6) * 0.05 - UP * BELOW * 0.6
+        p = np.stack([foot, foot + (tip - foot) * (0.5, 0.56, 0.5), tip])
+        plant.tubes.append((p, np.array([1.0, 0.7, 0.3]) * girth, 3, r.random()))
+    plant.far_tubes = [(0, 3, 1)]
+    # Points over each lump by the golden angle; what lies inside another lump or the ground is dropped.
+    spots = []
+    for k, (c, s) in enumerate(balls):
+        n = 260
+        phase = r.uniform(0, 6.28)
+        for i in range(n):
+            y = 1 - 1.72 * (i + 0.5) / n
+            w = np.sqrt(max(0.0, 1 - y * y))
+            u = np.array([w * np.cos(phase + 2.399963 * i), y, w * np.sin(phase + 2.399963 * i)])
+            p = c + u * s
+            inside = any(np.linalg.norm((p - d) / t) < 0.93 for q, (d, t) in enumerate(balls) if q != k)
+            if p[1] > 0.06 and not inside:
+                spots.append((p, unit(u / s), k))
+    at = np.array([p for p, _, _ in spots])
+    tone = r.uniform(-1, 1, len(balls))
+
+    def even(n):
+        """`n` of the points, spread evenly: the one farthest from those taken, time after time."""
+        taken = [int(np.argmax(at[:, 1]))]
+        gap = np.linalg.norm(at - at[taken[0]], axis=1)
+        while len(taken) < n:
+            taken.append(int(np.argmax(gap)))
+            gap = np.minimum(gap, np.linalg.norm(at - at[taken[-1]], axis=1))
+        return taken
+
+    def lay(q, size, wide, tile, sunk, wild):
+        p, n, k = spots[q]
+        side = unit(np.cross(n, UP) + 1e-3)
+        # It climbs the lump and leans out of it, a few more than the rest: the outline is made of leaves.
+        climb = unit(UP - n * float(n @ UP) + 1e-3)
+        along = unit(climb * lift + n * (out_ + loose * r.uniform(-0.6, 1.4)) * wild + side * r.uniform(-0.75, 0.75))
+        face = unit(n + UP * 0.25 + side * r.uniform(-0.35, 0.35))
+        foot = p - n * size * sunk - along * size * 0.5
+        foot[1] = max(foot[1], -0.04)
+        spray(r, plant, foot, along, face, size, size * wide, tile, r.random(), tone[k] * 0.5 + r.uniform(-0.5, 0.5))
+
+    tiles = TILES[leaf]
+    for i, q in enumerate(even(count - full)):
+        lay(q, spray_len * r.uniform(0.82, 1.12), slim, tiles[i % len(tiles)], 0.3, 1)
+    for i in range(full):
+        c, s = balls[i % len(balls)]
+        out = turn(a + 2.4 * i)
+        size = float(s.min()) * 1.25
+        foot = c * (1, 0, 1) + out * s * (0.3, 0, 0.3) + UP * max(0.0, c[1] - size * 0.55)
+        spray(r, plant, foot, UP + out * 0.25, out, size, size, TILES[far][0], r.random(), -0.6)
+    # The coarser forms: fewer rounds of leaves over the same lumps, each as large as its share of them.
+    near, plant.sprays = plant.sprays, []
+    for n, heart, size in ((21, 3, 0.68), (12, 2, 0.88)):
+        for q in even(n):
+            lay(q, size * (wide * high / 1.32) ** 0.5 * r.uniform(0.9, 1.1), 1.0, TILES[far][0], 0.22, 0.35)
+        # Its heart, upright from the ground, or one would see through under the rounds.
+        for i in range(heart):
+            out = turn(a + np.pi * (i + 0.3) / heart)
+            spray(r, plant, -UP * 0.06, UP, out, high * 0.86, min(wide * 1.5, 1.6), TILES[far][0], 0.5, -0.5)
+        plant.coarse.append(plant.sprays)
+        plant.sprays = []
+    plant.sprays = near
+    return plant
+
+
 #: Each kind's shapes. The kinds are not the trees': GROWN_PLANTS in undergrowth.ts says what they draw with.
 PLANTS = {
     "sapling-fir": {
@@ -248,6 +338,16 @@ PLANTS = {
         "leafy": lambda k: bush(k, "broad", reach=(0.06, 0.46), tall=(0.86, 0.68), droop=0.2, spray_len=0.38, slim=0.96, open_=1.1, start=0.1),
         "hazel": lambda k: bush(k, "hazel", reach=(0.1, 0.5), tall=(1.16, 0.88), droop=0.05, spray_len=0.32, slim=0.88, start=0.24),
         "arching": lambda k: bush(k, "broad", reach=(0.1, 0.72), tall=(0.7, 0.48), droop=0.75, spray_len=0.35, slim=0.94, open_=1.05, start=0.1),
+    },
+    # Of open land (WP-2.160a), as large as they are drawn there.
+    "shrub": {
+        "round": lambda k: mound(k, "small", "cushion"),
+        "spreading": lambda k: mound(k, "small", "cushion", high=1.12, wide=1.16, lump=0.62),
+        "tall": lambda k: mound(k, "small", "cushion", high=1.46, wide=0.94, lump=0.64, squat=1.2),
+    },
+    "shrub-dry": {
+        "round": lambda k: mound(k, "dry", "drycushion", high=1.14, wide=1.04, count=100, stems=5, spray_len=0.46, slim=0.8, lift=0.75, out_=0.8, loose=0.5, full=5),
+        "spreading": lambda k: mound(k, "dry", "drycushion", high=1.0, wide=1.14, count=100, stems=5, spray_len=0.48, slim=0.8, lift=0.6, out_=0.9, loose=0.6, full=5),
     },
 }
 
@@ -293,10 +393,10 @@ def resample(points, n):
     return np.stack([np.interp(at, np.arange(len(points)), points[:, k]) for k in range(3)], 1)
 
 
-def gather(plant, key):
-    """The far form's sprays: the near ones by neighbors, into fewer and larger, so the outline stays."""
+def gather(plant, n):
+    """The far form's `n` sprays: the near ones by neighbors, into fewer and larger, so the outline stays."""
     near = plant.sprays
-    n = plant.far_sprays
+    most = plant.reach * 0.9
     mid = np.array([s.foot + s.along * s.length / 2 for s in near])
     way = np.array([s.along for s in near])
     size = np.array([np.sqrt(s.length * s.width) for s in near])
@@ -320,12 +420,12 @@ def gather(plant, key):
         off = mid[q] - c
         on = off @ along
         half = np.array([near[i].length for i in q]) / 2
-        length = float(min(np.max(on + half * 0.92) - np.min(on - half * 0.92), REACH * 0.9))
+        length = float(min(np.max(on + half * 0.92) - np.min(on - half * 0.92), most))
         across = np.linalg.norm(off - np.multiply.outer(on, along), axis=1)
         wide = float(np.sqrt(np.average(across**2, weights=w) * 2.2 + np.average([near[i].width for i in q], weights=w) ** 2))
         pick = near[int(q[np.argmax(w)])]
         # Longer toward its foot, to meet the wood.
-        longer = min(length * 1.16, REACH * 0.9)
+        longer = min(length * 1.16, most)
         out.append(Spray(c - along * (longer - length / 2), along, face, longer, min(max(wide, length * 0.5), length * 1.25),
                          TILES[plant.far][0], float(np.mean([near[i].hue for i in q])), float(np.mean([near[i].value for i in q])), pick.phase, pick.limb))
     while len(out) < n:
@@ -334,13 +434,15 @@ def gather(plant, key):
 
 
 def form(plant, key, k):
-    """Form `k` (0 near, 1 far) as export.py writes it, its triangles in an order all shapes share."""
+    """Form `k` (0 near, 1 far, 2 farthest) as export.py writes it, its triangles in an order all shapes share."""
     if k == 0:
         tubes, cards = plant.tubes, plant.sprays
+    elif k == 2:
+        tubes, cards = [], plant.coarse[1]
     else:
         tubes = [(resample(plant.tubes[i][0], n), np.interp(np.linspace(0, 1, n + 1), np.linspace(0, 1, len(plant.tubes[i][1])), plant.tubes[i][1]) * 1.25, sides, plant.tubes[i][3])
                  for i, sides, n in plant.far_tubes]
-        cards = gather(plant, key)
+        cards = plant.coarse[0] if plant.coarse else gather(plant, plant.far_sprays)
     tips = np.array([s.foot + s.along * s.length for s in plant.sprays] + [s.foot for s in plant.sprays])
     top = float(tips[:, 1].max())
     lo, hi = tips.min(0), tips.max(0)
@@ -387,7 +489,7 @@ def form(plant, key, k):
                 pos=at, nrm=nrm,
                 color=np.stack([np.clip(ramp, 0, 1), np.clip(see, 0, 1), np.full(4, 0.5 + 0.3 * s.hue), np.full(4, 0.3 if needles else 0.7)], 1),
                 uv=uv, card=np.concatenate([np.repeat(face[None], 4, 0), np.array(CORNER)[:, None]], 1),
-                offset=np.concatenate([arm / REACH, np.ones((4, 1))], 1),
+                offset=np.concatenate([arm / plant.reach, np.ones((4, 1))], 1),
                 wind=np.stack([np.full(4, 0.62 * np.clip(s.foot[1] / top, 0, 1) ** 1.6), 0.3 * up, (0.1 if needles else 0.2) * lead * (0.6 + 0.4 * s.phase), np.full(4, s.limb)], 1),
             ))
         index.append(np.array([[0, 1, 2], [0, 2, 3]]) + n)
@@ -415,14 +517,14 @@ def build(kind, shape):
     """A plant's near and far form and what the engine must know about it."""
     key = f"{kind}-{shape}"
     plant = PLANTS[kind][shape](key)
-    made = [form(plant, key, k) for k in (0, 1)]
+    made = [form(plant, key, k) for k in range(3 if plant.coarse else 2)]
     tips = np.array([s.foot + s.along * s.length for s in plant.sprays])
     feet = np.array([s.foot for s in plant.sprays])
     about = {
-        "kind": kind, "bark": plant.bark, "leaf": plant.leaf, "plant": True, "reach": REACH,
+        "kind": kind, "bark": plant.bark, "leaf": plant.leaf, "plant": True, "reach": plant.reach,
         "height": round(float(tips[:, 1].max()), 2), "spread": round(float(np.hypot(tips[:, 0], tips[:, 2]).max()), 2),
         "girth": round(float(plant.tubes[0][1][1]), 3), "clear": round(float(min(tips[:, 1].min(), feet[:, 1].min())), 2),
-        "wood": [c["wood"] for _, _, c in made], "masses": [],
+        "wood": [c["wood"] for _, _, c in made][:2], "masses": [],
     }
     return {"forms": [(cols, index) for cols, index, _ in made], "about": about, "counts": [c for _, _, c in made]}
 

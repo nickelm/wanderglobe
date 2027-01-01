@@ -30,7 +30,7 @@ import { fallHarm } from '../../game/character/controller';
 import type { CharacterController, Landing } from '../../game/character/controller';
 import type { PursuitKind } from '../../game/character/pursuit';
 import type { PlayerCharacter } from '../../game/character/player';
-import { gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
+import { gearHealth, gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
 import { PLACE_ACTIONS } from '../input/actions';
 import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
@@ -175,7 +175,11 @@ export class Fight {
         shield: offHand?.type === 'shield',
         armor: armorWorn(of, chest?.armorWeight),
       },
-      { speeds: heldSpeeds(equipment), gear: gearSwiftness(equipment) },
+      {
+        speeds: heldSpeeds(equipment),
+        gear: gearSwiftness(equipment),
+        health: gearHealth(equipment),
+      },
     );
     this.hud.deeds.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Spear' : 'Bow';
     this.hud.bare = held.length === 0;
