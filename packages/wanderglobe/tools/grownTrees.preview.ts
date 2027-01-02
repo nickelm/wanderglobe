@@ -11,7 +11,9 @@
  *        FORM=0|1 (one form at every distance; else near to 40 m and middle beyond), TURN=degrees,
  *        SCALE=n (the camera's distance and height over the tree's own frame), AT=x,y,up,x,y,up[,fov]
  *        (a shot `at`), SUN=elevation,azimuth, WARM=°C (the season: 18 summer, 8.5 fall, -5 winter),
- *        WIND=m/s and TIME=s (its clock), HOUSES=1 (a cottage beside it, for SHOTS=house),
+ *        WALK=x,y,x,y,speed (a figure that walks from one point to the other, whom the low boughs give
+ *        way to, WP-2.228c; at speed 0 it stands at the second) with FILM=n[,from,to] (frames on the way, and the shares of it between which they are) and
+ *        BEND=0 (they do not), WIND=m/s and TIME=s (its clock), HOUSES=1 (a cottage beside it, for SHOTS=house),
  *        COUNT=1 (overdraw: layers a pixel of the trees is drawn, run and lit), TIMES=n
  *        (a frame's time on this adapter, the trees' share of it)
  *
@@ -21,10 +23,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { it } from 'vitest';
-import { Mesh } from 'three/webgpu';
+import { Matrix4, Mesh, Vector3 } from 'three/webgpu';
 import type { InstancedBufferGeometry, Node, Object3D } from 'three/webgpu';
 import { float } from 'three/tsl';
-import type { Vec3d } from '../src/core/vec3d';
+import { Vec3d } from '../src/core/vec3d';
 import { parseTrees, treeKitUrl } from '../src/render/common/models/treeKit';
 import type { GrownTree } from '../src/render/common/models/treeKit';
 import { ForestLayer } from '../src/render/world/forest/forestLayer';
@@ -38,6 +40,13 @@ import {
   treeWind,
 } from '../src/render/world/forest/grownTree';
 import type { GrownTreeMaterial } from '../src/render/world/forest/grownTree';
+import {
+  libraryModel,
+  litModelMaterial,
+  modelGeometry,
+} from '../src/render/common/models/threeModel';
+import { showPassers } from '../src/render/world/ground/passerBend';
+import { Passers } from '../src/render/world/ground/passers';
 import { WARMEST_PHASE } from '../src/render/common/seasons';
 import { hash01 } from '../src/render/common/kit/cellMesh';
 import { INSTANCE_FLOATS } from '../src/world/placement/trees';
@@ -253,6 +262,36 @@ it('draws the grown trees', { timeout: 3_600_000 }, async () => {
       write(mesh.geometry as InstancedBufferGeometry, list);
       return [mesh];
     });
+  const walk = env.WALK?.split(',').map(Number) as [number, number, number, number, number];
+  const [film, first, last] = [...(env.FILM ?? '1').split(',').map(Number), 0, 1] as P3;
+  const walker = walk
+    ? new Mesh(modelGeometry(libraryModel('figure-walker')), litModelMaterial(stage.lighting))
+    : null;
+  /** Stands the figure where it is in frame `k` of the film, and sways the boughs as it came there. */
+  const passer = (k: number) => {
+    if (!walker) return;
+    const [x0, y0, x1, y1, speed] = walk;
+    const long = Math.hypot(x1 - x0, y1 - y0);
+    const gone = long * (film > 1 ? first + ((last - first) * k) / (film - 1) : 1);
+    const at = (d: number) => {
+      const s = speed > 0 ? Math.max(0, d) / long : 1;
+      const [x, y] = [x0 + (x1 - x0) * s, y0 + (y1 - y0) * s];
+      return stage.point(x, y, roll(x, y));
+    };
+    const passers = new Passers();
+    passers.enabled = env.BEND !== '0';
+    for (let j = speed > 0 ? Math.ceil((60 * gone) / speed) : 0; j >= 0; j--) {
+      passers.set([{ feet: at(gone - (j * speed) / 60), radius: 0.35, height: 1.8 }]);
+      passers.update(stage.eye, 1 / 60);
+    }
+    showPassers(passers);
+    const feet = at(gone);
+    const up = new Vector3(feet.x, feet.y, feet.z).normalize();
+    const [a, b] = [stage.point(x0, y0, 0), stage.point(x1, y1, 0)];
+    const on = new Vector3(b.x - a.x, b.y - a.y, b.z - a.z).projectOnPlane(up).normalize();
+    walker.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(on, up, on.clone().cross(up)));
+    relative(walker, feet);
+  };
   const relative = (o: Object3D, at: Vec3d) =>
     o.position.set(at.x - stage.eye.x, at.y - stage.eye.y, at.z - stage.eye.z);
 
@@ -321,13 +360,18 @@ it('draws the grown trees', { timeout: 3_600_000 }, async () => {
       const meshes = job.old ? old(job.old, spots, job.from) : grown(job.list, spots, job.from);
       stage.layer.group.add(...meshes);
       for (const m of meshes) relative(m, origin);
-      stage.draw();
-      stage.draw();
-      await gpu.finish();
+      if (walker) stage.layer.group.add(walker);
+      for (let k = 0; k < (walker ? film : 1); k++) {
+        passer(k);
+        stage.draw();
+        stage.draw();
+        await gpu.finish();
+        const file = `${name}-${which}${walker && film > 1 ? `-${String(k).padStart(2, '0')}` : ''}.png`;
+        const rgb = await head.readRgb();
+        if (env.SHEET) frames.push(Uint8Array.from(rgb));
+        else writeFileSync(join(OUT, file), encodePng(W, H, rgb));
+      }
       const path = join(OUT, `${name}-${which}.png`);
-      const rgb = await head.readRgb();
-      if (env.SHEET) frames.push(Uint8Array.from(rgb));
-      else writeFileSync(path, encodePng(W, H, rgb));
       const list = meshes.map(
         (m) => `${(m.geometry as InstancedBufferGeometry).instanceCount} × ${tris(m)}`,
       );

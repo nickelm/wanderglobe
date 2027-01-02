@@ -251,7 +251,7 @@ describe('the boughs of a tree', () => {
             }
             expect(sum / long).toBeGreaterThan(0.85);
             expect(sum / long).toBeLessThan(1.16);
-            expect(most).toBeLessThan(2.4);
+            expect(most).toBeLessThan(2.6);
             // Its end goes along with the place where it is met, as far as it trails.
             if (speed === 0 && long * (1 - met) < LIMBS.trail && long * met > 1.5)
               expect(was[2] - beside).toBeGreaterThan(

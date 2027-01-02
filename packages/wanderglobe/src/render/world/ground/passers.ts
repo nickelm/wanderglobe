@@ -79,7 +79,7 @@ export const LIMBS = {
    * (radii), then let go: behind the figure only this share of the push is left.
    */
   past: 0.6,
-  behind: 0.5,
+  behind: 0.7,
   /** Wood gives less from the first radius on (m), and none at the second: trunks and limbs. */
   girth: [0.03, 0.08],
 } as const;
