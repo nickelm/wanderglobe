@@ -15,6 +15,8 @@
  * - **The bend** turns a plant's point about its foot, away from the passer and a little down, the
  *   more the farther from the foot, so that stalks and fronds keep their lengths. Right under a
  *   passer, where no way is "away", plants lie down the way it walked.
+ * - **Trees' low boughs** (WP-2.228c, `swungPoint`) turn about their trunk, at their own height, by how
+ *   far out on them a point is, and what hangs beyond the place where they are met goes along.
  */
 import { Vec3d } from '../../../core/vec3d';
 
@@ -52,6 +54,34 @@ export const PASSERS = {
   /** Over the figure's head (m) the push ends; under its feet it ends over this (m), as it jumps. */
   over: 0.4,
   under: [-1.1, -0.5],
+} as const;
+
+/** How the low boughs of a tree give way (WP-2.228c): tuning values, for the look. */
+export const LIMBS = {
+  /** How far from the trunk's middle (m) a bough begins to give, and where it does wholly. */
+  give: [0.15, 0.8],
+  /** The most a point of it is moved, and the tangent of its most turn. */
+  shift: 0.75,
+  tan: 1.5,
+  /** How much of the push shoves home a bough that points at the figure. */
+  fold: 0.7,
+  /** The share of the push that goes down, wholly from this height over the tree's foot (m) on. */
+  down: 0.3,
+  low: 1,
+  /**
+   * A bough goes as a whole: what hangs beyond the place where it is met goes along with it, as far
+   * as the first (m), and what is between there and the trunk by its share, as far as the second.
+   */
+  trail: 1.2,
+  lead: 0.7,
+  /**
+   * A bough across the way is carried on until the figure is this far past the place where it hung
+   * (radii), then let go: behind the figure only this share of the push is left.
+   */
+  past: 0.6,
+  behind: 0.5,
+  /** Wood gives less from the first radius on (m), and none at the second: trunks and limbs. */
+  girth: [0.03, 0.08],
 } as const;
 
 /** One who passes. */
@@ -265,6 +295,15 @@ type P3 = readonly [number, number, number];
 const dot = (a: P3, b: P3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sum = (a: P3, b: P3, k: number): P3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
+/** How a tree stands, for `swungPoint` and `swungNode`. */
+export interface Rooted<P, F> {
+  /** Its foot, camera-relative (m), and its up (unit). */
+  foot: P;
+  up: P;
+  /** How readily it gives there, beside what `LIMBS.give` says: 1 leaves, 0 thick wood. */
+  flex: F;
+}
+
 /** How a plant stands, for `bentPoint` and `bentNode`. */
 export interface Standing<P, F> {
   /** Its foot, camera-relative (m), and its up (unit). */
@@ -278,12 +317,14 @@ export interface Standing<P, F> {
 
 /**
  * The push of the passers at a camera-relative point: across the ground, away from them (at most 1
- * long), and how hard it is (0..1). `bentNode` has the same steps.
+ * long), and how hard it is (0..1). For a point of a `bough`, `rho` m out on it along `dir`, the place
+ * is asked where the bough is met (`LIMBS.trail`, `lead`). `pushNode` has the same steps.
  */
 export function pushAt(
   passers: Pick<Passers, 'count' | 'data'>,
   at: P3,
   up: P3,
+  bough?: { dir: P3; rho: number },
 ): { away: P3; press: number } {
   const P = PASSERS;
   const v = (k: number): P3 => [passers.data[k]!, passers.data[k + 1]!, passers.data[k + 2]!];
@@ -291,7 +332,14 @@ export function pushAt(
   let press = 0;
   for (let i = 0; i < passers.count; i++) {
     const o = i * PASSER_FLOATS;
-    const rel = sum(at, v(o), -1);
+    let rel = sum(at, v(o), -1);
+    let lever = 1;
+    if (bough) {
+      const { dir, rho } = bough;
+      const back = Math.min(rho, LIMBS.trail, Math.max(-LIMBS.lead, dot(rel, dir)));
+      rel = sum(rel, dir, -back);
+      lever = (rho / (rho + Math.max(0, -back))) ** 2;
+    }
     const reach = passers.data[o + 3]!;
     const rise = dot(rel, up);
     const h = sum(rel, up, -rise);
@@ -312,13 +360,23 @@ export function pushAt(
     if (e >= reach) continue;
     const core = Math.max((reach - P.reach[1]) / P.reach[0], 0);
     const height = passers.data[o + 11]!;
-    const m =
+    let m =
+      lever *
       passers.data[o + 7]! *
       (1 - step(core, reach, e)) *
       (1 - step(height, height + P.over, rise)) *
       step(P.under[0], P.under[1], rise);
-    const line = Math.min(long, Math.max(0, along)) * (1 - step(...P.line, slope));
-    const out = sum(sum(h, wake, -line / long), v(o + 8), 1);
+    let way = v(o + 8);
+    let out: P3;
+    if (bough) {
+      way = sum(way, bough.dir, -dot(way, bough.dir));
+      out = sum(h, way, LIMBS.past / P.ahead);
+      const before = dot(out, way) / Math.max(P.ahead * core * core, 1e-6);
+      m *= LIMBS.behind + (1 - LIMBS.behind) * step(-0.5, 0.5, before);
+    } else {
+      const line = Math.min(long, Math.max(0, along)) * (1 - step(...P.line, slope));
+      out = sum(sum(h, wake, -line / long), way, 1);
+    }
     away = sum(away, out, m / Math.sqrt(dot(out, out) + P.soft ** 2));
     press += m;
   }
@@ -356,4 +414,30 @@ export function bentPoint(
   const was = dot(arm, up);
   const least = Math.min(was, was * P.clear);
   return sum(foot, sum(to, up, Math.max(least - dot(to, up), 0)), 1);
+}
+
+/** Where a camera-relative point `at` of a tree's bough goes: the twin of `swungNode`. */
+export function swungPoint(
+  passers: Pick<Passers, 'count' | 'data'>,
+  at: P3,
+  tree: Rooted<P3, number>,
+): P3 {
+  const L = LIMBS;
+  const { foot, up } = tree;
+  const from = sum(at, foot, -1);
+  const high = dot(from, up);
+  const arm = sum(from, up, -high);
+  const rho = Math.max(Math.hypot(...arm), 1e-4);
+  const dir = sum([0, 0, 0], arm, 1 / rho);
+  const flex = tree.flex * step(...L.give, rho);
+  const { away, press } = pushAt(passers, at, up, { dir, rho });
+  if (press <= 0) return at;
+  const along = dot(away, dir);
+  const down = L.down * press * Math.min(1, Math.max(0, high / L.low));
+  const turned = sum(sum(away, dir, -along), up, -down);
+  const k = flex * Math.min(L.tan, L.shift / rho);
+  const long = rho + Math.min(along, 0) * flex * Math.min(L.fold * L.shift, 0.5 * rho);
+  const to = sum(dir, turned, k);
+  const t2 = dot(turned, turned) * k * k;
+  return sum(sum(foot, up, high), to, long / Math.sqrt(1 + t2));
 }

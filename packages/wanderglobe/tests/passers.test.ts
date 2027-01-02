@@ -2,17 +2,23 @@
  * Plants that give way (WP-2.228b), without a GPU: the bend's CPU twin (`bentPoint`) moves no root
  * and nothing out of reach, goes over without a step, keeps a stalk as long as it was and takes it
  * out of who passes; the passers' wake brings plants back in about a second, a standing figure lets
- * them rest, and the eight nearest are kept without a jump.
+ * them rest, and the eight nearest are kept without a jump. The same for the low boughs of trees
+ * (`swungPoint`, WP-2.228c), on the grown firs' own leaves.
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
+import { parseTrees, treeKitUrl } from '../src/render/common/models/treeKit';
 import {
   bentPoint,
+  LIMBS,
   PASSER_FLOATS,
   Passers,
   PASSERS,
   pushAt,
   reachOf,
+  swungPoint,
 } from '../src/render/world/ground/passers';
 import type { Passer } from '../src/render/world/ground/passers';
 
@@ -171,6 +177,99 @@ describe('the bend', () => {
       was = now;
     }
     expect(fastest).toBeLessThan(6);
+  });
+});
+
+describe('the boughs of a tree', () => {
+  const glb = readFileSync(fileURLToPath(treeKitUrl()));
+  const kit = parseTrees(
+    glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer,
+  );
+  /** The corners of a tree's low leaves, its foot `x`, `z` from the plain's middle. */
+  const leaves = (id: string, x: number, z: number): P3[] => {
+    const { position, offset } = kit.get(id)!.forms[0];
+    const out: P3[] = [];
+    for (let i = 0; i < position.length; i += 3)
+      if (offset[(i / 3) * 4 + 3]! > 0 && position[i + 1]! < 2.6)
+        out.push([position[i]! + x, position[i + 1]!, position[i + 2]! + z]);
+    return out;
+  };
+  const tree = (x: number, z: number, flex = 1) => ({ foot: [x, 0, z] as P3, up: UP, flex });
+
+  it('part before a figure that stands or walks among them', () => {
+    const inBody = (q: P3) => Math.hypot(q[0], q[2]) < 0.35 && q[1] > 0.2 && q[1] < 1.8;
+    for (const [id, near, far] of [
+      ['fir-young', 0.8, 1.6],
+      ['fir-broad', 2, 5],
+    ] as const)
+      for (const speed of [0, 1.4, 4]) {
+        const p = passing(speed);
+        let before = 0;
+        let after = 0;
+        for (let d = near; d <= far; d += 0.2)
+          for (let a = 0; a < 24; a++) {
+            const [x, z] = [Math.cos((a * Math.PI) / 12) * d, Math.sin((a * Math.PI) / 12) * d];
+            for (const q of leaves(id, x, z)) {
+              if (inBody(q)) before++;
+              if (inBody(swungPoint(p, q, tree(x, z)))) after++;
+            }
+          }
+        expect(before).toBeGreaterThan(100);
+        expect(after / before).toBeLessThan(0.3);
+      }
+  });
+
+  it('leave the trunk, thick wood, the crown over the head and all out of reach', () => {
+    const p = passing();
+    for (const q of [
+      [0.5 - 0.14, 1.2, 0],
+      [0.4, 2.21, 0.3],
+      [-REACH - LIMBS.trail - 0.01, 1.2, 0],
+    ] as P3[])
+      expect(swungPoint(p, q, tree(0.5, 0))).toEqual(q);
+    expect(len(swungPoint(p, [0.1, 1.2, 0], tree(2, 0, 0)), [0.1, 1.2, 0])).toBeLessThan(1e-9);
+  });
+
+  it('swing as a whole, keep their length, and tear no leaf from its neighbor', () => {
+    for (const speed of [0, 1.4, 6]) {
+      const p = passing(speed);
+      for (const beside of [0.15, 0.4, 0.8])
+        for (const long of [1.6, 2.5, 4])
+          for (const met of [0.9, 0.6, 0.4]) {
+            // A bough from a trunk beside the way, level, passing the figure at a share of its length.
+            const foot: P3 = [-long * met, 0, beside];
+            const q = (t: number): P3 => [foot[0] + long * t, 1.1, beside];
+            let sum = 0;
+            let most = 0;
+            let was = swungPoint(p, q(0), tree(foot[0], beside));
+            for (let t = 0.01; t <= 1.0001; t += 0.01) {
+              const now = swungPoint(p, q(t), tree(foot[0], beside));
+              sum += len(now, was);
+              most = Math.max(most, len(now, was) / (0.01 * long));
+
+              was = now;
+            }
+            expect(sum / long).toBeGreaterThan(0.85);
+            expect(sum / long).toBeLessThan(1.16);
+            expect(most).toBeLessThan(2.4);
+            // Its end goes along with the place where it is met, as far as it trails.
+            if (speed === 0 && long * (1 - met) < LIMBS.trail && long * met > 1.5)
+              expect(was[2] - beside).toBeGreaterThan(
+                0.5 * (swungPoint(p, q(met), tree(foot[0], beside))[2] - beside),
+              );
+          }
+    }
+  });
+
+  it('go over without a step, in place and in time', () => {
+    const p = passing(6);
+    const at = (x: number, z: number) => swungPoint(p, [x, 1.1, z], tree(-1.2, 0.3));
+    let most = 0;
+    for (let x = -3; x < 3; x += 0.01)
+      for (const z of [-4, -2.5, -1.2, -0.2, 0, 0.25, 0.7]) {
+        most = Math.max(most, len(at(x, z), at(x + 0.01, z)), len(at(z, x), at(z, x + 0.01)));
+      }
+    expect(most).toBeLessThan(0.12);
   });
 });
 

@@ -19,6 +19,9 @@
  * - **Winter.** Where a leafy tree has lost its leaves, by the same temperature and the same draw as
  *   today's trees, its cards show the atlas's tile of bare twigs: the same geometry, no other model.
  * - **Shadows** come from the cards at rest, cut out too, so they do not move with the eye.
+ * - **Low boughs give way** to who walks among them (WP-2.228c, `swungNode`): a field of the place, so
+ *   leaves keep to their wood. Trunks and thick limbs stand. The shadows leave it out: they are soft
+ *   over more than a bough is moved, and the pass stays as cheap as it was.
  * - **Wind**: the crown sways, the limbs swing each in its own time, the leaves flutter
  *   (`TreeWind`).
  */
@@ -96,6 +99,8 @@ import { castShadows, CROWN_RECEIVE } from '../lighting/objectShadow';
 import type { LandShading } from '../terrain/landShading';
 import { canopyLight, rampColor } from './canopyPaint';
 import { FALL, foliage, LEAFLESS_JITTER, LEAFLESS_T } from './foliage';
+import { swungNode } from '../ground/passerBend';
+import { LIMBS } from '../ground/passers';
 import { screenDither } from './impostorMaterial';
 import {
   BARK_LOOK,
@@ -423,6 +428,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
   const card = own?.card ?? attribute('card', 'vec4');
   const offset = own?.offset ?? attribute('offset', 'vec4');
   const sway = own?.wind ?? attribute('wind', 'vec4');
+  const color = own?.color ?? attribute('color', 'vec4');
   const reach = plant ? 1 : CARD_REACH;
   const isCard = offset.w;
   const toWorld = (v: V3) => (bake ? v : (ax.mul(v.x).add(up.mul(v.y)).add(az.mul(v.z)) as V3));
@@ -514,8 +520,19 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         p.addAssign(vec3(0.6, 1, -0.5).mul(flutter));
       }
       const world = ground.add(toWorld(p as V3).mul(size)).toVar();
-      if (plant?.bent)
+      if (plant?.bent) {
         world.addAssign(plant.bent(ground.add(toWorld(mid as V3).mul(size)) as V3, sway.y as F));
+      } else if (eye && !bake) {
+        const thick = smoothstep(...LIMBS.girth, color.w.mul(size).mul(WOOD_GIRTH));
+        const rel = (v: V3) => modelWorldMatrix.mul(vec4(v, 1)).xyz as V3;
+        world.addAssign(
+          swungNode(rel(world as V3), {
+            foot: rel(ground),
+            up,
+            flex: max(isCard, thick.oneMinus()) as F,
+          }),
+        );
+      }
       if (bake) {
         treePoint.assign(p);
         return bake.place(p as V3);
@@ -584,7 +601,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
   const normal = normalize(
     own ? varying(toWorld(own.normal)) : toWorld(attribute('normal', 'vec4').xyz as V3),
   ) as V3;
-  const tint = own ? (varying(own.color) as V4) : attribute('color', 'vec4');
+  const tint = own ? (varying(own.color) as V4) : color;
   const dark = linear(o.colors.dark);
   const mid = linear(o.colors.mid);
   const light = linear(o.colors.light);
