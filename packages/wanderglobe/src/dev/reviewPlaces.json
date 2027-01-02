@@ -1242,12 +1242,12 @@
       "package": "WP-2.296",
       "date": "2027-01-01",
       "name": "the road that ran under the river",
-      "look": "Walk on along the road: it stays dry and keeps to the bank of the river on the right, where it used to go under the water some 200 m ahead. No kink where it turns off its old line.",
+      "look": "Walk on along the road: it stays dry and keeps to the bank of the river on the right, where it used to go under the water a few hundred meters ahead. No kink where it turns off its old line.",
       "eye": {
-        "lat": 51.374904,
-        "lon": 113.867359,
+        "lat": 51.374993,
+        "lon": 113.865188,
         "height": 1.7,
-        "heading": 62.7,
+        "heading": 58.8,
         "pitch": -4.0
       },
       "clock": {

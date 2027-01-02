@@ -4198,6 +4198,47 @@ World track (Niklas, 2027-01-01: a road under the river at 51.377386, 113.883107
 
 **Done when:** on seeds 1983 and 4 no road runs in a channel but on a bridge or a ford, or each one left is named with its reason; the road at the reported place is dry and looks laid along the bank; generation takes no more than a tenth longer; `ALIGNMENT_VERSION` is raised.
 
+**Built** (2027-01-02, branch `local/river-road`, waiting for review): `networks/banks.ts` (new), with `pieces.ts`, `link.ts`, `riverCrossings.ts`, `profile.ts` and `fineGround.ts`; `ALIGNMENT_VERSION` 13. `GENERATOR_VERSION` and the contract's digests stand.
+
+- **No chord through a river.** `simplify` keeps a corner where the chord that would replace it runs more than 5 m farther through water than the path did (`dryChords`).
+- **Off the bank.** `keepOffBanks` moves a road straight away from the water until its bed is past the bank where no fill may be built: a quarter of the river's width off the edge, 10 to 25 m, and 10 m more on ground so low that the road takes a fill. The shift comes in and out by two running means, over 60 m at the least, and the moved line's corners are rounded, so the road takes the river's curve. It leaves the ends and the crossings where they are. The wander stops where it would carry a road onto a bank.
+- **Decks that reach.** A bridge's deck runs on, by up to 220 m each way, until the bed is on the bank. 72 decks on seed 1983 grew, and their records with them.
+- **Over the water.** Within 40 m of a river the road's design stands at least 0.8 m over its level, on up to 3 m of fill. Deeper than that the fill fades to none at 6 m, since the river index's surface can stand far over the drawn valley (D-660).
+
+**Figures.** On the plans, without a GPU, stretches of over 10 m in a channel and off a bridge:
+
+| Seed                                        | Roads | Before                    | After      | Crossings |
+| ------------------------------------------- | ----- | ------------------------- | ---------- | --------- |
+| 1983 (history `nornir-17`)                  | 674   | 129 on 65 roads, 12.61 km | 5, 0.18 km | 248 → 240 |
+| 4 (the older settled world of `given-4.v8`) | 809   | 130 on 64 roads, 16.67 km | 1, 13 m    | 271 → 270 |
+
+On the drawn ground of seed 1983 (`tools/roadsInRivers.preview.ts`): in the channel 129 stretches (12.72 km) → 5 (0.19 km); the bed in the channel 218 (23.13 km) → 6 (0.24 km); under water 247 on 80 links (18.78 km) → 45 on 26 links (1.56 km). SEED4GROUND
+
+**Left in a channel, each with its reason.**
+
+- Road 308 at 27.62029, −59.41000 (73 m), at Lierag Gonon: the link begins at a node 32 m inside a river 134 m wide.
+- Roads 273, 280, 282 and 283 at 23.035, −70.663 (17 to 43 m): they meet at one node that stands some 20 m inside a braided river 229 m wide.
+- On seed 4, road 269 at −0.31392, −111.46812 (13 m): it rounds the 8 m wide tip of a spring.
+- Road 328's bed, not its middle, lies in a cascade for 24 m beside a bridge, at 28.94475, −45.31247.
+
+**Left under water but in no channel:** 40 stretches on 22 roads of seed 1983, 1.4 km, 28 of them (1.05 km) beside cascades; 38 were there before. At 32 the design stands over the water, and the drawn ground lies 1 to 16 m below the design, 14 to 56 m off the water's edge: the road's bed is not built there. Why is not found. At the other 8 (roads 88, 123, 132, 274, 336 three times, 645) the design itself is under the index's level, by 0.3 to 1.3 m at six of them; 336 and 645 also have places where that level stands 6 to 17 m over the valley.
+
+**The bridges that went.** Ten of seed 1983's crossings went and two came. Roads 274 and 336 had pairs, out and back to the same bank within 14 m and 175 m, made by a chord. Roads 140, 488, 496 and 582 cut across the end of a spring and now go round it. Road 65 takes another route, with two lost and two gained. No road crosses a river's middle off a bridge.
+
+**Cost.** CPU time of the alignment: +3.6% on a whole world run side by side (plan 494.7 → 509.9 s, profile 35.4 → 39.2 s); on 35 links run in turns, between −2% and +8% on a shared machine.
+
+**What to look at:** three review places, all in the settled world of seed 1983: the reported road, a paved road round a bend, a cart road from above. The line should curve with the bank and leave it without a kink.
+
+**Not verified:** no run in a browser; nobody has walked the roads; the count on seed 4 was made with the history of `nornir-16`.
+
+**Open questions.**
+
+1. Lakes and ponds have no such rules, and the planner does not know the ponds: among the first 480 links of seed 1983, 90 stretches (8.3 km, 44 links) have their design below a lake's or pond's level, 77 of them where the planner's water map shows nothing. Recommendation: a package of its own that gives the planner the ponds.
+2. Nodes that stand in a river (the two above). Recommendation: move such a node to the bank in the graph, with the next change of `GENERATOR_VERSION`.
+3. The beds that are not built beside cascades. Recommendation: look at road 262 first, which has six of them.
+4. Where rivers meet, one bridge can have several crossing records, as before. Recommendation: merge them when the bridges are next worked on.
+5. Spikes in the routed line that are older than this package: road 496 of seed 1983 at −50.6159, 159.8007, and roads 50 and 52 of seed 4. Road 50's ran into the river and is now a dry spur on the bank. Recommendation: cut such spurs out of the routed path.
+
 ### WP-2.294 The grown trees in the villages
 
 World track, with the settlements session (Niklas, 2027-01-01: "The norse village kit still does not appear to have the new trees inside the village"). The trees that a settlement's plan places are drawn by the grown trees of the forest in place of the older kit's, and crowns that are no whole tree (the living temple, WP-2.280; the guardian tree; the green's great tree) can have the same leaves.
