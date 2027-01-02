@@ -7,8 +7,10 @@ import type { Heroes } from '../hero';
 import { el } from '../interface/dom';
 import { loadFonts } from '../interface/fonts';
 import { isSkin, SKINS, skinVars } from '../interface/skin';
-import { browserStorage, SkinStore } from '../interface/stores';
+import { enterFullScreen } from '../input/fullScreen';
+import { browserStorage, FullStore, SkinStore } from '../interface/stores';
 import type { WorldLevels } from '../levels';
+import { Arrival } from './arrival';
 import { EscapeMenu } from './escapeMenu';
 import type { EscapeHost } from './escapeMenu';
 import { FirstScreen } from './firstScreen';
@@ -54,6 +56,8 @@ const TRIES = 40;
 
 export class First {
   readonly menu: EscapeMenu;
+  /** Over the world until the ground round the hero is there. */
+  readonly arrival = new Arrival();
   private readonly screen: FirstScreen;
   private readonly list = new WorldList();
   /** Over the map in the walk: the way back. */
@@ -72,7 +76,13 @@ export class First {
   ) {
     const { heroes, levels } = shell;
     this.screen = new FirstScreen({
-      heroes: heroes.does,
+      heroes: {
+        ...heroes.does,
+        goOn: (id) => {
+          this.fill();
+          heroes.does.goOn(id);
+        },
+      },
       take: (id) => heroes.take(id),
       open: (s) => shell.open(s),
       forget: async (s) => {
@@ -81,9 +91,14 @@ export class First {
         await this.refresh();
       },
       beginNew: async (way) => {
-        if ((await heroes.make('Enter the world')) === 'taken') levels.begin(way);
+        if ((await heroes.make('Enter the world')) !== 'taken') return;
+        this.fill();
+        levels.begin(way);
       },
-      begin: (way) => levels.begin(way),
+      begin: (way) => {
+        this.fill();
+        levels.begin(way);
+      },
     });
     this.menu = new EscapeMenu(shell);
     const back = el('ni-button ni-main', 'button', 'Back to the walk (M)');
@@ -93,7 +108,7 @@ export class First {
     this.mapBar.hidden = true;
     levels.screen.onChange = (realms, line) => this.screen.setRealms(realms, line);
     heroes.onList = (all) => this.screen.set({ heroes: all });
-    document.body.append(this.screen.el, this.mapBar, this.menu.el);
+    document.body.append(this.screen.el, this.mapBar, this.arrival.el, this.menu.el);
     this.dress();
     void loadFonts();
     void heroes.ready
@@ -105,8 +120,26 @@ export class First {
   private dress(): void {
     const { skinAsked } = this;
     const skin = SKINS[isSkin(skinAsked) ? skinAsked : new SkinStore(browserStorage).skin];
-    for (const e of [this.screen.el, this.mapBar, this.menu.el])
+    for (const e of [this.screen.el, this.mapBar, this.arrival.el, this.menu.el])
       for (const [k, v] of Object.entries(skinVars(skin))) e.style.setProperty(k, v);
+  }
+
+  /** The whole screen, if the player has it so; a browser allows it soon after a click or a key alone. */
+  private fill(): void {
+    if (new FullStore(browserStorage).on) void enterFullScreen();
+  }
+
+  /** The page was loaded anew on a hero's way: full screen again with the first click or key. */
+  fillLater(): void {
+    const done = new AbortController();
+    const go = (e: Event) => {
+      // Escape and the keys that are the browser's own count for nothing.
+      if (e instanceof KeyboardEvent && /^(Escape|F\d+)$/.test(e.key)) return;
+      done.abort();
+      this.fill();
+    };
+    for (const on of ['pointerup', 'keydown'])
+      window.addEventListener(on, go, { capture: true, signal: done.signal });
   }
 
   private async refresh(): Promise<void> {
@@ -127,6 +160,7 @@ export class First {
     this.screen.visible = what === 'heroes';
     this.mapBar.hidden = what !== 'map';
     this.menu.open = false;
+    if (what !== 'walk') this.arrival.end(true);
     if (what !== 'walk') this.dress();
   }
 
@@ -170,6 +204,7 @@ export class First {
 
   /** The open world is going. */
   worldGoes(): void {
+    this.arrival.end(true);
     this.bare = null;
   }
 }

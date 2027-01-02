@@ -35,7 +35,7 @@ async function open(query, size = { width: 1456, height: 819 }) {
       if (i > 20) throw e;
       await new Promise((r) => setTimeout(r, 300));
     }
-  await page.waitForSelector('.first-title');
+  await page.waitForSelector('.first-title', { state: 'attached' });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
   return page;
@@ -54,6 +54,16 @@ try {
     const empty = await open(`empty&skin=${skin}`);
     await shot(empty, `empty-${skin}`);
     await empty.close();
+    const arrival = await open(`arrival&skin=${skin}`);
+    await arrival.waitForTimeout(3000);
+    await shot(arrival, `arrival-${skin}`);
+    const covers = () =>
+      arrival.evaluate(() => getComputedStyle(document.querySelector('.first-arrival')).display);
+    check('the cover stays while the ground is waited for', (await covers()) === 'grid');
+    await arrival.evaluate(() => window.asked.push('the ground is there'));
+    await arrival.waitForTimeout(1500);
+    check('and goes once it is there', (await covers()) === 'none');
+    await arrival.close();
   }
   const small = await open('', { width: 1024, height: 640 });
   await shot(small, 'small');
