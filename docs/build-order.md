@@ -4349,6 +4349,14 @@ Nothing is added to a frame of the world. The map draws 64,973 line segments on 
 
 World track, after WP-2.231b (P-100, D-1645 to D-1647). Scopes and each package's _done when_ stand in the proposal's table: WP-2.300 sorted ground, WP-2.301 stone, WP-2.302 the forest's torn edge, WP-2.303 snow and meltwater. Each is a layer that can be switched off (D-814), costs at most 0.5 ms a frame on the G14, and leaves the large relief as it is.
 
+### WP-2.228 Ground that stays still, and plants that give way
+
+World track, in work since 2027-01-02, after WP-2.295 (Niklas, 2027-01-01: "The road/riverbank around there still shivers. Did we get around to looking at that?"). Two parts on branches of their own.
+
+**WP-2.228a, the shiver.** D-574 names the cause: as one walks or turns, the ground's tiles slide from a coarser shape to a finer one, and that slide is timed for natural ground. Road cuts, banks, pads and walls slide 5 to 20 times as far in the same time, so the eye sees them rise and sink. Files: `src/render/common/terrain/` (`lodCut.ts`, `quadtree.ts`, `detailKernel.ts`, the page summary), `src/render/world/terrain/`, `tools/editsMorph.preview.ts`. _Done when_ a walk along the reported road (seed 1983, 51.377386, 113.883107) and past a village pad moves no edited ground by more than about a pixel a frame, and by no more in all than natural ground beside it moves today; turning on the spot moves none of it; the bench paths draw at most 10% more triangles, and a walk asks for no more than 10% more tiles; no crack opens.
+
+**WP-2.228b, plants that give way.** Fronds, branches of bushes, saplings, grass and tall flowers bend away from one who passes and come back behind (Niklas at Pael Kych, 2026-12-30). Files: `src/render/world/ground/`, `src/render/world/forest/undergrowth*`, the wind's shader part. _Done when_ a walk through ferns parts them without a plant standing through the walker; several figures may pass at once; the cost is a few instructions in the vertex stage of the near plants, none where nobody is; and it switches off.
+
 ### WP-2.309 Roads that keep out of lakes and ponds
 
 World track (D-1624), not placed yet; best with the next `GENERATOR_VERSION` change, together with D-1684's junctions.
