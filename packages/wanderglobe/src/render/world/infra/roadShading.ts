@@ -466,7 +466,11 @@ export class RoadShading {
                 float(0),
               ),
             );
-            out.rubble.assign(select(c0.w.greaterThan(0), float(0), float(1)));
+            // A low bank is heaped of soil, a high one of the rock.
+            const [low, high] = EXPOSURE.rubbleFrom;
+            out.rubble.assign(
+              select(c0.w.greaterThan(0), float(0), smoothstep(low, high, z.sub(g))),
+            );
           });
           out.age.assign(clamp(r5.z, 0, 1));
         });
