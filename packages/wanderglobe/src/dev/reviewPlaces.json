@@ -1380,6 +1380,26 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.308",
+      "date": "2027-01-02",
+      "name": "Freksolm: the benchmark's village",
+      "look": "Walk the streets and out onto the green: the grass should follow without bare strips or stale patches, stand still behind walls, and the resolution line of the debug panel should stay at or near the window's size (D-1679, D-1680).",
+      "eye": {
+        "lat": 51.3231,
+        "lon": 113.8414,
+        "height": 1.7,
+        "heading": 160,
+        "pitch": -3
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }
