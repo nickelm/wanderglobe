@@ -1,9 +1,9 @@
 /**
  * The grass carpet's flicker (WP-2.79, D-365): the field goes to the GPU on the frame it shifts,
  * so the meshes placed at its new anchor never draw the old patch's nodes. Simulates the layer's
- * schedule on a walk: a shift every FIELD_STEP (4 m), its new nodes and a refresh of the whole
- * patch every 6 s computed a slice a frame, and counts the frames whose drawn patch is not the
- * one on the GPU.
+ * schedule on a walk: a shift every FIELD_STEP (4 m), its new nodes and a look at the whole
+ * patch again every 6 s (a cause, as often as the layer once began one by the clock) computed a
+ * slice a frame, and counts the frames whose drawn patch is not the one on the GPU.
  */
 import { describe, expect, it } from 'vitest';
 import { uploadDue } from '../src/render/world/ground/grassLayer';
@@ -65,7 +65,7 @@ describe('the grass carpet’s uploads', () => {
   });
 
   it('never draws a patch the GPU does not hold while walking', () => {
-    // At a walk and a run, with a refresh taking from 20 to 60 frames.
+    // At a walk and a run, with a look at the whole patch taking from 20 to 60 frames.
     for (const speed of [1.5, 5.5])
       for (const perFrame of [800, 400, 250]) {
         expect(outOfSync(uploadDue, speed, 60, perFrame), `${speed} m/s, ${perFrame}`).toBe(0);
