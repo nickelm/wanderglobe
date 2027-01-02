@@ -660,6 +660,8 @@
   type ParchmentMark
   type ParchmentOptions
   type ParchmentStep
+  type Passer
+  Passers
   type PathLayer
   type PlaceShield
   type PlaceSign

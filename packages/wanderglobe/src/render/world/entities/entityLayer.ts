@@ -25,6 +25,7 @@ import type { CullView } from '../../common/terrain/quadtree';
 import { IndoorLight } from '../infra/tunnelLayer';
 import { MIN_SUN_ELEVATION, SHADOW_REACH, castShadows } from '../lighting/objectShadow';
 import type { ShadowCaster } from '../lighting/objectShadow';
+import type { Passer } from '../ground/passers';
 
 export interface EntityOptions {
   /** The radius of a sphere that holds the model in every pose (m). */
@@ -45,6 +46,11 @@ export interface EntityOptions {
   indoor?: boolean | IndoorLight;
   /** Where that light is read, above the feet (m): the chest of a grown figure by default. */
   lightHeight?: number;
+  /**
+   * How plants give way to it (`WorldScene.passers`): its body's radius and height (m), or `false`
+   * for one that bends none. By default both are judged by the sphere.
+   */
+  passes?: { radius: number; height: number } | false;
   /** The model's forward axis: `x`, the walker's and the default, or `z`, glTF's. */
   forward?: 'x' | 'z';
 }
@@ -92,6 +98,8 @@ class LayerEntity implements Entity {
   readonly center = new Vec3d();
   readonly radius: number;
   readonly range: number;
+  /** As whom plants give way to it (null: to nobody), for `EntityLayer.passers`. */
+  readonly passer: Passer | null;
   placed = false;
   distance = Infinity;
   private readonly height: number;
@@ -108,6 +116,11 @@ class LayerEntity implements Entity {
     this.radius = options.radius;
     this.height = options.height ?? options.radius;
     this.range = options.range ?? Infinity;
+    const body = options.passes ?? {
+      radius: Math.min(2, Math.max(0.25, this.radius * 0.33)),
+      height: this.height + this.radius * 0.8,
+    };
+    this.passer = body ? { id: this, feet: this.feet, ...body } : null;
     this.lightHeight = options.lightHeight ?? ENTITY_LIGHT_HEIGHT;
     this.zForward = options.forward === 'z';
     const cast = options.castShadows ?? true;
@@ -267,6 +280,13 @@ export class EntityLayer {
     f: (e: { object: Object3D; feet: Readonly<Vec3d>; up: Readonly<Vec3d> }) => void,
   ): void {
     for (const e of this.entities) if (e.placed && e.feet.distanceTo(eye) < range) f(e);
+  }
+
+  /** Adds to `out` the placed entities that bend plants and whose object is not hidden. */
+  passers(eye: Readonly<Vec3d>, range: number, out: Passer[]): void {
+    for (const e of this.entities)
+      if (e.passer && e.placed && e.object.visible && e.feet.distanceTo(eye) < range)
+        out.push(e.passer);
   }
 
   /** Takes every entity out. */

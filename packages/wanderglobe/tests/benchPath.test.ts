@@ -183,6 +183,7 @@ describe('the benchmark layer switch', () => {
       builds: { weights: new Map<string, number>() },
       settings: { layers: null as unknown },
       portalCulling: true,
+      passers: { enabled: true },
       clouds: { enabled: u() },
       postEnabled: true,
       pipeline: { volumetricsEnabled: true, occlusion: { range: 150 } },
@@ -206,6 +207,8 @@ describe('the benchmark layer switch', () => {
     switchOff(s as never, Object.keys(BENCH_LAYERS).join(','));
     expect(s.terrain.landMaterial.visible).toBe(false);
     expect(s.postEnabled).toBe(false);
+    // WP-2.228b's plants that give way.
+    expect(s.passers.enabled).toBe(false);
     expect(s.terrain.parts.surface.value).toBe(0);
     // WP-2.74's rock paint.
     expect(s.terrain.land.rockPaint.enabled.value).toBe(0);

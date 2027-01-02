@@ -4355,7 +4355,65 @@ World track, in work since 2027-01-02, after WP-2.295 (Niklas, 2027-01-01: "The 
 
 **WP-2.228a, the shiver.** D-574 names the cause: as one walks or turns, the ground's tiles slide from a coarser shape to a finer one, and that slide is timed for natural ground. Road cuts, banks, pads and walls slide 5 to 20 times as far in the same time, so the eye sees them rise and sink. Files: `src/render/common/terrain/` (`lodCut.ts`, `quadtree.ts`, `detailKernel.ts`, the page summary), `src/render/world/terrain/`, `tools/editsMorph.preview.ts`. _Done when_ a walk along the reported road (seed 1983, 51.377386, 113.883107) and past a village pad moves no edited ground by more than about a pixel a frame, and by no more in all than natural ground beside it moves today; turning on the spot moves none of it; the bench paths draw at most 10% more triangles, and a walk asks for no more than 10% more tiles; no crack opens.
 
+**Handover of WP-2.228a** (2027-01-02, on `main` for the test on the G14; nothing stored changes, no new decision ids). **The cause is another than D-574's.** The level of detail hardly moves this ground. The vertex shader did.
+
+- **What shivered.** The shader places every vertex of the ground by the sine of its angle from the point nearest the eye. A graphics card's sine of a small angle is right to an absolute error only. D-432 measured 1.5e-7 on Niklas's laptop, which is some 8 cm on a globe of 500 km. The error is another at every step of the eye, so each vertex jumped sideways by centimeters. Level ground looks the same when it slides sideways; a cut, a bank or the edge of a pad goes up and down. D-432 cured the same error in the kernel that computes the heights and left it in the vertex shader as too small to see.
+- **Built.** `cutLocal` (`cutGrid.ts`, the WGSL and its twin) takes the sine as a series and the angle in whole grid steps. A vertex within 130 m now keeps its place to 0.03 mm. The ground, its depth pass, the tunnel mouths and the canopy shell share the function.
+- **The measure** (`tools/stillGround.preview.ts`, `tools/stillWorld.ts`): a body walks 360 m at 6 m/s and turns with the eye 6 m behind it; fixed points of the ground are followed on the screen (1440 lines, 50°). `SINE=2.384e-7` gives the sine the error D-432 saw, slightly less. The road is the reported one, the village Freksolm's surroundings.
+
+Pixels a point moves, 95% / 99% / most of the points. Before is with the modeled sine, after with an exact one:
+
+| place, ground    | a frame, walking: before | after          | in all, walking: before | after           | a frame, turning: before | after            |
+| ---------------- | ------------------------ | -------------- | ----------------------- | --------------- | ------------------------ | ---------------- |
+| road, edited     | 2.7 / 5.3 / 14           | 0 / 0 / 0.4    | 191 / 306 / 948         | 0.2 / 0.7 / 3.8 | 0.7 / 1.5 / 6.1          | 0 / 0.03 / 0.4   |
+| road, natural    | 0.6 / 1.2 / 5.2          | 0 / 0.03 / 1.8 | 103 / 174 / 429         | 1.1 / 2.1 / 8.6 | 0.3 / 0.7 / 2.0          | 0.03 / 0.1 / 1.9 |
+| village, edited  | 4.5 / 11 / 23            | 0 / 0 / 0      | 283 / 622 / 1146        | 0 / 0 / 0       | 0.4 / 2.4 / 12           | 0 / 0.01 / 0.4   |
+| village, natural | 0.8 / 1.8 / 4.6          | 0 / 0 / 0      | 108 / 177 / 410         | 0 / 0 / 0.05    | 0.3 / 0.7 / 2.5          | 0.07 / 0.2 / 0.9 |
+
+Through the village itself (the bench path `village`, seed 1983) edited ground goes from 0.2 / 0.9 / 1.9 px a frame to 0.
+
+- **Cost.** None in tiles or triangles: the cut is untouched (road 81 leaves, 0.66 M triangles, 8 tiles built on the way; village 116 leaves, 0.95 M, none). In the shader a polynomial takes the place of two sines.
+- **No crack.** `CHECKS=1` on 12 s of the bench path `walk` (13 frames checked): no crack, no overlap, no broken junction. A vertex shared by two levels gets the same place to the bit (`tests/gpu/cutShader.test.ts`). The same run's pop check fails in 12 of 13 frames (at most 362 pixels), and the cut's own changes account for at most 3 pixels; there is no run from before to set beside it.
+- **Why the morph is left alone.** What it moves is what the "after" columns show. Edited ground is at its finest level out to several hundred meters already, and the budget's coarsening (`fitSelection`) stays at 1 on the road, in the village and on all seven bench paths tried. D-574's options would cost tiles and cure nothing seen here.
+
+**What to look at.** The two review places of WP-2.228a. Walk along the cuts and the river bank, then turn round the figure.
+
+**Not verified.** The cure on Niklas's laptop. This machine's sine is a good one, so it never showed the shiver; the link from D-432's figure to what he sees is calculated, not watched. `tests/gpu/cutShader.test.ts` holds the vertices to a millimeter on whatever card runs it. Turning still moves a few points by up to 0.4 px in a frame, through the morph, where the _done when_ asks for none.
+
+**Open.**
+
+- D-574 names the morph as the cause and holds; D-432 calls the vertex shader's error invisible. Recommendation: one entry that corrects both, once Niklas has seen the ground stand still.
+- If something still creeps, it is the morph, slow and without trembling. Recommendation: only then D-574's option of keeping leaves in view free of the off-screen factor, measured with this tool.
+
 **WP-2.228b, plants that give way.** Fronds, branches of bushes, saplings, grass and tall flowers bend away from one who passes and come back behind (Niklas at Pael Kych, 2026-12-30). Files: `src/render/world/ground/`, `src/render/world/forest/undergrowth*`, the wind's shader part. _Done when_ a walk through ferns parts them without a plant standing through the walker; several figures may pass at once; the cost is a few instructions in the vertex stage of the near plants, none where nobody is; and it switches off.
+
+**WP-2.228b built** 2027-01-02. No new decision ids. `GENERATOR_VERSION` and the contract's digests did not move, and nothing that the world places changed.
+
+- **The bend** (`src/render/world/ground/passers.ts`, and its nodes in `passerBend.ts`, added after the wind in the vertex stage). A figure pushes plants fully within its own radius and softly less out to 1.3 radii and 0.8 m, which is 1.25 m for a walker. A point turns about its plant's foot, so it keeps its distance from it, and goes down a little as well as out. Each frond goes to the side it is on. One that points at the figure is pressed in and down.
+- **Behind a figure** a point follows it 0.7 s late, and the push narrows from the figure to that point. At a walk this lies inside the reach, so plants rise as the figure leaves them. At a run it is a wake. A figure that stops lets them rest: nothing moves but the wind.
+- **Which plants.** Ferns, and the sprays of bushes and saplings, by how far each corner is out along its limb, so that stems hardly move; the cover's tufts, reeds and bushes; clumps and shells of grass from 0.14 m, wholly from 0.34 m; and flowers, head and stem, with the grass they stand in. Spikes such as bluebells and foxgloves lie right over.
+- **Who passes** (`view.passers`). Without a call it takes the shown entities and, in the chase camera, what it follows on foot, and keeps the nearest eight within 40 m. They come and go over 0.35 s. `view.passers.set([...])` names others, `passes` in an entity's options gives a body's size or `false`. Nornir's hero and foes are entities already, so the game's shell needs no call.
+- **Off** with `view.passers.enabled = false`, `OFF=passers` in the headless tools and `?benchOff=passers`.
+- **The render preview** puts figures in a biome shot: `walkers` with a place, a turn and a speed.
+
+**Cost.** One table of 24 vectors, a count and a sphere in the shared render group, written once a render call; no texture, no compute pass, no new material or pipeline. A plant outside the sphere round all figures compares one distance and is drawn as before, to the bit. Inside it a corner goes through the figures there are, at most eight. Choosing among 30 figures takes the page thread 2 µs a frame. The frame time on the GPU is not known: two timed runs on the software driver, on and off, differed by the machine's other load alone (the run without the bend was the slower one).
+
+**Measured.** `tests/passers.test.ts`: nothing moves at the root or beyond the reach, lengths keep within a few percent, no tip jumps, a stopped figure's plants rest. Of the frond points that stood in the core of a figure (0.2 m from its axis), 3 % are left where it stands or walks, and 19 to 24 % at a run of 4 m/s, when plants on its line lie forward under it. `tests/gpu/passerBend.test.ts` holds the shader to the same function within a millimeter.
+
+**What to look at.** Three review places: _a walk through tall ferns_, _a walk through foxgloves and tussocks_, _a walk through bluebells_, the last the clearest. Walk, run, and stop among them, in the chase camera.
+
+**Not verified.** Nothing was seen in a browser or measured on the G14, so the cost on Direct3D is open. Motion was judged from the function's tests and from single frames, never from a film. Nornir's own figures were not rendered among plants.
+
+**Open.**
+
+- Tall ferns between the chase camera and the figure still hide it, since only those within 1.25 m give way. Recommendation: see it in play first; if it troubles, the camera's line could be one more passer.
+- Crops (`fields/`), the plants of settlements and young trees of the forest proper do not bend. Recommendation: the crops in a later package, as they are the tallest plants a player walks through; not the trees.
+- The far grass shells show the bend coarsely, since they have a corner each meter. Recommendation: leave it.
+- A fixed entity, such as Nornir's cairn, parts the grass round it too. Recommendation: leave it, or `passes: false` there.
+
+**Signed off** 2027-01-02: WP-2.228b (Niklas: "And then [the] bending; it looks good. Can we also consider it for branches too? Please merge all on main and proceed!"). The branches are WP-2.228c (D-1690). WP-2.228a went to `main` with it and waits for his look at the ground on the G14.
+
+**WP-2.228c, the trees' low branches.** The branches of grown trees that hang within a body's reach give way as the bushes' sprays do. Files: `src/render/world/forest/grownTree.ts`, `src/render/world/ground/passerBend.ts`. _Done when_ a walk under low boughs moves them aside with their leaves still on the wood; trunks and limbs too thick for a body to push stay as they are; a tree with nobody near is drawn as before, to the bit; it switches off with the rest.
 
 ### WP-2.309 Roads that keep out of lakes and ponds
 

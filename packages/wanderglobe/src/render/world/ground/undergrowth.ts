@@ -18,6 +18,8 @@
  *   they go from green to gold and brown, and then lie down; most are gone by then, and under snow all.
  * - **Paint and light** are the grown trees' (`grownTreeMaterial`, its `plant`): the same colors, fall,
  *   bare twigs and snow as the trees overhead. The leaves are `sprayKit.ts`'s and `openKit.ts`'s.
+ * - **They give way** to who passes among them (`passerBend.ts`), spray by spray and frond by frond,
+ *   the stems hardly, and their shadows with them.
  * - **Nothing flashes.** A leaf's light comes from a normal that is the plant's and not the card's, and
  *   its shadow is looked up past the plant, toward the sun, with one steady direction.
  */
@@ -32,6 +34,7 @@ import {
   int,
   max,
   mix,
+  modelWorldMatrix,
   select,
   sin,
   smoothstep,
@@ -56,6 +59,7 @@ import { leavesFromWorker } from '../forest/leafWorker';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import type { ItemKind } from './coverKit';
+import { bentNode } from './passerBend';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -74,6 +78,11 @@ export const GROWN_UNDER = {
   fade: [0.08, 0.36],
   /** The share of birches among the young leafy trees at 2 °C and at 12 °C of yearly mean. */
   birch: [0.75, 0.25],
+  /**
+   * How readily a plant gives way to who passes (`passerBend.ts`), by how far out on a limb a point
+   * hangs: times this, and a stem's. A frond does at once.
+   */
+  flex: [5, 0.12],
   /** The size (scale 1 a fern of the floor) from which a fern is of the tall shape. */
   tallFern: 1.4,
 } as const;
@@ -478,6 +487,16 @@ export class Undergrowth {
         past: stand.full.mul(float(GROWN_UNDER.past * tall)) as F,
         fill: GROWN_UNDER.fill,
         ease: GROWN_UNDER.ease,
+        bent: (at, limb) => {
+          const rel = (p: V3) => modelWorldMatrix.mul(vec4(p, 1)).xyz as V3;
+          const give = limb.mul(GROWN_UNDER.flex[0] * (look.fern ? 2 : 1));
+          return bentNode(rel(at), {
+            foot: rel(stand.ground),
+            up: stand.up,
+            height: stand.size.mul(tall) as F,
+            flex: clamp(give, GROWN_UNDER.flex[1], 1) as F,
+          });
+        },
         // A strip has no edge to hide: it goes over from one side to the other along its arch.
         fade: look.fern ? [-2, -1] : GROWN_UNDER.fade,
       },

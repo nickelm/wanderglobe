@@ -369,6 +369,11 @@ export interface GrownPlant {
    */
   ease: number;
   fade: readonly [number, number];
+  /**
+   * How far who passes moves a point of it (m, in the mesh's frame as the point is): a spray goes as
+   * a whole, by its foot. `limb` is how far out on a limb it hangs (`wind`'s second).
+   */
+  bent?: (at: V3, limb: F) => V3;
 }
 
 /** How a frame of an impostor is looked at, all in the tree's own frame (m). */
@@ -509,6 +514,8 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         p.addAssign(vec3(0.6, 1, -0.5).mul(flutter));
       }
       const world = ground.add(toWorld(p as V3).mul(size)).toVar();
+      if (plant?.bent)
+        world.addAssign(plant.bent(ground.add(toWorld(mid as V3).mul(size)) as V3, sway.y as F));
       if (bake) {
         treePoint.assign(p);
         return bake.place(p as V3);

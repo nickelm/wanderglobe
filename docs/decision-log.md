@@ -10239,3 +10239,9 @@ Below level 5 a people may take a base class if one of the classes after it is o
 **Question** (after WP-2.295; Niklas: "I now kind of want the parchment to be used in the minimapz"). The round map shows the globe's map, 24 km across at first and 3 km at its closest, where no house shows. **Recommendation.** Parchment from some 750 m to 12 km across and the globe's map beyond, opening at 1.5 km, with the landmarks' signs; the engine draws pieces of bare ground for it (`bare`, `ink`, `words` of `parchmentMap`), and the interface slides over them.
 
 **Decided** 2027-01-02 (Niklas, of the engine's part: "Yes. Awesome. And when going to the quest log book, you can see the large parchment."). The engine's part is on `main`; the round map and a large sheet in the quest log are the class and interface session's, which settles the zooms with him. It brings D-1687 forward.
+
+### D-1690 · 2027-01-02 · holds · Low branches of the trees give way too
+
+**Question** (WP-2.228b). Ferns, bushes, saplings, tall grass and flowers bend aside from one who passes; the handover recommended to leave the trees out.
+
+**Decided** 2027-01-02 (Niklas: "it looks good. Can we also consider it for branches too?"). The branches of grown trees within a body's reach give way as well, in WP-2.228c; trunks and thick limbs do not.
