@@ -1796,6 +1796,44 @@
         "hour": 12
       },
       "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.228c",
+      "date": "2027-01-02",
+      "name": "a walk along a young fir",
+      "look": "Walk straight ahead and brush past the fir on the right, then run past it, then stop among its boughs. They go along with you, spring back behind you, and keep clear of you while you stand; the boughs over your head hang still.",
+      "eye": {
+        "lat": 53.720182,
+        "lon": -132.120083,
+        "height": 1.7,
+        "heading": 20,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 150,
+        "hour": 12
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.228c",
+      "date": "2027-01-02",
+      "name": "under a broad fir's skirt",
+      "look": "Walk in under the wide boughs that hang to the ground and round the trunk. Each bough swings aside as a whole. The trunk stands, and so does the crown above.",
+      "eye": {
+        "lat": 53.717468,
+        "lon": -132.113747,
+        "height": 1.7,
+        "heading": 335,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 150,
+        "hour": 12
+      },
+      "settled": "any"
     }
   ]
 }
