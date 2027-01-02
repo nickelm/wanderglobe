@@ -307,6 +307,87 @@
   font-size: 17px;
 }
 
-.ni:is(.first, .first-escape, .first-map-bar)[hidden] {
+.ni:is(.first, .first-escape, .first-map-bar, .first-arrival)[hidden] {
   display: none;
+}
+
+/* ---- The land round the hero, while its ground settles ---- */
+
+.ni.first-arrival {
+  z-index: 29;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  color: var(--ink);
+  background: var(--back);
+  pointer-events: auto;
+  transition: opacity 0.7s ease-out;
+}
+
+.ni.first-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.first-sheet {
+  position: relative;
+  width: min(80vh, 92vw);
+  aspect-ratio: 1;
+}
+
+.first-sheet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The hero: an arrow the way it faces, edged so that it stands out from the ink. */
+.first-mark {
+  position: absolute;
+  inset: calc(50% - 15px) auto auto calc(50% - 15px);
+  width: 30px;
+  height: 30px;
+  background: #fff;
+  clip-path: polygon(50% 0, 92% 100%, 50% 78%, 8% 100%);
+}
+
+.first-mark::after {
+  position: absolute;
+  inset: 0;
+  background: #a3281a;
+  clip-path: polygon(50% 13%, 80% 87%, 50% 69%, 20% 87%);
+  content: '';
+}
+
+.first-sheet:not(.first-drawn) .first-mark {
+  visibility: hidden;
+}
+
+.first-arrival-words {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 20px;
+  align-items: baseline;
+  width: min(72vh, 88vw);
+}
+
+.first-arrival-words p {
+  margin: 0;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.first-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border: var(--thin) solid var(--edge);
+  border-radius: 4px;
+}
+
+.first-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s linear;
 }

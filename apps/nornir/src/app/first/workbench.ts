@@ -1,14 +1,17 @@
 /**
  * The first screen's workbench (P-094), `/first.html`: the screen over made-up worlds and heroes, with
- * nothing of the engine behind it. `?skin=`, `?empty` begins without any world. What is asked for stands in
+ * nothing of the engine behind it. `?skin=`, `?empty` begins without any world, `?arrival` has the cover
+ * over a world whose ground settles, until `window.asked` has a word in it. What is asked for stands in
  * `window.asked`, which the pictures' tool (`tools/interface/first.mjs`) reads.
  */
 import { defaultPlayer, recordOf } from '../../game/character/player';
 import type { ClassId } from '../../game/classes';
 import { trainingOf } from '../../game/hero';
 import type { HeroRecord } from '../../game/hero';
+import { el } from '../interface/dom';
 import { loadFonts } from '../interface/fonts';
 import { isSkin, SKINS, skinVars } from '../interface/skin';
+import { Arrival } from './arrival';
 import { FirstScreen } from './firstScreen';
 import type { ListedHero, WorldRecord } from './worldList';
 
@@ -135,8 +138,29 @@ const screen = new FirstScreen(
   () => NOW,
 );
 const skin = query.get('skin');
-for (const [k, v] of Object.entries(skinVars(SKINS[isSkin(skin) ? skin : 'vellum'])))
-  screen.el.style.setProperty(k, v);
-document.body.append(screen.el);
+const arrival = new Arrival();
+for (const e of [screen.el, arrival.el])
+  for (const [k, v] of Object.entries(skinVars(SKINS[isSkin(skin) ? skin : 'vellum'])))
+    e.style.setProperty(k, v);
+document.body.append(screen.el, arrival.el);
+if (query.has('arrival')) {
+  screen.visible = false;
+  const canvas = el('', 'canvas');
+  canvas.width = canvas.height = 800;
+  const x = canvas.getContext('2d')!;
+  x.fillStyle = '#e3cf9f';
+  x.fillRect(20, 20, 760, 760);
+  arrival.say('Laying the ground…');
+  arrival.begin('Freksolm', 2, ({ onStep }) => {
+    onStep({ canvas, refresh: () => Promise.resolve(false) });
+    return Promise.resolve();
+  });
+  const step = (now: number) => {
+    if (asked.length) arrival.say(null);
+    arrival.frame(now, { standing: false, pending: 3 });
+    if (arrival.covers) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 screen.set({ worlds, heroes });
 void loadFonts();

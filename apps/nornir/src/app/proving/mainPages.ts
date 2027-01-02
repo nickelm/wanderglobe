@@ -117,6 +117,13 @@ const SETTINGS: readonly (readonly [
   ],
   ['lockWindows', 'unlocked', 'Windows', 'Move them, and keep layouts', 'Move them'],
   ['fullScreen', 'screen', 'Full screen', 'The game alone on the screen', 'On or off'],
+  [
+    'fullOnEntering',
+    'screen',
+    'Full screen on entering',
+    'The whole screen as soon as you press Play',
+    'On or off',
+  ],
   ['copyView', 'copy', 'Copy the view', 'Where you are, as a line to paste into a report', 'Copy'],
 ];
 

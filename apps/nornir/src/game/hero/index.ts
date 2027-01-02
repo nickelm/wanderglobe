@@ -30,5 +30,5 @@ export { pageOf, pagesOf } from './page';
 export type { LogPage } from './page';
 export { Learning } from './learning';
 export type { Lesson, LearningHost } from './learning';
-export { nearest, placeWords, townNear, townsNear, wakesAt } from './whereNow';
+export { nearest, placeTitle, placeWords, townNear, townsNear, wakesAt } from './whereNow';
 export type { Start, Towns, Woken } from './whereNow';

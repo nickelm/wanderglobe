@@ -99,6 +99,7 @@ export const INTERFACE_ACTIONS = [
   'look',
   'talk',
   'fullScreen',
+  'fullOnEntering',
 ] as const;
 export type InterfaceKey = (typeof INTERFACE_ACTIONS)[number];
 

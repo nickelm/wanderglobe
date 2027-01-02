@@ -5470,10 +5470,10 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 ### WP-2.292 Worlds and heroes, the first screens
 
-**Status 2027-01-02: a is signed off** (D-1672); b is in work, c is planned. After WP-2.291 (P-094, D-1636). In parts, each with its own sign-off: the worlds, with a small globe each; the heroes of a world, without a limit to their number, as they stand in the record (D-1611); entering a world, in full screen, with the map round the hero while the ground settles (the picture is WP-2.295's, world track); the creator, which shows the starting attributes and gives out the free points. It takes the place of today's list (`app/hero/heroBox.ts`).
+**Status 2027-01-02: a is signed off** (D-1672); b is built, waits for sign-off (D-1644); c is planned. After WP-2.291 (P-094, D-1636). In parts, each with its own sign-off: the worlds, with a small globe each; the heroes of a world, without a limit to their number, as they stand in the record (D-1611); entering a world, in full screen, with the map round the hero while the ground settles (the picture is WP-2.295's, world track); the creator, which shows the starting attributes and gives out the free points. It takes the place of today's list (`app/hero/heroBox.ts`).
 
 - **a. The screen** (`app/first/`): the worlds with the picture of their globe, the heroes of the chosen one, a new world, a new hero by realm and creator, deleting a world with its heroes (who can be restored), and the small menu on Escape in the walk. `M` opens the map and goes back. The explorer's panel stays under `?dev` and for an address that asks for a place or a test.
-- **b. Entering**: full screen with a setting, and the parchment map (WP-2.295) round the hero while the ground settles.
+- **b. Entering** (`app/first/arrival.ts`): full screen with a setting, and the parchment map (WP-2.295) round the hero, who is marked on it, while the ground settles.
 - **c. The creator**: the starting attributes and the free points; portraits for the heroes' cards.
 
 **Done when** a player opens the page, chooses or makes a world and a hero, and walks, without seeing the explorer's screen of today.

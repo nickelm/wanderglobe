@@ -76,6 +76,21 @@ export class ScaleStore {
   }
 }
 
+const FULL_KEY = 'nornir.interface.fullOnEntering';
+
+/** Whether the game takes the whole screen as a hero enters a world: unless the player says no. */
+export class FullStore {
+  constructor(private readonly keep: Keeper) {}
+
+  get on(): boolean {
+    return read(this.keep, FULL_KEY) !== false;
+  }
+
+  set on(on: boolean) {
+    write(this.keep, FULL_KEY, on);
+  }
+}
+
 const LAYOUT_KEY = 'nornir.interface.layouts';
 /** The layout that is always there. */
 export const FIRST_LAYOUT = 'Default';
