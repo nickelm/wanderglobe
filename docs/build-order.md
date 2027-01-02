@@ -4314,7 +4314,7 @@ World track draws it, the class and interface session shows it while the ground 
 
 **Also** (Niklas, 2027-01-01, of the round map by Freksolm: "I see a straight road there, but no mention of a town or the actual winding of the road"): in the map's nearest band a road is drawn by its aligned line, and the towns have their dots.
 
-**Built** (2027-01-02, awaiting sign-off): `src/render/map/parchment/` and `parchmentMap(view, world, options)` in `@nickelm/wanderglobe/render`; the README's section "A map on parchment" has the call, `visual-style.md`'s "The Parchment Map" the look. `GENERATOR_VERSION`, `ALIGNMENT_VERSION` and the contract's digests stand.
+**Built** (2027-01-02): `src/render/map/parchment/` and `parchmentMap(view, world, options)` in `@nickelm/wanderglobe/render`; the README's section "A map on parchment" has the call, `visual-style.md`'s "The Parchment Map" the look. `GENERATOR_VERSION`, `ALIGNMENT_VERSION` and the contract's digests stand.
 
 - **The sheet.** Center, side (100 m to 20 km, 5 km by default), size (256 to 2048 px), the paper's color, a color behind it or plain paper to the edge, a title. It gives the canvas, its meters per pixel, where the frame lies and `at(direction)` for the hero's mark; north is up. `onStep` comes after the land and again after roads, houses and names.
 - **From what is at hand.** The page reads tiles, rivers, climate, alignments, plans, fields and stones in slices of a few milliseconds; a worker draws. It asks for what it lacks and names it in `lacks`; `refresh()` draws again once more has come. A town without a plan gets roofs by its size.
@@ -4342,6 +4342,8 @@ Nothing is added to a frame of the world. The map draws 64,973 line segments on 
 - The map's roads are built in one go, 116 ms on this machine, once when a world is opened. Recommendation: leave it, and slice it if the G14 shows a hitch.
 - The round map's picture has 80 m to the pixel, so at its closest zoom the road is right but soft. Recommendation: that zoom shows a parchment sheet later, in place of a finer globe.
 - A road by Docrof crosses a lake with no bed in the world; the sheet draws dots there. Recommendation: WP-2.309 takes it.
+
+**Signed off** 2027-01-02, from pictures (Niklas: "Wow, that's a great parchment map. … The round map is awesome. … Signing off"). D-1686 to D-1688; the road by Docrof goes to WP-2.309. To follow: an icon at each landmark (D-1688).
 
 ### WP-2.300 to WP-2.303 Living heights
 
