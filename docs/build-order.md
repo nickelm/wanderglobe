@@ -4415,6 +4415,31 @@ Through the village itself (the bench path `village`, seed 1983) edited ground g
 
 **WP-2.228c, the trees' low branches.** The branches of grown trees that hang within a body's reach give way as the bushes' sprays do. Files: `src/render/world/forest/grownTree.ts`, `src/render/world/ground/passerBend.ts`. _Done when_ a walk under low boughs moves them aside with their leaves still on the wood; trunks and limbs too thick for a body to push stay as they are; a tree with nobody near is drawn as before, to the bit; it switches off with the rest.
 
+**WP-2.228c built** 2027-01-02. No new decision ids. `trees.glb`, `GENERATOR_VERSION` and the contract's digests are as they were.
+
+- **Which trees.** The firs, and hardly any other. `tools/lowBoughs.preview.ts` counts the leaf cards that begin under 2.2 m. Young, grown and broad firs have 24 to 160 of them, from 0.1 to 1.3 m over the foot and out to 5 m from the trunk. At the edge of a fir wood (53.7194, -132.1180) 930 of 931 trees within 200 m do; in a mixed wood (48.0083, 110.5383) 329 of 1,216, all firs. In two leafy woods it is 1 tree of 2,419: oaks, birches, broadleaves, poplars and grown pines carry their crowns over a figure's head. Small young pines and oaks reach down to some 2 m.
+- **The swing** (`swungPoint` and `LIMBS` in `passers.ts`, the nodes `swungNode` in `passerBend.ts`). It is a function of the place, so leaves and wood at one place move alike and no data is missing in the file. A fir's boughs are cards alone; each corner asks for itself, so a card bends instead of sliding. A point turns about its own trunk at its own height, the more the farther out, by at most 0.75 m, and a little down. The push is the plants', one copy of the loop (`pushNode`, `pushAt`), asked at the place where the bough is met. So a bough goes as a whole: 1.2 m beyond that place goes along, and what is nearer the trunk by its share. A first try that moved each point by its own push left dents in the boughs.
+- **A bough across the way** is carried on by the figure, let go when it is 0.2 m past, and comes to rest behind it.
+- **What stays.** The trunk within 0.15 m of its middle, wood over 8 cm thick, everything over the head (2.2 m). The impostors, the canopy and the shadows do not take part: the shadow of a bough stays where it hung, at most 0.75 m off inside the crown's own soft shadow, and its pass costs what it did.
+- **The crowns of settlement trees** have the same shader, so those that hang low enough give way as well.
+- **Off** with `view.passers.enabled = false`, `OFF=passers`, `?benchOff=passers`, as the plants.
+- **The stage of the grown trees** (`tools/grownTrees.preview.ts`) has `WALK`, `FILM` and `BEND=0`: a figure that walks past a tree, in frames on one sheet. It is the quickest way to judge a change of the swing.
+
+**Cost.** No new material, pipeline, buffer or texture; one more number in the shared render group. The trees' vertex stage is longer by the loop that the undergrowth's has. A corner outside the passers' sphere (with 1.2 m more) compares one distance and is drawn as before, to the bit. Inside it, a corner whose bough comes within no passer's sphere skips the loop; that is every corner some 3 m over the figure's feet. On the software driver a stand of some sixty firs takes 129 and 149 ms in two runs with nobody near and 137 and 144 ms with a walker in it, so the swing is lost in the noise; nothing was timed on a graphics card, nor the longer shader against the old one.
+
+**Measured.** `tests/passers.test.ts`, on the near forms in the file: of the leaf corners of a young or a broad fir that stood in a figure's body, 18 to 24 % are left, whether it stands, walks or runs. Boughs keep their length within 16 %, and no corner jumps. `tests/gpu/passerBend.test.ts` holds the shader to its twin within a millimeter.
+
+**What to look at.** Two review places of WP-2.228c. Walk slowly along the skirt of a fir, then run, then stop among the boughs.
+
+**Not verified.** Nothing was seen in a browser or measured on the G14; Direct3D's compile time of the longer vertex stage is open. Motion was judged from nine-frame films of one tree, not in play.
+
+**Open.**
+
+- At a run some of a young fir's tips still cross the body, and a broad fir's wide boughs give way only a little for their size. Recommendation: judge it in play; `LIMBS.shift` is the value to raise.
+- A bough crosses the figure's back for a tenth of a second as it springs back. Recommendation: leave it unless it shows in play.
+- The boughs of a fir between the chase camera and the figure still hide it, as tall ferns do. Recommendation: the one answer for both (WP-2.228b's first open point).
+- A figure may still walk right through a fir's skirt to its trunk, and nothing slows it. Recommendation: leave it.
+
 ### WP-2.309 Roads that keep out of lakes and ponds
 
 World track (D-1624), not placed yet; best with the next `GENERATOR_VERSION` change, together with D-1684's junctions.

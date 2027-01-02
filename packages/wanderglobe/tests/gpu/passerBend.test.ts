@@ -1,6 +1,7 @@
 /**
  * Plants that give way (WP-2.228b) on the GPU: the vertex stage's bend is its CPU twin's within a
  * millimeter, for a runner's wake, a walker and one who stands, and nothing moves with nobody near.
+ * So does the swing of a tree's boughs (WP-2.228c).
  */
 import { StorageBufferAttribute } from 'three/webgpu';
 import type { Node, StorageBufferNode } from 'three/webgpu';
@@ -8,8 +9,8 @@ import { float, Fn, instanceIndex, storage, vec3, vec4 } from 'three/tsl';
 import { expect, it, describe } from 'vitest';
 import { rng } from '../../src/core/rng';
 import { Vec3d } from '../../src/core/vec3d';
-import { bentNode, showPassers } from '../../src/render/world/ground/passerBend';
-import { bentPoint, Passers } from '../../src/render/world/ground/passers';
+import { bentNode, showPassers, swungNode } from '../../src/render/world/ground/passerBend';
+import { bentPoint, Passers, swungPoint } from '../../src/render/world/ground/passers';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
 
@@ -18,7 +19,7 @@ const N = 4096;
 type V4 = Node<'vec4'>;
 
 describe.skipIf(!gpu)('the bend (GPU)', () => {
-  it('is its twin', async () => {
+  it.each(['plants', 'boughs'] as const)('is its twin: %s', async (what) => {
     const head = await headlessRenderer(gpu!.device, 64, 64);
     const r = rng(7, 'bend');
     const at = new StorageBufferAttribute(new Float32Array(N * 4), 4);
@@ -32,8 +33,13 @@ describe.skipIf(!gpu)('the bend (GPU)', () => {
         0.2 + r.nextFloat(),
       ];
       (foot.array as Float32Array).set(f, i * 4);
-      const [a, b] = [r.nextFloat() * 2 * Math.PI, 0.6 * r.nextFloat()];
-      const p = [f[0]! + Math.cos(a) * b, f[1]! + f[3]! * r.nextFloat(), f[2]! + Math.sin(a) * b];
+      const far = what === 'plants' ? 0.6 : 3;
+      const [a, b] = [r.nextFloat() * 2 * Math.PI, far * r.nextFloat()];
+      const p = [
+        f[0]! + Math.cos(a) * b,
+        f[1]! + f[3]! * far * r.nextFloat(),
+        f[2]! + Math.sin(a) * b,
+      ];
       (at.array as Float32Array).set([...p, r.nextFloat()], i * 4);
     }
     const row = (a: StorageBufferAttribute) =>
@@ -41,13 +47,14 @@ describe.skipIf(!gpu)('the bend (GPU)', () => {
     const kernel = Fn(() => {
       const p = row(at).element(instanceIndex) as unknown as V4;
       const f = row(foot).element(instanceIndex) as unknown as V4;
+      const stands = {
+        foot: f.xyz as Node<'vec3'>,
+        up: vec3(0, 1, 0),
+        height: f.w as Node<'float'>,
+        flex: p.w as Node<'float'>,
+      };
       const bent = p.xyz.add(
-        bentNode(p.xyz as Node<'vec3'>, {
-          foot: f.xyz as Node<'vec3'>,
-          up: vec3(0, 1, 0),
-          height: f.w as Node<'float'>,
-          flex: p.w as Node<'float'>,
-        }),
+        (what === 'plants' ? bentNode : swungNode)(p.xyz as Node<'vec3'>, stands),
       );
       row(out)
         .element(instanceIndex)
@@ -71,7 +78,7 @@ describe.skipIf(!gpu)('the bend (GPU)', () => {
           a[i * 4 + 2]!,
         ];
         const p = v(at.array);
-        const q = bentPoint(passers, p, {
+        const q = (what === 'plants' ? bentPoint : swungPoint)(passers, p, {
           foot: v(foot.array),
           up: [0, 1, 0],
           height: foot.array[i * 4 + 3]!,
