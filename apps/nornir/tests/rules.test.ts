@@ -437,7 +437,8 @@ describe('every fighter there is', () => {
           seen++;
         }
       }
-    expect(seen).toBe(60 * (5 + 5 + 5 + 5 + 6 + 1));
+    // Those on two legs in the kinds' order, the last three the lairs': vildtroll, vildvätte, gast.
+    expect(seen).toBe(60 * (5 + 5 + 5 + 5 + 1 + 6 + 1 + 1 + 6));
   });
 
   it('is never under 1.5 s, in any mood', () => {
