@@ -30,7 +30,7 @@ export const PASSERS = {
   /** How long a figure takes to come and go (s). */
   fade: 0.35,
   /** How far ahead of the passer, of its radius, plants under it are pressed from. */
-  ahead: 0.6,
+  ahead: 0.15,
   /**
    * "Away" is from the wake's line where it is longer than the reach over the first, from the figure
    * alone where it is shorter than the reach over the second.

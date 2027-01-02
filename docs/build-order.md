@@ -4357,6 +4357,30 @@ World track, in work since 2027-01-02, after WP-2.295 (Niklas, 2027-01-01: "The 
 
 **WP-2.228b, plants that give way.** Fronds, branches of bushes, saplings, grass and tall flowers bend away from one who passes and come back behind (Niklas at Pael Kych, 2026-12-30). Files: `src/render/world/ground/`, `src/render/world/forest/undergrowth*`, the wind's shader part. _Done when_ a walk through ferns parts them without a plant standing through the walker; several figures may pass at once; the cost is a few instructions in the vertex stage of the near plants, none where nobody is; and it switches off.
 
+**WP-2.228b built** 2027-01-02. No new decision ids. `GENERATOR_VERSION` and the contract's digests did not move, and nothing that the world places changed.
+
+- **The bend** (`src/render/world/ground/passers.ts`, and its nodes in `passerBend.ts`, added after the wind in the vertex stage). A figure pushes plants fully within its own radius and softly less out to 1.3 radii and 0.8 m, which is 1.25 m for a walker. A point turns about its plant's foot, so it keeps its distance from it, and goes down a little as well as out. Each frond goes to the side it is on. One that points at the figure is pressed in and down.
+- **Behind a figure** a point follows it 0.7 s late, and the push narrows from the figure to that point. At a walk this lies inside the reach, so plants rise as the figure leaves them. At a run it is a wake. A figure that stops lets them rest: nothing moves but the wind.
+- **Which plants.** Ferns, and the sprays of bushes and saplings, by how far each corner is out along its limb, so that stems hardly move; the cover's tufts, reeds and bushes; clumps and shells of grass from 0.14 m, wholly from 0.34 m; and flowers, head and stem, with the grass they stand in. Spikes such as bluebells and foxgloves lie right over.
+- **Who passes** (`view.passers`). Without a call it takes the shown entities and, in the chase camera, what it follows on foot, and keeps the nearest eight within 40 m. They come and go over 0.35 s. `view.passers.set([...])` names others, `passes` in an entity's options gives a body's size or `false`. Nornir's hero and foes are entities already, so the game's shell needs no call.
+- **Off** with `view.passers.enabled = false`, `OFF=passers` in the headless tools and `?benchOff=passers`.
+- **The render preview** puts figures in a biome shot: `walkers` with a place, a turn and a speed.
+
+**Cost.** One table of 24 vectors, a count and a sphere in the shared render group, written once a render call; no texture, no compute pass, no new material or pipeline. A plant outside the sphere round all figures compares one distance and is drawn as before, to the bit. Inside it a corner goes through the figures there are, at most eight. Choosing among 30 figures takes the page thread 2 µs a frame. The frame time on the GPU is not known: two timed runs on the software driver, on and off, differed by the machine's other load alone (the run without the bend was the slower one).
+
+**Measured.** `tests/passers.test.ts`: nothing moves at the root or beyond the reach, lengths keep within a few percent, no tip jumps, a stopped figure's plants rest. Of the frond points that stood in the core of a figure (0.2 m from its axis), 3 % are left where it stands or walks, and 19 to 24 % at a run of 4 m/s, when plants on its line lie forward under it. `tests/gpu/passerBend.test.ts` holds the shader to the same function within a millimeter.
+
+**What to look at.** Three review places: _a walk through tall ferns_, _a walk through foxgloves and tussocks_, _a walk through bluebells_, the last the clearest. Walk, run, and stop among them, in the chase camera.
+
+**Not verified.** Nothing was seen in a browser or measured on the G14, so the cost on Direct3D is open. Motion was judged from the function's tests and from single frames, never from a film. Nornir's own figures were not rendered among plants.
+
+**Open.**
+
+- Tall ferns between the chase camera and the figure still hide it, since only those within 1.25 m give way. Recommendation: see it in play first; if it troubles, the camera's line could be one more passer.
+- Crops (`fields/`), the plants of settlements and young trees of the forest proper do not bend. Recommendation: the crops in a later package, as they are the tallest plants a player walks through; not the trees.
+- The far grass shells show the bend coarsely, since they have a corner each meter. Recommendation: leave it.
+- A fixed entity, such as Nornir's cairn, parts the grass round it too. Recommendation: leave it, or `passes: false` there.
+
 ### WP-2.309 Roads that keep out of lakes and ponds
 
 World track (D-1624), not placed yet; best with the next `GENERATOR_VERSION` change, together with D-1684's junctions.

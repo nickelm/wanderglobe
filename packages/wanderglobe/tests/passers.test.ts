@@ -86,9 +86,9 @@ describe('the bend', () => {
     };
     for (const height of [0.6, 1.3]) {
       expect(through(passing(), height)).toBeLessThan(0.05);
-      expect(through(passing(1.4), height)).toBeLessThan(0.15);
-      // At a run plants lie forward under the runner, and some cross the legs for a moment.
-      expect(through(passing(4), height)).toBeLessThan(0.45);
+      expect(through(passing(1.4), height)).toBeLessThan(0.08);
+      // At a run the plants on the line lie forward and some cross the legs for a moment.
+      expect(through(passing(4), height)).toBeLessThan(0.3);
     }
   });
 
