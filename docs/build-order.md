@@ -4373,6 +4373,7 @@ Pixels a point moves, 95% / 99% / most of the points. Before is with the modeled
 Through the village itself (the bench path `village`, seed 1983) edited ground goes from 0.2 / 0.9 / 1.9 px a frame to 0.
 
 - **Cost.** None in tiles or triangles: the cut is untouched (road 81 leaves, 0.66 M triangles, 8 tiles built on the way; village 116 leaves, 0.95 M, none). In the shader a polynomial takes the place of two sines.
+- **No crack.** `CHECKS=1` on 12 s of the bench path `walk` (13 frames checked): no crack, no overlap, no broken junction. A vertex shared by two levels gets the same place to the bit (`tests/gpu/cutShader.test.ts`). The same run's pop check fails in 12 of 13 frames (at most 362 pixels), and the cut's own changes account for at most 3 pixels; there is no run from before to set beside it.
 - **Why the morph is left alone.** What it moves is what the "after" columns show. Edited ground is at its finest level out to several hundred meters already, and the budget's coarsening (`fitSelection`) stays at 1 on the road, in the village and on all seven bench paths tried. D-574's options would cost tiles and cure nothing seen here.
 
 **What to look at.** The two review places of WP-2.228a. Walk along the cuts and the river bank, then turn round the figure.
