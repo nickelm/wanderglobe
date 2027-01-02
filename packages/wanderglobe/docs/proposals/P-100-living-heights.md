@@ -1,6 +1,6 @@
 # P-100: Living heights: mountains worth walking
 
-Status: open
+Status: in build order (accepted 2027-01-02, D-1645 to D-1647; WP-2.300 to WP-2.303)
 Date: 2027-01-01
 Origin: Niklas, after a walk on the G14, 2027-01-01: "After all the visual detail in the forests we now have, the mountains read as lifeless and boring"; then: "Could also be alpine; I know mountains are fairly bare. But we can do better."
 Phase: 2, closing, on the world track
@@ -65,4 +65,4 @@ The open questions, with what I recommend:
 
 ## Decision
 
-Open.
+Accepted 2027-01-02 (Niklas: "Sounds like a good plan. I'm holding off on the Gemini work so far"). Questions (a) to (c) hold as D-1645 to D-1647. The packages are WP-2.300 to WP-2.303, after WP-2.231b.
