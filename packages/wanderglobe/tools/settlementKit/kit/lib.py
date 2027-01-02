@@ -17,6 +17,8 @@ NEUTRAL = 0.8
 BAY = 2.4
 # Slots whose texture is boards: the grain runs along u, one board is 0.2 m of v.
 TIMBER = {"post", "board", "paint"}
+# The family modules of the kit that is built (`parts.load`).
+FAMILIES = set()
 SLOTS = (
     "post", "board", "plaster", "stone", "thatch", "ridge", "shingle", "turf",
     "paint", "iron", "pane", "cloth", "canvas", "leaf", "earth",
@@ -694,6 +696,9 @@ def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=F
     """
 
     def wrap(fn):
+        # A family of another kit that one of this kit's only borrows a shape from adds no parts.
+        if FAMILIES and fn.__module__.split(".parts.")[-1] not in FAMILIES:
+            return fn
         assert pid not in PARTS, f"two parts named {pid}"
         PARTS[pid] = Part(
             fn, id=pid, cls=cls, size=tuple(map(float, size)), budget=budget, anchors=anchors or {},

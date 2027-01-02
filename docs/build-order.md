@@ -5699,6 +5699,8 @@ Built (2027-01-01) and signed off by Niklas the same day. The northern kit was o
 
 World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.
 
+**Built** (2027-01-01) and signed off by Niklas on 2027-01-02, with the thin lines of firelight that show between the layers of the thatch at night. Each of the two kits gains its temple, outside and room, and the signs of the faiths; its file grows by 0.32 MB, which only a settlement of that kit fetches. Both stand in every town of a thousand people and more: of ten towns of seeds 3 and 1983 all ten have one, with two healers whom a body reaches from the street. Five of the eight earthen towns had no lot deep enough; there the temple now takes the ground behind it from the next row (`deepenLot`), at a cost of at most two houses. A man and a troll of 3.2 m walk both temples in `tests/temple.test.ts`. Left out: a burnt or ruined temple keeps its whole shell, as in the north. Not measured: frame time on a real GPU.
+
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
 World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.

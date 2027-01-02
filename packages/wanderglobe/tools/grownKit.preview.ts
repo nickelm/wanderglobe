@@ -482,6 +482,9 @@ it('renders the kit', async () => {
   const second = found && site?.plan.grown.houses.find((h) => h.pack)?.pack;
   const beside = second ? readKit(second) : null;
   if (beside) stage.layer.setKit(beside.kit, beside.manifest);
+  // The boats of every kit's harbors are the northern one's.
+  const boats = found && found.manifest.kit !== 'medieval-north' ? readKit('medieval-north') : null;
+  if (boats) stage.layer.setKit(boats.kit, boats.manifest);
   console.log(found ? `kit: ${found.kit.size} parts` : 'no kit: boxes');
   const street = own ? stageStreet(PACK) : null;
   if (process.env.BESIDE)

@@ -76,7 +76,8 @@ export function walkRoom(
   const body = new KinematicBody(R, ground, { ...SPEC, ...size });
   body.obstacles = field;
   field.follow(body);
-  const front = door.at[2] + 7;
+  // Beyond its steps, and the court of a house that has one.
+  const front = Math.max(door.at[2] + 7, ...b.outside.map((s) => s.z + s.halfZ + 1.2));
   body.place(spot(door.at[0], front));
   field.settle();
   const trail: string[] = [];
@@ -96,11 +97,32 @@ export function walkRoom(
     must(left < 0.1, trail.join('\n'));
     must(Math.abs(h - y) < slack, trail.join('\n'));
   };
+  // What stands in the middle of the court before the door, as a basin does, is walked round.
+  const amid = b.outside.filter(
+    (s) => s.cls !== 'floor' && s.z > door.at[2] && s.z < front && Math.abs(s.x - door.at[0]) < 0.1,
+  );
+  const inWay = amid.filter((s) => s.top > SPEC.step);
+  const round = (way: 1 | -1): void => {
+    if (!inWay.length) return;
+    const reach = Math.max(...inWay.map((s) => Math.hypot(s.halfX, s.halfZ))) + size.radius + 0.2;
+    for (const [x, z] of [
+      [0, 1],
+      [0.75, 0.75],
+      [1, 0],
+      [0.75, -0.75],
+      [0, -1],
+    ] as const)
+      go('round the basin', door.at[0] + x * reach, inWay[0]!.z + way * z * reach, 0);
+  };
   const { rooms, spots } = inside;
   const stairs = inside.solids.filter((s) => s.what === 'stair');
   const wide = size.radius - SPEC.radius;
   if (stairs.length) climb();
-  else go('threshold', door.at[0], door.at[2] - 1, 0);
+  else {
+    round(1);
+    go('threshold', door.at[0], door.at[2] - 1, 0);
+    round(-1);
+  }
   go('out', door.at[0], front, house.frontZ! - house.floorZ, 0.1);
   // Every place on the floor is walked to along its way, and back from the door.
   const ways = roomWays(

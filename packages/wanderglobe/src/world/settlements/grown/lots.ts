@@ -237,12 +237,9 @@ export function row(t: Town, way: number, side: 0 | 1): Lot[] {
     .sort((a, b) => a.a0 - b.a0);
 }
 
-/**
- * Joins a lot with those beside it until its front is `front` m wide, the back as deep as the
- * shallowest. Returns the new lot, or null if the row has no such run of `most` lots or fewer.
- */
-export function mergeLots(t: Town, lot: Lot, front: number, depth: number, most = 4): Lot | null {
-  if (lot.a1 - lot.a0 >= front && lot.depth >= depth) return lot;
+/** The lots of a row from one of them outward whose fronts make `front` m, or null (`mergeLots`). */
+function runOf(t: Town, lot: Lot, front: number, depth: number, most: number): Lot[] | null {
+  if (lot.depth < depth) return null;
   const line = row(t, lot.way, lot.side);
   let i = line.indexOf(lot);
   let j = i;
@@ -252,7 +249,6 @@ export function mergeLots(t: Town, lot: Lot, front: number, depth: number, most 
     q.use === 'house' &&
     q.depth >= depth &&
     (Math.abs(q.a1 - beside.a0) < 0.2 || Math.abs(q.a0 - beside.a1) < 0.2);
-  if (lot.depth < depth) return null;
   while (line[j]!.a1 - line[i]!.a0 < front) {
     const l = usable(line[i - 1], line[i]!);
     const r = usable(line[j + 1], line[j]!);
@@ -262,26 +258,94 @@ export function mergeLots(t: Town, lot: Lot, front: number, depth: number, most 
     else i--;
     if (j - i >= most) return null;
   }
-  if (i === j) return lot;
-  const run = line.slice(i, j + 1);
-  const w = t.net.ways[lot.way]!;
+  return line.slice(i, j + 1);
+}
+
+/** One lot in place of a run of them; null, and all as before, where a bend leaves it no ground. */
+function joined(t: Town, run: readonly Lot[], depth: number): Lot | null {
+  const [lot] = run;
   for (const q of run) q.gone = true;
   const out = newLot(
     t,
-    w,
-    lot.side,
-    line[i]!.a0,
-    line[j]!.a1,
-    Math.min(...run.map((q) => q.depth)),
-    lot.kind,
+    t.net.ways[lot!.way]!,
+    lot!.side,
+    lot!.a0,
+    run[run.length - 1]!.a1,
+    depth,
+    lot!.kind,
     Math.min(...run.map((q) => q.net)),
   );
   out.era = Math.min(...run.map((q) => q.era));
   out.year = Math.min(...run.map((q) => q.year));
-  if (polyArea(out.polygon) <= 0) {
-    out.gone = true;
-    for (const q of run) q.gone = false;
-    return null;
+  if (polyArea(out.polygon) > 0) return out;
+  out.gone = true;
+  for (const q of run) q.gone = false;
+  return null;
+}
+
+/**
+ * Joins a lot with those beside it until its front is `front` m wide, the back as deep as the
+ * shallowest. Returns the new lot, or null if the row has no such run of `most` lots or fewer.
+ */
+export function mergeLots(t: Town, lot: Lot, front: number, depth: number, most = 4): Lot | null {
+  if (lot.a1 - lot.a0 >= front && lot.depth >= depth) return lot;
+  const run = runOf(t, lot, front, depth, most);
+  if (!run) return null;
+  return run.length === 1 ? lot : joined(t, run, Math.min(...run.map((q) => q.depth)));
+}
+
+/**
+ * A lot `front` m wide and `depth` m deep where no row is as deep as that: it takes the ground
+ * behind it from the lots of the next street, which grow shallower or, at most `cost` of them, are
+ * given up. Null where a street, a claimed lot or open ground lies there, or where a bend pinches it.
+ */
+export function deepenLot(
+  t: Town,
+  lot: Lot,
+  front: number,
+  depth: number,
+  cost: number,
+): Lot | null {
+  const run = runOf(t, lot, front, leastDepth(t, lot.kind), 6);
+  if (!run) return null;
+  const w = t.net.ways[lot.way]!;
+  const way = w.sides[lot.side].way;
+  const [a0, a1] = [run[0]!.a0, run[run.length - 1]!.a1];
+  const [p, q] = [a0, a1].map((a) => beside(w, way, a, w.halfWidth + depth)) as [Pt, Pt];
+  if (Math.sqrt(sq(p[0] - q[0]) + sq(p[1] - q[1])) < 0.95 * front) return null;
+  const mine = new Set(run.map((l) => l.index));
+  /** What is left of each lot behind (m). */
+  const left = new Map<Lot, number>();
+  const step = t.net.cell;
+  for (let a = a0 + 0.3; a <= a1 - 0.3; a += step)
+    for (let d = Math.min(...run.map((l) => l.depth)) - step; d < depth + 0.3; d += step) {
+      const [x, y] = beside(w, way, a, w.halfWidth + d);
+      const land = t.net.at(x, y);
+      if (land === Land.Free) continue;
+      const who = land === Land.Plot ? t.net.whoAt(x, y) : -1;
+      if (mine.has(who)) continue;
+      const l = t.lots[who];
+      if (!l || l.claim || l.use !== 'house') return null;
+      if (l.gone) continue;
+      const [ax, ay, bx, by] = l.frontage;
+      const long = Math.sqrt(sq(bx - ax) + sq(by - ay)) || 1;
+      const off = Math.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / long;
+      left.set(l, Math.min(left.get(l) ?? l.depth, off - step));
+    }
+  const least = (l: Lot) => Math.max(0.8 * l.depth, leastDepth(t, l.kind));
+  if ([...left].filter(([l, d]) => d < least(l)).length > cost) return null;
+  const out = joined(t, run, depth);
+  if (!out) return null;
+  for (const [l, d] of left) {
+    l.gone = true;
+    if (d < least(l)) continue;
+    const cut = newLot(t, t.net.ways[l.way]!, l.side, l.a0, l.a1, d, l.kind, l.net);
+    cut.era = l.era;
+    cut.year = l.year;
+    cut.scar = l.scar;
   }
   return out;
 }
+
+/** A place on the plan (m). */
+type Pt = [number, number];

@@ -84,7 +84,8 @@ export function composeWhole(
   const main = shape.main.levels[0]!;
   const front = runOf(main, 'front');
   const door = shell.anchors.door ?? [0, floor, main.z1];
-  steps(d, { ...front, z: door[2] }, front.length / 2, STEPS, whole.before, -shape.front);
+  if (!whole.stair)
+    steps(d, { ...front, z: door[2] }, front.length / 2, STEPS, whole.before, -shape.front);
   const standing = house.state !== 'burnt' && house.state !== 'ruined';
   // Lanterns on the porch's posts: whoever needs a healer at night finds the door.
   const lamps: V3[] = [];
@@ -217,7 +218,11 @@ function inside(
   }
   const { x, z, top, cut } = whole.room;
   const door = d.part(whole.part).info.anchors.door?.[2] ?? z;
-  room.spots.push({ what: 'entry', at: [0, 0, door - 0.95], facing: [0, 0, -1] });
+  room.spots.push({
+    what: 'entry',
+    at: [0, 0, Math.min(door - 0.95, z - 0.45)],
+    facing: [0, 0, -1],
+  });
   for (let k = 0; own.anchors[`healer-${k}`]; k++) {
     const at = on(own.anchors[`healer-${k}`])!;
     const to = on(own.anchors[`healer-${k}-to`])!;
@@ -234,6 +239,7 @@ function inside(
     rooms: [{ min: [-x, 0, -z], max: [x, top, z] }],
     whole: true,
     open: whole.open,
+    ...(whole.airy ? { airy: true as const } : {}),
     ...(cut ? { cut } : {}),
     // Ice lights the room pale, whatever burns beside it.
     ...(house.sign?.aspect === 'ice' && glows ? { tint: [0.6, 0.72, 0.82] as V3 } : {}),

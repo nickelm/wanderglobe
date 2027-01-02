@@ -128,7 +128,8 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     }
     const light = (kind: string) => ['mat', 'split', 'plank', 'panel'].includes(kind);
     for (const w of h.walls ?? [])
-      if (light(w.part) !== !!h.raised) say(`${type}.walls`, `${w.part} on such a foot`);
+      if (!h.whole && light(w.part) !== !!h.raised)
+        say(`${type}.walls`, `${w.part} on such a foot`);
     if (h.raised) {
       const q = h.raised;
       for (const k of ['sides', 'back', 'hip', 'pen'] as const)
@@ -157,7 +158,7 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     if (h.whole) {
       const { part: shell, inside, before, room, open } = h.whole;
       for (const id of [shell, inside]) part(`${type}.whole`, id);
-      number(`${type}.whole.before`, before, 0, 4);
+      number(`${type}.whole.before`, before, 0, 8);
       number(`${type}.whole.room`, Math.min(room.x, room.z, room.top), 2, 20);
       number(`${type}.whole.open`, Math.max(open.x - room.x, open.z - room.z), -20, 0);
       if (h.length[0] !== h.length[1] || h.width[0] !== h.width[1])

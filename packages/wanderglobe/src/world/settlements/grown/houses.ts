@@ -8,7 +8,7 @@ import type { Rng } from '../../../core/rng';
 import { LineSet, pointInPoly, SpatialHash } from '../geom';
 import { packOn } from './guests';
 import { footprint, footprintCorners, footprintsMeet } from './lines';
-import { mergeLots } from './lots';
+import { deepenLot, mergeLots } from './lots';
 import type { Footprint } from './lines';
 import { Land } from './net';
 import { roomFor } from './services';
@@ -272,7 +272,22 @@ function buildTemple(t: Town, b: Built, past: SettlementPast): void {
     if (d) b.add(d);
     return d !== null;
   };
-  if (!on(first)) buildFartherOut(t, first, roomFor(t.pack, 'temple', WHOLE.behind), on);
+  const need = roomFor(t.pack, 'temple', WHOLE.behind);
+  if (on(first) || buildFartherOut(t, first, need, on)) return;
+  // No row is deep enough anywhere: on ground that it takes from the lots behind (`deepenLot`).
+  const others = t.lots
+    .filter((l) => !l.gone && !l.claim && l.use === 'house' && l.net < 2 * first.net + 60)
+    .sort((p, q) => p.net - q.net || p.index - q.index);
+  for (const l of others) {
+    const lot = l.gone ? null : deepenLot(t, l, need.front, need.depth, 3);
+    if (!lot) continue;
+    lot.claim = first.claim;
+    if (on(lot)) {
+      first.claim = null;
+      return;
+    }
+    lot.claim = null;
+  }
 }
 
 /** Tries a claimed building on the next lots toward the edge that have the room, joined as need be. */
@@ -281,7 +296,7 @@ function buildFartherOut(
   first: Lot,
   room: { front: number; depth: number },
   on: (lot: Lot) => boolean,
-): void {
+): boolean {
   const others = t.lots
     .filter((l) => !l.gone && !l.claim && l.use === 'house' && l.depth >= room.depth)
     .sort((p, q) => p.net - q.net || p.index - q.index);
@@ -292,10 +307,11 @@ function buildFartherOut(
     lot.claim = first.claim;
     if (on(lot)) {
       first.claim = null;
-      return;
+      return true;
     }
     lot.claim = null;
   }
+  return false;
 }
 
 /** A house of one size (`HouseRule.whole`): the ground beside it and behind it on its lot (m). */
