@@ -469,6 +469,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - WP-2.310, D-1700 to D-1703: `claude/blissful-goldberg-570egq`, the draws and their bindings (the far trees in fewer draws, three's binding checks), 2027-01-02.
+- D-1713 to D-1722: `claude/quirky-noether-jmjqxs`, life that moves, longer fights, the ghosts' light and the small life (WP-3.43b, WP-3.44), 2027-01-02.
 - WP-2.312: `claude/blissful-goldberg-570egq`, a settlement's cost on the page thread (bridges out of view, the building tiles, the grass's town mask; decisions from D-1702), 2027-01-02.
 - D-1384: `claude/dazzling-bohr-upjos0`, the game as a single-player Dark Age of Camelot of our own (Niklas's words), 2026-12-28.
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
