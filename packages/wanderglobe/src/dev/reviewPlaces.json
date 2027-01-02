@@ -1540,6 +1540,26 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.310",
+      "date": "2027-01-02",
+      "name": "a deciduous forest from 45 m up",
+      "look": "The far trees to the horizon, as before: turn round once and walk a few hundred meters. No stand of trees should vanish, flicker or stand twice as the view turns or as far parts come into range (D-1700).",
+      "eye": {
+        "lat": 29.08595,
+        "lon": -96.98285,
+        "height": 45,
+        "heading": 220,
+        "pitch": -1.5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 7.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }
