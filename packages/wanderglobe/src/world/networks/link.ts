@@ -58,7 +58,7 @@ import {
 } from './alignment';
 import type { EarthworkLimits, Structure } from './alignment';
 import { linkProfile } from './profile';
-import { gnomonic, routePiece } from './pieces';
+import { FORMATION_HALF_WIDTH, gnomonic, routePiece } from './pieces';
 import type { RoutedPiece } from './pieces';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
@@ -66,6 +66,7 @@ import type { WorldSeed } from '../../core/rng';
 import { crossingCost, CROSSING_TUNING, PlaneRivers, riverSurface, spanOf } from './riverCrossings';
 import { TASK_RIVER_FIELDS } from './riverCrossings';
 import type { TaskRivers } from './riverCrossings';
+import { BANK_TUNING, bankClear, Banks, fillOver, keepOffBanks, waterBeside } from './banks';
 import { COVER_WATER, coverForest } from './tileHeights';
 import { channelDepth } from '../riverIndex';
 import { ROAD_KINDS, ROUTE_CLASSES } from './router';
@@ -247,6 +248,8 @@ export const WANDER_FADE = {
   crossing: 450,
   slope: 0.08,
   smooth: 250,
+  /** A shift's way is asked for river banks at least this often (m). */
+  bank: 25,
   /** Radii of the routed line, as multiples of the widest shift, between which the wander comes in. */
   curve: [1.5, 3] as const,
   /** How far either way the tightest curve is looked for (m). */
@@ -405,6 +408,8 @@ export interface LinkPlan {
   ground: Float64Array;
   cls: Uint8Array;
   forced: Uint8Array;
+  /** A road's: the level of the river beside it (m), −Infinity per sample with none; absent with none at all. */
+  water?: Float64Array;
   /** The rivers it bridges, in the order the pieces crossed them. */
   crossings: PlannedCrossing[];
   fellBack: number;
@@ -504,7 +509,8 @@ export function planLink(
   const G: AlignGround = typeof groundIn === 'function' ? { height: groundIn } : groundIn;
   const height = G.height;
   /** Crossings the routed pieces made: river index, and a point near it. */
-  const routedCrossings: { river: number; at: Vec3d }[] = [];
+  const routedCrossings: { river: number; at: Vec3d; width: number }[] = [];
+  const banks = new Banks();
   const anchors: Vec3d[] = [];
   for (let i = 0; i < task.anchors.length; i += 3)
     anchors.push(new Vec3d(task.anchors[i]!, task.anchors[i + 1]!, task.anchors[i + 2]!));
@@ -534,6 +540,7 @@ export function planLink(
       G.rivers && G.rivers.ids.length
         ? new PlaneRivers(G.rivers, frame, mid, 0.5 * chord + band + 2000, radius)
         : null;
+    if (rivers) banks.add(rivers, frame, mid, (0.5 * chord + band + 1000) / radius);
     const at = new Vec3d();
     let r: ReturnType<typeof routePiece> = null;
     let code = CLASS_KEYS.indexOf(task.cls);
@@ -582,6 +589,13 @@ export function planLink(
               return f;
             }
           : undefined;
+      const { cover } = G;
+      const water =
+        cover || rivers
+          ? (x: number, y: number) =>
+              rivers?.inside(x, y) === true ||
+              (cover !== undefined && (cover(frame.toSphere(x, y, at)) & COVER_WATER) !== 0)
+          : undefined;
       const extra = rivers
         ? (x0: number, y0: number, x1: number, y1: number) => {
             const cr = rivers.crossing(x0, y0, x1, y1);
@@ -600,6 +614,7 @@ export function planLink(
           anyGrade: c === classes.length,
           factor,
           extra,
+          water,
         });
       r = routeAs(ROUTE_CLASSES[key]);
       if (r && checked && c < classes.length) {
@@ -652,6 +667,7 @@ export function planLink(
           routedCrossings.push({
             river: cr.river,
             at: frame.toSphere(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t),
+            width: cr.width,
           });
           from = t + 1e-6;
           if (from >= 1) break;
@@ -739,14 +755,19 @@ export function planLink(
     cls.push(dcls[j + 1]!);
     forcedAt.push(dforced[j + 1]!);
   }
-  // 2b. Roads that wind wander a little off the routed line.
+  // 2b. Roads that wind wander a little off the routed line, and none runs in a river (banks.ts).
+  const isRoad = task.network === NETWORK.Road;
+  const keyAt = (i: number): ClassKey => (cls[i] === UNROUTED ? task.cls : CLASS_KEYS[cls[i]!]!);
+  const bed = (i: number): number => FORMATION_HALF_WIDTH[keyAt(i)];
   if (G.seed !== undefined) {
     const bends = townBends(points, s, cls, routedCrossings, G, task, radius);
-    wander(points, s, cls, routedCrossings, G, task, radius);
+    wander(points, s, cls, routedCrossings, G, task, radius, isRoad ? banks : null);
     bends?.(points);
+  }
+  const moved = isRoad && keepOffBanks(points, s, bed, routedCrossings, banks, height, radius);
+  if (G.seed !== undefined || moved)
     for (let i = 1; i < points.length; i++)
       s[i] = s[i - 1]! + points[i]!.distanceTo(points[i - 1]!) * radius;
-  }
   // 3. The ground along the line, and the rivers it bridges with their decks.
   const ground = points.map((p) => height(p));
   const crossings: PlannedCrossing[] = [];
@@ -756,8 +777,7 @@ export function planLink(
       if (!found) continue;
       // Two pieces can report one crossing at their shared anchor.
       if (crossings.some((c) => Math.abs(c.record[0]! - found.s) < 1)) continue;
-      const c = cls[found.i]!;
-      const key = c === UNROUTED ? task.cls : CLASS_KEYS[c]!;
+      const key = keyAt(found.i);
       const half = 0.5 * found.span;
       const sAt = (target: number) => {
         let k = found.i;
@@ -765,8 +785,24 @@ export function planLink(
         while (k + 1 < s.length && s[k + 1]! <= target) k++;
         return k;
       };
-      const lo = sAt(found.s - half);
-      const hi = Math.min(points.length - 1, sAt(found.s + half) + 1);
+      let lo = sAt(found.s - half);
+      let hi = Math.min(points.length - 1, sAt(found.s + half) + 1);
+      let span = found.span;
+      if (isRoad) {
+        // Oblique or along a bend, the deck runs on until the bed is on the bank.
+        const dry = (i: number, way: 1 | -1): number => {
+          for (
+            let k = i;
+            s[k] !== undefined && Math.abs(s[k]! - s[i]!) <= BANK_TUNING.deck;
+            k += way
+          )
+            if ((banks.at(points[k]!)?.edge ?? Infinity) >= bed(k)) return k;
+          return i;
+        };
+        const ends = [dry(lo, -1), dry(hi, 1)] as const;
+        if (ends[0] < lo || ends[1] > hi) span = Math.max(span, s[ends[1]]! - s[ends[0]]!);
+        [lo, hi] = ends;
+      }
       const water = riverSurface(G.rivers, rc.river, found.u);
       const clearance = CROSSING_TUNING.clearance[key];
       const { deck, surface } = crossingDeck(ground, lo, hi, water, clearance);
@@ -783,13 +819,14 @@ export function planLink(
           found.point.z,
           G.rivers.ids[rc.river]!,
           found.width,
-          found.span,
+          span,
           deck,
           found.sin,
           deck - surface,
         ],
       });
     }
+  const water = isRoad && !banks.empty ? waterBeside(points, banks) : undefined;
   // Every third sample (24 m) tells the hills of a line.
   const hill = isTrack
     ? points.reduce((m, p, i) => (i % 3 ? m : Math.max(m, hillAt(p, height, radius))), 0)
@@ -805,6 +842,7 @@ export function planLink(
     ground: Float64Array.from(ground),
     cls: Uint8Array.from(cls),
     forced: Uint8Array.from(forcedAt, (f) => (f ? 1 : 0)),
+    ...(water?.some((w) => w > -Infinity) ? { water } : {}),
     crossings,
     fellBack,
     forcedPieces: forced,
@@ -970,6 +1008,7 @@ export function profileLink(
       }),
       tunnelCut: cut,
       crown: cls.map((c) => crownHeight(boreHalfWidth(c === main))),
+      floor: plan.water?.map((level, i) => ground[i]! + fillOver(level - ground[i]!)),
       ...ends,
     });
     ({ design, grade, tunnel } = lp);
@@ -1422,7 +1461,8 @@ function townBends(
  * Displaces the plan sideways by a seeded noise per link (WANDER_TUNING), faded
  * at the link's ends, near river crossings (bridges stay square), on side slopes
  * (the routed shelf stays where the slope put it) and where it would go into
- * open water, and where the routed line already curves (WANDER_FADE.curve): a shift wider
+ * open water or, a road's, over a bank of `banks` (a river would part it from its line), and where
+ * the routed line already curves (WANDER_FADE.curve): a shift wider
  * than a curve's radius folds the line into a loop or a cusp (Niklas, 2026-11-30, after
  * WP-2.2b's larger wander), and the router's own curves wind enough. The fade is smoothed
  * over WANDER_FADE.smooth m, so it bends nothing sharply.
@@ -1435,6 +1475,7 @@ function wander(
   G: AlignGround,
   task: LinkTask,
   radius: number,
+  banks: Banks | null,
 ): void {
   const n = points.length;
   if (n < 3) return;
@@ -1517,8 +1558,34 @@ function wander(
     }
     mask[i] = m;
   }
-  // Smooth the mask (a running mean over the fade length), so it never kinks the line.
+  // The shift where nothing fades it (m).
+  const shift = (i: number): number => {
+    const t = cls[i] === UNROUTED ? null : WANDER_TUNING[CLASS_KEYS[cls[i]!]!];
+    if (!t || t.amp + t.long === 0) return 0;
+    const x = s[i]! / t.wave;
+    return (
+      t.amp * (noise1(grads[0]!, x) + 0.35 * noise1(grads[1]!, 2.3 * x)) +
+      t.long * noise1(grads[2]!, s[i]! / t.longWave)
+    );
+  };
   const k = Math.max(1, Math.round(WANDER_FADE.smooth / Math.max(1, s[1]! - s[0]!)));
+  // Where the shift would take a road onto or over a bank, none for the fade's length either way.
+  if (banks && !banks.empty) {
+    const over = points.map((p, i) => {
+      if (mask[i]! <= 0) return false;
+      const off = shift(i);
+      normal(i, nrm);
+      const steps = Math.ceil(Math.abs(off) / WANDER_FADE.bank);
+      const own = banks.at(p)?.edge ?? Infinity;
+      for (let j = 1; j <= steps; j++) {
+        const b = banks.at(side(p, nrm, (off * j) / steps));
+        if (b && b.edge < Math.min(own, bankClear(b.width))) return true;
+      }
+      return false;
+    });
+    over.forEach((o, i) => o && mask.fill(0, Math.max(0, i - k), i + k + 1));
+  }
+  // Smooth the mask (a running mean over the fade length), so it never kinks the line.
   const sm = new Float64Array(n);
   let acc = 0;
   for (let i = 0; i < n + k; i++) {
@@ -1529,18 +1596,11 @@ function wander(
   }
   const shifted: Vec3d[] = [];
   for (let i = 0; i < n; i++) {
-    const c = cls[i]!;
-    const t = c === UNROUTED ? null : WANDER_TUNING[CLASS_KEYS[c]!];
-    const m = sm[i]!;
-    if (!t || t.amp + t.long === 0 || m <= 0 || i === 0 || i === n - 1) {
+    const off = sm[i]! * shift(i);
+    if (off === 0 || i === 0 || i === n - 1) {
       shifted.push(points[i]!);
       continue;
     }
-    const x = s[i]! / t.wave;
-    const off =
-      m *
-      (t.amp * (noise1(grads[0]!, x) + 0.35 * noise1(grads[1]!, 2.3 * x)) +
-        t.long * noise1(grads[2]!, s[i]! / t.longWave));
     normal(i, nrm);
     shifted.push(side(points[i]!, nrm, off).clone());
   }

@@ -65,6 +65,7 @@ import { RUN } from '../../../world/settlements/grown/weathering';
 import { materialTone, OBJECT_PAINT } from '../../common/models/materialPaint';
 import { pixelFootprint } from '../forest/forestPaint';
 import { EARTH_GREEN, PLAIN_DUST } from './dustTone';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -88,7 +89,7 @@ const BROAD = 3.7;
 /** Texels of that reading to a meter, at the full size. */
 const broadTexels = float(512 / (EARTH_KIT.meters[EARTH_LAYER.plaster] * BROAD));
 /** 1 with the relief and the second scale, 0 the light version. */
-export const FULL = uniform(1);
+export const FULL = sceneUniform(1);
 let wantedSize = 512;
 
 /** The baked surface kits by name, each made when a pack that wears it is first drawn. */

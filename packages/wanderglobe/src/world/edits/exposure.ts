@@ -67,6 +67,11 @@ export const EXPOSURE = {
   toneAge: 0.4,
   /** A fill of broken rock takes this share of the rock's hue (made ground, like scree). */
   rubble: 0.7,
+  /**
+   * A bed this far over its ground (m) begins to show that rock, from the second it shows it
+   * whole: a low bank is heaped of the soil beside it, and grass takes it.
+   */
+  rubbleFrom: [1.5, 3.5] as const,
   /** Trees keep this far beyond a bank's crest or toe (m): no crown leans over a cut. */
   crown: 4,
 } as const;
@@ -338,7 +343,7 @@ export function exposureAt(
     const hr = e - carve[3]! - z;
     rock =
       hr > 0 ? cutW * (1 - smoothstep(hr - EXPOSURE.rockhead, hr + EXPOSURE.rockhead, mid - z)) : 0;
-    rubble = carve[3]! > 0 ? 0 : 1;
+    rubble = carve[3]! > 0 ? 0 : smoothstep(EXPOSURE.rubbleFrom[0], EXPOSURE.rubbleFrom[1], z - g);
   }
   return {
     steep,

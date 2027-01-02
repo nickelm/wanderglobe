@@ -32,7 +32,7 @@ The exports map is the API: what it does not list, a game cannot import (D-679).
 
 ```ts
 Engine.probe(): Promise<{ adapter: GPUAdapter; limits: RequiredLimits } | EngineFailure>
-Engine.create({ adapter, limits, container, trackTimestamp? }): Promise<Engine | EngineFailure>
+Engine.create({ adapter, limits, container, trackTimestamp?, splitUniformWrites?, antialias? }): Promise<Engine | EngineFailure>
                                      // the renderer on the probed device, with the check that it did not fall back to WebGL 2
 engine.renderer, engine.adapter, engine.radius, engine.weatherGrid, engine.grid
 engine.createView({ resolution?, input?, profile? }): WorldScene  // engine.view, engine.camera (its observer);

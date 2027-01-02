@@ -35,7 +35,8 @@
  * is what a plan is made on, so no plan depends on which others came before it.
  */
 import * as exact from '../../core/exact';
-import { tileForDirection, tileKey, tileKeyString } from '../../core/tiles';
+import { tileNumber, tileNumberOf } from '../../core/tileNumber';
+import { parseTileKey, tileForDirection, tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { DeformField } from './deform';
@@ -60,7 +61,7 @@ import {
   padOperator,
 } from './operators';
 import type { BermShape } from './operators';
-import { terraceOperator, terraceTileError, terraceTiles } from './terrace';
+import { TERRACE_LOD, terraceOperator, terraceTiles } from './terrace';
 import type { TerraceFlight } from './terrace';
 import { findRetainingWalls, RETAIN, wallCandidates, wallOperators } from './retaining';
 import type { RetainingWall } from './retaining';
@@ -182,12 +183,18 @@ export class TerrainEdits {
   readonly terraces: readonly TerraceFlight[];
   /** Layer 0: the deformation operators baked (deform.ts), or null where there are none. */
   readonly deform: DeformField | null;
-  /** The flights' tiles and their rises (terrace.ts's `terraceTiles`, WP-2.64b). */
-  private readonly terraced: Map<string, number>;
+  /**
+   * The flights' tiles and their rises (terrace.ts's `terraceTiles`, WP-2.64b), by the tile's
+   * number: the renderer's selection asks for every node of its cut in every frame.
+   */
+  private readonly terraced = new Map<number, number>();
   /** The settlements adopted, by key (`adoptSettlement`). */
   private readonly adopted = new Set<string>();
-  /** The tiles whose settlements' ground asks for the finest level, and its error there (m). */
-  private readonly steps = new Map<string, number>();
+  /**
+   * The tiles whose settlements' ground asks for the finest level, and its error there (m), by
+   * the tile's number: the renderer's selection asks for every node of its cut in every frame.
+   */
+  private readonly steps = new Map<number, number>();
   /** Bumped by every adoption: what keeps heights compares it, beside the edits' identity. */
   version = 0;
 
@@ -237,7 +244,8 @@ export class TerrainEdits {
       other: this.operators.length + (this.deform?.count ?? 0) + walls.length,
     };
     this.terraces = opts.terraces ?? [];
-    this.terraced = terraceTiles(this.terraces, opts.radius);
+    for (const [key, rise] of terraceTiles(this.terraces, opts.radius))
+      this.terraced.set(tileNumber(parseTileKey(key)), rise);
   }
 
   /**
@@ -347,13 +355,21 @@ export class TerrainEdits {
    * it), so the steps are drawn at the finest level near the eye (terrace.ts's `TERRACE_LOD`).
    */
   terraceError(t: TileKey): number {
-    return Math.max(terraceTileError(this.terraced, t), this.settlementError(t));
+    return Math.max(this.flightError(t), this.settlementError(t));
+  }
+
+  /** `terraceTileError` of the flights' tiles, without a tile or a string made to ask. */
+  private flightError(t: TileKey): number {
+    if (TERRACE_LOD.gain <= 0 || this.terraced.size === 0 || t.level < 6) return 0;
+    const up = Math.max(0, t.level - TERRACE_LOD.level);
+    const rise = this.terraced.get(tileNumberOf(t.face, t.level - up, t.x >> up, t.y >> up));
+    return (rise ?? 0) * TERRACE_LOD.gain;
   }
 
   private settlementError(t: TileKey): number {
     if (this.steps.size === 0 || t.level < STACK_INDEX_LEVEL) return 0;
     const up = Math.max(0, t.level - SETTLEMENT_LOD.level);
-    return this.steps.get(tileKeyString(tileKey(t.face, t.level - up, t.x >> up, t.y >> up))) ?? 0;
+    return this.steps.get(tileNumberOf(t.face, t.level - up, t.x >> up, t.y >> up)) ?? 0;
   }
 
   /**
@@ -380,7 +396,7 @@ export class TerrainEdits {
           const t = tileForDirection(d, top);
           for (let l = top; l >= STACK_INDEX_LEVEL; l--)
             this.steps.set(
-              tileKeyString(tileKey(t.face, l, t.x >> (top - l), t.y >> (top - l))),
+              tileNumberOf(t.face, l, t.x >> (top - l), t.y >> (top - l)),
               SETTLEMENT_LOD.error,
             );
         }

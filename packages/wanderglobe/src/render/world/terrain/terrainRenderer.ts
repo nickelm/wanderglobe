@@ -89,6 +89,7 @@ import {
   TILE_TEXELS,
 } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
+import { tileNumber } from '../../../core/tileNumber';
 import { Vec3d } from '../../../core/vec3d';
 import { GROUND_PROFILE } from '../../../profiles/ground';
 import type { MemoryBudget } from '../../../profiles/profile';
@@ -197,6 +198,7 @@ import {
   buildTileIndex,
   buildTileMesh,
   colorFor,
+  dataNumberFor,
   dataTileFor,
   lakeSampler,
   mapSample,
@@ -232,6 +234,7 @@ import {
 import { cutInputs, FRAME_VEC4S, INSTANCE_VEC4S, meshInputs } from './terrainInputs';
 import type { CutBuffers, SurfaceLift, TerrainInputs } from './terrainInputs';
 import { dropMesh, forgetMesh } from '../../common/dropMesh';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 /** 32-bit words per slot of the shared grid's pool. */
 const SLOT_WORDS = CUT_VERTICES * CUT_VERTEX_WORDS;
@@ -605,7 +608,7 @@ export class TerrainRenderer {
   private world: TerrainWorld | null = null;
   private exaggeration = 1;
   /** Height exaggeration, shared with layers drawn on the terrain (trees). */
-  readonly exaggerationUniform = uniform(1);
+  readonly exaggerationUniform = sceneUniform(1);
   /** 1 while the ground is drawn with the fine relief (`drawFineRelief`), else 0. */
   private readonly bandShade = uniform(0);
   /** Planned towns' built masks for the canopy shell's mesh; set by the scene. */
@@ -798,8 +801,11 @@ export class TerrainRenderer {
   private readonly sampleQueue = new TileRequestQueue();
   /** Whether a tile's mesh comes from pages, by tile (edits are looked up once). */
   private readonly pagedCache = new Map<string, boolean>();
-  /** Tiles' geometric errors from their data (page summaries, or the CPU's for its meshes). */
-  private readonly errors = new Map<string, number>();
+  /**
+   * Tiles' geometric errors from their data (page summaries, or the CPU's for its meshes), by
+   * the tile's number: the cut asks for every node's each frame.
+   */
+  private readonly errors = new Map<number, number>();
   /**
    * How long a frame may build the water plan's streams for the tiles it asks for (ms, a tuning
    * value); a headless render, which waits for every tile anyway, sets Infinity.
@@ -864,6 +870,8 @@ export class TerrainRenderer {
   private cut: CutState | null = null;
   /** The cut through the quadtree (lodCut.ts), kept from frame to frame. */
   readonly lodCut = new LodCut();
+  /** The height range the cut is answered with (`HeightRange`), written anew for each tile. */
+  private readonly cutRange: [number, number] = [0, 0];
   /** The factor on the selection's error under a small pool (`fitSelection`); 1 in a large one. */
   private fit = 1;
   /** The pools' sizes; apply at setWorld. */
@@ -1035,17 +1043,17 @@ export class TerrainRenderer {
   /** Records a tile's geometric error from its data (WP-2.13a), kept after its page or mesh goes. */
   private noteError(t: TileKey, error: number): void {
     if (this.errors.size > 50_000) this.errors.clear();
-    this.errors.set(tileKeyString(t), error);
+    this.errors.set(tileNumber(t), error);
   }
 
   /** A tile's geometric error from its data (m), if known: the selection's `NodeError`. */
   private nodeError(t: TileKey): number | null {
-    const e = this.errors.get(tileKeyString(t)) ?? null;
+    const e = this.errors.get(tileNumber(t)) ?? null;
     // Under the terraces' flights, their rise (WP-2.64b): the steps drawn finely near the eye.
     const terraces = this.world?.edits?.terraceError(t) ?? 0;
     // Where a gully or a fan reaches it, what its vertices miss of them (WP-2.15a).
     const w = this.bandDrawn && t.level >= FINE_STAMPS.minLevel ? this.world : null;
-    const data = w?.fineRelief?.stamps ? this.data.peek(dataTileFor(t)) : undefined;
+    const data = w?.fineRelief?.stamps ? this.data.peekNumbered(dataNumberFor(t)) : undefined;
     const stamps = data ? w!.fineRelief!.stampError(data, t, vertexSpacing(t.level, w!.radius)) : 0;
     // Where a big form's wall stands, what its vertices miss of it (WP-2.155).
     const forms = this.world?.synth.bigForms?.error(t) ?? 0;
@@ -1702,6 +1710,7 @@ export class TerrainRenderer {
         on: float(0).toVar(),
         road: float(0).toVar(),
         grass: float(0).toVar(),
+        median: float(0).toVar(),
         shade: float(1).toVar(),
         gradient: vec3(0).toVar(),
         water: float(0).toVar(),
@@ -1729,6 +1738,7 @@ export class TerrainRenderer {
           );
           prof.road.assign(o.road);
           prof.grass.assign(o.grass);
+          prof.median.assign(o.median);
           prof.shade.assign(o.shade);
           prof.gradient.assign(o.gradient);
           prof.water.assign(o.water);
@@ -1825,6 +1835,10 @@ export class TerrainRenderer {
       });
       const urbanShare = townCover.mul(urban.w).toVar();
       const townPaint = clamp(town.dirt.add(town.grass), 0, 1).toVar();
+      // Through a settlement's own ground no grass stands between a road's ruts: too many tread there.
+      const troddenMedian = prof.median.mul(clamp(urbanShare.mul(townPaint).mul(8), 0, 1)).toVar();
+      prof.road.assign(max(prof.road, troddenMedian));
+      prof.grass.assign(max(prof.grass.sub(troddenMedian), 0));
       // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
       // modulate the albedo and tilt the normal, on dry land, towns' own ground of earth and grass and their lanes, outside faced banks.
       const roadShare = mix(paved.x, prof.road, prof.on).mul(dry).toVar();
@@ -3151,7 +3165,7 @@ export class TerrainRenderer {
     for (let v = 0; v < m.forest.length; v++) forestMax = Math.max(forestMax, m.forest[v]!);
     // The error from the data, where the mesh reads its own tile's (levels with render detail
     // take their parent's half).
-    if (t.level <= MAX_BAKED_LEVEL && !this.errors.has(tileKeyString(t)))
+    if (t.level <= MAX_BAKED_LEVEL && !this.errors.has(tileNumber(t)))
       this.noteError(t, dataTileError(src.data));
     const data = new InterleavedBuffer(packTileVertices(m), VERTEX_FLOATS);
     this.stats.cpuMeshes++;
@@ -3325,7 +3339,7 @@ export class TerrainRenderer {
       this.requestData(w.tile, w.priority);
       waiting++;
     }
-    this.requestPrefetch(v, view.velocity ?? null, heightRange);
+    this.requestPrefetch(v, view.velocity ?? null, heightRange, ready, this.selectionLod);
 
     this.updateOpenings(sel.draw);
     // Place drawn meshes camera-relative and keep their data alive.
@@ -3431,12 +3445,15 @@ export class TerrainRenderer {
 
   /**
    * Asks for the bubble's level-6 data and for the data a moving camera will
-   * need in a few seconds, below what the view needs now.
+   * need in a few seconds, below what the view needs now. `ready` and `lod` are the drawn
+   * selection's own: what is built already, and the threshold it was selected by.
    */
   private requestPrefetch(
     v: LodView,
     velocity: Readonly<Vec3d> | null,
     heightRange: (t: TileKey) => [number, number] | null,
+    ready: (t: TileKey) => boolean,
+    lod: LodOptions,
   ): void {
     const p = this.prefetch;
     if (!p.enabled) {
@@ -3459,8 +3476,13 @@ export class TerrainRenderer {
       if (!this.data.has(b.tile)) this.queue.request(b.tile, bubblePriority(b.distance, p.bubble));
     }
 
-    // The look-ahead: a selection from the predicted eye that descends wherever data
-    // exists, so its wanted tiles are the data a mesh there would lack.
+    // The look-ahead: a selection from the predicted eye that descends wherever a tile is
+    // built or its data exists, so its wanted tiles are the data a mesh there would lack.
+    // A built tile counts though its data has gone: a tile with edits gives its samples up
+    // once it is built (`terrainSamples`), and asking for them again at every step made the
+    // same tiles forty times a second for as long as the camera moved (2027-01-01). The
+    // threshold is the drawn selection's, so a cut coarsened to fit its pool asks for no
+    // tile it would not build.
     const speed = velocity ? velocity.length() : 0;
     if (speed < 1 || p.aheadSeconds <= 0) {
       this.aheadWanted = [];
@@ -3471,8 +3493,8 @@ export class TerrainRenderer {
       const range = (t: TileKey) => heightRange(t) ?? this.dataHeightRange(t);
       const sel = selectTiles(
         ahead,
-        (t) => this.hasData(t),
-        this.selectionLod,
+        (t) => ready(t) || this.hasData(t),
+        lod,
         range,
         (t) => this.nodeError(t),
       );
@@ -4115,7 +4137,7 @@ export class TerrainRenderer {
       const m = buildTileMesh(t, src, { ...this.meshOptions()!, lakeShore: true });
       let forestMax = 0;
       for (let v = 0; v < m.forest.length; v++) forestMax = Math.max(forestMax, m.forest[v]!);
-      if (t.level <= MAX_BAKED_LEVEL && !this.errors.has(tileKeyString(t)))
+      if (t.level <= MAX_BAKED_LEVEL && !this.errors.has(tileNumber(t)))
         this.noteError(t, dataTileError(src.data));
       entry = {
         minHeight: m.minHeight,
@@ -4320,9 +4342,14 @@ export class TerrainRenderer {
     this.slots.beginFrame();
     const x = this.exaggeration;
     const ready = (t: TileKey) => this.slots.has(t);
+    // One pair for every answer: the cut and the look-ahead read it before they ask again.
+    const pair = this.cutRange;
     const heightRange = (t: TileKey): [number, number] | null => {
       const e = this.slots.peek(t);
-      return e ? [this.lowest(e.minHeight) * x, this.highest(e.maxHeight) * x] : null;
+      if (!e) return null;
+      pair[0] = this.lowest(e.minHeight) * x;
+      pair[1] = this.highest(e.maxHeight) * x;
+      return pair;
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     this.lodCut.rate = this.geomorph ? MORPH_RATE : Infinity;
@@ -4348,7 +4375,7 @@ export class TerrainRenderer {
     this.renew(r.keep, ready, lease, (t) => this.buildSlot(t, c));
     lease.close();
     this.watchNear(v, r);
-    this.requestPrefetch(v, view.velocity ?? null, heightRange);
+    this.requestPrefetch(v, view.velocity ?? null, heightRange, ready, lod);
     for (const k of r.keep) this.slots.get(k);
     if (this.pools.terrainYields || this.world?.synth.bigForms) {
       // A small pool, or a world whose big forms ask for many tiles (WP-2.155): the tiles that

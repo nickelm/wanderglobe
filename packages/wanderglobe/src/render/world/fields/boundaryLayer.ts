@@ -64,13 +64,13 @@ import {
   smoothstep,
   step,
   uniform,
-  uniformArray,
   varying,
   varyingProperty,
   vec2,
   vec3,
   vec4,
 } from 'three/tsl';
+import { sceneArray } from '../../common/sceneUniforms';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { cubeFaceUvToDirection as cubeCenter, directionToCubeFace } from '../../../core/coords';
@@ -453,7 +453,7 @@ export class FieldBoundaryLayer {
   private readonly cells = new Map<string, BoundedCell | null>();
   private readonly meshes: Mesh[] = [];
   private readonly pools: InstancePool[] = [];
-  private readonly offsets = uniformArray(
+  private readonly offsets = sceneArray(
     Array.from({ length: SLOTS }, () => new Vector4()),
     'vec4',
   );

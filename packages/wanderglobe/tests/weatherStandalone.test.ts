@@ -63,6 +63,30 @@ describe('standalone weather', () => {
     expect(alone.version).toBe(version + 2);
   });
 
+  it('gives the live weather beside a preset without touching what is shown', () => {
+    const config = syntheticConfig();
+    const t = 12.3 * HOUR;
+    const d = new Vec3d(0.3, 0.6, -0.5).normalize();
+    const live = new StandaloneWeather(config).view(t).report(d, t);
+    const alone = new StandaloneWeather(config, 'rain');
+    const view = alone.view(t);
+    const frames = [...view.frames];
+    const version = alone.version;
+    // The model's own weather, as the live preset shows it, again and again at no cost.
+    for (let i = 0; i < 3; i++) expect(alone.liveView(t + i).report(d, t)).toEqual(live);
+    expect(alone.preset).toBe('rain');
+    expect(alone.version).toBe(version);
+    expect(alone.view(t)).toBe(view);
+    expect(view.frames[0]).toBe(frames[0]);
+    expect(view.frames[1]).toBe(frames[1]);
+    // The preset's own weather differs, and a new hour brings the live view its new frames.
+    expect(view.report(d, t)).not.toEqual(live);
+    const later = t + HOUR;
+    expect(alone.liveView(later).report(d, later)).toEqual(
+      new StandaloneWeather(config).view(later).report(d, later),
+    );
+  });
+
   it('goes back in time to the same weather', () => {
     const config = syntheticConfig();
     const alone = new StandaloneWeather(config);

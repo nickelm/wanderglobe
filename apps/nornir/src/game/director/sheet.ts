@@ -12,8 +12,10 @@ import type { WorldSeed } from '@nickelm/wanderglobe/core';
 import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import type { Triple } from '../../history/homes';
 import type { SureId } from '../finds';
+import { BEASTS, isBeast } from '../wolves';
 import type { Temper } from '../wolves';
 import type { Haunt, Haunts, HauntBy } from './haunts';
+import type { Ground } from './hunting';
 import { span } from './near';
 
 /** East and north of the village (m). */
@@ -23,6 +25,8 @@ export interface SheetPlace {
   id: string;
   /** What it is called on the sheet. */
   title: string;
+  /** Who lives there, in a word or two: what stands under its mark. */
+  who: string;
   kind: Haunt['kind'];
   by: HauntBy;
   people?: string;
@@ -80,11 +84,12 @@ export const FREKSOLM: Sheet = {
     {
       id: 'rav',
       title: 'Foxes by the road',
+      who: 'Foxes',
       kind: 'rav',
       by: 'pasture',
-      groups: 7,
+      groups: 10,
       each: 1,
-      over: 90,
+      over: 120,
       at: [-280, 205],
       levels: [1, 1],
       range: 20,
@@ -92,17 +97,19 @@ export const FREKSOLM: Sheet = {
     {
       id: 'bjara',
       title: 'Bjäror behind the barns',
+      who: 'Bjäror',
       kind: 'bjara',
       by: 'fields',
-      groups: 3,
+      groups: 5,
       each: 1,
-      over: 60,
+      over: 75,
       at: [-150, -230],
       levels: [2, 3],
     },
     {
       id: 'hind',
       title: "The deer's clearing",
+      who: 'Deer',
       kind: 'hind',
       by: 'pasture',
       groups: 2,
@@ -115,6 +122,7 @@ export const FREKSOLM: Sheet = {
     {
       id: 'hjort',
       title: 'The stag of the clearing',
+      who: 'Stag',
       kind: 'kronhjort',
       by: 'pasture',
       groups: 1,
@@ -128,6 +136,7 @@ export const FREKSOLM: Sheet = {
     {
       id: 'uroxe',
       title: "The aurochs' pasture",
+      who: 'Aurochs',
       kind: 'uroxe',
       by: 'pasture',
       groups: 5,
@@ -140,6 +149,7 @@ export const FREKSOLM: Sheet = {
     {
       id: 'varg',
       title: "The wolves' wood",
+      who: 'Wolves',
       kind: 'varg',
       by: 'den',
       groups: 4,
@@ -152,6 +162,7 @@ export const FREKSOLM: Sheet = {
     {
       id: 'hast',
       title: 'The bäckahäst at the bend',
+      who: 'Bäckahäst',
       kind: 'backahast',
       by: 'pasture',
       groups: 1,
@@ -165,6 +176,7 @@ export const FREKSOLM: Sheet = {
     {
       id: 'lager',
       title: "The robbers' camp",
+      who: 'Robbers',
       kind: 'rovare',
       by: 'camp',
       people: 'human',
@@ -178,6 +190,7 @@ export const FREKSOLM: Sheet = {
     {
       id: 'hovding',
       title: 'Their leader by the fire',
+      who: 'Leader',
       kind: 'rovare',
       by: 'camp',
       people: 'human',
@@ -190,8 +203,125 @@ export const FREKSOLM: Sheet = {
       leads: 'lager',
     },
     {
+      id: 'rav-kant',
+      title: "Foxes at the wood's edge",
+      who: 'Foxes',
+      kind: 'rav',
+      by: 'pasture',
+      groups: 5,
+      each: 1,
+      over: 55,
+      at: [320, 570],
+      levels: [1, 2],
+      range: 20,
+    },
+    {
+      id: 'rav-glanta',
+      title: "The foxes' glade",
+      who: 'Foxes',
+      kind: 'rav',
+      by: 'pasture',
+      groups: 4,
+      each: 1,
+      over: 55,
+      at: [-470, 760],
+      levels: [2, 2],
+      range: 20,
+    },
+    {
+      id: 'hind-vag',
+      title: 'Deer by the west road',
+      who: 'Deer',
+      kind: 'hind',
+      by: 'pasture',
+      groups: 2,
+      each: 3,
+      over: 50,
+      at: [-730, 230],
+      levels: [2, 3],
+      range: 25,
+    },
+    {
+      id: 'bjara-skog',
+      title: 'Bjäror in the wood',
+      who: 'Bjäror',
+      kind: 'bjara',
+      by: 'fields',
+      groups: 4,
+      each: 1,
+      over: 70,
+      at: [-560, -110],
+      levels: [3, 3],
+    },
+    {
+      id: 'varg-ung',
+      title: "The young wolves' glade",
+      who: 'Young wolves',
+      kind: 'varg',
+      by: 'den',
+      groups: 4,
+      each: 1,
+      over: 60,
+      at: [-810, 1020],
+      levels: [3, 3],
+      temper: 'night',
+    },
+    {
+      id: 'hjort-glanta',
+      title: "The stags' glade",
+      who: 'Stags',
+      kind: 'kronhjort',
+      by: 'pasture',
+      groups: 4,
+      each: 1,
+      over: 55,
+      at: [408, 900],
+      levels: [4, 4],
+      range: 25,
+    },
+    {
+      id: 'hjort-gammal',
+      title: "The old stags' hollow",
+      who: 'Old stags',
+      kind: 'kronhjort',
+      by: 'pasture',
+      groups: 3,
+      each: 1,
+      over: 45,
+      at: [148, 1200],
+      levels: [5, 5],
+      range: 25,
+    },
+    {
+      id: 'uroxe-hed',
+      title: 'The bulls on the moor',
+      who: 'Bulls',
+      kind: 'uroxe',
+      by: 'pasture',
+      groups: 4,
+      each: 1,
+      over: 110,
+      at: [1500, 1230],
+      levels: [4, 5],
+      range: 25,
+    },
+    {
+      id: 'utkik',
+      title: "The robbers' lookout",
+      who: 'Lookout',
+      kind: 'rovare',
+      by: 'camp',
+      people: 'human',
+      groups: 2,
+      each: 1,
+      over: 15,
+      at: [1448, 626],
+      levels: [5, 5],
+    },
+    {
       id: 'roams-hjort',
       title: 'A stag that roams the woods',
+      who: 'Stag',
       kind: 'kronhjort',
       by: 'pasture',
       groups: 1,
@@ -212,6 +342,7 @@ export const FREKSOLM: Sheet = {
     {
       id: 'roams-rav',
       title: 'A fox on its round',
+      who: 'Fox',
       kind: 'rav',
       by: 'pasture',
       groups: 1,
@@ -230,6 +361,7 @@ export const FREKSOLM: Sheet = {
     {
       id: 'roams-varg',
       title: 'Two wolves on the move',
+      who: 'Wolves',
       kind: 'varg',
       by: 'den',
       groups: 1,
@@ -273,6 +405,8 @@ export class SheetHaunts implements Pick<Haunts, 'near'> {
   readonly all: readonly Haunt[];
   /** Where its camps' fires are. */
   readonly fires: readonly Pick<Haunt, 'id' | 'dir'>[];
+  /** Its grounds, for an interface. */
+  readonly grounds: readonly Ground[];
   private readonly middle: Vec3d;
 
   constructor(
@@ -284,6 +418,7 @@ export class SheetHaunts implements Pick<Haunts, 'near'> {
       const d = this.at(spot);
       return [d.x, d.y, d.z];
     };
+    this.grounds = this.groundsOf();
     this.fires = sheet.places.filter((p) => p.fire).map((p) => ({ id: p.id, dir: on(p.at) }));
     this.all = sheet.places.flatMap((p) => {
       const rolls = rng(sheet.seed, 'nornir-sheet').fork(`${sheet.village} ${p.id}`);
@@ -323,11 +458,24 @@ export class SheetHaunts implements Pick<Haunts, 'near'> {
   /** The places one can find: those that stay, each ground once. */
   private get finds(): readonly SheetPlace[] {
     const { places } = this.sheet;
-    const within = ({ at: p }: SheetPlace, { at: q, over }: SheetPlace) => {
-      const [e, n] = [p[0] - q[0], p[1] - q[1]];
-      return e * e + n * n < over * over;
-    };
     return places.filter((p, i) => !p.round && !places.slice(0, i).some((q) => within(p, q)));
+  }
+
+  /** The same as an interface shows them, each with the levels of all who live on it. */
+  private groundsOf(): readonly Ground[] {
+    return this.finds.map((p) => {
+      const on = this.sheet.places.filter((q) => q === p || (!q.round && within(q, p)));
+      return {
+        id: p.id,
+        title: p.title,
+        who: p.who,
+        at: this.at(p.at),
+        over: p.over,
+        low: Math.min(...on.map((q) => q.levels[0])),
+        high: Math.max(...on.map((q) => q.levels[1])),
+        temper: temperOf(p),
+      };
+    });
   }
 
   /** The place one has come to, if any. */
@@ -350,6 +498,16 @@ export class SheetHaunts implements Pick<Haunts, 'near'> {
   }
 }
 
+/** Whether a place's middle lies in another. */
+function within({ at: p }: SheetPlace, { at: q, over }: SheetPlace): boolean {
+  const [e, n] = [p[0] - q[0], p[1] - q[1]];
+  return e * e + n * n < over * over;
+}
+
+/** Whom those of a place attack unasked; a bjära runs from everybody. */
+const temperOf = ({ kind, temper }: SheetPlace): Temper =>
+  temper ?? (isBeast(kind) ? BEASTS[kind].temper : kind === 'bjara' ? 'neutral' : 'hostile');
+
 /** Between two points of a round nothing is farther than this from both (m). */
 const ROUND = 400;
 
@@ -368,7 +526,15 @@ const GOLDEN: readonly Spot[] = [
   [0.087, -0.996],
   [0.608, 0.794],
   [-0.985, -0.174],
-  [0.844, -0.536],
+  [0.844, -0.537],
   [-0.26, 0.966],
   [-0.461, -0.887],
+  [0.939, 0.343],
+  [-0.924, 0.382],
+  [0.424, -0.906],
+  [0.299, 0.954],
+  [-0.865, -0.501],
+  [0.977, -0.215],
+  [-0.575, 0.818],
+  [-0.129, -0.992],
 ];

@@ -8,7 +8,8 @@
  */
 import { Color } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { clamp, mix, smoothstep, uniform } from 'three/tsl';
+import { clamp, mix, smoothstep } from 'three/tsl';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -21,11 +22,11 @@ const linear = (hex: number) => new Color().setHex(hex);
 
 /** Fall colors, muted as Part I asks: yellow, orange, red; then brown; bare twigs. */
 export const FALL = {
-  yellow: uniform(linear(0xc29a2c)),
-  orange: uniform(linear(0xb8622a)),
-  red: uniform(linear(0x983a26)),
-  brown: uniform(linear(0x6b4a2e)),
-  twigs: uniform(linear(0x6e655c)),
+  yellow: sceneUniform(linear(0xc29a2c)),
+  orange: sceneUniform(linear(0xb8622a)),
+  red: sceneUniform(linear(0x983a26)),
+  brown: sceneUniform(linear(0x6b4a2e)),
+  twigs: sceneUniform(linear(0x6e655c)),
 };
 
 /**

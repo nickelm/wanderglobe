@@ -11,7 +11,8 @@
  */
 import { Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { abs, cross, dot, float, If, select, uniform, uniformArray } from 'three/tsl';
+import { abs, cross, dot, float, If, select, uniform } from 'three/tsl';
+import { sceneArray } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -21,7 +22,7 @@ type V4 = Node<'vec4'>;
 export const INTERIOR_BOXES = 16;
 
 export class InteriorAir {
-  private readonly boxes = uniformArray(
+  private readonly boxes = sceneArray(
     Array.from({ length: INTERIOR_BOXES * 3 }, () => new Vector4()),
     'vec4',
   );

@@ -389,6 +389,7 @@ export class EffectsSandbox {
     g.setIndex(idx);
     g.computeVertexNormals();
     const m = new MeshBasicNodeMaterial();
+    m.name = 'sandbox ground';
     const L = this.lighting;
     const local = attribute('local', 'vec2');
     const cell = floor(local.div(320));
@@ -418,6 +419,7 @@ export class EffectsSandbox {
     const L = this.lighting;
     const lit = (r: number, g: number, b: number) => {
       const m = new MeshBasicNodeMaterial();
+      m.name = 'sandbox prop';
       m.colorNode = Fn(() => {
         const ap = L.atmosphere.aerialPerspective(positionWorld as V3, 4);
         return vec4(

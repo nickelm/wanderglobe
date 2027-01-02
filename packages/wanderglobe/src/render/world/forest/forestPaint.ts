@@ -62,7 +62,6 @@ import {
   sqrt,
   texture,
   texture3D,
-  uniform,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -79,6 +78,7 @@ import {
 } from '../../../workers/forestKit';
 import type { ForestKit } from '../../../workers/forestKit';
 import { workerFromBase } from '../../../core/assets';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -86,11 +86,11 @@ type V3 = Node<'vec3'>;
 /** The forest's paint switches (WP-2.54a): 1 on (the default), 0 today's look. */
 export const FOREST_PAINT = {
   /** Bark on the near trees' trunks and limbs. */
-  bark: uniform(1),
+  bark: sceneUniform(1),
   /** Leaf clusters on the near crowns and the impostors. */
-  leaves: uniform(1),
+  leaves: sceneUniform(1),
   /** The crowns' and trunks' painted ramp and shadow tint (D-335 (h)) and the transmitted rim. */
-  light: uniform(1),
+  light: sceneUniform(1),
 };
 
 /** The parts `setForestPaint` names: the three of `FOREST_PAINT` and the ground's floor. */
@@ -160,7 +160,7 @@ interface ForestTextures {
 }
 
 /** 1 once the kit is on the GPU: until then bark and leaves keep the tree's own color. */
-export const FOREST_KIT_READY = uniform(0);
+export const FOREST_KIT_READY = sceneUniform(0);
 /** The kit's baking time (ms) on the CPU, once baked. */
 export let forestKitMs = 0;
 

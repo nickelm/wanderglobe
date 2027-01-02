@@ -89,6 +89,7 @@ import {
   swellSlopeNode,
   swellStrengthNode,
 } from './swell';
+import { sceneUniform } from '../../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -249,13 +250,13 @@ export interface SheetScene {
 export function sheetMaterial(scene: SheetScene): SheetMaterial {
   const { lighting: L, water, land, climate } = scene;
   const look = SURFACE_LOOK;
-  const tide = uniform(0);
-  const clock = uniform(0);
-  const wind = uniform(new Vector3());
-  const windSpeed = uniform(0);
-  const swellWind = uniform(0);
-  const rain = uniform(0);
-  const [wavesOn, ripplesOn, ringsOn] = [uniform(1), uniform(1), uniform(1)];
+  const tide = sceneUniform(0);
+  const clock = sceneUniform(0);
+  const wind = sceneUniform(new Vector3());
+  const windSpeed = sceneUniform(0);
+  const swellWind = sceneUniform(0);
+  const rain = sceneUniform(0);
+  const [wavesOn, ripplesOn, ringsOn] = [sceneUniform(1), sceneUniform(1), sceneUniform(1)];
   const breeze = smoothstep(RIPPLES.wind[0], RIPPLES.wind[1], windSpeed) as F;
   const brush = brushTexture();
   const strokeLayers = strokeTexture();
@@ -278,6 +279,9 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
   const wavesAt = attribute('waves', 'vec4') as V4;
 
   const m = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: true });
+  // Three draws a clear two-sided material twice, its backs first. The sheet reads what lies under
+  // it from a copy and writes its depth, so that one draw gives the same picture.
+  m.forceSinglePass = true;
   m.name = 'water surface';
   const apIn = varyingProperty('vec3', 'vWaterInscatter');
   const apTr = varyingProperty('vec3', 'vWaterTransmittance');

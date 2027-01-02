@@ -832,6 +832,14 @@
   transform: none;
 }
 
+/* Where somebody lives who is a match for one: a dot in the enemies' color. */
+.ni-mark[data-kind='ground']::before {
+  inset: 1px;
+  background: var(--name-enemy);
+  border-radius: 50%;
+  transform: none;
+}
+
 /* What one may look for nearby: a pin, and what it is stands under it; a ruin is two broken walls. */
 .ni-mark:is(
     [data-kind='center'],

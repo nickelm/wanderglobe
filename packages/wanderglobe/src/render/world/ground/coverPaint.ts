@@ -43,24 +43,24 @@ import {
   mx_noise_float,
   sin,
   smoothstep,
-  uniform,
   vec3,
 } from 'three/tsl';
 import { kitEndGrain, kitRock, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
 import { barkTone, BARK, leafTone } from '../forest/forestPaint';
 import { CARPET_WATER, setCarpetWater } from './groundRoots';
 import type { LeafTone } from '../forest/forestPaint';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
 
 /** The cover's paint switches (uniforms, 1 on): every part but `more`. */
 export const PAINT_COVER = {
-  roots: uniform(1),
-  up: uniform(1),
-  bushes: uniform(1),
-  rocks: uniform(1),
-  wood: uniform(1),
+  roots: sceneUniform(1),
+  up: sceneUniform(1),
+  bushes: sceneUniform(1),
+  rocks: sceneUniform(1),
+  wood: sceneUniform(1),
 };
 
 /**
@@ -207,8 +207,8 @@ export const BUSH_LIGHT = { fill: 0.35, lift: 1.25, lean: 0.5, contrast: 0.7, gr
  * `tuftSway` (`OFF=`), the render preview as well.
  */
 export const COVER_LOOK = {
-  bushes: uniform(1),
-  sway: uniform(1),
+  bushes: sceneUniform(1),
+  sway: sceneUniform(1),
 };
 
 /**

@@ -14,7 +14,9 @@ describe('the places of the sheet', () => {
     const found = new Set(
       FREKSOLM.places.map((p) => haunts.foundAt(haunts.at(p.at))?.id).filter(Boolean),
     );
-    expect([...found].sort()).toEqual(['bjara', 'hast', 'hind', 'lager', 'rav', 'uroxe', 'varg']);
+    const stay = FREKSOLM.places.filter((p) => !p.round).map((p) => p.id);
+    // The stag and the leader stand on another's ground.
+    expect([...found].sort()).toEqual(stay.filter((id) => !/^(hjort|hovding)$/.test(id)).sort());
     const wood = FREKSOLM.places.find((p) => p.id === 'varg')!;
     const edge = (off: number) =>
       haunts.at([wood.at[0] - wood.over - SHEET.found - off, wood.at[1]]);

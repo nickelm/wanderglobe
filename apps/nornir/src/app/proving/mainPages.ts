@@ -12,6 +12,7 @@ import { peopleById } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
 import {
   CARES,
+  callingOf,
   CLASSES,
   fightsLeft,
   LEVELS,
@@ -374,7 +375,7 @@ export class MainPages {
       {
         name: appearance.name,
         cards: [
-          plain('class', 'star', big(sheet.name.one), role, `Level ${of.level}`, [
+          plain('class', 'star', big(callingOf(of.class, of.level)), role, `Level ${of.level}`, [
             sheet.thing,
             `Grows by ${sheet.grows.join(', ')}`,
           ]),

@@ -43,7 +43,6 @@ import {
   positionWorld,
   sin,
   smoothstep,
-  uniform,
   varyingProperty,
   vec3,
   vec4,
@@ -81,6 +80,7 @@ import type { BuiltSite, InfraScene } from './infraScene';
 import { castShadows } from '../lighting/objectShadow';
 import { GROUND_PROFILE } from '../../../profiles/ground';
 import { dropMesh } from '../../common/dropMesh';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type V3 = Node<'vec3'>;
 
@@ -380,9 +380,9 @@ export class StructureLayer {
   /** Off by default: the map view draws towns as built-up patches on the terrain. */
   enabled = false;
   /** Buildings appear within this distance of the camera (m). */
-  readonly range = uniform(GROUND_PROFILE.layers.buildings.range[1]);
+  readonly range = sceneUniform(GROUND_PROFILE.layers.buildings.range[1]);
   /** Buildings shrink away over this last stretch of the range (m). */
-  readonly fade = uniform(2500);
+  readonly fade = sceneUniform(2500);
   /** Above this height over the ground, no buildings are built or drawn (m). */
   maxAltitude = GROUND_PROFILE.layers.buildings.ceiling!;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
@@ -397,7 +397,7 @@ export class StructureLayer {
   private readonly center = new Vec3d();
   private readonly material: MeshBasicNodeMaterial;
   /** Night light strength (GUI); 0 hides them. */
-  readonly lightBrightness = uniform(3);
+  readonly lightBrightness = sceneUniform(3);
   private readonly lightMaterial: MeshBasicNodeMaterial;
   private readonly quad = lightQuad();
   private frame = 0;

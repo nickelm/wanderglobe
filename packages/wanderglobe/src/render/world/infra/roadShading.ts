@@ -466,7 +466,11 @@ export class RoadShading {
                 float(0),
               ),
             );
-            out.rubble.assign(select(c0.w.greaterThan(0), float(0), float(1)));
+            // A low bank is heaped of soil, a high one of the rock.
+            const [low, high] = EXPOSURE.rubbleFrom;
+            out.rubble.assign(
+              select(c0.w.greaterThan(0), float(0), smoothstep(low, high, z.sub(g))),
+            );
           });
           out.age.assign(clamp(r5.z, 0, 1));
         });
@@ -764,6 +768,8 @@ export interface ProfileOutput {
   road: F;
   /** How much of the ground beside or between the tracks is grass (the median, the grass verge). */
   grass: F;
+  /** The median's part of it, which a settlement's traffic treads away. */
+  median: F;
   /** The road's albedo factor: ruts, potholes, the packed track, grit, setts and their joints. */
   shade: F;
   /** The profile's height gradient in the world frame (rise per meter, tangent to the ground). */
@@ -802,6 +808,7 @@ function pick(code: F, f: (p: RoadProfile) => number): F {
 export function roadProfile(i: ProfileInput): ProfileOutput {
   const road = float(1).toVar();
   const grass = float(0).toVar();
+  const between = float(0).toVar();
   const shade = float(1).toVar();
   const gx = float(0).toVar();
   const gy = float(0).toVar();
@@ -869,6 +876,7 @@ export function roadProfile(i: ProfileInput): ProfileOutput {
       .mul(medianDetail);
     road.assign(road.mul(float(1).sub(median)));
     grass.assign(max(grass, median));
+    between.assign(median);
     const onTrack = road.toVar();
 
     // The packed track, paler than loose soil, fading in from far.
@@ -1052,6 +1060,7 @@ export function roadProfile(i: ProfileInput): ProfileOutput {
   return {
     road,
     grass,
+    median: between,
     shade,
     gradient: i.across.mul(gx).add(i.dir.mul(gy)).add(potGrad) as V3,
     water,

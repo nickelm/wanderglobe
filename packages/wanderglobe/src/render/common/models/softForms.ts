@@ -11,10 +11,11 @@
  * render preview, `OFF=softForms` in the benchmarks.
  */
 import type { Node } from 'three/webgpu';
-import { select, uniform } from 'three/tsl';
+import { select } from 'three/tsl';
+import { sceneUniform } from '../sceneUniforms';
 
 /** 1: soft forms (the default); 0: flat facets and per-face colors, as before WP-2.55b. */
-export const SOFT_FORMS = uniform(1);
+export const SOFT_FORMS = sceneUniform(1);
 
 /** Turns the soft forms on or off. */
 export function setSoftForms(on: boolean): void {

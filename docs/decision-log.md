@@ -9921,7 +9921,41 @@ One's own blows, misses, parries and the group's blows were not told in words be
 
 **Decision** (Niklas, 2027-01-01: "graveyards should also exist in living towns _with_ a temple (not just ruins)"). Until now only ruins have them (WP-3.19). The graveyard belongs to the temple's ground in the town's plan, so that no house, street or wall stands on it, and the game can ask for its middle as it does in a ruin. A living town tends its graves: the stones stand, the grass is short, and no tree lies dead. A place without a temple has none, and its people wake at the stone. The plan is the engine's, so the world track builds the graveyard and WP-3.40 uses it.
 
-### D-1665 · 2027-01-01 · open · One attacks when one says so
+### D-1657 · 2027-01-01 · holds · A base as the hero is made, the class at level 5
+
+**Question** (Niklas, 2027-01-01, on the live site: "I actually can't make a warrior. It is berserker by default and I can't change this."). P-097 has a viking choose its class at level 5, and neither choice was built. The walk took whatever class the proving ground had last, or the berserker.
+
+**Decision** (Niklas, later that evening: "I should be a Viking first, and then I go to my Warrior trainer at L5 and choose that path"). A new hero is a viking, a mystic, a seer or a rogue: the creator's first page. It is called so, and fights by the sheet of its base's first class. At level 5 a message says that it may choose, and the page offers the two classes of its base. A hero made before this, below level 5, is of its base again. A new hero carries its base's arms, sword and shield for a viking; one that is there already keeps what it carries unless those were its old class's.
+
+**Left open.** The trainers are people of the village, and the villagers come with WP-3.28 and WP-3.29. Until then one chooses at the start screen, and may still change it while at level 5, where the first chapter ends.
+
+### D-1658 · 2027-01-01 · holds · Plain labels for the heroes' list
+
+**Decision** (Niklas, 2027-01-01: 'I dislike the "looks", "let go", "earlier" buttons... We need more normal labels, and also maybe icons'). New hero, Import, Deleted heroes; Play, Edit (Appearance from level 5 on), Export, Log book, Backups, Delete, Restore. Icons come with the start screen's own redesign (P-094), which replaces this list.
+
+### D-1659 · 2027-01-01 · holds · A hero enters its realm at the bind stone
+
+**Decision** (Niklas, 2027-01-01: "Should probably spawn in by the bindstone the first time you join"). Part of WP-3.40. Until the stone is there a new hero begins in the middle of its village, where the stone will stand (D-1653).
+
+### D-1660 · 2027-01-01 · holds · Enter copies a note
+
+**Decision** (the historian's, after Niklas's "it said 'Noted.' and nothing happened"). Enter used to keep a note in the browser and only Ctrl Enter copied it. Enter does both now, and the line says that the note is not sent by itself: one pastes it into the chat.
+
+### D-1661 · 2027-01-01 · holds · More animals near the start
+
+**Decision** (Niklas, 2027-01-01, after his first fox: "Probably need to increase the mob density; there are not enough foxes here"). Ten foxes in place of seven on a ground a third wider, and five bjäror in place of three. Twelve would have had sixteen groups awake at once, over the fourteen the world allows (`WAKE.most`). Numbers to be tuned as he plays. He also says that "we are going to need lots of mob camps" and that he did not know where to go: the next package answers both, with more camps on Freksolm's sheet and their grounds shown on the map (WP-3.41).
+
+### D-1662 · 2027-01-01 · holds · A quest's ground is shown on the map
+
+**Decision** (Niklas, 2027-01-01: "if you get a quest, there should be a highlighted region on your map to show where to find mobs to kill etc. Similar to WoW"). An errand that asks for a kind of animal or for goods marks the grounds of the sheet where they are found, on the world's map and on the round one. The sheet has each ground's middle and width already. For the errands of WP-3.31.
+
+### D-1663 · 2027-01-01 · open · Parchment maps of settlements, and where one gets them
+
+**Question** (Niklas, 2027-01-01: the parchment map "should also be available in a settlement or other point of interest ... zoomed in enough to show the smithy and guild house and maybe the nearby environs. Perhaps you can later acquire this parchment from a local mapmaker or mayor or something (explorer/historian route)"). **Today** WP-2.295 plans one picture, about 5 km square round the hero, for the time in which the ground settles. Nothing draws a settlement close up; its plan names its smithy, guild house, temple, well and the rest.
+
+**Recommendation:** yes, as a second scale of the same drawing: a sheet of the settlement, its houses, streets, walls and named places, with a strip of the land round it. The map of one's first village is in one's pack from the start, since it is there to help. Elsewhere a mapmaker or the village's head has it, for coins or an errand; a ruin's map, with its old name and its lost quarters, is a find for those who seek the past (P-082). A map once owned belongs to the hero's record. The drawing is the world track's with WP-2.295, who sells it comes with the villagers (WP-3.28), and it should be settled together with the fog of war, which is still to be discussed.
+
+### D-1665 · 2027-01-01 · holds · One attacks when one says so
 
 **Question** (WP-2.307). Whoever was one's target and in reach was struck, unasked (D-831). Niklas: "It should not be enough to target a mob to attack it when you are in range. Hitting a style should get you into combat, or hitting F6. F6 will enable and disable auto-swing." **Recommended**, and so in the code, after the original's rules:
 
@@ -9932,22 +9966,134 @@ One's own blows, misses, parries and the group's blows were not told in words be
 
 Foes and companions swing as before: they choose a target only to strike it. This replaces D-831.
 
-### D-1666 · 2027-01-01 · open · A drag takes the pointer lock as it begins
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1666 · 2027-01-01 · holds · A drag takes the pointer lock as it begins
 
 **Question** (WP-2.307). With D-1634 the lock came only at the screen's edge. Niklas: "Something we did with the panning seems to have broken the control (mouse capture). It seems to stick." Chromium refuses a page's first lock that comes more than about 5 s after the press, so a long drag could stop at the edge; the hidden cursor also made the page style all its elements anew at the start and the end of each drag. **Recommended**, and so in the code: the lock is taken with the first movement of a drag, with raw movement where the browser has it, as before WP-2.299; a click takes none. The browser's words about Esc are back with it. By Chromium's source they stay away for the rest of the visit once one drag has lasted long enough for them to fade, about 5 s. This replaces D-1634.
 
-### D-1667 · 2027-01-01 · open · A click beside everybody, a click on oneself, and the target's mark
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1667 · 2027-01-01 · holds · A click beside everybody, a click on oneself, and the target's mark
 
 **Question** (WP-2.307). Niklas: "Clicking on the ground away from a target should unselect it."; "Clicking on yourself should select yourself (friendly target)."; "The selection circle is not strong and visible enough. Maybe also add a 3D arrow hovering over the target to see it?" **Recommended**, and so in the code: a click that meets nobody lets the enemy go, and with no enemy the friend, as Escape does. A click on one's own figure makes one one's own friendly target, whoever stands hidden behind it; who stands before it comes first. The ring is broader, has a dark edge, is as large as the body needs, lies as the ground does and shows faintly through grass and bodies. An arrow turns over the head.
 
-### D-1668 · 2027-01-01 · open · A hit tells its parts
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1668 · 2027-01-01 · holds · A hit tells its parts
 
 **Question** (WP-2.307). Niklas: "I need to see a message in the combat window for when I swing and the dmg (and style bonus) and crit (if there is one). Also for left axe (off hand when it swings/hits)." **Recommended**, and so in the code: the parts stand in brackets after the amount, _You hit Räv for 62 (style 20, left hand 18, critical 12)_. Each is a part of the 62. They can overlap: the critical hit raises the style's and the left hand's parts with the rest.
 
-### D-1669 · 2027-01-01 · open · The experience bar
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1669 · 2027-01-01 · holds · The experience bar
 
 **Question** (WP-2.307). Niklas: "I don't understand how the XP bar works. And I should be able to hover over it to see like a percentage maybe?" No experience bar was drawn: the lines in one's own frame are health, endurance and mana, and the one under it the time to the next blow. **Recommended**, and so in the code: a violet bar in ten parts, the lowest in one's own frame, shown on a hero's journey alone. Pointing at it says _Experience: 37% of the way to level 4 (1,110 of 3,000)_. The line of the next blow shows only while one attacks.
 
-### D-1670 · 2027-01-01 · open · Each hand its own blow
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1670 · 2027-01-01 · holds · Each hand its own blow
 
 **Question** (WP-2.307). Our blow of two weapons is one blow with the damage of both hands at their mean speed. In the original (OpenDAoC) each swing with Left Axe strikes with both hands: each blow does 0.625 + 0.0034 × the points in Left Axe of its damage, a style goes with the main hand alone, and each has its own chance to be evaded, parried or blocked. At 50 points the two together do some 1.59 times one plain blow. **Recommended:** take the original's rule, in a package of its own before the Berserker and the Shadowblade are tuned further, and measure both against the other classes. Until then the one blow stays, and D-1668 names the left hand's part of it.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1673 · 2027-01-01 · holds · Sixteen grounds round Freksolm
+
+**Question** (Niklas, 2027-01-01: "We are going to need lots of mob camps. Now I am unsure where to go here"; then "More camps sounds good"). Where do they lie, and what lives on them? **Decision.** Nine more on Freksolm's sheet, beside the seven that were there: foxes at the wood's edge (levels 1 to 2) and in a glade (2), deer by the west road (2 to 3), bjäror in the wood (3), young wolves (3), stags (4), old stags (5), bulls on the moor (4 to 5), and two robbers on the lookout by the east road (5). Every level has at least two grounds with a foe of its own color, so that one comes back while the other is hunted, and from a ground of each level it is at most 1,100 m to one of the next. Nobody but robbers attacks unasked by day, and none below level 5 (P-093). The far bank stays empty.
+
+**What it asks of the machine.** Up to 19 may now be awake round one spot, so `WAKE.most` rises from 14 to 20. Six more idle animals cost about 0.02 ms of rules a frame on the server; their drawing is not measured on a graphics card.
+
+### D-1674 · 2027-01-01 · holds · Level 5 in about an hour
+
+**Decision** (Niklas, 2027-01-01: "it is probably too long for 90 minutes to L5"). The levels take 8, 13, 18 and 22 fights with an equal, in place of 10, 20, 30 and 40 (`CLIMB.needs`). On the new sheet a simulated viking at ease reaches level 5 after 43 to 47 minutes (before: 92 to 99), a hurried one after about 30, neither with a fall. It misses no blow and knows every way, so a person should need about an hour; that hour is a guess until Niklas has walked it. Its levels come after about 6, 14, 25 and 46 minutes. The first sight of a place counts 100 points, one fight, in place of 200: with sixteen grounds a hero who only walked from one to the next would else have reached level 3. This replaces the 90 to 150 minutes of WP-3.38 and WP-3.41. A hero under way keeps the points it has and needs fewer for the next level.
+
+### D-1675 · 2027-01-01 · holds · One knows the grounds of one's level, and is told of them
+
+**Question.** Which grounds does a hero see before it has been there? **Decision.** Those it has found, and those whose easiest foe is at most one level above it: the village speaks of them. Once there are villagers (WP-3.28) they shall tell it instead. Up to three are the ones to go to, those of one's own color first and then the nearest. They stand on the compass with animal and level, and a line in the messages names them, with way and distance, as one sets out and at each new level.
+
+### D-1676 · 2027-01-01 · holds · The round map has the grounds, the world map has not
+
+**Question** (WP-3.41: "drawn on the map with its animal and level"). **What stands in the way.** The world map's camera stays 100 km up, where a ground of 120 m is about a pixel. **Decision.** The round map draws them, once it is two steps or more closer than at first: a circle as wide as the ground, its lowest level in it, in the color of how that compares; dashed where one has only heard of it. It goes one step closer than before, to 3 km across. Its picture is the world map's and is blurred so near; the parchment map (WP-2.295, world track) is to replace it, and these marks can lie on that one as they are.
+
+### D-1677 · 2027-01-02 · holds · Much life, and no timetable
+
+**Decision** (Niklas, 2027-01-02: "carefully orchestrating the number of foxes and when the player reaches the bandits is folly imo. We just create lots of life and things to explore and quests to do"; "Players may get to 5 in 30 mins or less if they are optimal, but then they will need to proceed ... because the mobs will eventually be gray"). The game is a sandbox that poses as a theme park. The level of the land and the worth of a foe by its color lead a hero onward; how long a level takes is no target any more. This takes the lower bound off D-1674: the simulated climb is checked only for being possible, not too slow (an hour at ease) and not deadly. How full the land becomes, and by which rules, is P-101, which is open; until it is decided D-1576 stands, and nobody lives outside Freksolm's sheet.
+
+### D-1621 · 2027-01-02 · holds · The green's oaks keep the height that their room allows
+
+**Question** (WP-2.294). A grown oak whose crown fits the room a plan keeps is some 8 m tall where the older model stood 10 m, so a green's great tree stands out less. **Recommendation.** Keep it: a taller oak needs a wider crown, and the plan would have to keep houses farther off.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."; on the pictures: "Love the new trees in Freksolm! And the colored ones."). Holds as recommended.
+
+### D-1622 · 2027-01-02 · holds · Palms and acacias keep their older models until the rain forest's package
+
+**Question** (WP-2.294). The tree kit has no grown palm or acacia. **Recommendation.** They wait for the package that builds a real rain forest, with vines, creepers and undergrowth, which needs them anyway.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1623 · 2027-01-02 · holds · A temple of trees hands over the places of its leaves
+
+**Question** (WP-2.294). The engine draws leaf masses wherever a plan names them (`leafMasses`), and no plan does yet. **Recommendation.** The settlements session writes the living temple's list and hangs its lights by `massPlaces`.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1624 · 2027-01-02 · holds · Roads keep out of lakes and ponds too, in a package of its own
+
+**Question** (WP-2.296 (1)). The planner does not know the ponds, and a lake has none of the rules that now hold beside a river: in the first 480 links of seed 1983, 90 stretches (8.3 km) have their design below a lake's or a pond's level. **Recommendation.** A package that gives the planner the ponds: WP-2.309.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1684 · 2027-01-02 · holds · Junctions that stand in a river move to the bank with the next generator
+
+**Question** (WP-2.296 (2)). The stretches of road still in a channel of seed 1983 begin at two nodes of the graph that stand 20 and 32 m inside a river. **Recommendation.** Move such a node to the bank in the graph when `GENERATOR_VERSION` next changes.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1685 · 2027-01-02 · holds · The sunken roads beside cascades are looked at with the river banks
+
+**Question** (WP-2.296 (3)). Of 40 short stretches still under water outside any channel (1.4 km on seed 1983), 32 have a design over the water and no bed built up to it; why is not known. **Recommendation.** Find out in WP-2.231b, beginning with road 262, which has six of them.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1645 · 2027-01-02 · holds · The mountains come right after the river banks
+
+**Question** (P-100 (a)). High country is a third of the land and its weakest part. **Recommendation.** WP-2.300 to WP-2.303 after WP-2.231b, ahead of the night light and the rolling fields.
+
+**Decided** 2027-01-02 (Niklas: "Sounds like a good plan."). Holds as recommended.
+
+### D-1646 · 2027-01-02 · holds · The mountains do not wait for paint-overs
+
+**Question** (P-100 (b)). **Recommendation.** Use pictures from Gemini if they come before WP-2.300 starts, and do not wait for them.
+
+**Decided** 2027-01-02 (Niklas: "I'm holding off on the Gemini work so far; seems like you have a good plan."). Holds as recommended; no pictures are expected.
+
+### D-1647 · 2027-01-02 · holds · Flowers and cushions larger than life in the hollows, sober ridges
+
+**Question** (P-100 (c)). **Recommendation.** Drifts and cushions brighter and broader than in nature in the hollows and on the lee, by D-959; the ridges stay bare.
+
+**Decided** 2027-01-02 (Niklas: "Sounds like a good plan."). Holds as recommended.
+
+### D-1693 · 2027-01-02 · holds · A world that teems, from Freksolm outward, with monsters at its landmarks
+
+**Decision** (P-101; Niklas, 2027-01-02: "We have decided to work from Freksolm; that's fine. I will level up from 1 ... the goal is that I live it from the start"; "monsters are a common thing in this magical world. There will be random trolls around the big mossy boulder. Maybe dirges stalking the ruins. Evil gnome camp that gets refilled quickly by the huge tree stump"). Life comes by rule and far more of it, first round Freksolm and then everywhere. Great boulders, giant stumps, ruins and still waters are lairs. Trolls who live wild may be foes, as P-054 allows; the gnomes are vättar and the dirge is a _gast_, by the Norse rule of D-916. Only what is near the hero exists, as WP-3.22a already has it: a group wakes within 320 m and goes beyond 480 m. The packages are WP-3.42 to WP-3.45, before WP-3.35.
+
+### D-1694 · 2027-01-02 · holds · A ghost is an ordinary figure, pale and half transparent
+
+**Decision** (Niklas, 2027-01-02: "a tried and true way to create ghosts and undead in DAoC is to draw normal mobs with a lot of white and transparency"). Ghosts are the figures the game has, of any people or animal, drawn nearly white and half transparent. No ghost gets a model of its own. Whom a ruin's ghosts were follows from the history: the people who lived there. Those with a body, the draugar, stay solid and are paler at most. It comes with the lairs of WP-3.43.
+
+### D-1679 · 2027-01-02 · holds · The frame's cost on the page's own thread
+
+**Decision** (WP-2.308; Niklas, 2027-01-01: "Yes, go ahead with the page thread's cost"; his runs of `?bench=village` on an NVIDIA desktop, 2878 × 1546, Chrome). The frame rate there was set by the page's own thread, 39 ms a frame at first, and not by the GPU. What was found by measuring and taken away, with the picture unchanged: the look-ahead asked for data of tiles that were already built (5,129 tiles generated in a run, now 1); the forest placed its parts again at every step (D-1590's kin; parts are kept and cut in place); three wrote every changed uniform of an object as a write of its own (4,928 writes a frame, now some 360: `writeUniformsOnce`), and every scene-wide value sat in each object's own block (`sceneUniform`, `sceneArray`: the render group); the terrain's cut walked from the six roots at 8 µs a node (4.3 ms a frame, now 1.0); the grass sent its whole field at every upload, copied it at every 4 m and looked at all of it every 6 s (3.4 ms, now 1.7, and at rest where nothing changes). His run of 2027-01-02: 36.1 frames a second against 20.4 at the start and 28.7 before this round, the page thread at 19.7 ms, 19 frames over 50 ms against 285. The GPU's scene pass, 23 ms at full resolution, is what limits now.
+
+### D-1680 · 2027-01-02 · holds · A step down of the render scale must show its gain
+
+**Decision.** The adaptive render scale stood at its floor of 35 % in play on that machine (Niklas read 1007 × 541 in a window of 2878 × 1546, and had not noticed why the picture was soft): its frames were slow by the page thread, and a step down was never checked against the frame time it bought. Every step down is now a trial, kept only if the ordinary frame gets shorter by a share (`SHARE` 0.35) of what the pixels alone would give, and taken back otherwise (`renderScale.ts`'s header has the rule). Replayed on his four recorded runs the scale stays at full for 98 % of the time. **Known and accepted for now:** the controller is some 870 lines with many states and was judged by simulated machines, not in a browser; a page-bound machine capped at 30 frames a second changes scale some 79 times an hour; a blunter rule (a floor of 70 %) would be a few lines, if this one misbehaves in play.
+
+### D-1681 · 2027-01-02 · holds · The quality governor stays as it is on a machine the page thread limits
+
+**Decision** (Niklas, 2027-01-02: "Leave the governor as it is"). The governor lowered the volumetrics and the particles only once the render scale had reached its floor. With D-1680 the scale stays up on a page-bound machine, so the governor no longer steps there, and that stands: none of its levels is known to relieve the page thread, and a signal of its own from the controller would change the public surface.
+
+### D-1682 · 2027-01-02 · holds · The village path lies on the plan the app grows
+
+**Decision** (Niklas, 2027-01-01, on the first path: "the path moved a little erratically and jumped around… At times it went through houses too"). The tool had grown the village on the unaligned coarse road, since the record it was given held no link near it; the app lays that road first. `tools/benchVillage.preview.ts` now takes the roads up to the settlement's as the app lays them, refuses a record of another world (`tools/recordFrom.ts`), and walks the streets clear of the plan's solids with rounded corners and a heading on every key. His run of 2027-01-02: "continuous now; no jerking or discontinuous jumps".

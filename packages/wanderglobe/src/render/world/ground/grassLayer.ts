@@ -14,10 +14,14 @@
  *   shift, the forest's density, the landform's masks, the habitability, the slope, and what
  *   keeps grass off whatever the ground's look (water, roads, a planned town's streets and
  *   buildings; its greens and parks take grass). The lattice stays put as the eye moves: when
- *   the eye has moved FIELD_STEP, the patch shifts, keeps the nodes it already has and
- *   computes the new ones, nearest first, FIELD_BUDGET_MS of them a frame (and the whole patch
- *   again every FIELD_REFRESH seconds, for towns planned since), so a rebuild never stalls a
- *   frame (D-275; the G14's frames over 10 ms of CPU were the old rebuilds).
+ *   the eye has moved FIELD_STEP, the patch shifts, keeps the nodes it already has where they
+ *   are (`grassField.ts`) and computes the new ones, nearest first, FIELD_BUDGET_MS of them a
+ *   frame at most and within the frame's shared build budget, so a rebuild never stalls a frame
+ *   (D-275; the G14's frames over 10 ms of CPU were the old rebuilds). The whole patch is
+ *   computed again only on a cause: a town planned or a site cleared near the eye (`refresh`),
+ *   or the ground itself changed (`groundCauses`), or a town's plan came to or went from the
+ *   patch unannounced (`townGone`); a node waiting for its data tile is asked again twice a
+ *   second. A field none of that touches rests: nothing pending, no upload.
  * - **The roots on the GPU.** A compute pass evaluates every node as the terrain's fragment
  *   there does: `LandShading.surface` (moisture, farmland, forest, autumn, rock, ice, snow,
  *   wetness) and the painted kit, so the carpet takes the ground's own shaded albedo and
@@ -53,6 +57,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   StorageBufferAttribute,
+  Vector2,
   Vector3,
 } from 'three/webgpu';
 import type { ComputeNode, Node, StorageBufferNode, WebGPURenderer } from 'three/webgpu';
@@ -82,6 +87,7 @@ import {
   sin,
   select,
   smoothstep,
+  step,
   storage,
   uniform,
   varyingProperty,
@@ -90,12 +96,13 @@ import {
   vec4,
   vertexIndex,
 } from 'three/tsl';
+import { BuildScheduler, layerLease } from '../../common/buildScheduler';
+import type { BuildLease } from '../../common/buildScheduler';
 import { kernelReady } from '../../common/drawingPipelines';
 import { placeCameraRelative } from '../../common/cameraRelative';
-import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
+import { cubeFaceUvToDirection } from '../../../core/coords';
 import { MAX_TILE_LEVEL, tileForDirection } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
-import type { CubeFace } from '../../../core/coords';
 import { Vec3d } from '../../../core/vec3d';
 import { LAPSE_RATE } from '../../../world/climate';
 import { NO_LAKE } from '../../../world/gpu/tileSynth';
@@ -109,6 +116,15 @@ import { TOWN_GREEN, TOWN_PARK } from '../city/cityLayer';
 import { riverGap, riverStretches } from '../forest/forestLayer';
 import type { RiverStretch } from '../forest/forestLayer';
 import { FlowerLayer } from './flowerLayer';
+import {
+  FIELD_CELL,
+  FIELD_MAX,
+  FIELD_REANCHOR,
+  FIELD_STEP,
+  GrassField,
+  NODE_DONE,
+  NODE_MISSING,
+} from './grassField';
 import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
@@ -167,17 +183,35 @@ export const GRASS_TREATMENTS: Readonly<
   mix: { spacing: 0.42, clumps: 20, shells: 60 },
 };
 
-/** The field's lattice (m) and how far the eye moves before the patch shifts (m). */
-const FIELD_CELL = 1;
 /** How far from a path's line the carpet keeps off it at most (m). */
 const WALK_REACH = 2;
-const FIELD_STEP = 4;
-/** The field's CPU time a frame (ms), and how often the whole patch is computed again (s). */
+/**
+ * The field's CPU time a frame at most (ms). Its nodes are items of the frame's shared build
+ * budget besides (`buildScheduler.ts`, the lease `grass`): a node that is looked at again (a
+ * cause, a data tile that was missing) waits for a frame with room, so that work does not come on
+ * top of a frame the other layers' builds have filled. A node never computed is a hole in the
+ * carpet and is computed within this time whatever the other layers spent, as it always was: a
+ * walker's new rim would otherwise fall behind the shells' range while the builds are busy. The
+ * scheduler then counts the layer as turned away and holds its share back in the next frame.
+ */
 export const FIELD_BUDGET_MS = 2;
-const FIELD_REFRESH = 6;
+/** The lease's name in the frame's shared build budget. */
+const LEASE = 'grass';
 /** The most nodes a field holds: the widest treatment's reach (62 m) each way. */
-const FIELD_MAX = 2 * 62 + 1;
 const NODES = FIELD_MAX * FIELD_MAX;
+/**
+ * The carpet's place in the frame's opaque draws: after the near houses and the ground cover (0)
+ * and the mesh trees (from 0.1 and a thousandth a meter, `grownForest.ts`: under 0.5 within 400 m),
+ * before the terrain where that is drawn last (1: with the depth pre-pass or `terrainLast`, the
+ * default; without both the terrain is at 0 and the carpet is drawn over it). Three sorts the draws
+ * of one order by their objects' distance, and the carpet's meshes lie at the field's anchor
+ * under the eye, so at order 0 they were drawn ahead of nearly everything and no wall or trunk
+ * could hide them. Clumps, shells and flowers are opaque, depth-tested and depth-writing, so the
+ * picture is the same in any order.
+ */
+export const CARPET_ORDER = 0.5;
+/** The blade lattices' period in the shells (lattice meters): float32 keeps the cells sharp. */
+const FLAT_WRAP = 4096;
 /** How often the roots are evaluated again with the field unchanged (s): wetness, season. */
 const ROOT_EVERY = 0.25;
 /** Shell layers and the shells' height (m). */
@@ -298,7 +332,7 @@ const UPLOAD_EVERY = 4;
  * queue is done, every UPLOAD_EVERY frames while nodes are being computed, and always on the
  * frame it shifted. A shift moves the patch's anchor and lattice, and the meshes are placed at
  * the new anchor and the clumps index the new lattice on that same frame; until 2.79 a shift
- * during a refresh of the whole patch (every FIELD_REFRESH s) or while nodes were pending waited
+ * during a refresh of the whole patch or while nodes were pending waited
  * up to three frames for its upload, and on those frames the clumps read the old patch's nodes
  * shifted by a step and the shells' new mesh had no positions: the carpet blinked out.
  */
@@ -311,41 +345,9 @@ export function uploadDue(s: {
   return s.dirty && (s.shifted || s.done || s.sinceUpload >= UPLOAD_EVERY);
 }
 
-/** A node's state: not yet computed (no grass), computed, or waiting for its data tile. */
-const DONE = 1;
-const MISSING = 2;
-
 /** The field's per-node inputs, four floats each, as the compute pass reads them. */
 const INPUTS = ROOT_INPUTS;
 type InputName = (typeof INPUTS)[number];
-
-/** The field round the eye: nodes on the cube face's 1 m lattice. */
-interface Field {
-  face: CubeFace;
-  /** Lattice index of node (0, 0) and nodes across. */
-  i0: number;
-  j0: number;
-  n: number;
-  /** Nodes per unit of the face's uv. */
-  scale: number;
-  /** The ground point the positions are relative to. */
-  anchor: Vec3d;
-  /**
-   * Per node, four floats each: position relative to the anchor and raw height; up and the
-   * grass the ground's look does not decide (0..1); the biome's color (linear) and the forest's
-   * density; aridity, glaciation, farmable and habitability; the slope (m per m) and 1 on a
-   * town's green, 2 on a park; the position modulo the wave period and the steepness's change per meter
-   * there (for the covers' edges, as the terrain's derivatives give them).
-   */
-  data: Record<InputName, Float32Array>;
-  /** Per node: PENDING, DONE or MISSING. */
-  state: Uint8Array;
-  /** Nodes to compute, nearest the center first, and the next to take. */
-  queue: Int32Array;
-  next: number;
-  /** The next node to mow after a change (`mowNext`); n² when there is nothing to mow. */
-  mown: number;
-}
 
 /**
  * The next of a patch's nodes, row by row from `from`, where grass stands that may not: where a
@@ -369,6 +371,44 @@ export function mowNext(
     if (bare(k)) cut(k);
   }
   return k;
+}
+
+/**
+ * What a computed node's values come from besides its own place and its data tile (see
+ * `GrassLayer.groundMoved`), as a list to compare with the last frame's.
+ */
+export function groundCauses(
+  terrain: {
+    readonly liftVersion: number;
+    readonly exaggerationUniform: { value: number };
+    readonly currentWorld: unknown;
+  },
+  opts: {
+    reliefScale: number;
+    detail: unknown;
+    fineRelief?: unknown;
+    edits?: { version: number; stack: { operatorCount: number } } | null;
+    zoneShift?: unknown;
+    bedSlopes?: unknown;
+    finestLift?: unknown;
+  },
+  infra: unknown,
+): unknown[] {
+  return [
+    terrain.currentWorld,
+    terrain.liftVersion,
+    terrain.exaggerationUniform.value,
+    opts.reliefScale,
+    opts.detail,
+    opts.fineRelief ?? null,
+    opts.edits ?? null,
+    opts.edits?.version ?? 0,
+    opts.edits?.stack.operatorCount ?? 0,
+    opts.zoneShift ?? null,
+    opts.bedSlopes ?? null,
+    opts.finestLift ?? null,
+    infra,
+  ];
 }
 
 export class GrassLayer {
@@ -403,28 +443,57 @@ export class GrassLayer {
      */
     lag: 0,
     bare: 0,
+    /**
+     * The field's last upload: nodes written (an input each counted), their bytes and the ranges
+     * they went in; `uploads` counts the uploads that wrote anything, `shifts` the patch's shifts.
+     */
+    uploadCells: 0,
+    uploadBytes: 0,
+    uploadRanges: 0,
+    uploads: 0,
+    shifts: 0,
   };
+  /** The world view's shared build budget; null: the terrain's, or one of its own. */
+  builds: BuildScheduler | null = null;
+  private readonly ownBuilds = new BuildScheduler();
+  /** How far the patch's center moves from its positions' anchor before they are rebased (m). */
+  reanchor = FIELD_REANCHOR;
   /** The flowers in the carpet (WP-2.160b), a layer of its own in the profile. */
   readonly flowers: FlowerLayer;
-  /** The anchor of the field the GPU's buffers hold, and whether the shells' mesh has them. */
+  /** The anchor of the field the GPU's buffers hold. */
   private gpuAnchor: Vec3d | null = null;
-  private shellsFilled = false;
+  /** Nodes across the patch the shells' mesh was made for. */
+  private shellNodes = 0;
+  /** Where the blade lattices' wrap lay in the patch the shells' mesh was made for (`fitShells`). */
+  private shellSeam = 0;
+  /**
+   * The inputs went whole and no pass has bound them since: until one has, they go whole again,
+   * for a range written meanwhile would leave the rest unsent.
+   */
+  private wholeUnsent = true;
   private built: GrassMode = 'off';
   private materials: { clump: MeshBasicNodeMaterial; shell: MeshBasicNodeMaterial } | null = null;
   private clumps: Mesh | null = null;
   private shells: Mesh | null = null;
   private readonly clumpModel = clumpGeometry();
-  private field: Field | null = null;
+  private field: GrassField | null = null;
   private infra: InfraScene | null = null;
   private testers: {
     clear: ((d: Readonly<Vec3d>, extra?: number, cover?: CoverClass) => boolean) | null;
     town: ((d: Readonly<Vec3d>) => number) | null;
   } | null = null;
-  private refreshIn = FIELD_REFRESH;
-  /** What grows has changed (a settlement planned): the refresh starts over at the center. */
+  /**
+   * What grows has changed (a settlement planned, `refresh`): the whole patch is computed again,
+   * from the center.
+   */
   private startOver = false;
+  /** What the ground's nodes were computed from (`groundCauses`). */
+  private readonly causes: unknown[] = [];
   private rootsIn = 0;
+  /** Seconds until the next look at what no caller tells of: missing data tiles, the town's tester. */
   private missingIn = 0;
+  /** The weight this layer gave its lease in the shared scheduler's reserve. */
+  private share: number | null = null;
   private dirty = false;
   private sinceUpload = 0;
   /** A planned town's grass at a direction (the city layer's `grassTester`). */
@@ -455,8 +524,12 @@ export class GrassLayer {
     along: uniform(0),
     range: uniform(30),
     shellRange: uniform(60),
-    // The field.
+    // The field: nodes across, and the patch's first node modulo that (`slotNode`).
     n: uniform(1, 'int'),
+    bx: uniform(0, 'int'),
+    by: uniform(0, 'int'),
+    /** The patch's first node in lattice meters, modulo FLAT_WRAP. */
+    flat: uniform(new Vector2()),
     count: uniform(0, 'uint'),
     /** The anchor relative to the eye (m), for the roots' paint and distance. */
     offset: uniform(new Vector3()),
@@ -480,9 +553,21 @@ export class GrassLayer {
       kind: this.gpu.kind,
       nodes: NODES,
       n: this.u.n as unknown as Node<'int'>,
+      slot: (a, b) => this.slotNode(a, b),
       sway: (foot, up, phase) => this.sway(foot, up, phase),
     });
+    this.flowers.order = CARPET_ORDER;
     this.group.add(this.flowers.group);
+  }
+
+  /**
+   * Where patch node (a, b) lies in the field's buffers: a node keeps its slot while the patch
+   * shifts (`GrassField`), so the patch's first node is at (`bx`, `by`) and the rest follow
+   * modulo the patch's size.
+   */
+  private slotNode(a: Node<'int'>, b: Node<'int'>): Node<'int'> {
+    const u = this.u;
+    return a.add(u.bx).mod(u.n).add(b.add(u.by).mod(u.n).mul(u.n)) as unknown as Node<'int'>;
   }
 
   setInfrastructure(scene: InfraScene | null): void {
@@ -548,47 +633,74 @@ export class GrassLayer {
     const fresh =
       this.built !== this.mode || !this.field || this.waterVersion !== CARPET_WATER.version;
     this.waterVersion = CARPET_WATER.version;
-    const shifted = fresh || this.field!.anchor.distanceTo(ground) > FIELD_STEP;
+    const shifted = fresh || this.field!.center.distanceTo(ground) > FIELD_STEP;
+    const moved = this.groundMoved(opts);
+    // The field's work is the frame's, with the other layers' builds: an item for what must be
+    // done now (a shift, a requeue, mowing), then one for every 16 nodes.
+    const shared = this.builds ?? this.terrain.builds;
+    if (shared) this.claimShare(shared);
+    const lease = layerLease(shared, this.ownBuilds, FIELD_BUDGET_MS, LEASE);
+    let asked = false;
+    const must = () => {
+      if (!asked) lease.next();
+      asked = true;
+    };
     if (shifted) {
-      this.field = this.shiftField(fresh ? null : this.field, ground, reach, R);
+      // A field computed whole is no item of the budget: it is not charged, and it is not what
+      // the lease takes an item of the frames to come to cost.
+      if (!fresh) must();
+      // The patch's nodes stay where they are; on another face or at another size, a new field.
+      if (fresh || !this.field!.shift(ground, reach, R, this.reanchor))
+        this.field = new GrassField(ground, reach, R);
+      this.setTesters(ground, reach);
       this.built = this.mode;
-      this.fillShells(t.shells);
+      this.fitShells(this.field!, t.shells);
       this.dirty = true;
+      this.stats.shifts++;
     }
     const f = this.field!;
-    this.refreshIn -= dt;
     this.missingIn -= dt;
-    if (this.refreshIn <= 0) {
-      // Towns planned and data tiles arrived since: the whole patch again, in the background.
-      this.refreshIn = FIELD_REFRESH;
+    if (fresh) {
+      // Everything is computed now, from what the ground is now.
+      this.startOver = false;
+    } else if (this.startOver || moved) {
+      // A town planned or a site cleared near the eye, or the ground itself changed: the whole
+      // patch again, in the background.
+      must();
       const changed = this.startOver;
       if (changed) f.next = f.queue.length;
       this.startOver = false;
       this.requeue(f, () => true);
       if (changed) f.mown = 0;
-    } else if (this.missingIn <= 0 && f.next >= f.queue.length) {
+    } else if (this.missingIn <= 0) {
       this.missingIn = 0.5;
-      this.requeue(f, (k) => f.state[k] === MISSING);
+      if (this.townGone(f)) {
+        // Asked again in the next frame's branch above.
+        this.startOver = true;
+      } else if (f.pending === 0 && f.state.includes(NODE_MISSING)) {
+        must();
+        this.requeue(f, (k) => f.state[f.slotOf(k)] === NODE_MISSING);
+      }
     }
     // A field with nothing computed yet (the first frame, a jump) is computed whole: it would
     // otherwise grow from the center over a few frames.
     const all = fresh;
+    if (f.mown < f.n * f.n) must();
     this.mow(f, f0);
-    this.computeNodes(f, R, all ? Infinity : FIELD_BUDGET_MS, f0);
-    this.stats.pending = f.queue.length - f.next;
+    this.computeNodes(f, R, all ? Infinity : FIELD_BUDGET_MS, f0, all ? null : lease);
+    this.stats.pending = f.pending;
     this.sinceUpload++;
     let rooted = false;
     if (
       uploadDue({
         dirty: this.dirty,
         shifted,
-        done: f.next >= f.queue.length,
+        done: f.pending === 0,
         sinceUpload: this.sinceUpload,
       })
-    ) {
-      this.upload(f);
-      rooted = true;
-    }
+    )
+      rooted = this.upload(f, shifted);
+    lease.close();
     this.stats.fieldMs = performance.now() - f0;
     this.fillClumps(f, t.spacing, t.clumps);
     // The roots on the GPU: after every upload, and now and then for the wetness and season.
@@ -599,6 +711,8 @@ export class GrassLayer {
       if (kernelReady(renderer, this.kernel)) {
         this.rootsIn = ROOT_EVERY;
         void renderer.compute(this.kernel);
+        // The pass binds every input, which sends what was waiting.
+        this.wholeUnsent = false;
         this.stats.computes++;
       } else this.rootsIn = 0;
     }
@@ -611,7 +725,7 @@ export class GrassLayer {
     if (renderer && this.stats.computes > 0)
       this.flowers.update(eye, f, view, renderer as WebGPURenderer);
     this.stats.lag = this.gpuAnchor ? this.gpuAnchor.distanceTo(f.anchor) : 0;
-    this.stats.bare = this.shells && !this.shellsFilled ? 1 : 0;
+    this.stats.bare = this.shells && !this.gpuAnchor ? 1 : 0;
     this.stats.clumpMs = 0;
     this.stats.triangles =
       (this.clumps?.visible ? this.stats.clumps * BLADES * SEGMENTS * 2 : 0) +
@@ -620,8 +734,63 @@ export class GrassLayer {
 
   /** The ground or what stands on it has changed: the patch is computed again, in the background. */
   refresh(): void {
-    this.refreshIn = 0;
     this.startOver = true;
+  }
+
+  /**
+   * What a computed node's values come from besides its own place and data tile, and what no
+   * caller tells the carpet of: the ground's lift (the fine relief's stamps, the settlements'
+   * and sites' ground joining the edits, the furlongs, the exaggeration: `liftVersion`), the
+   * edits' operators, the mesh options' parts, the world and its infrastructure. True when one
+   * of them is not what it was at the last call: then the whole patch is looked at again. Towns
+   * and cleared sites come through `refresh`, a walk's lines through `dropNear`, the water rules
+   * through their version, and a data tile that was missing through the nodes waiting for it.
+   */
+  private groundMoved(opts: NonNullable<ReturnType<TerrainRenderer['meshOptions']>>): boolean {
+    const now = groundCauses(this.terrain, opts, this.infra);
+    const was = this.causes;
+    let moved = was.length !== now.length;
+    for (let k = 0; k < now.length; k++) {
+      if (!Object.is(was[k], now[k])) moved = true;
+      was[k] = now[k];
+    }
+    was.length = now.length;
+    return moved;
+  }
+
+  /**
+   * Whether a town's plan has come to or gone from the patch with no word to the carpet: the
+   * settlements switched off (`WorldScene.settings.layers`), whose streets then stay mown, or on.
+   * A plan that joins the city layer near the eye comes through `refresh`.
+   */
+  private townGone(f: GrassField): boolean {
+    if (!this.testers) return false;
+    const now = this.townGrass?.(f.center.clone().normalize(), (f.n >> 1) * FIELD_CELL) ?? null;
+    return (now === null) !== (this.testers.town === null);
+  }
+
+  /**
+   * The layer's weight in the shared scheduler's reserve: what it can use of a frame's budget
+   * against one other layer that was turned away. At an even share the scheduler would hold half
+   * the budget back for a layer that stops itself at FIELD_BUDGET_MS. A weight another hand set
+   * stays.
+   */
+  private claimShare(builds: BuildScheduler): void {
+    const set = builds.weights.get(LEASE);
+    if (set !== undefined && set !== this.share) return;
+    const rest = builds.budgetMs - FIELD_BUDGET_MS;
+    const share = rest > 0 ? Math.min(1, FIELD_BUDGET_MS / rest) : 1;
+    if (set !== share) builds.weights.set(LEASE, share);
+    this.share = share;
+  }
+
+  /** The testers for the patch round `ground`: roads and paving, a town's plan. */
+  private setTesters(ground: Readonly<Vec3d>, reach: number): void {
+    const up0 = ground.clone().normalize();
+    this.testers = {
+      clear: this.infra?.clearTester(up0, reach, true) ?? null,
+      town: this.townGrass?.(up0, reach) ?? null,
+    };
   }
 
   private updateAir(ground: Vec3d, anchor: Vec3d, R: number, dt: number, a?: CoverAir): void {
@@ -642,99 +811,15 @@ export class GrassLayer {
     this.u.along.value = ((along % WIND_SWELL) + WIND_SWELL) % WIND_SWELL;
   }
 
-  /**
-   * The field round `ground`: a new patch whose nodes take what `old` holds at the same lattice
-   * points (positions moved to the new anchor) and queue the rest, nearest the center first.
-   */
-  private shiftField(old: Field | null, ground: Vec3d, reach: number, R: number): Field {
-    const up0 = ground.clone().normalize();
-    const uv = directionToCubeFace(up0);
-    const scale = ((Math.PI / 2) * R) / FIELD_CELL;
-    const n = Math.min(FIELD_MAX, 2 * Math.ceil(reach / FIELD_CELL) + 1);
-    const i0 = Math.floor(uv.u * scale) - (n >> 1);
-    const j0 = Math.floor(uv.v * scale) - (n >> 1);
-    const data = Object.fromEntries(INPUTS.map((k) => [k, new Float32Array(n * n * 4)])) as Record<
-      InputName,
-      Float32Array
-    >;
-    const state = new Uint8Array(n * n);
-    const anchor = ground.clone();
-    const keep = old && old.face === uv.face && old.n === n ? old : null;
-    const dx = keep ? keep.anchor.x - anchor.x : 0;
-    const dy = keep ? keep.anchor.y - anchor.y : 0;
-    const dz = keep ? keep.anchor.z - anchor.z : 0;
-    const todo: number[] = [];
-    for (let b = 0; b < n; b++)
-      for (let a = 0; a < n; a++) {
-        const k = b * n + a;
-        const oa = keep ? a + i0 - keep.i0 : -1;
-        const ob = keep ? b + j0 - keep.j0 : -1;
-        if (keep && oa >= 0 && ob >= 0 && oa < n && ob < n && keep.state[ob * n + oa] === DONE) {
-          const o = ob * n + oa;
-          for (const name of INPUTS)
-            data[name].set(keep.data[name].subarray(o * 4, o * 4 + 4), k * 4);
-          data.pos[k * 4] = data.pos[k * 4]! + dx;
-          data.pos[k * 4 + 1] = data.pos[k * 4 + 1]! + dy;
-          data.pos[k * 4 + 2] = data.pos[k * 4 + 2]! + dz;
-          state[k] = DONE;
-        } else todo.push(k);
-      }
-    const c = n >> 1;
-    todo.sort((p, q) => {
-      const ax = (p % n) - c;
-      const ay = Math.floor(p / n) - c;
-      const bx = (q % n) - c;
-      const by = Math.floor(q / n) - c;
-      return ax * ax + ay * ay - (bx * bx + by * by);
-    });
-    // The testers for the patch: roads and paving, a town's plan.
-    this.testers = {
-      clear: this.infra?.clearTester(up0, reach, true) ?? null,
-      town: this.townGrass?.(up0, reach) ?? null,
-    };
-    return {
-      face: uv.face,
-      i0,
-      j0,
-      n,
-      scale,
-      anchor,
-      data,
-      state,
-      queue: Int32Array.from(todo),
-      next: 0,
-      // A shift while mowing: the rows not reached yet are somewhere else in the new patch.
-      mown: keep && keep.mown < n * n ? 0 : n * n,
-    };
-  }
-
   /** Queues the nodes `which` picks again, nearest the center first (their values stay). */
-  private requeue(f: Field, which: (k: number) => boolean): void {
-    const rest = Array.from(f.queue.subarray(f.next));
-    const c = f.n >> 1;
-    const more: number[] = [];
-    for (let k = 0; k < f.n * f.n; k++) if (which(k)) more.push(k);
-    more.sort((p, q) => {
-      const ax = (p % f.n) - c;
-      const ay = Math.floor(p / f.n) - c;
-      const bx = (q % f.n) - c;
-      const by = Math.floor(q / f.n) - c;
-      return ax * ax + ay * ay - (bx * bx + by * by);
-    });
-    const set = new Set(rest);
-    f.queue = Int32Array.from([...rest, ...more.filter((k) => !set.has(k))]);
-    f.next = 0;
+  private requeue(f: GrassField, which: (k: number) => boolean): void {
+    f.requeue(which);
     // Fresh testers: towns planned since the patch was made.
-    const up0 = f.anchor.clone().normalize();
-    const reach = (f.n >> 1) * FIELD_CELL;
-    this.testers = {
-      clear: this.infra?.clearTester(up0, reach, true) ?? null,
-      town: this.townGrass?.(up0, reach) ?? null,
-    };
+    this.setTesters(f.center, (f.n >> 1) * FIELD_CELL);
   }
 
   /** Takes the grass off streets, houses and paving planned since the patch was made. */
-  private mow(f: Field, start: number): void {
+  private mow(f: GrassField, start: number): void {
     const nodes = f.n * f.n;
     if (f.mown >= nodes) return;
     const town = this.testers?.town;
@@ -745,21 +830,34 @@ export class GrassLayer {
     f.mown = mowNext(
       f.mown,
       nodes,
-      (k) => f.state[k] === DONE && up[k * 4 + 3]! > 0,
       (k) => {
-        d.set(up[k * 4]!, up[k * 4 + 1]!, up[k * 4 + 2]!);
+        const s = f.slotOf(k);
+        return f.state[s] === NODE_DONE && up[s * 4 + 3]! > 0;
+      },
+      (k) => {
+        const s = f.slotOf(k);
+        d.set(up[s * 4]!, up[s * 4 + 1]!, up[s * 4 + 2]!);
         return town?.(d) === 0 || (clear?.(d, 0.5, tuft) ?? false);
       },
       (k) => {
-        up[k * 4 + 3] = 0;
+        f.cut(f.slotOf(k));
         this.dirty = true;
       },
       () => performance.now() - start > FIELD_BUDGET_MS,
     );
   }
 
-  /** Computes queued nodes until `budget` ms have passed since `start`. */
-  private computeNodes(f: Field, R: number, budget: number, start: number): void {
+  /**
+   * Computes queued nodes until `budget` ms have passed since `start`, and, with a lease, for as
+   * long as the frame's shared budget has room for 16 more or the next node was never computed.
+   */
+  private computeNodes(
+    f: GrassField,
+    R: number,
+    budget: number,
+    start: number,
+    lease: BuildLease | null,
+  ): void {
     const opts = this.terrain.meshOptions()!;
     const exaggeration = this.terrain.exaggerationUniform.value || 1;
     const tiles = new Map<
@@ -784,25 +882,40 @@ export class GrassLayer {
     };
     const d = new Vec3d();
     const tuft = coverClass('cover-tuft');
+    const { pos, up, slope, wrapped } = f.data;
     let count = 0;
     while (f.next < f.queue.length) {
-      // The clock every 16 nodes.
-      if ((count++ & 15) === 0 && performance.now() - start > budget) break;
+      // The clock, and the frame's budget, every 16 nodes.
+      if ((count++ & 15) === 0) {
+        if (performance.now() - start > budget) break;
+        if (lease && !lease.next() && !f.nextOwed) break;
+      }
       const k = f.queue[f.next++]!;
       const a = k % f.n;
       const b = Math.floor(k / f.n);
-      cubeFaceUvToDirection(f.face as CubeFace, (f.i0 + a) / f.scale, (f.j0 + b) / f.scale, d);
+      // The node's slot: it stays there while the node is in the patch.
+      const s = f.slotOf(k);
+      cubeFaceUvToDirection(f.face, (f.i0 + a) / f.scale, (f.j0 + b) / f.scale, d);
       this.dirty = true;
-      const { pos, up, slope, wrapped } = f.data;
+      f.begin(s);
       const h = this.terrain.displaySurfaceAt(d, true, true) ?? 0;
       const r = R + h;
       const px = d.x * r;
       const py = d.y * r;
       const pz = d.z * r;
-      pos.set([px - f.anchor.x, py - f.anchor.y, pz - f.anchor.z, h / exaggeration], k * 4);
-      up.set([d.x, d.y, d.z, 0], k * 4);
-      wrapped.set([wrapWave(px), wrapWave(py), wrapWave(pz), 0], k * 4);
-      slope.set([0, 0, 0, 0], k * 4);
+      pos[s * 4] = px - f.anchor.x;
+      pos[s * 4 + 1] = py - f.anchor.y;
+      pos[s * 4 + 2] = pz - f.anchor.z;
+      pos[s * 4 + 3] = h / exaggeration;
+      up[s * 4] = d.x;
+      up[s * 4 + 1] = d.y;
+      up[s * 4 + 2] = d.z;
+      up[s * 4 + 3] = 0;
+      // The fourth, the steepness's change, is the field's (`GrassField.settle`).
+      wrapped[s * 4] = wrapWave(px);
+      wrapped[s * 4 + 1] = wrapWave(py);
+      wrapped[s * 4 + 2] = wrapWave(pz);
+      slope.fill(0, s * 4, s * 4 + 4);
       // The ground's facts at the node, as the finest tiles' vertices take them.
       const t = tileForDirection(d, MAX_TILE_LEVEL);
       const dk = dataTileFor(t);
@@ -823,11 +936,13 @@ export class GrassLayer {
         else this.terrain.requestDataTile(dk, 1);
       }
       if (!tile) {
-        f.state[k] = MISSING;
+        f.end(s, k, NODE_MISSING);
         continue;
       }
-      f.state[k] = DONE;
-      if (h <= 0.05) continue;
+      if (h <= 0.05) {
+        f.end(s, k, NODE_DONE);
+        continue;
+      }
       const hab = this.infra
         ? habitabilityAt(this.infra.habitability, this.infra.habitabilityResolution, d)
         : 0;
@@ -839,7 +954,7 @@ export class GrassLayer {
         R,
         hab,
         f.data,
-        k,
+        s,
       );
       // What keeps grass off whatever the ground's look: water, roads and paving, a town's
       // streets and buildings; a town's greens and parks grow it whatever the cell's forest or
@@ -847,7 +962,7 @@ export class GrassLayer {
       // Bare rubble grows none either (a talus fan).
       let g = 1 - fan;
       const tw = this.testers?.town ? this.testers.town(d) : 1;
-      if (tw >= TOWN_GREEN) slope[k * 4 + 3] = tw >= TOWN_PARK ? 2 : 1;
+      if (tw >= TOWN_GREEN) slope[s * 4 + 3] = tw >= TOWN_PARK ? 2 : 1;
       else g *= tw;
       const level = tile.lake(fx, fy);
       if (level > NO_LAKE / 2 && level > h - 0.1) g = 0;
@@ -855,64 +970,57 @@ export class GrassLayer {
       if (g > 0 && CARPET_WATER.rivers)
         g *= carpetRiverMask(riverGap(riversAt(d), d, R, h / exaggeration));
       if (g > 0 && this.testers?.clear?.(d, 0.5, tuft)) g = 0;
-      up[k * 4 + 3] = g;
+      up[s * 4 + 3] = g;
+      f.end(s, k, NODE_DONE);
     }
   }
 
-  /** The steepness's change, then every input to the GPU. */
-  private upload(f: Field): void {
-    const n = f.n;
-    const { pos, up, slope } = f.data;
-    // The steepness's change per meter, over two nodes each way, for the rock's and the snow's
-    // ring of scree and thin snow (the terrain's fragments take it from their derivatives).
-    const { wrapped } = f.data;
-    const steep = (k: number) => Math.hypot(slope[k * 4]!, slope[k * 4 + 1]!, slope[k * 4 + 2]!);
-    const dist = (p: number, q: number) =>
-      Math.max(
-        Math.hypot(
-          pos[p * 4]! - pos[q * 4]!,
-          pos[p * 4 + 1]! - pos[q * 4 + 1]!,
-          pos[p * 4 + 2]! - pos[q * 4 + 2]!,
-        ),
-        1e-3,
-      );
-    for (let b = 0; b < n; b++)
-      for (let a = 0; a < n; a++) {
-        const k = b * n + a;
-        const a0 = Math.max(0, a - 2);
-        const a1 = Math.min(n - 1, a + 2);
-        const b0 = Math.max(0, b - 2);
-        const b1 = Math.min(n - 1, b + 2);
-        const p0 = b * n + a0;
-        const p1 = b * n + a1;
-        const q0 = b0 * n + a;
-        const q1 = b1 * n + a;
-        const cu = a1 > a0 ? Math.abs(steep(p1) - steep(p0)) / dist(p1, p0) : 0;
-        const cv = b1 > b0 ? Math.abs(steep(q1) - steep(q0)) / dist(q1, q0) : 0;
-        wrapped[k * 4 + 3] = Math.hypot(cu, cv);
-      }
-    // Nodes not computed yet grow nothing.
-    for (let k = 0; k < n * n; k++) if (f.state[k] !== DONE) up[k * 4 + 3] = 0;
-    for (const name of INPUTS) {
-      const attr = this.gpu.inputs[name];
-      (attr.array as Float32Array).set(f.data[name]);
-      attr.needsUpdate = true;
-    }
-    this.u.n.value = n;
-    this.u.count.value = n * n;
-    if (this.shells) {
-      const p = this.shells.geometry.getAttribute('position') as BufferAttribute;
-      for (let k = 0; k < n * n; k++) {
-        p.array[k * 3] = pos[k * 4]!;
-        p.array[k * 3 + 1] = pos[k * 4 + 1]!;
-        p.array[k * 3 + 2] = pos[k * 4 + 2]!;
-      }
-      p.needsUpdate = true;
-    }
+  /**
+   * What the GPU does not hold of the field goes to it: the nodes that changed since the last
+   * upload, as ranges of the inputs' buffers. Whether anything went.
+   */
+  private upload(f: GrassField, shifted: boolean): boolean {
+    f.settle();
     this.dirty = false;
     this.sinceUpload = 0;
+    const st = this.stats;
+    st.uploadCells = st.uploadBytes = st.uploadRanges = 0;
+    // Nodes computed again to the values they had: nothing to send, and no pass for it.
+    if (!shifted && !f.unsent && !this.wholeUnsent && this.gpuAnchor) return false;
+    const inputs = this.gpu.inputs;
+    const arrays = Object.fromEntries(
+      INPUTS.map((k) => [k, inputs[k].array as Float32Array]),
+    ) as Record<InputName, Float32Array>;
+    const sent = f.flush(
+      arrays,
+      (name, start, count) => {
+        inputs[name].addUpdateRange(start, count);
+        inputs[name].needsUpdate = true;
+      },
+      this.wholeUnsent,
+    );
+    if (sent.whole) {
+      for (const name of INPUTS) {
+        inputs[name].clearUpdateRanges();
+        inputs[name].needsUpdate = true;
+      }
+      this.wholeUnsent = true;
+    }
+    st.uploadCells = sent.cells;
+    st.uploadBytes = sent.bytes;
+    st.uploadRanges = sent.ranges;
+    st.uploads++;
+    // Where the patch's nodes lie in the buffers, for the clumps, the shells and the flowers.
+    this.u.n.value = f.n;
+    this.u.count.value = f.n * f.n;
+    this.u.bx.value = f.baseX;
+    this.u.by.value = f.baseY;
+    this.u.flat.value.set(
+      (((f.i0 % FLAT_WRAP) + FLAT_WRAP) % FLAT_WRAP) * FIELD_CELL,
+      (((f.j0 % FLAT_WRAP) + FLAT_WRAP) % FLAT_WRAP) * FIELD_CELL,
+    );
     this.gpuAnchor = f.anchor.clone();
-    this.shellsFilled = true;
+    return true;
   }
 
   /**
@@ -1056,7 +1164,6 @@ export class GrassLayer {
       clump.setAttribute(name, this.clumpModel.getAttribute(name));
     const shell = new InstancedBufferGeometry();
     shell.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
-    shell.setAttribute('gFlat', new BufferAttribute(new Float32Array(6), 2));
     shell.setIndex([0, 1, 2]);
     clump.instanceCount = shell.instanceCount = 0;
     return [
@@ -1067,7 +1174,7 @@ export class GrassLayer {
   }
 
   /** The clumps: one instance per cell of the lattice at `spacing` round the field. */
-  private fillClumps(f: Field, spacing: number, range: number): void {
+  private fillClumps(f: GrassField, spacing: number, range: number): void {
     if (spacing <= 0 || range <= 0) {
       if (this.clumps) this.clumps.visible = false;
       this.stats.clumps = 0;
@@ -1096,6 +1203,7 @@ export class GrassLayer {
       g.instanceCount = count;
       this.clumps = new Mesh(g, this.materials!.clump);
       this.clumps.frustumCulled = false;
+      this.clumps.renderOrder = CARPET_ORDER;
       this.group.add(this.clumps);
     }
     this.clumps.visible = true;
@@ -1103,41 +1211,57 @@ export class GrassLayer {
     this.stats.clumps = Math.round(count * (Math.PI / 4));
   }
 
-  /** The shells: the field's patch as triangles, drawn SHELLS times. */
-  private fillShells(range: number): void {
-    const f = this.field!;
+  /**
+   * The shells: the field's patch as triangles, drawn SHELLS times. The mesh is the patch's, not
+   * the ground's: a vertex is a patch node, which finds its place, its lattice meters and the
+   * rest in the field's buffers (`shellMaterial`), so a shift of the patch leaves the mesh as
+   * it is and it is made again only for a patch of another size, and where the blade lattices'
+   * wrap (every FLAT_WRAP lattice meters) lies in the patch: a quad across it would smear the
+   * blade cells, so the mesh has none there, and is made again when the wrap's place in the
+   * patch moves (at the shifts of some 120 m in 4 km).
+   */
+  private fitShells(f: GrassField, range: number): void {
+    const n = f.n;
+    // The patch's column and row whose quads lie across the wrap; none: n.
+    const across = (first: number) =>
+      Math.min(n, FLAT_WRAP - 1 - (((first % FLAT_WRAP) + FLAT_WRAP) % FLAT_WRAP));
+    const seamA = across(f.i0);
+    const seamB = across(f.j0);
+    const seam = seamA * (n + 1) + seamB;
+    if (this.shells && range > 0 && this.shellNodes === n && this.shellSeam === seam) return;
     if (this.shells) {
       dropMesh(this.shells);
       this.shells = null;
     }
     this.stats.shellTriangles = 0;
-    this.shellsFilled = false;
+    this.shellNodes = 0;
     if (range <= 0) return;
-    const n = f.n;
-    const flat = new Float32Array(n * n * 2);
-    for (let b = 0; b < n; b++)
-      for (let a = 0; a < n; a++) {
-        // Lattice meters, wrapped so float32 keeps the blade cells sharp.
-        flat[(b * n + a) * 2] = ((((f.i0 + a) % 4096) + 4096) % 4096) * FIELD_CELL;
-        flat[(b * n + a) * 2 + 1] = ((((f.j0 + b) % 4096) + 4096) % 4096) * FIELD_CELL;
-      }
-    const index: number[] = [];
+    const index = new Uint32Array(
+      (n - 1 - (seamA < n - 1 ? 1 : 0)) * (n - 1 - (seamB < n - 1 ? 1 : 0)) * 6,
+    );
+    let q = 0;
     for (let b = 0; b < n - 1; b++)
       for (let a = 0; a < n - 1; a++) {
+        if (a === seamA || b === seamB) continue;
         const k = b * n + a;
-        // A quad across the lattice's wrap would smear the blade cells.
-        if (flat[(k + 1) * 2]! < flat[k * 2]! || flat[(k + n) * 2 + 1]! < flat[k * 2 + 1]!)
-          continue;
-        index.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+        index[q++] = k;
+        index[q++] = k + n;
+        index[q++] = k + 1;
+        index[q++] = k + 1;
+        index[q++] = k + n;
+        index[q++] = k + n + 1;
       }
     const g = new InstancedBufferGeometry();
+    // A vertex per node; its position comes from the field's buffer.
     g.setAttribute('position', new BufferAttribute(new Float32Array(n * n * 3), 3));
-    g.setAttribute('gFlat', new BufferAttribute(flat, 2));
-    g.setIndex(index);
+    g.setIndex(new BufferAttribute(index, 1));
     g.instanceCount = SHELLS;
     this.stats.shellTriangles = (index.length / 3) * SHELLS;
     this.shells = new Mesh(g, this.materials!.shell);
     this.shells.frustumCulled = false;
+    this.shells.renderOrder = CARPET_ORDER;
+    this.shellNodes = n;
+    this.shellSeam = seam;
     this.group.add(this.shells);
   }
 
@@ -1208,14 +1332,16 @@ export class GrassLayer {
       const b = clamp(floor(fy), 0, float(n.sub(2)));
       const s = fx.sub(a);
       const t = fy.sub(b);
-      const k00 = int(b).mul(n).add(int(a)).toVar();
+      // The four nodes' slots (`slotNode`).
+      const ia = int(a).toVar();
+      const ib = int(b).toVar();
+      const k00 = this.slotNode(ia, ib).toVar();
+      const k10 = this.slotNode(ia.add(1), ib).toVar();
+      const k01 = this.slotNode(ia, ib.add(1)).toVar();
+      const k11 = this.slotNode(ia.add(1), ib.add(1)).toVar();
       const lerp = (node: StorageBufferNode<'vec4'>) => {
         const e = (k: Node<'int'>) => node.element(k) as unknown as V4;
-        return mix(
-          mix(e(k00), e(k00.add(1)), s),
-          mix(e(k00.add(n)), e(k00.add(n).add(1)), s),
-          t,
-        ) as V4;
+        return mix(mix(e(k00), e(k10), s), mix(e(k01), e(k11), s), t) as V4;
       };
       const P = lerp(buf.pos).toVar();
       const U = lerp(buf.up).toVar();
@@ -1317,13 +1443,23 @@ export class GrassLayer {
     const normalV = varyingProperty('vec3', 'vShellNormal');
     const apIn = varyingProperty('vec3', 'vShellInscatter');
     const apTr = varyingProperty('vec3', 'vShellTransmittance');
+    const flatV = varyingProperty('vec2', 'vShellFlat');
     m.positionNode = Fn(() => {
-      const k = int(vertexIndex);
+      // The vertex is a patch node: its slot in the buffers, its place in lattice meters.
+      const v = int(vertexIndex);
+      const na = v.mod(u.n).toVar();
+      const nb = v.div(u.n).toVar();
+      const k = this.slotNode(na, nb).toVar();
+      // Lattice meters, wrapped so float32 keeps the blade cells sharp: whole numbers, exact,
+      // what the mesh held as an attribute when it was built at every shift. The mesh has no
+      // quad across the wrap (`fitShells`).
+      const raw = vec2(float(na), float(nb)).mul(FIELD_CELL).add(u.flat).toVar();
+      flatV.assign(raw.sub(step(FLAT_WRAP, raw).mul(FLAT_WRAP)));
       const up = normalize((buf.up.element(k) as unknown as V4).xyz).toVar();
       const A = buf.albedo.element(k) as unknown as V4;
       const K = buf.kind.element(k) as unknown as V4;
       const S = buf.slope.element(k) as unknown as V4;
-      const p0 = attribute('position', 'vec3');
+      const p0 = (buf.pos.element(k) as unknown as V4).xyz.toVar();
       const dist = modelWorldMatrix.mul(vec4(p0, 1)).xyz.length();
       const range = u.shellRange;
       // The layers sink into the ground over the last third of the range.
@@ -1351,7 +1487,7 @@ export class GrassLayer {
     })();
     m.colorNode = Fn(() => {
       const layer = layerV;
-      const flat = attribute('gFlat', 'vec2');
+      const flat = flatV;
       // Two lattices of blade sections, each jittered per cell, at different scales and
       // angles: the union has no rows.
       const blade = (cells: number, turn: number, salt: number) => {
@@ -1403,7 +1539,7 @@ export class GrassLayer {
     this.built = 'off';
     this.field = null;
     this.gpuAnchor = null;
-    this.shellsFilled = false;
+    this.shellNodes = 0;
     for (const mesh of [this.clumps, this.shells]) {
       if (mesh) dropMesh(mesh);
     }

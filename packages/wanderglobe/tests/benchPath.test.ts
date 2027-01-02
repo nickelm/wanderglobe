@@ -3,6 +3,7 @@ import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import { bearing, pathDuration, poseAt } from '../src/dev/bench/path';
 import type { BenchPath } from '../src/dev/bench/path';
+import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 
 const path: BenchPath = {
   name: 'test',
@@ -72,6 +73,35 @@ describe('the browser benchmark', () => {
     for (const p of all) expect(pathDuration(p)).toBeGreaterThan(0);
     expect((await loadBenchPaths('gorge,walk')).map((p) => p.name)).toEqual(['gorge', 'walk']);
     await expect(loadBenchPaths('nowhere')).rejects.toThrow(/nowhere/);
+  });
+
+  it('walks the village evenly: a heading on every key, none that steps, and no swing of its way', async () => {
+    const { loadBenchPaths } = await import('../src/dev/bench/browserBench');
+    const [village] = await loadBenchPaths('village');
+    expect(village!.keys.every((k) => k.heading !== undefined)).toBe(true);
+    // As a runner flies it, 60 frames a second (tools/benchVillage.preview.ts writes no path beyond
+    // these, `FLOWN` in tools/villageWay.ts): the heading turns under 120° a second, walking and
+    // standing, and the direction the eye moves in under 90° a second over a quarter of a second
+    // in which it moves over 0.5 m/s, so no corner throws it sideways.
+    const rate = 60;
+    const span = rate / 4;
+    const around = (a: number): number => Math.abs(a - 2 * Math.PI * Math.round(a / (2 * Math.PI)));
+    let step = 0;
+    let swing = 0;
+    let last = poseAt(village!, 0);
+    const moved: number[] = [];
+    for (let i = 1; i <= pathDuration(village!) * rate; i++) {
+      const pose = poseAt(village!, i / rate);
+      step = Math.max(step, around(pose.heading - last.heading));
+      const speed = pose.dir.distanceTo(last.dir) * DEFAULT_PLANET_PARAMS.radius * rate;
+      moved.push(speed > 0.5 ? bearing(last.dir, pose.dir) : NaN);
+      if (moved.length > span + 1) moved.shift();
+      if (moved.length === span + 1 && moved.every((a) => !Number.isNaN(a)))
+        swing = Math.max(swing, around(moved[span]! - moved[0]!));
+      last = pose;
+    }
+    expect(step * rate).toBeLessThan(120 * DEG);
+    expect(swing * 4).toBeLessThan(90 * DEG);
   });
 });
 

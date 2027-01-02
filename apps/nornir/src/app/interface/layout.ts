@@ -68,7 +68,7 @@ export interface Layout {
 
 export const SIZES = { least: 0.7, most: 1.6 };
 /** How close and how far the round map goes (`Layout.zoom`). */
-export const ZOOMS = { least: -2, most: 3 };
+export const ZOOMS = { least: -3, most: 3 };
 /** The screen that the design is drawn for; on a smaller one all is drawn smaller, down to `least`. */
 export const SCREEN = { width: 1280, height: 700, least: 0.7 };
 

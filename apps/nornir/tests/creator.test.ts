@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rng } from '@nickelm/wanderglobe/core';
 import { GENERATOR_VERSION, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/world';
 import { colorWord, FACE_WORDS, PEOPLE_WORDS, placeWord } from '../src/app/character/creatorWords';
-import { CreatorState } from '../src/app/character/creatorState';
+import { CLASS_ARMS, CreatorState } from '../src/app/character/creatorState';
+import { BASE_IDS, callingOf, CLASS_IDS, classesOf, classFor, LEVELS } from '../src/game/classes';
 import { DEFAULT_PROFILE, migrateSave, SAVE_FORMAT, SaveStore } from '../src/app/saves';
 import type { SaveRecord } from '../src/app/saves';
 import {
@@ -504,5 +505,38 @@ describe('the character in the store', () => {
     const bare = recordOf({ appearance, equipment: { v: 1, items: {}, drawn: false } });
     expect(playerOf(bare).equipment.items).toEqual({});
     expect(playerOf({ ...bare, equipment: null })).toEqual(found);
+  });
+});
+
+describe('the class a new hero chooses', () => {
+  it('is its base alone until the level of the choice', () => {
+    expect(BASE_IDS.map((b) => classesOf(b).length)).toEqual([2, 2, 2, 2]);
+    expect(callingOf('lightTank', LEVELS.classAt - 1)).toBe('viking');
+    expect(callingOf('lightTank', LEVELS.classAt)).toBe('berserker');
+    expect(classFor('lightTank', 1)).toBe('tank');
+    expect(classFor('lightTank', LEVELS.classAt)).toBe('lightTank');
+  });
+
+  it('has arms there are, and leaves alone what the player picked', () => {
+    const ids = STARTING_ARMS.map((a) => a.id);
+    for (const id of CLASS_IDS) expect(ids).toContain(CLASS_ARMS[id]);
+    const of = (fresh: boolean) =>
+      new CreatorState(defaultPlayer(), 'test', STANDARD_PARTS, catalog, 'tank', fresh);
+    const state = of(true);
+    expect(state.start!.arms).toBe('shield');
+    expect(state.canUndo).toBe(false);
+    state.setClass('lightTank');
+    expect(state.start!.arms).toBe('dual');
+    state.undo();
+    expect([state.class, state.start!.arms]).toEqual(['tank', 'shield']);
+    state.setStart({ arms: 'axe' });
+    state.setClass('archer');
+    expect([state.class, state.start!.arms]).toEqual(['archer', 'axe']);
+    state.randomize();
+    expect([state.class, state.start!.arms]).toEqual(['archer', 'bow']);
+    state.reset();
+    expect([state.class, state.start!.arms]).toEqual(['tank', 'shield']);
+    // One that is there already keeps what it carries.
+    expect(of(false).start!.arms).toBe(defaultStart().arms);
   });
 });

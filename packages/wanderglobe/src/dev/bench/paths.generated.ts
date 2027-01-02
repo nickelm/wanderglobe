@@ -12,6 +12,7 @@ export const BENCH_PATH_FILES: Readonly<Record<string, () => Promise<unknown>>> 
   'saga-g12': () => import('../../../tools/bench/paths/saga-g12.json').then((m) => m.default),
   summit: () => import('../../../tools/bench/paths/summit.json').then((m) => m.default),
   tunnel: () => import('../../../tools/bench/paths/tunnel.json').then((m) => m.default),
+  village: () => import('../../../tools/bench/paths/village.json').then((m) => m.default),
   walk: () => import('../../../tools/bench/paths/walk.json').then((m) => m.default),
   'walk-g12': () => import('../../../tools/bench/paths/walk-g12.json').then((m) => m.default),
   'woods-fir': () => import('../../../tools/bench/paths/woods-fir.json').then((m) => m.default),

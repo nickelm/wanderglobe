@@ -30,6 +30,7 @@ import {
 import type { CubeFace } from '../../core/coords';
 import { rng } from '../../core/rng';
 import type { Rng, WorldSeed } from '../../core/rng';
+import { tileNumber } from '../../core/tileNumber';
 import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS, tileKey, tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
@@ -465,7 +466,7 @@ function wallOn(f: BigForm, x: number, y: number, size: number): boolean {
 /** The forms of a world, and what the tiles, the detail kernel and its twin read of them. */
 export class BigForms {
   private readonly packed = new Map<string, Float32Array | null>();
-  private readonly errors = new Map<string, number>();
+  private readonly errors = new Map<number, number>();
 
   constructor(
     readonly countries: readonly FormCountry[],
@@ -489,7 +490,7 @@ export class BigForms {
    */
   error(t: TileKey): number {
     if (t.level < 3) return 0;
-    const key = tileKeyString(t);
+    const key = tileNumber(t);
     let e = this.errors.get(key);
     if (e === undefined) {
       if (this.errors.size > 50_000) this.errors.clear();
