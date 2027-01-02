@@ -4227,7 +4227,7 @@ On the drawn ground of seed 1983 (`tools/roadsInRivers.preview.ts`): in the chan
 
 **Cost.** CPU time of the alignment: +3.6% on a whole world run side by side (plan 494.7 → 509.9 s, profile 35.4 → 39.2 s); on 35 links run in turns, between −2% and +8% on a shared machine.
 
-**What to look at:** three review places, all in the settled world of seed 1983: the reported road, a paved road round a bend, a cart road from above. The line should curve with the bank and leave it without a kink.
+**What to look at:** three review places, all in the settled world of seed 1983: the reported road, a paved road round a bend, a cart road from above. The line should curve with the bank and leave it without a kink. Two things at the reported place are weak: the road's low bank shows a gray, jagged hem of stone from above, and a brook meets it on both sides with no culvert or ford drawn.
 
 **Not verified:** no run in a browser; nobody has walked the roads; the count on seed 4 was made with the history of `nornir-16`.
 
