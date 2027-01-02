@@ -5,6 +5,7 @@
  */
 import { crownPlaces, grownKind, turned } from '../../../world/placement/crowns';
 import type { HangingPlace, LeafMass } from '../../../world/placement/crowns';
+import { leavesOf } from '../../../world/settlements/grown/leaves';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, Prop } from '../../../world/settlements/grown/types';
 import { FESTOON } from './festoon';
@@ -36,9 +37,9 @@ export interface PlantedPlan {
   trees: Prop[];
 }
 
-/** The masses of leaves a plan gives, where it gives any. */
-export const massesOf = (plan: GrownPlan): readonly LeafMass[] =>
-  (plan.grown as { leafMasses?: readonly LeafMass[] }).leafMasses ?? [];
+/** The masses of leaves in a plan: those over its houses. */
+export const massesOf = (plan: GrownPlan, pack: StylePack | null): readonly LeafMass[] =>
+  plan.grown.houses.flatMap((h) => leavesOf(pack, h));
 
 /** The plan without the trees that `draws` says are drawn elsewhere. */
 export function plantedPlan(

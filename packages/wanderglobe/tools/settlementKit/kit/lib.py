@@ -687,12 +687,13 @@ class Part:
         return bake(b, self.tile, self.ground)
 
 
-def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=False, ground=None, pose="wall", roofs=None):
+def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=False, ground=None, pose="wall", roofs=None, masses=None):
     """Register a part. `budget` is triangles per LOD (up to 1.5 times is let through).
 
     `tile`: its copies stand side by side along x. `ground`: the height of the ground it stands
     on, for the occlusion only. `pose` is for the contact sheet: wall, roof:<degrees>, ridge,
-    ground, top.
+    ground, top. `masses`: the leaves it bears, as (x, y, z, radius, half height) each, which the
+    game draws as the forest's.
     """
 
     def wrap(fn):
@@ -702,7 +703,7 @@ def part(pid, cls, size, budget, anchors=None, solids=None, opening=None, tile=F
         assert pid not in PARTS, f"two parts named {pid}"
         PARTS[pid] = Part(
             fn, id=pid, cls=cls, size=tuple(map(float, size)), budget=budget, anchors=anchors or {},
-            solids=solids or [], opening=opening, tile=tile, ground=ground, pose=pose, roofs=roofs or [],
+            solids=solids or [], opening=opening, tile=tile, ground=ground, pose=pose, roofs=roofs or [], masses=masses or [],
             family=fn.__module__.rsplit(".", 1)[-1],
         )
         return fn

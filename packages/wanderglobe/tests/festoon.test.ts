@@ -3,6 +3,8 @@
  * lamp's glass, glow and light agree on one color, the crown lights sit on the drawn leaves, and
  * no other pack has any of it.
  */
+import { MASS_UNDER } from '../src/world/placement/crowns';
+import { leavesOf } from '../src/world/settlements/grown/leaves';
 import { Triangle, Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import {
@@ -159,6 +161,31 @@ describe('the small lights in the temple’s trees (WP-2.280)', () => {
       expect(far).toBeLessThan(8);
       expect(l.z - temple.floorZ).toBeGreaterThan(9);
     }
+  });
+
+  it('hang on the forest’s leaves, which ring the open roof and leave the sky free (WP-2.311)', () => {
+    const leaves = leavesOf(pack, temple);
+    expect(leaves).toHaveLength(48);
+    for (const m of leaves) {
+      const far = Math.hypot(m.x - temple.x, m.y - temple.y);
+      // A card reaches a little out of its mass; the sign stands under the sky.
+      expect(far - 1.12 * m.radius).toBeGreaterThan(1.9);
+      expect(m.z - m.half - temple.floorZ).toBeGreaterThan(9);
+    }
+    for (const l of houseLights(pack, [temple])) {
+      // Out of a mass's skin, which is flatter below; it may graze a neighbor's.
+      const off = leaves.map((m) => {
+        const tall = m.half * (l.z < m.z ? MASS_UNDER[m.kind] : 1);
+        return Math.hypot((l.x - m.x) / m.radius, (l.y - m.y) / m.radius, (l.z - m.z) / tall) - 1;
+      });
+      expect(Math.min(...off)).toBeGreaterThan(-0.02);
+      expect(Math.min(...off)).toBeLessThan(0.4);
+    }
+  });
+
+  it('are lost with the leaves to a fire', () => {
+    expect(leavesOf(pack, { ...temple, state: 'burnt' })).toEqual([]);
+    expect(houses.filter((h) => h !== temple).flatMap((h) => leavesOf(pack, h))).toEqual([]);
   });
 
   it('are out where nobody lives, and hang on no other pack’s temple', () => {

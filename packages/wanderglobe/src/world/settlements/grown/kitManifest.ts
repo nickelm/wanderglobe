@@ -57,6 +57,8 @@ export interface KitPartInfo {
   solids?: PartSolid[];
   /** Of a house held whole: its roofs as what meets them. */
   roofs?: PartRoof[];
+  /** The leaves it bears, which the forest's renderer draws: x, y, z, radius and half height each (m). */
+  masses?: [number, number, number, number, number][];
 }
 
 export interface KitManifest {
