@@ -363,7 +363,7 @@ export function watchDraws(renderer: object, split = true): DrawWatch | null {
       if (typeof obj?.[method] !== 'function') continue;
       const plain = obj[method];
       time(obj, method, label);
-      if (label === 'bindings') countBindings(obj, method, calls);
+      if (label === 'bindings') countBindings(obj, method, ms, calls);
       if (own) swaps.push({ of: obj, method, plain, timed: obj[method] });
     }
   const passOf = (label: string): PassDraws => {
@@ -421,7 +421,7 @@ export function watchDraws(renderer: object, split = true): DrawWatch | null {
 }
 
 /** What the bindings' step looks at for an object, by kind (`countBindings`). */
-export const BINDING_KINDS = [
+const BINDING_KINDS = [
   'bindings.groups',
   'bindings.buffers',
   'bindings.textures',
@@ -439,6 +439,7 @@ export const BINDING_KINDS = [
 function countBindings(
   obj: Record<string, unknown>,
   method: string,
+  ms: Record<string, number>,
   calls: Record<string, number>,
 ) {
   type Binding = {
@@ -451,7 +452,10 @@ function countBindings(
   const groupsOf = obj.getForRender as
     ((this: unknown, renderObject: object) => { bindings: Binding[] }[]) | undefined;
   if (typeof groupsOf !== 'function') return;
-  for (const k of BINDING_KINDS) calls[k] ??= 0;
+  for (const k of BINDING_KINDS) {
+    ms[k] ??= 0;
+    calls[k] ??= 0;
+  }
   obj[method] = function (this: unknown, renderObject: object) {
     const groups = maybe(() => groupsOf.call(this, renderObject)) ?? [];
     calls['bindings.groups']! += groups.length;
@@ -545,7 +549,9 @@ export class DrawRun {
     if (this.frames === 0) return null;
     const per = (x: number, d = 2) => round(x / this.frames, d);
     const perTimed = (x: number, d = 4) => round(x / Math.max(1, this.timed), d);
-    const parts = ['matrices', ...RENDERER_PARTS.map((p) => p[0])].filter((k) => k in this.ms);
+    const parts = ['matrices', ...RENDERER_PARTS.map((p) => p[0]), ...BINDING_KINDS].filter(
+      (k) => k in this.ms,
+    );
     const top = (rows: [material: string, draws: number][]) =>
       rows
         .sort((a, b) => b[1] - a[1])

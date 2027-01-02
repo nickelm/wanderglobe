@@ -38,6 +38,7 @@ import {
 import type { RequiredLimits } from '../render/common/webgpuSupport';
 import { DrawingPipelines } from '../render/common/drawingPipelines';
 import { writeUniformsOnce } from '../render/common/uniformWrites';
+import { checkBindingsLightly } from '../render/common/bindingChecks';
 import { settleBanks } from '../render/common/terrain/settleBanks';
 import { WorldScene } from '../render/world/worldScene';
 import { WorldMapScene } from '../render/map/mapScene';
@@ -78,6 +79,12 @@ export interface EngineOptions {
    * default in one write an object (`writeUniformsOnce`), to compare the two.
    */
   splitUniformWrites?: boolean;
+  /**
+   * True: three looks at every object's textures and samplers in full at each draw, as it does
+   * of itself; by default a bind group in which nothing changed is done with sooner
+   * (`checkBindingsLightly`), to compare the two.
+   */
+  threeBindingChecks?: boolean;
   /**
    * False: the scenes are drawn with one sample a pixel in place of four (no MSAA), to measure
    * what the samples cost. WebGPU has no count between the two. The post pipeline's scene target
@@ -150,6 +157,7 @@ export class Engine {
       return { problem: 'The renderer could not start a WebGPU device and fell back to WebGL 2.' };
     }
     if (!options.splitUniformWrites) writeUniformsOnce(renderer);
+    if (!options.threeBindingChecks) checkBindingsLightly(renderer);
     if (profile.budgets.memory.pipelinesBeside)
       DrawingPipelines.on(renderer).first = ['ground', 'ground depth', 'canopy shell'];
     return new Engine(renderer, options.adapter, profile, watch);

@@ -426,6 +426,9 @@ async function main(): Promise<void> {
     // `?uniforms=split` sends each changed uniform in a write of its own, as three does, to
     // measure what one write an object saves (2027-01-01).
     splitUniformWrites: query.get('uniforms') === 'split',
+    // `?bindings=three` has three look at every object's textures in full at each draw, as it
+    // does of itself, to measure what the lighter look saves (WP-2.310).
+    threeBindingChecks: query.get('bindings') === 'three',
     antialias: msaa !== '0' && msaa !== '1',
   });
   if ('problem' in engine) {
