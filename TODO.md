@@ -487,7 +487,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.292: `claude/dazzling-bohr-upjos0`, the interface after Niklas's walk, 2027-01-01.
 - P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
 - D-1648 to D-1652: `claude/vigilant-bohr-26kl2c`, spares for the mountains (P-100), 2027-01-01.
-- D-1641 to D-1644: `claude/dazzling-bohr-upjos0`, the hour and the weather (WP-2.291c), 2027-01-01.
 - D-1686 to D-1692: `claude/vigilant-bohr-26kl2c`, the parchment map (WP-2.295) and the river banks, 2027-01-02.
 
 ## Known Gaps
@@ -765,6 +764,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-2.299** falls, the cursor and one's own name (D-1633 to D-1635): signed off 2027-01-01.
 - [x] **WP-2.291b** messages in tabs, the Game tab with the keys, landmarks on the compass, and the sign of an animal that lets one be (P-084, section 12; D-1637 to D-1640): signed off 2027-01-01.
 - [x] **WP-2.307** the repairs after his first hero's play: the attack by F6 or a style, the mouse, targets, messages, the experience bar (D-1665 to D-1670): signed off 2027-01-02. Then WP-2.291c, the hour and the weather.
+- [ ] **WP-2.291c** the hour and the weather in a small window, off at first (D-1641 to D-1643): handed over 2027-01-02, waits for sign-off. Then WP-2.292, worlds and heroes.
 - [ ] _Each hand its own blow_ (D-1670): the original's rule for Left Axe, measured against the other classes; a package of its own, not yet numbered.
 - [x] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1589, D-1600, D-1601): signed off 2027-01-01. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
 - [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): decided 2027-01-01 (D-1573 to D-1575) ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.

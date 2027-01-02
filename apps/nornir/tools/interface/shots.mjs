@@ -133,6 +133,10 @@ if (does('shots'))
       await shot('main', '');
       await shot('unlocked', '', (p) => alt(p, 'KeyK'));
       await shot('map', '', (p) => alt(p, 'KeyM'));
+      await shot('sky', '', async (p) => {
+        await alt(p, 'KeyM');
+        await alt(p, 'KeyH');
+      });
       await shot('clear', '&back=0');
       await shot('quickbinds', '', async (p) => {
         await alt(p, 'KeyB');
@@ -329,6 +333,12 @@ if (does('play')) {
     const b = await box('group');
     return [b.x + 60, b.y + 60];
   };
+  const sky = () => page.isVisible('.ni-sky');
+  const wasSky = await sky();
+  await alt(page, 'KeyH');
+  const nowSky = await sky();
+  await alt(page, 'KeyH');
+  check('Alt+H shows the hour and the weather, and hides it', !wasSky && nowSky && !(await sky()));
   const [group, bank, had] = [await box('group'), await box('bank'), await slots()];
   await drag(await atGroup(), [200, 150]);
   check('a locked window stays', same(await box('group'), group));

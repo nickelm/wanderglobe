@@ -148,6 +148,21 @@ export interface Motion {
   readonly head: (id: string) => { readonly x: number; readonly y: number } | null;
 }
 
+/** The hour and the weather where the player stands. */
+export interface SkyView {
+  /** 0 to 24, by the sun there. */
+  readonly hour: number;
+  readonly date: string;
+  /** The sun is down. */
+  readonly night: boolean;
+  readonly air: 'clear' | 'clouds' | 'overcast' | 'fog' | 'rain' | 'snow' | 'storm' | 'dust';
+  readonly words: string;
+  /** °C. */
+  readonly warmth: number;
+  /** Which way it blows, clockwise from north (rad), null for a calm; `told` has its figures. */
+  readonly wind: { readonly to: number | null; readonly words: string; readonly told: string };
+}
+
 export interface GameView {
   readonly self: SelfView;
   /** The two targets stand apart: choosing one never lets the other go. */
@@ -170,6 +185,8 @@ export interface GameView {
   readonly messages: readonly Said[];
   readonly time: number;
   readonly map: MapView | null;
+  /** Null where there is no weather, or none yet. */
+  readonly sky: SkyView | null;
 }
 
 /** One thing on a page of the main window (WP-2.264): a style, an item, an attribute, a friend. */

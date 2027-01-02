@@ -66,7 +66,7 @@ As the design has it: the group at the upper left, the compass ribbon with the z
 
 Added to the design, since the brief or the fights ask for it: a diamond before an enemy's name and a dot before a friend's; what lies on oneself and on the targets, with how far each target is; what is being cast, over one's own frame, and the time to the next blow under it; a star for the main assist.
 
-**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with Y one's own (D-1604), Alt with M the round map (and with = and − closer and farther out), Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
+**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with Y one's own (D-1604), Alt with H the hour and the weather, Alt with M the round map (and with = and − closer and farther out), Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
 
 ### 5. Quickbars and actions (stage 3)
 
@@ -129,6 +129,10 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 - **Targets.** A click on the ground lets the target go; a click on oneself makes one one's own friendly target. The mark is a ring on the ground and an arrow over the head (D-1667).
 - **Hits** tell their parts in brackets (D-1668).
 - **Experience** is the lowest bar of one's own frame (D-1669).
+
+### 14. The hour and the weather (WP-2.291c)
+
+A window of two lines over the switches, off at first: the sky's sign, the hour and the date; the temperature, what is in the air, and the wind with an arrow the way it goes, north up (D-1641). Alt with H shows it, or _Hour and weather_ on the Game tab (D-1642). `GameView.sky` has the facts; `app/world/sky.ts` takes them from the engine, five times a second, and adds only the names.
 
 ## Stages
 

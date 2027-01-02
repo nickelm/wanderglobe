@@ -106,6 +106,13 @@ const SETTINGS: readonly (readonly [
   ['talk', 'talk', 'Messages', 'Which tab shows what, and in which color', 'Open'],
   ['quickbinds', 'keys', 'Quickbinds', 'Keys of your own for the quickbars', 'Open'],
   ['look', 'brush', 'Skin and size', 'The colors and the size of all this', 'Open'],
+  [
+    'sky',
+    'sun',
+    'Hour and weather',
+    'A small window with time, date, weather and wind',
+    'On or off',
+  ],
   ['lockWindows', 'unlocked', 'Windows', 'Move them, and keep layouts', 'Move them'],
   ['fullScreen', 'screen', 'Full screen', 'The game alone on the screen', 'On or off'],
   ['copyView', 'copy', 'Copy the view', 'Where you are, as a line to paste into a report', 'Copy'],

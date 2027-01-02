@@ -18,6 +18,7 @@ import type { MainHost } from './mainWindow';
 import { Messages, Quests } from './notes';
 import { Plates } from './plates';
 import { RoundMap } from './roundMap';
+import { SkyPanel } from './skyPanel';
 import { SKINS, skinVars } from './skin';
 import { slotsWindow } from './slots';
 import type { SkinId } from './skin';
@@ -69,6 +70,7 @@ export class Interface {
   );
   private readonly plates = new Plates();
   private readonly map: RoundMap;
+  private readonly sky = new SkyPanel();
   private readonly bank: Bank;
   private readonly slots: ReturnType<typeof slotsWindow>;
   private readonly main: MainWindow;
@@ -97,6 +99,7 @@ export class Interface {
     w.add('quests', this.quests.el);
     w.add('compass', this.compass.el);
     w.add('map', this.map.el);
+    w.add('sky', this.sky.el);
     w.add('group', this.group.el);
     this.slots = slotsWindow(host.rows);
     w.add('bars', this.slots.el);
@@ -248,7 +251,7 @@ export class Interface {
       this.look.open = !this.look.open;
     }
     // These two are done where one sees what comes of it.
-    const inWorld = pressed.has('talk') || pressed.has('lockWindows');
+    const inWorld = pressed.has('talk') || pressed.has('lockWindows') || pressed.has('sky');
     if (this.tab && inWorld) this.tab = null;
     if (pressed.has('talk')) {
       this.look.open = false;
@@ -276,6 +279,7 @@ export class Interface {
     if (enemies !== names.enemies || friends !== names.friends || own !== names.own)
       this.relayout({ ...l, names: { enemies, friends, own } });
     if (pressed.has('roundMap')) this.relayout(withShown(this.layout, 'map', !l.windows.map.shown));
+    if (pressed.has('sky')) this.relayout(withShown(this.layout, 'sky', !l.windows.sky.shown));
     const by = Number(pressed.has('mapFarther')) - Number(pressed.has('mapCloser'));
     if (by && l.windows.map.shown) this.relayout(zoomed(this.layout, by));
   }
@@ -310,6 +314,7 @@ export class Interface {
       this.map.show(view.map, layout.zoom, view.marks, now);
       this.map.turn(view.facing);
     }
+    if (layout.windows.sky.shown) this.sky.show(view.sky);
     this.quests.show(view);
     for (const [id, m] of this.messages)
       if (layout.windows[id].shown) m.show(view.messages, view.time, layout.talk);

@@ -1540,6 +1540,26 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.291c",
+      "date": "2027-01-02",
+      "name": "Freksolm: the hour and the weather",
+      "look": "Press Alt and H: a small window at the lower right has the hour, the date, the temperature, the weather and the wind. The arrow points the way the clouds go, north up. Change the weather and it follows.",
+      "eye": {
+        "lat": 51.340289,
+        "lon": 113.802993,
+        "height": 1.7,
+        "heading": 308.2,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

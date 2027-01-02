@@ -11,7 +11,7 @@ import type { KeyLine } from '../interface/keyList';
 import type { Keeper } from '../interface/stores';
 import type { Area } from '../../game/director';
 import { levelsText } from '../levels/areaTitle';
-import type { LearnedView, MarkView, QuestView } from '../interface/view';
+import type { LearnedView, MarkView, SkyView, QuestView } from '../interface/view';
 import { distanceText } from '../challenge/words';
 import { GameInterface } from '../proving/gameInterface';
 import type { Here } from '../proving/gameInterface';
@@ -28,6 +28,7 @@ const SURE = 3;
 
 /** What the walk knows each frame. */
 export interface Walked {
+  readonly sky: SkyView | null;
   readonly eye: Readonly<Vec3d>;
   /** Where one stands, a unit direction, and whether one swims there. */
   readonly spot: Readonly<Vec3d>;
@@ -152,6 +153,7 @@ export class WorldInterface extends GameInterface {
       marks,
       quests: goal ? [goal] : [],
       sample: false,
+      sky: walked.sky,
       map: this.ui!.layout.windows.map.shown
         ? this.map.view(walked.spot, this.ui!.layout.zoom, 1000 * this.now)
         : null,

@@ -19,6 +19,7 @@ export const WINDOW_IDS = [
   'targets',
   'bars',
   'bank',
+  'sky',
 ] as const;
 export type WindowId = (typeof WINDOW_IDS)[number];
 
@@ -32,6 +33,7 @@ export const WINDOW_NAMES: Readonly<Record<WindowId, string>> = {
   targets: 'Friendly target, you, enemy target',
   bars: 'Quickbars',
   bank: 'Main window tabs',
+  sky: 'Hour and weather',
 };
 
 export type Edge = 'start' | 'middle' | 'end';
@@ -95,10 +97,11 @@ export const DEFAULT_LAYOUT: Layout = {
     map: at(['end', 22], ['start', 22], 0.72, false),
     quests: at(['end', 22], ['start', 22], 0.5),
     messages: at(['start', 24], ['end', 122], 0),
-    messages2: at(['end', 22], ['end', 222], 0, false),
+    messages2: at(['end', 22], ['end', 268], 0, false),
     targets: at(['middle', 0], ['end', 99], 0.76),
     bars: at(['middle', 0], ['end', 17], 0.9),
     bank: at(['end', 22], ['end', 106], 0.72),
+    sky: at(['end', 22], ['end', 206], 0.72, false),
   },
   names: { enemies: true, friends: true, own: true },
   bars: { ctrl: true, alt: true },

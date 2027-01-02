@@ -249,6 +249,8 @@ import { WorldInterface } from './world/worldInterface';
 import type { KeyLine } from './interface/keyList';
 import { browserStorage } from './interface/stores';
 import { weatherLine } from './weatherLine';
+import { skyAt } from './world/sky';
+import type { SkyView } from './interface/view';
 import { deviceBudget, drawsWaterSurface, showMemory, thisDevice } from './deviceBudget';
 import { showDeviceLost } from './deviceLost';
 import { followGraphics, showLastVisit, VisitLog, visitStorage } from './lastVisit';
@@ -2820,6 +2822,7 @@ async function main(): Promise<void> {
   // ---- The frame loop
   let last = performance.now();
   let lastClockText = 0;
+  let sky: SkyView | null = null;
   const here = new Vec3d();
   // What holds the page's thread for longer than 50 ms, where the browser tells (Chrome).
   let heldMs = 0;
@@ -3102,6 +3105,7 @@ async function main(): Promise<void> {
           wet: walker.body.swimming,
           area: levels.area,
           goal: challenge.goal,
+          sky,
         },
         globe.chase.forward,
         now,
@@ -3136,6 +3140,17 @@ async function main(): Promise<void> {
       else if (viewParams.mode === 'fly') here.copy(globe.observer.spot);
       else latLonToDirection(map.orbit.lat, map.orbit.lon, here);
       timeParams.weather = weatherLine(weather?.ready ? weather : null, here, gameTime);
+      sky =
+        weather?.ready && viewParams.mode === 'walk'
+          ? skyAt(
+              here,
+              weather.report(here, gameTime),
+              weather.wind(here, 10, gameTime),
+              gameTime,
+              orbitParams,
+              calendar,
+            )
+          : null;
       // Snow lies where the preset makes it snow: the land takes the preset's temperature shift.
       globe.terrain.land.temperatureOffset.value =
         lightParams.temperatureShift +
