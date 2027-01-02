@@ -4425,7 +4425,7 @@ Through the village itself (the bench path `village`, seed 1983) edited ground g
 - **Off** with `view.passers.enabled = false`, `OFF=passers`, `?benchOff=passers`, as the plants.
 - **The stage of the grown trees** (`tools/grownTrees.preview.ts`) has `WALK`, `FILM` and `BEND=0`: a figure that walks past a tree, in frames on one sheet. It is the quickest way to judge a change of the swing.
 
-**Cost.** No new material, pipeline, buffer or texture; one more number in the shared render group. The trees' vertex stage is longer by the loop that the undergrowth's has. A corner outside the passers' sphere (with 1.2 m more) compares one distance and is drawn as before, to the bit. Inside it, a corner whose bough comes within no passer's sphere skips the loop; that is every corner some 3 m over the figure's feet.
+**Cost.** No new material, pipeline, buffer or texture; one more number in the shared render group. The trees' vertex stage is longer by the loop that the undergrowth's has. A corner outside the passers' sphere (with 1.2 m more) compares one distance and is drawn as before, to the bit. Inside it, a corner whose bough comes within no passer's sphere skips the loop; that is every corner some 3 m over the figure's feet. On the software driver a stand of some sixty firs takes 129 and 149 ms in two runs with nobody near and 137 and 144 ms with a walker in it, so the swing is lost in the noise; nothing was timed on a graphics card, nor the longer shader against the old one.
 
 **Measured.** `tests/passers.test.ts`, on the near forms in the file: of the leaf corners of a young or a broad fir that stood in a figure's body, 18 to 24 % are left, whether it stands, walks or runs. Boughs keep their length within 16 %, and no corner jumps. `tests/gpu/passerBend.test.ts` holds the shader to its twin within a millimeter.
 
@@ -4435,6 +4435,7 @@ Through the village itself (the bench path `village`, seed 1983) edited ground g
 
 **Open.**
 
+- At a run some of a young fir's tips still cross the body, and a broad fir's wide boughs give way only a little for their size. Recommendation: judge it in play; `LIMBS.shift` is the value to raise.
 - A bough crosses the figure's back for a tenth of a second as it springs back. Recommendation: leave it unless it shows in play.
 - The boughs of a fir between the chase camera and the figure still hide it, as tall ferns do. Recommendation: the one answer for both (WP-2.228b's first open point).
 - A figure may still walk right through a fir's skirt to its trunk, and nothing slows it. Recommendation: leave it.
