@@ -201,8 +201,8 @@ export const COMBAT = {
       waits: 3,
       half: 0.5,
     },
-    /** How long a quick cast takes, and from one to the next (s). */
-    quick: { lasts: 2, waits: 15 },
+    /** How long a quick cast takes, from one to the next, and how long it stays ready for its spell (s). */
+    quick: { lasts: 2, waits: 15, ready: 5 },
     /** Mana back each second, as a share of the most: in a fight, and out of one. */
     mana: { fighting: 0.005, resting: 0.02 },
     /** How far a chant goes to a friend, and a ward laid on one (m). */

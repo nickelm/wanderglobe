@@ -5389,7 +5389,7 @@ _Done when_: healing and striking by turns changes no target; keys are given and
   - _Landmarks_ on the compass with small labels: a town's middle, its inn, guild hall and temple, and a ruin (`world/landmarks.ts`).
   - _A hollow diamond_ on the plate of an animal that is not hostile (the history track's WP-3.22c gives the fact).
   - _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
-- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`). **Status 2027-01-02: signed off** (D-1641 to D-1643, hold; D-1671, Quick Cast's 5 s). `interface/skyPanel.ts` draws it, `world/sky.ts` names what the engine's calendar, weather report and wind say; Alt with H or the Game tab turns it on and off.
 
 ### WP-2.307 After the first hero's play
 

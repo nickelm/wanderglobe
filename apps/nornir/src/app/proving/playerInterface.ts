@@ -177,6 +177,7 @@ export abstract class PlayerInterface implements BarsHost {
       refuse: (text) => this.say(text),
       ask: (a) => this.input.ask(a),
       keyOf: (a) => this.keyOf(a),
+      isOn: (a) => this.ui!.isOn(a),
       keys: () => keyList(this.keysKept.map, on.keyLines),
     });
     const ui = (this.ui = new Interface(

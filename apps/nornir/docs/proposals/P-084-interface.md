@@ -66,7 +66,7 @@ As the design has it: the group at the upper left, the compass ribbon with the z
 
 Added to the design, since the brief or the fights ask for it: a diamond before an enemy's name and a dot before a friend's; what lies on oneself and on the targets, with how far each target is; what is being cast, over one's own frame, and the time to the next blow under it; a star for the main assist.
 
-**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with Y one's own (D-1604), Alt with M the round map (and with = and − closer and farther out), Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
+**Keys.** Alt with N and with F switch the names over enemies and friends, Alt with Y one's own (D-1604), Alt with H the hour and the weather, Alt with M the round map (and with = and − closer and farther out), Alt with K the lock, Alt with L goes to the next layout. A name is shown up to 60 m away, for thirty at the most, and one's target always.
 
 ### 5. Quickbars and actions (stage 3)
 
@@ -130,6 +130,10 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 - **Hits** tell their parts in brackets (D-1668).
 - **Experience** is the lowest bar of one's own frame (D-1669).
 
+### 14. The hour and the weather (WP-2.291c)
+
+A window of two lines over the switches, off at first: the sky's sign, the hour and the date; the temperature, what is in the air, and the wind with an arrow the way it goes, north up (D-1641). Alt with H shows it, or _Hour and weather_ on the Game tab, which says whether it is on (D-1642). The date has its month first, `Aug 16` (D-1643). `GameView.sky` has the facts; `app/world/sky.ts` takes them from the engine, five times a second, and adds only the names.
+
 ## Stages
 
 | Stage | Package  | Scope                                                                                                                                                               |
@@ -155,6 +159,8 @@ WP-2.275 on the proving ground, against stage 5 in turns on one server: 1.07 to 
 With WP-3.22b and the signs of strength beside the names: 0.99 and 1.06 ms in two runs, no dearer than WP-2.275 and at the edge of the budget on a server without a graphics card. Every word keeps a contrast of 4.5 in all four skins over grass, snow and night at every background; a fallen member's name and one key had missed it over snow without a background, and no longer do.
 
 WP-2.291b on the workbench, with five landmarks and eleven messages more than before: 1.13 to 1.30 ms in four runs, against 1.10 to 1.17 ms for the version before it, in turns on one server. So it is dearer by up to 0.1 ms, and both miss 1 ms there.
+
+WP-2.291c, its window hidden as at first: 1.13 to 1.49 ms in four runs, against 1.34 to 1.42 ms for the version before it, in turns on one server. So no dearer, and both miss 1 ms there.
 
 ## Questions for Niklas (answered)
 
