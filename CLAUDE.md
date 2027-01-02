@@ -170,7 +170,7 @@ packages/wanderglobe/   Wanderglobe, the world engine; its README gives the publ
 
 apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, viewer.html, effects.html, proving.html (the
                proving ground, WP-2.143), gallery.html (the characters' gallery and crowd bench, WP-2.150), history.html (the history viewer),
-               interface.html (the game interface's workbench, WP-2.262), first.html (the first screen's, WP-2.292a),
+               interface.html (the game interface's workbench, WP-2.262), first.html (the first screen's, WP-2.292a; `?portraits` draws the heroes),
                vite.config.ts
   docs/        design.md (the game, the source of truth), proposals/ (the game's)
   src/app/     the shell that becomes the game: main.ts, startScreen.ts, buildScreen.ts, debugGui.ts, timeControls.ts,

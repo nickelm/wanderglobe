@@ -10043,11 +10043,50 @@ P-094 has a screen for the worlds and one for the heroes; Niklas added that ther
 
 **Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.292a"). Holds as recommended.
 
-### D-1644 · 2027-01-02 · open · Full screen on entering is on, and the map stands wherever one waits for ground
+### D-1644 · 2027-01-02 · holds · Full screen on entering is on, and the map stands wherever one waits for ground
 
 Niklas asked for the full screen on entering a world, with a setting, and for a map of the land round the hero while it loads (2027-01-01).
 
 **Recommended, and built so in WP-2.292b.** The setting (_Full screen on entering_, on the game's own page) is on until the player turns it off. _Play_ and a new hero's first step fill the screen; after a reload the first click or key does, since a browser allows it then alone. The parchment map (WP-2.295, 5 km a side) covers the world whenever the hero is put down on ground that is not there yet: on entering, and on rising far from where one fell. Nobody can attack the hero while it stands, and the clock of the fight rests.
+
+**Decided** 2027-01-02 (Niklas: "I accept as recommended and sign off. Merge and proceed."). Holds as recommended.
+
+### D-1704 · 2027-01-02 · open · Thirty points of one's own on the attributes
+
+Niklas asked for the starting attributes in the creator, and for the free points to be given out as in the original (2027-01-01). In the original (OpenDAoC's check of a new character) there are 30 points: the first 10 on an attribute cost 1 each, the next 5 cost 2, and each one after that 3.
+
+**Recommended, and built so in WP-2.292c.** The same numbers and prices, on a page of the creator. The class's own three attributes get 10 each until the player says otherwise. Three things are ours:
+
+- Points may be left over; the original wants every one spent.
+- They can be dealt anew until the class is chosen at level 5, and not after.
+- A hero made before this has its 30 points free, and its card says so.
+
+### D-1705 · 2027-01-02 · open · Which people may take which class
+
+**Decision** (Niklas, 2027-01-02: "only some races can become each class. Let's follow the DAoC rules."). OpenDAoC's lists for Midgard's classes, with Människa for the Norseman:
+
+| Class        | Peoples by the original        | By our reading    |
+| ------------ | ------------------------------ | ----------------- |
+| Warrior      | Människa, Dvärg, Kobold, Troll | Firbolg           |
+| Berserker    | Människa, Dvärg, Troll         | Firbolg           |
+| Runemaster   | Människa, Dvärg, Kobold        | Frostalv          |
+| Spiritmaster | Människa, Kobold               | Frostalv          |
+| Healer       | Människa, Dvärg                | Frostalv, Firbolg |
+| Shaman       | Kobold, Troll                  | Frostalv, Firbolg |
+| Hunter       | Människa, Dvärg, Kobold        | Frostalv          |
+| Shadowblade  | Människa, Kobold               | Frostalv          |
+
+Below level 5 a people may take a base class if one of the classes after it is open to it. A hero made before who does not fit keeps both; the rule asks only when either is chosen.
+
+**Open**: the right column. The Frostalf came to the original in an expansion that OpenDAoC leaves out; it lists the people for the bases alone, and the rest is from memory. The Firbolg is Hibernia's there (Hero, Blademaster, Druid, Warden, Bard and others), and has here the classes nearest to those. **Recommended**: as in the table. Two things the original has and we do not follow yet: a people belongs to one realm there, and here to any, as long as every class is Midgard's; and our Frostalv has the attributes of Hibernia's Elf, where the original's Frostalf has 55, 55, 55, 60, 60, 75, 60 and 60.
+
+### D-1706 · 2027-01-02 · holds · Worlds have names
+
+**Decision** (Niklas, 2027-01-02: "worlds should have a name", in the style of fantasy and by the seed). `src/naming/worldName.ts` makes a name from the seed alone, before the world exists: 5 to 9 letters in two or three syllables. It is the same wherever the seed is the same. It never gives a name on its list of known fantasy worlds, nor a word the filter refuses. Two seeds may share a name, so the seed stands beside it. This changes D-1672's point that a world is named by its seed.
+
+### D-1707 · 2027-01-02 · holds · The hero's picture on its card
+
+**Decision** (Niklas, 2027-01-02: "Could we not show the character too, at least as a thumbnail image on the right side. I like the icon for each class."). The large card has the sign of the class at the left and the hero, from the knees up, at the right. The creator's stage draws the picture, once for each look, and the browser keeps it beside the heroes (`portraits`). It is drawn only while the first screen shows, and again when the look has changed. It is a copy that can be made again, so backups and exports leave it out.
 
 ### D-1671 · 2027-01-02 · holds · Quick Cast goes off by itself
 

@@ -73,4 +73,4 @@ Three steps, each one screen: **worlds, heroes, walk**.
 
 Accepted on 2027-01-01, with two changes to the recommendation (D-1636): there is no limit on the number of heroes in a world, and a hero may change its people later, while its class stays. The screen of heroes may have a tab for each world. WP-2.292 builds it.
 
-As built in WP-2.292a (2027-01-02, D-1672): worlds and heroes share one screen, the worlds as the tabs at its left. The cards have the sign of the class until there are portraits (WP-2.292c), and no year. The walks saved under the old panel stay there, under `?dev`.
+As built in WP-2.292a (2027-01-02, D-1672): worlds and heroes share one screen, the worlds as the tabs at its left. The cards have the sign of the class until there are portraits (WP-2.292c), and no year. The walks saved under the old panel stay there, under `?dev`. Since WP-2.292c the large card shows the hero (D-1707), and a world has a name made from its seed (D-1706).
