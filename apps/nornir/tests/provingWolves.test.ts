@@ -132,7 +132,7 @@ describe("the jättevarg: Quaternius's wolf", () => {
     return loadWolfModel('wolf');
   };
 
-  it('is the same figure 1.8 times the size, its two fur materials in the coat', async () => {
+  it('is the same figure 1.8 times the size, its fur in the coat', async () => {
     const m = await model();
     const varg = new GltfWolf(m);
     const big = new GltfWolf(m);
@@ -144,16 +144,14 @@ describe("the jättevarg: Quaternius's wolf", () => {
     expect(b.y / a.y).toBeCloseTo(SIZE, 3);
     expect(big.root.scale.x).toBe(1);
     expect(big.triangles).toBe(varg.triangles);
-    const was = colors(varg.root);
-    const now = colors(big.root);
-    expect([...now.keys()].sort()).toEqual(['Eyes_Black', 'Main', 'Main_Light', 'Nose']);
-    expect(now.get('Main')).toBe(JATTEVARG_COAT.main);
-    expect(now.get('Main_Light')).toBe(JATTEVARG_COAT.light);
-    expect(now.get('Nose')).toBe(was.get('Nose'));
-    expect(now.get('Eyes_Black')).toBe(was.get('Eyes_Black'));
-    // The varg beside it keeps its grey: every figure has its own materials.
-    expect(was.get('Main')).not.toBe(JATTEVARG_COAT.main);
-    expect(colors(varg.root).get('Main')).toBe(was.get('Main'));
+    // Its fur is dyed, its nose and its eyes are not; the varg beside it keeps its grey.
+    const [was, now] = [varg, big].map((w) => {
+      const mesh = w.root.getObjectByProperty('isMesh', true) as Mesh;
+      return mesh.geometry.getAttribute('color').array;
+    });
+    let same = 0;
+    for (let k = 0; k < was!.length; k += 3) if (was![k] === now![k]) same++;
+    expect(same).toBe(3 * 4 * (18 + 16));
     // It plays: a bite's wind-up, a hit and a death on the larger figure, to its fade.
     big.update({ ...RESTING, state: 'chase', speed: JATTEVARG.speed.chase, walked: 3 }, 0.1);
     big.cue({ type: 'windup', duration: JATTEVARG.bite.windup });

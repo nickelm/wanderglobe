@@ -62,6 +62,8 @@ interface Entry {
   /** Where its feet were last drawn, planet-centered (m), once they were. */
   feet: Vec3d;
   placed: boolean;
+  /** How far from the eye that was (m). */
+  away: number;
 }
 
 const fwd = new Vector3();
@@ -204,6 +206,7 @@ export class WolfHost implements SceneExtra {
           speed: w.speed,
           walked: w.walked,
           slowed: !w.removed && w.fighter.slowed(now),
+          away: e.away,
         },
         dt,
       );
@@ -229,6 +232,7 @@ export class WolfHost implements SceneExtra {
       feet.copy(spot).scale(r + height);
       e.feet.copy(feet);
       e.placed = true;
+      e.away = feet.distanceTo(eye);
       placeCameraRelative(e.view.root, feet, eye);
       const { east, north } = localFrame(spot);
       const s = Math.sin(heading);
@@ -304,6 +308,7 @@ export class WolfHost implements SceneExtra {
       anchor,
       feet: new Vec3d(),
       placed: false,
+      away: 0,
     });
   }
 
