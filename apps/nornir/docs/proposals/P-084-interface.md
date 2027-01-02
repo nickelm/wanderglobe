@@ -160,6 +160,8 @@ With WP-3.22b and the signs of strength beside the names: 0.99 and 1.06 ms in tw
 
 WP-2.291b on the workbench, with five landmarks and eleven messages more than before: 1.13 to 1.30 ms in four runs, against 1.10 to 1.17 ms for the version before it, in turns on one server. So it is dearer by up to 0.1 ms, and both miss 1 ms there.
 
+WP-2.291c, its window hidden as at first: 1.13 to 1.49 ms in four runs, against 1.34 to 1.42 ms for the version before it, in turns on one server. So no dearer, and both miss 1 ms there.
+
 ## Questions for Niklas (answered)
 
 1. **Fonts under the OFL** (D-1509). D-698 allows CC0 assets alone. Recommended: allow fonts under the OFL as well; the engine ships three already.
