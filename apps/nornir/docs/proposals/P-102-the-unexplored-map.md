@@ -26,6 +26,8 @@ What does the map hide until the hero has been there, what does a hero learn fro
 
 The size of the world is no obstacle, since areas are few. A finer fog, which clears in a circle round the hero as in a strategy game, would need a mask of its own at 100 m or so, some 200 times as many cells per land area; it would have to be kept in tiles.
 
+The world track's first look (2027-01-02, nothing tried) finds its part small: one mask on the same cells as the levels' layer, which roads, rivers, city signs and lights fade by and which the names ask before they take their room. The round map gets it the same way; the parchment map, which draws names and roads of its own, needs it too. A name that spans known and unknown land, such as a range or a sea, shows once the hero knows the cell at its middle.
+
 ## Options
 
 - **A. By area.** Walking into an area uncovers all of it, as WoW does by part of a zone.
