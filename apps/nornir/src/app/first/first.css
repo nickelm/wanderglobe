@@ -1,0 +1,312 @@
+/* The first screen, the walk's small menu and the bar over its map (P-094), in the skin's own colors. */
+.ni.first {
+  z-index: 30;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(260px, 330px) minmax(0, 1fr);
+  gap: 14px 30px;
+  padding: 24px clamp(20px, 4vw, 64px) 16px;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--back);
+  pointer-events: auto;
+}
+
+/* Keys as well as the mouse. */
+.ni.first button,
+.ni.first-escape button {
+  touch-action: auto;
+}
+
+.ni.first button:disabled,
+.ni.first-escape button:disabled {
+  color: var(--soft);
+  background: transparent;
+  cursor: default;
+}
+
+.ni.first :is(h1, h2, h3, p) {
+  margin: 0;
+}
+
+.first-title {
+  grid-column: 1 / -1;
+  font: 700 46px/1 var(--font-title);
+  color: var(--accent);
+}
+
+.first-heading {
+  margin: 0;
+  font: 700 25px/1.2 var(--font-title);
+}
+
+.first-name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.first-note {
+  color: var(--soft);
+}
+
+.first-news {
+  grid-column: 1 / -1;
+  min-height: 1.3em;
+  font-weight: 700;
+}
+
+.first-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+}
+
+.first-head > .first-heading {
+  flex: 1;
+}
+
+.first-worlds,
+.first-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.first-main {
+  gap: 20px;
+}
+
+/* ---- Cards ---- */
+
+:is(.first-world, .first-hero, .first-realm, .first-add) {
+  background: var(--panel);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+  text-align: left;
+}
+
+:is(.first-world, .first-hero, .first-realm, .first-add):hover {
+  border-color: var(--accent);
+}
+
+:is(.first-world, .first-hero)[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 var(--strong) var(--accent);
+}
+
+.first-world {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 12px;
+}
+
+.first-globe {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  background: var(--trough) center / cover;
+  border-radius: 50%;
+}
+
+.first-world-text {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.first-world .first-name {
+  font: 700 20px/1.1 var(--font-title);
+}
+
+.first-faces {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--soft);
+}
+
+.first-face {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--tileInk);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner-small);
+}
+
+.first-add {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: transparent;
+  border-style: dashed;
+}
+
+.first-maker,
+.first-going {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--panel);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+}
+
+.first-maker label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.ni .first-maker .ni-field,
+.ni .first-going .ni-field {
+  width: 100%;
+  background: var(--back);
+}
+
+.ni .first-going .ni-field {
+  width: 200px;
+}
+
+.ni.first ::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+/* ---- Heroes ---- */
+
+.first-chosen {
+  display: flex;
+  gap: 26px;
+  align-items: flex-start;
+  padding: 22px;
+  background: var(--panel);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+}
+
+.first-chosen-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 9px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.first-hero-name {
+  font: 700 38px/1.05 var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.ni .first-play {
+  min-height: 52px;
+  margin: 8px 0;
+  padding: 4px 54px;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.first-heroes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.first-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-height: 132px;
+  padding: 12px 8px;
+  text-align: center;
+}
+
+.first-realms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.first-realm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px 20px;
+}
+
+.first-realm .first-name {
+  font: 700 26px/1.1 var(--font-title);
+  color: var(--accent);
+}
+
+.first-more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---- The walk's menu, and the map's bar ---- */
+
+.ni.first-escape {
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  background: rgb(0 0 0 / 0.35);
+  pointer-events: auto;
+}
+
+.first-escape-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  padding: 20px;
+  background: var(--back);
+  border: var(--thin) solid var(--edge);
+  border-radius: var(--corner);
+}
+
+.first-escape-box .ni-button {
+  justify-content: center;
+  min-height: 40px;
+  font-size: 17px;
+}
+
+.first-escape-box p {
+  margin: 0;
+  text-align: center;
+}
+
+.first-escape-box p:empty {
+  display: none;
+}
+
+.ni.first-map-bar {
+  inset: 16px auto auto 50%;
+  transform: translateX(-50%);
+}
+
+.ni.first-map-bar .ni-button {
+  padding: 6px 20px;
+  font-size: 17px;
+}
+
+.ni:is(.first, .first-escape, .first-map-bar)[hidden] {
+  display: none;
+}

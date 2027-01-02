@@ -88,6 +88,7 @@ export default defineConfig(({ command, isPreview }) => ({
         history: join(import.meta.dirname, 'history.html'),
         names: join(import.meta.dirname, 'names.html'),
         interface: join(import.meta.dirname, 'interface.html'),
+        first: join(import.meta.dirname, 'first.html'),
       },
     },
     // three/webgpu alone is ~850 kB minified.

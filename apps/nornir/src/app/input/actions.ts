@@ -314,7 +314,8 @@ export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> 
     'map',
     'places',
   ],
-  ui: [],
+  // Over the map: back to the walk.
+  ui: ['map', 'clearTarget'],
 };
 
 /** The actions a key or button triggers under `bindings`. */

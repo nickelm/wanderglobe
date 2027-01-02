@@ -33,6 +33,36 @@ export function drawnAll(px: ArrayLike<number>, side: number): boolean {
   );
 }
 
+/** Draws the map into a target (px to its side), north up and straight down from so high (m). */
+export function drawFromAbove(
+  renderer: WebGPURenderer,
+  map: WorldMapScene,
+  target: RenderTarget,
+  side: number,
+  spot: Readonly<Vec3d>,
+  high: number,
+): void {
+  const { orbit } = map;
+  const kept = pick(orbit);
+  const before = renderer.getRenderTarget();
+  // The map itself leans the more the lower it is.
+  const { limits } = orbit;
+  const { maxTilt } = limits;
+  try {
+    orbit.lat = Math.asin(Math.max(-1, Math.min(1, spot.y)));
+    orbit.lon = Math.atan2(spot.x, spot.z);
+    orbit.heading = 0;
+    orbit.altitude = orbit.targetAltitude = high;
+    limits.maxTilt = 0;
+    renderer.setRenderTarget(target);
+    map.renderInset(0, side);
+  } finally {
+    renderer.setRenderTarget(before);
+    limits.maxTilt = maxTilt;
+    Object.assign(orbit, kept);
+  }
+}
+
 export class RoundMapView {
   private target: RenderTarget | null = null;
   private readonly canvas = document.createElement('canvas');
@@ -108,27 +138,9 @@ export class RoundMapView {
       this.target.texture.colorSpace = SRGBColorSpace;
     }
     const { target } = this;
-    const { orbit } = map;
-    const kept = { ...pick(orbit) };
-    const before = renderer.getRenderTarget();
     const there = spot.clone();
     const high = this.wanted;
-    // Straight down: the map itself leans the more the lower it is.
-    const { limits } = orbit;
-    const { maxTilt } = limits;
-    try {
-      orbit.lat = Math.asin(Math.max(-1, Math.min(1, spot.y)));
-      orbit.lon = Math.atan2(spot.x, spot.z);
-      orbit.heading = 0;
-      orbit.altitude = orbit.targetAltitude = high;
-      limits.maxTilt = 0;
-      renderer.setRenderTarget(target);
-      map.renderInset(0, SIDE);
-    } finally {
-      renderer.setRenderTarget(before);
-      limits.maxTilt = maxTilt;
-      Object.assign(orbit, kept);
-    }
+    drawFromAbove(renderer, map, target, SIDE, spot, high);
     const whole = map.relief.stats.pending === 0;
     try {
       const px = await renderer.readRenderTargetPixelsAsync(target, 0, 0, SIDE, SIDE);

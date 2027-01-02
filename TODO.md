@@ -771,6 +771,10 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-2.291b** messages in tabs, the Game tab with the keys, landmarks on the compass, and the sign of an animal that lets one be (P-084, section 12; D-1637 to D-1640): signed off 2027-01-01.
 - [x] **WP-2.307** the repairs after his first hero's play: the attack by F6 or a style, the mouse, targets, messages, the experience bar (D-1665 to D-1670): signed off 2027-01-02. Then WP-2.291c, the hour and the weather.
 - [x] **WP-2.291c** the hour and the weather in a small window, off at first (D-1641 to D-1643, hold; Quick Cast for 5 s, D-1671): signed off 2027-01-02. Then WP-2.292, worlds and heroes.
+- [x] **WP-2.292a** the first screen, worlds and their heroes (P-094, D-1672): signed off 2027-01-02.
+- [ ] **WP-2.292b and c**: b, entering (full screen, the map while the ground settles), and c, the creator's points and portraits.
+- [ ] _The inn's name as a title_ when one walks in at its door (Niklas, 2027-01-02, through the world track: "Early Kettle should show on the screen when I enter"); the names over the doors come from the settlement's plan. Game track, after WP-2.292.
+- [ ] _Camps marked on the map_ by a sheriff, a hunter or a witch hunter (Niklas, 2027-01-02, through the world track): the errands are the history session's, the marks on the map this track's. Not placed yet.
 - [ ] _Each hand its own blow_ (D-1670): the original's rule for Left Axe, measured against the other classes; a package of its own, not yet numbered.
 - [x] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1589, D-1600, D-1601): signed off 2027-01-01. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
 - [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): decided 2027-01-01 (D-1573 to D-1575) ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
