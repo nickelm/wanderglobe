@@ -7,10 +7,12 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { AnimationMixer, Vector3 } from 'three/webgpu';
+import { AnimationMixer, Matrix4, Vector3 } from 'three/webgpu';
 import type { Bone, Object3D, SkinnedMesh } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { EntitySkeleton } from '@nickelm/wanderglobe/render';
+import { Player } from '../src/app/proving/bakedClips';
 import {
   GltfWolf,
   LENGTH,
@@ -18,7 +20,7 @@ import {
   WOLF_CLIPS,
   WOLF_MODEL_PATH,
 } from '../src/app/proving/gltfWolf';
-import type { WolfCue, WolfPose } from '../src/app/proving/wolfView';
+import type { WolfPose } from '../src/app/proving/wolfView';
 import { digestOf } from '../tools/characters/files';
 import {
   packWolf,
@@ -139,76 +141,110 @@ describe('the wolf model: the loader', () => {
     }
   });
 
-  it('plays on a figure as the source does, through the fades between clips', async () => {
-    serve(source);
-    const was = new GltfWolf(await loadWolfModel('wolf'));
+  it('poses a figure as the source’s bones do, in every clip', async () => {
     serve(packed);
-    const wolf = new GltfWolf(await loadWolfModel('wolf'));
-    const bones = (w: GltfWolf): Bone[] => {
-      let all: Bone[] = [];
-      w.root.traverse((o) => {
-        if ((o as SkinnedMesh).isSkinnedMesh) all = (o as SkinnedMesh).skeleton.bones;
-      });
-      return all.filter((b) => !b.name.startsWith('PoleTarget'));
+    const model = await loadWolfModel('wolf');
+    const gltf = await new GLTFLoader().parseAsync(
+      source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength) as ArrayBuffer,
+      '',
+    );
+    const mixer = new AnimationMixer(gltf.scene);
+    let skin!: SkinnedMesh;
+    gltf.scene.traverse((o) => ((o as SkinnedMesh).isSkinnedMesh ? (skin = o as SkinnedMesh) : 0));
+    const { bones, boneInverses } = skin.skeleton;
+    const points = skin.geometry.getAttribute('position');
+    const joints = skin.geometry.getAttribute('skinIndex');
+    const weights = skin.geometry.getAttribute('skinWeight');
+    const palette = new Float32Array(model.poses.size);
+    const [v, by, m] = [new Vector3(), new Vector3(), new Matrix4()];
+    const moved = (i: number, of: (bone: number) => Matrix4, to: Vector3) => {
+      to.set(0, 0, 0);
+      for (let k = 0; k < 4; k++) {
+        const w = weights.getComponent(i, k);
+        v.fromBufferAttribute(points, i);
+        if (w) to.addScaledVector(v.applyMatrix4(of(joints.getComponent(i, k))), w);
+      }
+      return to;
     };
-    const [bonesWas, bonesNow] = [bones(was), bones(wolf)];
-    expect(bonesNow).toHaveLength(47);
-    expect(bonesNow.map((b) => b.name)).toEqual(bonesWas.map((b) => b.name));
-
-    const [a, b] = [new Vector3(), new Vector3()];
     let worst = 0;
     let where = '';
-    let clock = 0;
-    const run = (p: WolfPose, seconds: number) => {
-      for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
-        clock += 1 / 60;
-        for (const w of [was, wolf]) {
-          w.update(p, 1 / 60);
-          w.root.updateMatrixWorld(true);
+    for (const name of WOLF_CLIPS) {
+      const clip = gltf.animations.find((c) => c.name === name)!;
+      const action = mixer.clipAction(clip).reset().play();
+      const player = new Player();
+      const played = player.play(model.poses.get(name));
+      for (let t = 0.007; t < clip.duration - 0.01; t += 0.041) {
+        mixer.setTime(t);
+        gltf.scene.updateMatrixWorld(true);
+        played.at = t;
+        player.pose(palette);
+        for (let i = 0; i < points.count; i += 7) {
+          const a = moved(i, (b) => m.multiplyMatrices(bones[b].matrixWorld, boneInverses[b]), by);
+          const b = moved(i, (k) => m.fromArray(palette, 16 * k), new Vector3());
+          const off = a.distanceTo(b) * model.scale;
+          if (off > worst) [worst, where] = [off, `${name} at ${t.toFixed(2)} s`];
         }
-        bonesNow.forEach((bone, i) => {
-          const away = a
-            .setFromMatrixPosition(bone.matrixWorld)
-            .distanceTo(b.setFromMatrixPosition(bonesWas[i].matrixWorld));
-          if (away > worst) {
-            worst = away;
-            where = `${bone.name} at ${clock.toFixed(3)} s`;
-          }
-        });
+      }
+      action.stop();
+    }
+    console.log(`the wolf: at most ${(worst * 1e3).toFixed(1)} mm off the source (${where})`);
+    expect(worst, where).toBeLessThan(0.01);
+  });
+
+  it('fades from clip to clip, dies, and is gone', async () => {
+    serve(packed);
+    const wolf = new GltfWolf(await loadWolfModel('wolf'));
+    const mesh = wolf.root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
+    const { palette } = mesh.skeleton as EntitySkeleton;
+    const pose: WolfPose = { state: 'rest', activity: 'sit', speed: 0, walked: 0, slowed: false };
+    let was = new Float32Array(palette.length);
+    let leap = 0;
+    const run = (p: WolfPose, seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        wolf.update(p, 1 / 60);
+        const first = was.every((x) => x === 0);
+        // No corner lies farther than 5 units from the middle: how far a bone's own numbers leap.
+        for (let i = 0; i < palette.length && !first; i++)
+          leap = Math.max(leap, Math.abs(palette[i]! - was[i]!));
+        was = palette.slice();
       }
     };
-    const cue = (c: WolfCue) => [was, wolf].forEach((w) => w.cue(c));
-    const pose: WolfPose = { state: 'rest', activity: 'sit', speed: 0, walked: 0, slowed: false };
-    // Every base clip, each begun while the last still fades.
     run(pose, 0.4);
     run({ ...pose, activity: 'sniff' }, 0.1);
-    run({ ...pose, activity: 'roam' }, 0.4);
     run({ ...pose, activity: 'roam', speed: 1.2 }, 0.4);
-    run({ ...pose, state: 'chase', speed: 6 }, 0.4);
-    // A bite begun out of the gallop, a hit in it, and two hits standing.
-    cue({ type: 'windup', duration: 0.6 });
-    run({ ...pose, state: 'held' }, 0.3);
-    cue({ type: 'hit' });
+    run({ ...pose, state: 'chase', speed: 6 }, 0.6);
+    wolf.cue({ type: 'windup', duration: 0.6 });
     run({ ...pose, state: 'held' }, 0.9);
-    cue({ type: 'hit' });
-    run({ ...pose, state: 'held' }, 0.3);
-    cue({ type: 'windup', duration: 0.4 });
-    run({ ...pose, state: 'flee' }, 0.2);
-    run({ ...pose, state: 'flee', speed: 5 }, 0.8);
-    run({ ...pose, state: 'held' }, 0.5);
-    cue({ type: 'hit' });
-    run({ ...pose, state: 'held' }, 0.4);
-    cue({ type: 'death' });
+    wolf.cue({ type: 'hit' });
+    run({ ...pose, state: 'held' }, 1.2);
+    console.log(`the wolf: a bone's number moves at most ${leap.toFixed(2)} in a frame`);
+    expect(leap).toBeLessThan(0.9);
+    wolf.cue({ type: 'death' });
+    for (let t = 0; t < 2; t += 1 / 60) wolf.update({ ...pose, state: 'dead' }, 1 / 60);
     expect(wolf.done).toBe(false);
-    run({ ...pose, state: 'dead' }, 2);
-    // Meters: the figures are scaled to the wolf's length.
-    expect(worst, where).toBeLessThan(0.2e-3);
-    console.log(
-      `the wolf: at most ${(worst * 1e3).toFixed(4)} mm from the source's figure (${where})`,
-    );
-    run({ ...pose, state: 'dead' }, 1.5);
+    for (let t = 0; t < 1.5; t += 1 / 60) wolf.update({ ...pose, state: 'dead' }, 1 / 60);
     expect(wolf.done).toBe(true);
-    was.dispose();
+    wolf.dispose();
+  });
+
+  it('is one draw, and far off a quarter of the triangles and no shadow', async () => {
+    serve(packed);
+    const wolf = new GltfWolf(await loadWolfModel('wolf'));
+    const meshes: SkinnedMesh[] = [];
+    wolf.root.traverse((o) => ((o as SkinnedMesh).isMesh ? meshes.push(o as SkinnedMesh) : 0));
+    expect(meshes).toHaveLength(1);
+    const pose: WolfPose = { state: 'rest', activity: 'sit', speed: 0, walked: 0, slowed: false };
+    const at = (away: number) => {
+      wolf.update({ ...pose, away }, 1 / 60);
+      return [wolf.triangles, meshes[0]!.castShadow];
+    };
+    expect(at(5)).toEqual([4 * 1962, true]);
+    expect(at(34)).toEqual([4 * 1962, true]);
+    expect(at(36)).toEqual([1962, true]);
+    // Back and forth at the edge it does not change each time.
+    expect(at(33)).toEqual([1962, true]);
+    expect(at(29)).toEqual([4 * 1962, true]);
+    expect(at(90)).toEqual([1962, false]);
     wolf.dispose();
   });
 

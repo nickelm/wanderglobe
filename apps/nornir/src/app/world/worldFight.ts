@@ -58,6 +58,7 @@ import { WolfHost } from '../proving/wolfHost';
 import type { WalkGround } from '../walkGround';
 import { Bundles } from './bundles';
 import { CampFires } from './campFires';
+import { Crowd } from './crowd';
 import { HeroFinds } from './heroFinds';
 import { holds, WorldGroups } from './worldGroups';
 import type { WorldGroup } from './worldGroups';
@@ -113,6 +114,8 @@ export class WorldFight extends Fight implements PlayBody {
   readonly foes: FoeHost;
   /** Who comes and goes. */
   readonly groups: WorldGroups;
+  /** Many animals at once, where they are to be measured (WP-3.42). */
+  readonly crowd: Crowd;
   readonly bag = new Bag({
     character: currentCharacter,
     // What one tries on a visit is not the hero's.
@@ -211,6 +214,7 @@ export class WorldFight extends Fight implements PlayBody {
       ready: (d) => walk.laid(d),
       first: (animal) => void figures.load(animal),
     });
+    this.crowd = new Crowd(this.groups, radius);
     this.bundles = new Bundles(relight);
     this.finds = new HeroFinds(
       {
@@ -337,6 +341,7 @@ export class WorldFight extends Fight implements PlayBody {
   empty(): void {
     this.combat.clear(PLAYER);
     this.pursuing.end();
+    this.crowd.clear();
     this.wolves.clear();
     this.foes.clear();
     this.traces.clear();
@@ -372,6 +377,7 @@ export class WorldFight extends Fight implements PlayBody {
     if (this.paused) return;
     const { spot } = this.page.walker;
     this.groups.step();
+    this.crowd.step();
     this.foes.night = this.wolves.rules.night = spot.dot(this.page.globe.sun) < DARK;
     this.wake?.step(this.combat.time, spot.x, spot.y, spot.z);
     const { query } = this.page.walk;
