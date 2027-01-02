@@ -167,7 +167,7 @@ export const SURFACE_TUNING = {
    * A ghost: how white it is, how much of it there is where it is seen head on and at its rim, and
    * up to which height (m, in the bind pose) its feet fade.
    */
-  ghost: { white: 0.85, there: [0.42, 0.95], feet: [-0.15, 0.55] },
+  ghost: { white: 0.85, there: [0.5, 1], feet: [-0.15, 0.55] },
   /** The widest edge on metal and round a wrist or an ankle, where no figures go (m). */
   gilt: 0.012,
   /** What a metal sees of the sky, of the ground, and its highlight. */
@@ -232,7 +232,9 @@ export function cutOut(
     material.blendSrcAlpha = ZeroFactor;
     material.blendDstAlpha = OneFactor;
   }
-  material.opacityNode = smooth ? cover.mul(there) : cover;
+  // In whole quarters: between two of them a GPU takes now more samples, now fewer, in dots.
+  const samples = there.mul(4).round().div(4);
+  material.opacityNode = smooth ? cover.mul(samples) : cover;
   const mask = (material.maskNode as Node<'bool'>).and(cover.greaterThan(smooth ? 0.06 : 0.5));
   material.maskNode = smooth
     ? mask
