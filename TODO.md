@@ -480,6 +480,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1641 to D-1644: `claude/dazzling-bohr-upjos0`, the hour and the weather (WP-2.291c), 2027-01-01.
 - WP-2.307, D-1665 to D-1672: `claude/dazzling-bohr-upjos0`, attacking, the mouse and targets after the first hero's play, 2027-01-01.
 - WP-2.308, D-1679 to D-1683: `claude/blissful-goldberg-570egq`, the frame's cost on the page thread (the cut, the grass, the uniforms, the render scale, the village path), 2027-01-02.
+- WP-2.309, D-1684 to D-1692: `claude/vigilant-bohr-26kl2c`, roads and water after WP-2.296 (lakes and ponds), the parchment map (WP-2.295), 2027-01-02.
 
 ## Known Gaps
 
