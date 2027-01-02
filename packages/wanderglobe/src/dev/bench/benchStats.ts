@@ -363,6 +363,7 @@ export function watchDraws(renderer: object, split = true): DrawWatch | null {
       if (typeof obj?.[method] !== 'function') continue;
       const plain = obj[method];
       time(obj, method, label);
+      if (label === 'bindings') countBindings(obj, method, calls);
       if (own) swaps.push({ of: obj, method, plain, timed: obj[method] });
     }
   const passOf = (label: string): PassDraws => {
@@ -417,6 +418,53 @@ export function watchDraws(renderer: object, split = true): DrawWatch | null {
     }
   };
   return watch;
+}
+
+/** What the bindings' step looks at for an object, by kind (`countBindings`). */
+export const BINDING_KINDS = [
+  'bindings.groups',
+  'bindings.buffers',
+  'bindings.textures',
+  'bindings.samplers',
+  'bindings.storage',
+] as const;
+
+/**
+ * Counts what three's bindings' step goes through for each object (WP-2.310): its bind groups,
+ * and in them the uniform buffers, the textures, the samplers and the storage buffers, each of
+ * which the step looks at for every drawn object in every frame. The counts stand among the
+ * parts' calls under `BINDING_KINDS`, with no time of their own; the count is taken outside the
+ * step's timer, in the timed frames alone, and lies in `object`'s time.
+ */
+function countBindings(
+  obj: Record<string, unknown>,
+  method: string,
+  calls: Record<string, number>,
+) {
+  type Binding = {
+    isUniformBuffer?: boolean;
+    isSampledTexture?: boolean;
+    isSampler?: boolean;
+    isStorageBuffer?: boolean;
+  };
+  const inner = obj[method] as (this: unknown, renderObject: object) => unknown;
+  const groupsOf = obj.getForRender as
+    ((this: unknown, renderObject: object) => { bindings: Binding[] }[]) | undefined;
+  if (typeof groupsOf !== 'function') return;
+  for (const k of BINDING_KINDS) calls[k] ??= 0;
+  obj[method] = function (this: unknown, renderObject: object) {
+    const groups = maybe(() => groupsOf.call(this, renderObject)) ?? [];
+    calls['bindings.groups']! += groups.length;
+    for (const g of groups)
+      for (const b of g.bindings) {
+        // A sampled texture is a sampler too, by three's classes: it counts as a texture.
+        if (b.isSampledTexture) calls['bindings.textures']!++;
+        else if (b.isSampler) calls['bindings.samplers']!++;
+        else if (b.isStorageBuffer) calls['bindings.storage']!++;
+        else if (b.isUniformBuffer) calls['bindings.buffers']!++;
+      }
+    return inner.call(this, renderObject);
+  };
 }
 
 /** A run's draws: the frames' added up, and each frame's as a row of numbers. */

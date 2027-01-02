@@ -26,7 +26,15 @@ function rows(n: number, seed: number): ImpostorRows {
   return { iBase: f(3), iUp: f(3), iParams: f(4), iImpostor: f(2) };
 }
 
-function arraysOf(group: Group, page = 0): Record<string, Float32Array> & { count: number } {
+interface PageArrays {
+  iBase: Float32Array;
+  iUp: Float32Array;
+  iParams: Float32Array;
+  iImpostor: Float32Array;
+  count: number;
+}
+
+function arraysOf(group: Group, page = 0): PageArrays {
   const g = (group.children[page] as Mesh).geometry as InstancedBufferGeometry;
   const of = (name: string) => g.getAttribute(name).array as Float32Array;
   return {
@@ -35,7 +43,7 @@ function arraysOf(group: Group, page = 0): Record<string, Float32Array> & { coun
     iParams: of('iParams'),
     iImpostor: of('iImpostor'),
     count: g.instanceCount,
-  } as Record<string, Float32Array> & { count: number };
+  };
 }
 
 function pages(): { group: Group; p: ImpostorPages } {
@@ -79,20 +87,20 @@ describe('the far trees’ pages (WP-2.310)', () => {
     expect(sb.start).toBe(sa.capacity);
     expect(got.count).toBe(sb.start + 50);
     // The first part's origin is the page's.
-    expect([...got.iBase!.subarray(0, 300)]).toEqual([...ra.iBase]);
+    expect([...got.iBase.subarray(0, 300)]).toEqual([...ra.iBase]);
     for (let i = 0; i < 50; i++) {
       const o = (sb.start + i) * 3;
-      expect(got.iBase![o]).toBeCloseTo(rb.iBase[i * 3]! + 700, 3);
-      expect(got.iBase![o + 1]).toBeCloseTo(rb.iBase[i * 3 + 1]! - 40, 3);
-      expect(got.iBase![o + 2]).toBeCloseTo(rb.iBase[i * 3 + 2]! + 470, 3);
+      expect(got.iBase[o]).toBeCloseTo(rb.iBase[i * 3]! + 700, 3);
+      expect(got.iBase[o + 1]).toBeCloseTo(rb.iBase[i * 3 + 1]! - 40, 3);
+      expect(got.iBase[o + 2]).toBeCloseTo(rb.iBase[i * 3 + 2]! + 470, 3);
     }
-    expect([...got.iParams!.subarray(sb.start * 4, sb.start * 4 + 200)]).toEqual([...rb.iParams]);
-    expect([...got.iUp!.subarray(sb.start * 3, sb.start * 3 + 150)]).toEqual([...rb.iUp]);
-    expect([...got.iImpostor!.subarray(sb.start * 2, sb.start * 2 + 100)]).toEqual([
+    expect([...got.iParams.subarray(sb.start * 4, sb.start * 4 + 200)]).toEqual([...rb.iParams]);
+    expect([...got.iUp.subarray(sb.start * 3, sb.start * 3 + 150)]).toEqual([...rb.iUp]);
+    expect([...got.iImpostor.subarray(sb.start * 2, sb.start * 2 + 100)]).toEqual([
       ...rb.iImpostor,
     ]);
     // Between the slots nothing draws.
-    expect(got.iParams!.subarray(100 * 4, sb.start * 4).every((x) => x === 0)).toBe(true);
+    expect(got.iParams.subarray(100 * 4, sb.start * 4).every((x) => x === 0)).toBe(true);
     p.place(new Vec3d(500_000, 0, 0));
     expect(p.stats).toEqual({ draws: 1, instances: 150, pages: 1 });
     const mesh = group.children[0]!;
@@ -107,8 +115,8 @@ describe('the far trees’ pages (WP-2.310)', () => {
     expect(again).toBe(s);
     const got = arraysOf(group);
     expect(got.count).toBe(700);
-    expect(got.iParams!.subarray(700 * 4, 1000 * 4).every((x) => x === 0)).toBe(true);
-    expect(got.iParams!.subarray(0, 700 * 4).every((x) => x > 0)).toBe(true);
+    expect(got.iParams.subarray(700 * 4, 1000 * 4).every((x) => x === 0)).toBe(true);
+    expect(got.iParams.subarray(0, 700 * 4).every((x) => x > 0)).toBe(true);
     // Much smaller, or larger than its room: another slot.
     const small = p.write(again, o, rows(1000, 3), 100)!;
     expect(small).not.toBe(s);
@@ -127,17 +135,17 @@ describe('the far trees’ pages (WP-2.310)', () => {
     p.hide(s, true);
     const got = arraysOf(group);
     for (let i = 0; i < 40; i++) {
-      expect(got.iParams![i * 4 + 1]).toBe(-r.iParams[i * 4 + 1]!);
-      expect(got.iParams![i * 4]).toBe(r.iParams[i * 4]!);
+      expect(got.iParams[i * 4 + 1]).toBe(-r.iParams[i * 4 + 1]!);
+      expect(got.iParams[i * 4]).toBe(r.iParams[i * 4]!);
     }
     p.place(o);
     expect(p.stats.instances).toBe(0);
     p.hide(s, false);
-    expect([...got.iParams!.subarray(0, 160)]).toEqual([...r.iParams]);
+    expect([...got.iParams.subarray(0, 160)]).toEqual([...r.iParams]);
     // Written while hidden, it shows.
     p.hide(s, true);
     expect(p.write(s, o, r, 40)!.hidden).toBe(false);
-    expect([...got.iParams!.subarray(0, 160)]).toEqual([...r.iParams]);
+    expect([...got.iParams.subarray(0, 160)]).toEqual([...r.iParams]);
   });
 
   it('gives a released slot’s room to the next and drops an empty page', () => {
@@ -147,7 +155,7 @@ describe('the far trees’ pages (WP-2.310)', () => {
     const b = p.write(null, o, rows(100, 2), 100)!;
     p.release(a);
     const got = arraysOf(group);
-    expect(got.iParams!.subarray(0, 400).every((x) => x === 0)).toBe(true);
+    expect(got.iParams.subarray(0, 400).every((x) => x === 0)).toBe(true);
     const c = p.write(null, o, rows(90, 3), 90)!;
     expect(c.start).toBe(0);
     p.release(b);
