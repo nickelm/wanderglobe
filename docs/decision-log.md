@@ -10030,7 +10030,7 @@ Foes and companions swing as before: they choose a target only to strike it. Thi
 
 **Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
 
-### D-1672 · 2027-01-02 · open · Worlds and heroes on one screen
+### D-1672 · 2027-01-02 · holds · Worlds and heroes on one screen
 
 P-094 has a screen for the worlds and one for the heroes; Niklas added that there may be a tab for each world (D-1636).
 
@@ -10040,6 +10040,8 @@ P-094 has a screen for the worlds and one for the heroes; Niklas added that ther
 - Until a hero has a portrait, the sign of its class stands for it, in the color of its kind.
 - A world is named by its seed. The year of P-094 is left out, since the world has a calendar but no count of years yet.
 - The walks saved under the old panel stay there, under `?dev`, and do not become heroes as P-094 has it: a player may have several of one character, each a place to come back to, and the character itself is a hero already (P-097).
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.292a"). Holds as recommended.
 
 ### D-1671 · 2027-01-02 · holds · Quick Cast goes off by itself
 
