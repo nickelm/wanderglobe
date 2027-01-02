@@ -98,6 +98,7 @@ export class Fight {
   private now = 0;
   private readonly asked: (() => void)[] = [];
   private readonly feet = new Vec3d();
+  private readonly foot = new Vec3d();
   private readonly v = new Vector3();
   private readonly look = new Vector3();
 
@@ -109,7 +110,7 @@ export class Fight {
     rise: () => void,
   ) {
     this.combat = new Combat({ seed: opts.seed, attempt: opts.attempt, styles: opts.styles });
-    this.combat.add(this.combat.playerSpec());
+    this.combat.add({ ...this.combat.playerSpec(), bidden: true });
     this.hud = new FightHud(
       document.body,
       this.combat,
@@ -242,14 +243,22 @@ export class Fight {
     const c = player.controller;
     this.stand(player);
     for (const p of picks) {
-      const id = this.pick(p.x, p.y);
+      const at = this.pick(p.x, p.y);
+      // One's own figure hides who stands behind it, as the enemy before one does.
+      const self = this.onSelf(p.x, p.y) && (!at || this.fromEye(at) > this.fromEye(PLAYER));
+      const id = self ? null : at;
       // A member of the group is chosen for what one does for a friend; a foe is the target.
       if (id && this.hud.deeds.group?.has(id)) this.hud.deeds.choose(id);
       else if (id) this.combat.select(PLAYER, id);
+      else if (self) this.hud.deeds.chosen = PLAYER;
+      // Beside everybody: the target goes, as with Escape (D-1667).
+      else if (this.combat.get(PLAYER).target !== null) this.combat.clear(PLAYER);
+      else this.hud.deeds.chosen = null;
     }
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
+    if (pressed.has('attack')) this.combat.attack(PLAYER);
     if (pressed.has('sprint')) this.combat.sprint(PLAYER);
     // Quick Cast before the spell: both within one frame go together.
     const keys = PLACE_ACTIONS.flatMap((a, at) => (pressed.has(a) ? [at] : []));
@@ -305,6 +314,20 @@ export class Fight {
     for (const h of this.hunters) shown.push(...h.shapes(this.project));
     return pickShape(x, y, shown);
   }
+
+  private fromEye(id: string): number {
+    return this.combat.get(id).feet.distanceTo(this.eye);
+  }
+
+  /** Whether that is the player's own figure. */
+  private onSelf(x: number, y: number): boolean {
+    const { up, spec } = this.combat.get(PLAYER);
+    const a = this.project(this.foot.copy(this.feet).addScaled(up, 0.2));
+    const b = this.project(this.foot.copy(this.feet).addScaled(up, spec.height));
+    if (!a || !b) return false;
+    const width = (Math.hypot(b.x - a.x, b.y - a.y) * spec.radius) / spec.height;
+    return pickShape(x, y, [{ id: PLAYER, a, b, width }], 0) !== null;
+  }
 }
 
 /** A body as drawn: its axis on the screen from `a` to `b` and its width there (CSS px). */
@@ -317,14 +340,19 @@ export interface PickShape {
 
 /**
  * What a click or a tap at (x, y) lands on: the shape whose axis passes nearest, within its width
- * or PICK_MARGIN px (a thumb's), whichever is more; null if none.
+ * or `margin` px (a thumb's), whichever is more; null if none.
  */
-export function pickShape(x: number, y: number, shapes: readonly PickShape[]): string | null {
+export function pickShape(
+  x: number,
+  y: number,
+  shapes: readonly PickShape[],
+  margin = PICK_MARGIN,
+): string | null {
   let best: string | null = null;
   let bestDist = Infinity;
   for (const s of shapes) {
     const dist = segmentDistance(x, y, s.a, s.b);
-    if (dist <= Math.max(PICK_MARGIN, s.width) && dist < bestDist) {
+    if (dist <= Math.max(margin, s.width) && dist < bestDist) {
       bestDist = dist;
       best = s.id;
     }

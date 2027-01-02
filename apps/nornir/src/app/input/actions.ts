@@ -38,11 +38,11 @@ export type Action =
 
 /**
  * The combat bindings (P-019's reserved keys; WP-2.126, D-707): Tab cycles the hostiles ahead,
- * Escape clears the target, and each of the thirty places of the three bars has an action of its
+ * Escape clears the target, F6 begins and ends the attack (D-1665), and each of the thirty places of the three bars has an action of its
  * own (WP-2.244, D-1448), `place1` to `place10` those of the first bar. A click on a target selects
  * it (the intent's `clicks`).
  */
-export type CombatKey = 'targetNext' | 'clearTarget' | PlaceAction;
+export type CombatKey = 'targetNext' | 'clearTarget' | 'attack' | PlaceAction;
 export type PlaceAction = `place${number}`;
 /** The bars' places in order. */
 export const PLACE_ACTIONS: readonly PlaceAction[] = Array.from(
@@ -181,6 +181,7 @@ export const DEFAULT_BINDINGS: Keymap = {
   playerLight: [{ key: 'KeyT' }],
   targetNext: [{ key: 'Tab' }],
   clearTarget: [{ key: 'Escape' }],
+  attack: [{ key: 'F6' }],
   ...(Object.fromEntries(PLACE_ACTIONS.map((a, i) => [a, placeKeys(i + 1)])) as Record<
     PlaceAction,
     readonly Binding[]
@@ -249,6 +250,7 @@ const MOVEMENT: readonly Action[] = [
 const COMBAT_KEYS: readonly (CombatKey | InterfaceKey)[] = [
   'targetNext',
   'clearTarget',
+  'attack',
   ...PLACE_ACTIONS,
   ...INTERFACE_ACTIONS,
 ];

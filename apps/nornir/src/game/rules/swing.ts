@@ -124,6 +124,18 @@ export function meanBlow({ weapons, speeds, attributes, perSecond }: SwingMade):
 }
 
 /**
+ * How much of a plain blow the weapon in the left hand does, 0 without one there: the two hands' parts
+ * are as what each weapon would do alone.
+ */
+export function secondShare({ made }: Pick<SwingSpec, 'made'>): number {
+  if (made?.weapons.length !== 2) return 0;
+  const [right, left] = made.weapons.map((w, i) =>
+    weaponDamage(1, made.speeds?.[i] ?? rule(w).speed),
+  );
+  return left / (left + right);
+}
+
+/**
  * The auto-attack of one that swings weapons, its blow drawn from `range` against the mean
  * (`trainedRange`), or a `spread` either side of it.
  */

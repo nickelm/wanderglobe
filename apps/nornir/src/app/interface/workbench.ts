@@ -209,6 +209,8 @@ function view(now: number): GameView {
       ...SELF,
       endurance: 0.64,
       fighting: true,
+      attacking: true,
+      learned: { level: 3, into: 1110, need: 3000 },
       cast: castAt(now),
       swing: { done: swingAt(now), goes: true, color: null },
     },
@@ -278,7 +280,7 @@ const setGround = (id: string): void => void (ground.dataset.ground = id);
 setGround(query.get('ground') ?? 'grass');
 document.body.append(ground);
 
-const input = new InputManager({ window, element: ground, document, screen: window.screen });
+const input = new InputManager({ window, element: ground, document });
 const keys = new KeyStore(browserStorage, withInterface(input.bindings));
 input.bindings = keys.map;
 void loadFonts();
