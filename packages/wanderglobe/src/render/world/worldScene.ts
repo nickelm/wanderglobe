@@ -1138,7 +1138,7 @@ export class WorldScene {
       if (this.pipeline)
         this.pipeline.bloomThresholdScale = this.grown.indoors ? ROOM_LOOK.glare : 1;
       this.cities.update(o.eye, aboveGround, cull);
-      this.bridges.update(o.eye, aboveGround);
+      this.bridges.update(o.eye, aboveGround, cull);
       this.sites.update(o.eye, aboveGround);
       this.obstacleHost.update();
       this.fieldBoundaries.update(o.eye, aboveGround);

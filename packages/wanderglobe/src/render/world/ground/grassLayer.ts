@@ -411,6 +411,9 @@ export function groundCauses(
   ];
 }
 
+/** A town's tester is made for this much round the patch (m), so that shifts can keep it. */
+const TOWN_SPARE = 24;
+
 export class GrassLayer {
   readonly group = new Group();
   /** The treatment drawn; 'off' draws nothing. The mix by default (D-332). */
@@ -496,6 +499,13 @@ export class GrassLayer {
   private share: number | null = null;
   private dirty = false;
   private sinceUpload = 0;
+  /** The town's tester as last made, where and how far round (`townTester`). */
+  private townAt: {
+    up: Vec3d;
+    reach: number;
+    make: GrassLayer['townGrass'];
+    tester: ((d: Readonly<Vec3d>) => number) | null;
+  } | null = null;
   /** A planned town's grass at a direction (the city layer's `grassTester`). */
   townGrass:
     ((center: Readonly<Vec3d>, reach: number) => ((d: Readonly<Vec3d>) => number) | null) | null =
@@ -652,7 +662,7 @@ export class GrassLayer {
       // The patch's nodes stay where they are; on another face or at another size, a new field.
       if (fresh || !this.field!.shift(ground, reach, R, this.reanchor))
         this.field = new GrassField(ground, reach, R);
-      this.setTesters(ground, reach);
+      this.setTesters(ground, reach, fresh);
       this.built = this.mode;
       this.fitShells(this.field!, t.shells);
       this.dirty = true;
@@ -785,12 +795,40 @@ export class GrassLayer {
   }
 
   /** The testers for the patch round `ground`: roads and paving, a town's plan. */
-  private setTesters(ground: Readonly<Vec3d>, reach: number): void {
+  private setTesters(ground: Readonly<Vec3d>, reach: number, fresh = true): void {
     const up0 = ground.clone().normalize();
     this.testers = {
       clear: this.infra?.clearTester(up0, reach, true) ?? null,
-      town: this.townGrass?.(up0, reach) ?? null,
+      town: this.townTester(up0, reach, ground.length(), fresh),
     };
+  }
+
+  /**
+   * A town's tester for the patch round `up0`. A shift of the patch keeps the one it has while
+   * the patch still lies within what that one was made for (WP-2.312): a tester goes through a
+   * plan's every house, street and block when it is made, and again for each cell of ground a
+   * point first asks of it, and a walk through a village shifts the patch every 4 m. Made anew
+   * (`fresh`) when the patch is looked at again: a town planned, the ground changed.
+   */
+  private townTester(
+    up0: Readonly<Vec3d>,
+    reach: number,
+    radius: number,
+    fresh: boolean,
+  ): ((d: Readonly<Vec3d>) => number) | null {
+    const kept = this.townAt;
+    if (
+      !fresh &&
+      kept &&
+      kept.make === this.townGrass &&
+      kept.up.distanceTo(up0) * radius + reach <= kept.reach
+    )
+      return kept.tester;
+    const make = this.townGrass;
+    const wide = reach + TOWN_SPARE;
+    const tester = make?.(up0, wide) ?? null;
+    this.townAt = { up: up0.clone(), reach: wide, make, tester };
+    return tester;
   }
 
   private updateAir(ground: Vec3d, anchor: Vec3d, R: number, dt: number, a?: CoverAir): void {

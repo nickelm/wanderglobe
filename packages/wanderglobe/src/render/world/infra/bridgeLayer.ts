@@ -42,7 +42,9 @@ import { RiverWater } from '../../../world/query/river';
 import { FORD_RIVER_LEVEL, fordLine } from '../../../world/structures/fordLine';
 import type { BridgeRecord, FordRecord } from '../../../world/structures/bridgeRecords';
 import { bounceOn, fillOn } from '../city/kitMaterial';
-import { castShadows } from '../lighting/objectShadow';
+import { castShadows, SHADOW_REACH } from '../lighting/objectShadow';
+import { sphereOutsideView } from '../../common/terrain/quadtree';
+import type { CullView } from '../../common/terrain/quadtree';
 import type { RetainingWall } from '../../../world/edits/retaining';
 import { finestGround } from '../terrain/finestGround';
 import { bridgeSolids, retainingSolids } from '../../../world/obstacles';
@@ -132,6 +134,9 @@ export function kitMesh(g: BridgeGeometry, material: MeshBasicNodeMaterial): Mes
   return mesh;
 }
 
+/** Round a structure's length for the view test (m): its towers, its approaches, its footings. */
+const BOUND_MARGIN = 60;
+
 export class BridgeLayer {
   readonly group = new Group();
   enabled = true;
@@ -188,7 +193,7 @@ export class BridgeLayer {
     this.near = [];
   }
 
-  update(eye: Readonly<Vec3d>, heightAboveGround: number): void {
+  update(eye: Readonly<Vec3d>, heightAboveGround: number, view?: CullView): void {
     this.frame++;
     this.syncWalls();
     const show =
@@ -240,8 +245,16 @@ export class BridgeLayer {
         this.built.set(i, b);
       }
       b.lastUsed = this.frame;
+      // Drawn where the view can hold any of it, or where its shadow can fall into the view; it
+      // is in the objects' shadow map only within that map's reach (WP-2.312).
+      // Its whole length round its origin, wherever along it the origin lies.
+      const reach = (i < 0 ? this.walls[-1 - i]!.length : this.records[i]!.length) + BOUND_MARGIN;
+      const away = eye.distanceTo(b.origin) - reach;
+      const casts = away < SHADOW_REACH * 2;
+      b.mesh.castShadow = casts;
+      b.mesh.visible = casts || !view || !sphereOutsideView(b.origin, reach, view);
+      if (!b.mesh.visible) continue;
       placeCameraRelative(b.mesh, b.origin, eye);
-      b.mesh.visible = true;
       drawn++;
       tris += (b.mesh.geometry.getAttribute('position').count / 3) | 0;
     }

@@ -900,13 +900,22 @@ export class CityLayer {
           if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + 1))
             streets.push([ax, ay, bx, by, 0.9]);
         }
-      const blocks: [Float32Array, number][] = [];
+      // A block with its ground and its bounds (west, south, east, north), found once.
+      const blocks: [Float32Array, number, number, number, number, number][] = [];
       const { blockPoints: bp, blockOffsets: bo, blockInfo: bi } = plan;
       for (let k = 0; k + 1 < bo.length; k++) {
         const pts = bp.subarray(bo[k]!, bo[k + 1]!);
         let inBox = false;
         for (let q = 0; q < pts.length && !inBox; q += 2) inBox = near(pts[q]!, pts[q + 1]!, 60);
-        if (inBox) blocks.push([pts, bi[k * 4 + 1]!]);
+        if (!inBox) continue;
+        let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let q = 0; q < pts.length; q += 2) {
+          w = Math.min(w, pts[q]!);
+          e = Math.max(e, pts[q]!);
+          s = Math.min(s, pts[q + 1]!);
+          n = Math.max(n, pts[q + 1]!);
+        }
+        blocks.push([pts, bi[k * 4 + 1]!, w, s, e, n]);
       }
       for (const [ax, ay, bx, by, r] of plan.grown?.grown.floors ?? [])
         if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + r))
@@ -933,16 +942,9 @@ export class CityLayer {
           (i) => Math.hypot(x - b[i]!, y - b[i + 1]!) < b[i + 3]! + b[i + 4]! + 1.2 + half,
         ),
         marks: marks.filter((l) => Math.hypot(x - l.x, y - l.y) < l.size + 0.8 + half),
-        blocks: blocks.filter(([pts]) => {
-          let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
-          for (let q = 0; q < pts.length; q += 2) {
-            w = Math.min(w, pts[q]!);
-            e = Math.max(e, pts[q]!);
-            s = Math.min(s, pts[q + 1]!);
-            n = Math.max(n, pts[q + 1]!);
-          }
-          return x > w - half && x < e + half && y > s - half && y < n + half;
-        }),
+        blocks: blocks.filter(
+          ([, , w, s, e, n]) => x > w - half && x < e + half && y > s - half && y < n + half,
+        ),
       });
       tests.push((d) => {
         const [x, y] = f.toPlane(d.x, d.y, d.z);

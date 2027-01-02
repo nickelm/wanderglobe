@@ -402,6 +402,14 @@ export class StructureLayer {
   private readonly quad = lightQuad();
   private frame = 0;
   private lastWorld: unknown = null;
+  /** The wanted tiles as last found, and where from. */
+  private wantedAt: {
+    scene: unknown;
+    reach: number;
+    radial: Vec3d;
+    frame: number;
+    tiles: Map<string, TileKey>;
+  } | null = null;
 
   constructor(
     private readonly terrain: TerrainRenderer,
@@ -529,24 +537,41 @@ export class StructureLayer {
     const tileSize = ((Math.PI / 2) * R) / (1 << BUILDING_TILE_LEVEL);
     const reach = this.range.value + tileSize;
     const radial = eye.clone().normalize();
-    const near = scene.sitesNear(radial, reach);
-    const wanted = new Map<string, TileKey>();
+    // The wanted tiles are kept while the eye has moved less than an eighth of a tile over the
+    // ground: they were found with that much to spare, and the search costs some fourteen
+    // hundred directions (WP-2.312).
+    const spare = tileSize / 8;
+    const kept = this.wantedAt;
+    const serves =
+      kept !== null &&
+      kept.scene === scene &&
+      kept.reach === reach &&
+      // The scene's sites may come in while it stands: found anew every second or so.
+      this.frame - kept.frame < 60 &&
+      kept.radial.distanceTo(radial) * R < spare;
+    const near = serves ? [] : scene.sitesNear(radial, reach + spare);
+    const wanted = serves ? kept.tiles : new Map<string, TileKey>();
+    if (!serves) this.wantedAt = { scene, reach, radial, frame: this.frame, tiles: wanted };
     if (near.length > 0) {
       const east = new Vec3d(0, 1, 0).cross(radial);
       if (east.length() < 1e-6) east.set(1, 0, 0);
       east.normalize();
       const north = radial.clone().cross(east);
       const step = tileSize / 2;
-      const n = Math.ceil(reach / step);
+      const n = Math.ceil((reach + spare) / step);
       const d = new Vec3d();
       for (let j = -n; j <= n; j++) {
         for (let i = -n; i <= n; i++) {
-          if ((i * i + j * j) * step * step > reach * reach) continue;
+          if ((i * i + j * j) * step * step > (reach + spare) ** 2) continue;
           d.copy(radial)
             .addScaled(east, (i * step) / R)
             .addScaled(north, (j * step) / R)
             .normalize();
-          if (!near.some((s) => Math.acos(Math.min(1, s.point.dot(d))) * R <= s.radius + tileSize))
+          if (
+            !near.some(
+              (s) => Math.acos(Math.min(1, s.point.dot(d))) * R <= s.radius + tileSize + spare,
+            )
+          )
             continue;
           const k = tileForDirection(d, BUILDING_TILE_LEVEL);
           wanted.set(tileKeyString(k), k);
@@ -665,6 +690,7 @@ export class StructureLayer {
   clear(): void {
     for (const tile of this.tiles.values()) this.dropTile(tile);
     this.tiles.clear();
+    this.wantedAt = null;
   }
 
   dispose(): void {
