@@ -14,7 +14,7 @@ export const MAX_NUMBERED_LEVEL = 14;
 const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
 
 /** The number of tile (`face`, `level`, `x`, `y`): unique over all levels to MAX_NUMBERED_LEVEL. */
-function numberOf(face: number, level: number, x: number, y: number): number {
+export function tileNumberOf(face: number, level: number, x: number, y: number): number {
   const size = 1 << level;
   // The tiles of all shallower levels come first: 6 (4^level − 1) / 3.
   return 2 * (size * size - 1) + (face * size + y) * size + x;
@@ -22,7 +22,7 @@ function numberOf(face: number, level: number, x: number, y: number): number {
 
 /** The number of tile `t`. */
 export function tileNumber(t: TileKey): number {
-  return numberOf(t.face, t.level, t.x, t.y);
+  return tileNumberOf(t.face, t.level, t.x, t.y);
 }
 
 /** The number of `tileForDirection(d, level)`, without making the tile. */
@@ -31,7 +31,7 @@ export function tileNumberAt(d: Readonly<Vec3d>, level: number): number {
   const size = 1 << level;
   const x = Math.min(size - 1, Math.max(0, Math.floor(uv.u * size)));
   const y = Math.min(size - 1, Math.max(0, Math.floor(uv.v * size)));
-  return numberOf(uv.face, level, x, y);
+  return tileNumberOf(uv.face, level, x, y);
 }
 
 /**
@@ -50,7 +50,7 @@ export function tileNumberWithin(d: Readonly<Vec3d>, level: number, angle: numbe
   const j = Math.floor(y);
   const m = angle * size * WITHIN_MARGIN + 1e-9 * size;
   if (x - i < m || i + 1 - x < m || y - j < m || j + 1 - y < m) return -1;
-  return numberOf(uv.face, level, i, j);
+  return tileNumberOf(uv.face, level, i, j);
 }
 
 /** √2 widened to 1.45, over the π/2 a face spans. */

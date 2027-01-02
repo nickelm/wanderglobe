@@ -6,8 +6,9 @@
  */
 import { Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { dot, Fn, Loop, uniformArray, vec3 } from 'three/tsl';
+import { dot, Fn, Loop, vec3 } from 'three/tsl';
 import type { Vec3d } from '../../../core/vec3d';
+import { sceneArray } from '../../common/sceneUniforms';
 
 type V3 = Node<'vec3'>;
 
@@ -27,7 +28,7 @@ interface Flash {
 
 export class FlashLights {
   /** Per light: (position relative to the eye, reach), then (color, 0). */
-  readonly data = uniformArray(
+  readonly data = sceneArray(
     Array.from({ length: FLASH_LIGHTS * 2 }, () => new Vector4()),
     'vec4',
   );

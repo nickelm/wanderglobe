@@ -6,21 +6,22 @@
  * and the map. `SNOW_LINE_ON` 0 draws the level line as before (`OFF=snowline`).
  */
 import type { Node } from 'three/webgpu';
-import { abs, dot, float, length, max, select, smoothstep, uint, uniform, vec3 } from 'three/tsl';
+import { abs, dot, float, length, max, select, smoothstep, uint, vec3 } from 'three/tsl';
 import { SEED_SNOW_LINE, SNOW_LINE } from '../../world/snowLine';
 import { valueNoiseNode } from './canopyNode';
+import { sceneUniform } from './sceneUniforms';
 
 type F = Node<'float'>;
 type U = Node<'uint'>;
 type V3 = Node<'vec3'>;
 
 /** 1 shapes the snow line by exposure and noise; 0 the level line before WP-2.80. */
-export const SNOW_LINE_ON = uniform(1);
+export const SNOW_LINE_ON = sceneUniform(1);
 /**
  * A test's constant shift (°C) on top, 0 in the game: the render preview's `SNOWLINE_RAISE`
  * (m) raises every reader's line by it to prove the far paths read the shift.
  */
-export const SNOW_LINE_BIAS = uniform(0);
+export const SNOW_LINE_BIAS = sceneUniform(0);
 
 /** `snowLineExposure`: −1 (steep, away from the sun's side) to 1 (steep, toward it). Inlined. */
 export function snowLineExposureNode(up: V3, g: V3): F {

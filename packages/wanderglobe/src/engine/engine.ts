@@ -37,6 +37,7 @@ import {
 } from '../render/common/webgpuSupport';
 import type { RequiredLimits } from '../render/common/webgpuSupport';
 import { DrawingPipelines } from '../render/common/drawingPipelines';
+import { writeUniformsOnce } from '../render/common/uniformWrites';
 import { settleBanks } from '../render/common/terrain/settleBanks';
 import { WorldScene } from '../render/world/worldScene';
 import { WorldMapScene } from '../render/map/mapScene';
@@ -72,6 +73,17 @@ export interface EngineOptions {
   onDeviceLost?: (info: GPUDeviceLostInfo) => void;
   /** GPU timestamps by pass, where the adapter has timestamp queries (the benchmark's). */
   trackTimestamp?: boolean;
+  /**
+   * True: an object's changed uniforms go to the GPU one write each, as three sends them; by
+   * default in one write an object (`writeUniformsOnce`), to compare the two.
+   */
+  splitUniformWrites?: boolean;
+  /**
+   * False: the scenes are drawn with one sample a pixel in place of four (no MSAA), to measure
+   * what the samples cost. WebGPU has no count between the two. The post pipeline's scene target
+   * and the layers that read the scene's depth take the renderer's samples when they are made.
+   */
+  antialias?: boolean;
 }
 
 /** Why the engine could not start: no WebGPU, or the renderer fell back to WebGL 2. */
@@ -124,7 +136,7 @@ export class Engine {
     const watch = new GpuWatch(device);
     const profile = options.profile ?? GROUND_PROFILE;
     const renderer = new WebGPURenderer({
-      antialias: true,
+      antialias: options.antialias ?? true,
       device,
       reversedDepthBuffer: true,
       trackTimestamp: options.trackTimestamp ?? false,
@@ -137,6 +149,7 @@ export class Engine {
       renderer.domElement.remove();
       return { problem: 'The renderer could not start a WebGPU device and fell back to WebGL 2.' };
     }
+    if (!options.splitUniformWrites) writeUniformsOnce(renderer);
     if (profile.budgets.memory.pipelinesBeside)
       DrawingPipelines.on(renderer).first = ['ground', 'ground depth', 'canopy shell'];
     return new Engine(renderer, options.adapter, profile, watch);

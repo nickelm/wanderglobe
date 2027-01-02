@@ -27,8 +27,6 @@ import {
   select,
   sin,
   smoothstep,
-  uniform,
-  uniformArray,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -39,6 +37,7 @@ import type { House } from '../../../world/settlements/grown/types';
 import type { V3 as Point } from '../../../world/settlements/grown/warp';
 import { along, planBasis } from '../../common/kit/cellMesh';
 import type { IndoorLight } from '../infra/tunnelLayer';
+import { sceneArray, sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -252,28 +251,28 @@ const AWAY = new Vector3();
 const FIGURE = new Vector3();
 
 export class RoomLight {
-  private readonly on = uniform(0);
-  private readonly center = uniform(new Vector3());
-  private readonly half = uniform(new Vector3());
-  private readonly axes = [new Vector3(), new Vector3(), new Vector3()].map((v) => uniform(v));
+  private readonly on = sceneUniform(0);
+  private readonly center = sceneUniform(new Vector3());
+  private readonly half = sceneUniform(new Vector3());
+  private readonly axes = [new Vector3(), new Vector3(), new Vector3()].map((v) => sceneUniform(v));
   /** About the eye (m), and strength. */
   private readonly at = Array.from({ length: ROOM_LIGHTS }, () => new Vector4());
-  private readonly lights = uniformArray(this.at, 'vec4');
+  private readonly lights = sceneArray(this.at, 'vec4');
   /** 1 while the eye is in the room. */
-  readonly eyeIn = uniform(0);
-  private readonly strength = uniform(ROOM_LOOK.strength as number);
+  readonly eyeIn = sceneUniform(0);
+  private readonly strength = sceneUniform(ROOM_LOOK.strength as number);
   /** 1 where the windows are leaded, 0 where hide is stretched over bars. */
-  private readonly leaded = uniform(1);
+  private readonly leaded = sceneUniform(1);
   /** How the light falls now: the half distance squared, steepness, wrap, even (`ROOM_LOOK`). */
-  private readonly fall = uniform(new Vector4(2.1 ** 2, 1, 0.4, 0.06));
+  private readonly fall = sceneUniform(new Vector4(2.1 ** 2, 1, 0.4, 0.06));
 
   /** 1 where only what is marked as inside belongs to the room (`LitRoom.marked`). */
-  private readonly marked = uniform(0);
+  private readonly marked = sceneUniform(0);
   /** The color of its flames' light. */
-  private readonly warm = uniform(new Vector3(...ROOM_LOOK.warm));
+  private readonly warm = sceneUniform(new Vector3(...ROOM_LOOK.warm));
   /** |x| · a + |z| · b < c within its walls; and the opening in its roof, half sizes (0: none). */
-  private readonly cut = uniform(new Vector3(0, 0, 1));
-  private readonly opening = uniform(new Vector2());
+  private readonly cut = sceneUniform(new Vector3(0, 0, 1));
+  private readonly opening = sceneUniform(new Vector2());
 
   get lit(): boolean {
     return this.on.value > 0;

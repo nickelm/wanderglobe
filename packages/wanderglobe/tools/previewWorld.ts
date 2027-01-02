@@ -39,15 +39,13 @@ const GIVEN = process.env.GIVEN;
 const givenBytes = GIVEN ? readFileSync(GIVEN) : undefined;
 /** What the world was given (`GIVEN`), for a tool that builds the graph anew. */
 export const previewGiven = givenBytes ? (deserialize(givenBytes) as WorldGiven) : undefined;
+/** The digest of what the world was given, by which a tool's files tell one history from another. */
+export const previewGivenDigest = givenBytes
+  ? createHash('sha256').update(givenBytes).digest('hex').slice(0, 16)
+  : undefined;
 /** The preview's world key, with what the world was given. */
 export const previewKey = (params: PlanetParams, tectonicN: number, globalN: number): string =>
-  worldKey(
-    params,
-    tectonicN,
-    globalN,
-    undefined,
-    givenBytes && createHash('sha256').update(givenBytes).digest('hex').slice(0, 16),
-  );
+  worldKey(params, tectonicN, globalN, undefined, previewGivenDigest);
 
 export interface PreviewWorld {
   world: World;

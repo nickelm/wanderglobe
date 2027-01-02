@@ -22,6 +22,8 @@ import {
   terraceHeight,
   TerrainEdits,
   TERRACE_LOD,
+  terraceTileError,
+  terraceTiles,
   type TerraceFlight,
 } from '../src/world/edits';
 import { localFrame } from '../src/world/edits/frame';
@@ -114,6 +116,17 @@ describe('the operator', () => {
       .addScaled(north, 3000 / R)
       .normalize();
     expect(edits.terraceError(tileForDirection(far, 12))).toBe(0);
+    // The edits ask their table by the tiles' numbers: the same answers as by their keys.
+    const byKey = terraceTiles([left, right], R);
+    for (let level = 0; level <= 12; level++)
+      for (const m of [-3000, -700, -150, 0, 150, 700, 3000]) {
+        const at = c
+          .clone()
+          .addScaled(north, m / R)
+          .normalize();
+        const t = tileForDirection(at, level);
+        expect(edits.terraceError(t), `level ${level}, ${m} m`).toBe(terraceTileError(byKey, t));
+      }
     expect(new TerrainEdits({ radius: R }).terraceError(under)).toBe(0);
   });
   it('steps the ground across the shared edge as one flight', () => {

@@ -12,7 +12,9 @@
  *        tools/render.preview.ts (QUALITY, POST=0, …) passes through.
  *
  * Each batch runs `tools/render.preview.ts` with VIEWS=biomeshots and BIOME_SHOTS_ONLY; the
- * world comes from the tools' disk cache after the first run. Prints a line per shot (ok, or
+ * world comes from the tools' disk cache after the first run. A shot does not depend on the
+ * shots before it in its batch: the render preview clears the trees at each new place, since the
+ * forest keeps the parts the eye has been near (2027-01-01). Prints a line per shot (ok, or
  * failed with the log's tail) and updates renders/capture-log.json, shot by shot.
  */
 import { spawnSync } from 'node:child_process';

@@ -30,6 +30,7 @@ import { seamDirection } from './cutGrid';
 import { CUBE_FACES, cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
 import type { Noise3 } from '../../../core/noise';
+import { tileNumberOf } from '../../../core/tileNumber';
 import {
   parentTile,
   tileKey,
@@ -1493,6 +1494,12 @@ export function dataTileFor(t: TileKey): TileKey {
   if (t.level <= MAX_BAKED_LEVEL) return t;
   const s = t.level - MAX_BAKED_LEVEL;
   return tileKey(t.face, MAX_BAKED_LEVEL, t.x >> s, t.y >> s);
+}
+
+/** The number (`tileNumber`) of `dataTileFor(t)`, without making the tile. */
+export function dataNumberFor(t: TileKey): number {
+  const s = Math.max(0, t.level - MAX_BAKED_LEVEL);
+  return tileNumberOf(t.face, t.level - s, t.x >> s, t.y >> s);
 }
 
 /**

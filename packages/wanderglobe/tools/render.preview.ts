@@ -182,6 +182,10 @@
  *
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
+ *
+ * A still does not depend on the views before it: the trees are cleared wherever a view stands at
+ * a new place, since the forest keeps the parts the eye has been near (2027-01-01). The art
+ * loop's captures (tools/biomeShots.capture.mjs) rest on that.
  */
 import { carryBefore } from './carried';
 import { readKitFile } from './kitDisk';
@@ -5054,6 +5058,8 @@ it('renders preview views', { timeout }, async () => {
     };
   };
   let gateWorld: SettlementWorld | null = null;
+  /** Where the last view stood: the forest is cleared at a new place (below). */
+  let stood = '';
   for (const listed of views) {
     // ALT (m) and TILT (deg) override a view's altitude and tilt.
     const view: PreviewView = {
@@ -5773,6 +5779,23 @@ it('renders preview views', { timeout }, async () => {
     // A view's own detail flag turns them on unless DETAIL=0.
     scene.forest.enabled = scene.structures.enabled =
       process.env.DETAIL === '1' || (v.detail === true && process.env.DETAIL !== '0');
+    // A view at a new place begins with no trees placed. The forest keeps the parts the eye has
+    // been near, whole or cut down to their crests, where a layer new at this place would place
+    // them for the far ring alone (2027-01-01); those also hold the hedge, riverside and landmark
+    // trees on crests. So a still would follow the order of the views round one site, and the
+    // art loop's captures must not. Views of one place (another hour, another sky) keep their trees.
+    const stands = [
+      o.lat,
+      o.lon,
+      v.altitude,
+      o.tilt,
+      o.heading,
+      scene.observer.lat,
+      scene.observer.lon,
+      v.pose?.altitude ?? v.pose?.ground ?? v.pose?.height ?? '',
+    ].join();
+    if (stands !== stood) scene.forest.clear();
+    stood = stands;
     // Render until the terrain has loaded everything this view wants.
     let stable = 0;
     let last = '';

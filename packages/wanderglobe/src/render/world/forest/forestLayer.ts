@@ -79,6 +79,7 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import {
+  CREST_PLACE,
   CROWN_SPACING,
   GPU_FLOATS,
   INSTANCE_FLOATS,
@@ -187,6 +188,204 @@ export function* treePlacer(
 /** Half a part's diagonal and more (m): how far a part's trees stand from its center. */
 const TREE_PART_REACH = 600;
 
+/** A part the layer wants placed: its level-9 tile and which part of it. */
+export interface WantedPart {
+  tile: TileKey;
+  part: TreePart;
+}
+
+/**
+ * The parts wanted round `eye` (planet-centered, m) on a planet of `radius` m, by key: those a
+ * sample direction of a disk round the eye falls in. Whole parts within `fullRange` and a tile,
+ * crest-only parts (their key ends in `c`) beyond them to `crestRange` and a tile (D-279).
+ *
+ * Of the outer ring's parts whose whole part stands (`standing`, by the whole part's key), the
+ * `most` nearest are wanted whole: the whole range passes back over them as the eye wanders, and
+ * a whole part's compaction draws only its crests out there. Whole parts hold all their trees'
+ * instances, so the farther ones are wanted crest-only, which the layer cuts from them in place.
+ */
+export function wantedTreeParts(
+  eye: Readonly<Vec3d>,
+  radius: number,
+  fullRange: number,
+  crestRange: number,
+  standing: (key: string) => boolean = () => false,
+  most: number = TREE_KEEP.whole,
+): Map<string, WantedPart> {
+  const tileSize = ((Math.PI / 2) * radius) / (1 << TREE_TILE_LEVEL);
+  const fullReach = fullRange + tileSize;
+  const reach = crestRange + tileSize;
+  const radial = eye.clone().normalize();
+  const east = new Vec3d(0, 1, 0).cross(radial);
+  if (east.length() < 1e-6) east.set(1, 0, 0);
+  east.normalize();
+  const north = radial.clone().cross(east);
+  const wanted = new Map<string, WantedPart>();
+  /** The outer ring's parts whose whole part stands, by their nearest direction (m, squared). */
+  const ring = new Map<string, number>();
+  const step = tileSize / TREE_SPLIT / 2;
+  const n = Math.ceil(reach / step);
+  const d = new Vec3d();
+  const size = 1 << TREE_TILE_LEVEL;
+  for (let j = -n; j <= n; j++) {
+    for (let i = -n; i <= n; i++) {
+      const r2 = (i * i + j * j) * step * step;
+      if (r2 > reach * reach) continue;
+      d.copy(radial)
+        .addScaled(east, (i * step) / radius)
+        .addScaled(north, (j * step) / radius)
+        .normalize();
+      const k = tileForDirection(d, TREE_TILE_LEVEL);
+      // Which part of the tile the direction falls in.
+      const uv = directionToCubeFace(d);
+      const part: TreePart = {
+        i: Math.min(TREE_SPLIT - 1, Math.floor((uv.u * size - k.x) * TREE_SPLIT)),
+        j: Math.min(TREE_SPLIT - 1, Math.floor((uv.v * size - k.y) * TREE_SPLIT)),
+      };
+      const key = `${tileKeyString(k)}/${part.i}${part.j}`;
+      if (r2 <= fullReach * fullReach) wanted.set(key, { tile: k, part });
+      else if (wanted.has(key)) continue;
+      else {
+        wanted.set(`${key}c`, { tile: k, part: { ...part, crestOnly: true } });
+        const near = ring.get(key);
+        if (near === undefined ? standing(key) : r2 < near) ring.set(key, r2);
+      }
+    }
+  }
+  // A part wanted whole is not wanted crest-only too.
+  for (const [s, w] of [...wanted])
+    if (w.part.crestOnly && wanted.has(s.slice(0, -1))) wanted.delete(s);
+  // The nearest whole parts that stand in the outer ring stay whole.
+  const held = [...ring]
+    .filter(([key]) => !wanted.has(key))
+    .sort((a, b) => a[1] - b[1])
+    .slice(0, most);
+  for (const [key] of held) {
+    const { tile, part } = wanted.get(`${key}c`)!;
+    wanted.delete(`${key}c`);
+    wanted.set(key, { tile, part: { i: part.i, j: part.j } });
+  }
+  return wanted;
+}
+
+/**
+ * A whole part's trees cut down to what stands on crests: the trees CREST_PLACE and more over
+ * their surroundings, in their order, as its crest-only twin places them, at a pass over the
+ * part in place of a placement. Hedge, riverside and landmark trees and beach palms on such
+ * crests stay too: a crest-only placement leaves them out and the lists do not tell them apart,
+ * and the whole part drew them out there already.
+ */
+export function crestTrees(whole: TreeInstances): TreeInstances {
+  const lists = new Map<string, Float32Array>();
+  const shapes = whole.shapes && new Map<string, Uint8Array>();
+  for (const [key, data] of whole.lists) {
+    const own = whole.shapes?.get(key);
+    const proud: number[] = [];
+    for (let i = 0, n = data.length / INSTANCE_FLOATS; i < n; i++)
+      if (data[i * INSTANCE_FLOATS + 12]! >= CREST_PLACE) proud.push(i);
+    if (proud.length === 0) continue;
+    const to = new Float32Array(proud.length * INSTANCE_FLOATS);
+    for (const [k, i] of proud.entries())
+      to.set(data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS), k * INSTANCE_FLOATS);
+    lists.set(key, to);
+    if (own)
+      shapes!.set(
+        key,
+        Uint8Array.from(proud, (i) => own[i]!),
+      );
+  }
+  return {
+    tile: whole.tile,
+    part: { i: whole.part.i, j: whole.part.j, crestOnly: true },
+    origin: whole.origin,
+    lists,
+    ...(shapes && { shapes }),
+  };
+}
+
+/**
+ * The wanted parts are worked out anew once the eye has moved this far (m) from where they were:
+ * the set reaches a tile (1.5 km) beyond what is drawn, so a part is wanted 40 m later at most.
+ */
+export const WANTED_STEP = 40;
+
+/** The wanted parts, kept between frames, and what they were worked out from. */
+export interface WantedSet {
+  parts: Map<string, WantedPart>;
+  eye: Vec3d;
+  radius: number;
+  fullRange: number;
+  crestRange: number;
+}
+
+/** Whether a kept set still serves: the planet and the ranges the same, the eye within WANTED_STEP. */
+export function wantedServes(
+  set: Readonly<WantedSet>,
+  eye: Readonly<Vec3d>,
+  radius: number,
+  fullRange: number,
+  crestRange: number,
+): boolean {
+  return (
+    set.radius === radius &&
+    set.fullRange === fullRange &&
+    set.crestRange === crestRange &&
+    set.eye.distanceTo(eye) <= WANTED_STEP
+  );
+}
+
+/**
+ * How long a part is kept once it is not wanted as it stands. Placing it again costs tens of
+ * milliseconds, and the set's rim and the whole range pass over the same parts as the eye
+ * wanders.
+ *
+ * A part out of the wanted set goes only once all of these hold:
+ *
+ * - `frames` and `seconds` have passed since it was last wanted. Both: counted in frames alone,
+ *   a fast page let go six times sooner than a slow one; in seconds alone, a stalled page or a
+ *   slow headless frame would let go of what one frame did not want.
+ * - its center lies more than `margin` level-9 tiles beyond the set's rim, or its twin (whole
+ *   for crest-only, or the reverse) is wanted in its place.
+ *
+ * Parts hold their instances, so of those past the `frames` at most `most` are kept. Within the
+ * frames none goes, as none did when frames alone counted: a jump there and back finds its parts.
+ *
+ * A whole part that passes out of the whole range stays whole while it is among the `whole`
+ * nearest such (`wantedTreeParts`); the farther are cut down to their crests (`crestTrees`). So
+ * the set holds at most that many more whole parts than a new layer's, and on a straight walk
+ * the last of them is cut before the rim.
+ */
+export const TREE_KEEP = { frames: 120, seconds: 20, margin: 1, most: 96, whole: 32 } as const;
+
+/**
+ * Whether a part out of the wanted set goes (TREE_KEEP): `frames` and `seconds` since it was last
+ * wanted, its center `beyond` m past the set's rim (Infinity with its twin wanted), of which
+ * `margin` m are allowed.
+ */
+export function treePartGoes(
+  frames: number,
+  seconds: number,
+  beyond: number,
+  margin: number,
+): boolean {
+  return frames > TREE_KEEP.frames && seconds > TREE_KEEP.seconds && beyond > margin;
+}
+
+/**
+ * Of the parts kept out of the wanted set past TREE_KEEP's frames, those to let go so that `most`
+ * are left: the longest unwanted first (`usedAt`, when last wanted), of those the farthest beyond
+ * the rim.
+ */
+export function overKept<T extends { usedAt: number; beyond: number }>(
+  kept: T[],
+  most: number = TREE_KEEP.most,
+): T[] {
+  if (kept.length <= most) return [];
+  return kept
+    .sort((a, b) => a.usedAt - b.usedAt || b.beyond - a.beyond)
+    .slice(0, kept.length - most);
+}
+
 /** A model's crown fill (`crown.fill` in its spec, D-255): 0 where it names none. */
 function fillOf(id: string): number {
   return MODEL_SPECS[id]?.crown?.fill ?? 0;
@@ -261,7 +460,9 @@ interface TreeTile {
   /** The part's impostors (all its trees, compacted by range). */
   impostors: Mesh | null;
   origin: Vec3d;
+  /** The frame it was last wanted in, and when that was (`performance.now`, ms). */
   lastUsed: number;
+  usedAt: number;
   /** Where its trees stand, for the frustum test. */
   extent: InstanceExtent;
   /** The eye (m) at the last compaction, or null. */
@@ -338,6 +539,13 @@ export class ForestLayer {
   private crownSpacing = CROWN_SPACING;
   private openSpacing = OPEN_SPACING;
   private readonly tiles = new Map<string, TreeTile>();
+  /**
+   * The wanted parts, kept between frames (`wantedServes`); null to work them out anew, as
+   * whenever a whole part is placed, let go or marked old: which stand decides what is wanted.
+   */
+  private wanted: WantedSet | null = null;
+  /** The whole parts' range and the crests' (m) of the last set worked out. */
+  private ranges: readonly [number, number] = [NaN, NaN];
   /** Parts being placed, a few rows per frame. */
   private readonly building = new Map<string, Generator<void, TreeInstances, void>>();
   private readonly material: MeshBasicNodeMaterial;
@@ -782,54 +990,37 @@ export class ForestLayer {
       return;
     }
 
-    // Parts whose center lies within reach: sample directions over a disk around the camera.
-    // Whole parts within the impostors' range, crest-only parts beyond it to the crests' (D-279).
+    // The parts wanted round the eye (`wantedTreeParts`): whole within the impostors' range,
+    // crest-only beyond it to the crests' (D-279).
     const R = opts.radius;
     const impostors = this.tiers.enabled.value > 0.5;
     const fullRange = impostors ? this.tiers.range.value : this.tiers.meshRange.value;
     const crestRange = impostors ? Math.max(this.tiers.crestRange.value, fullRange) : fullRange;
     const tileSize = ((Math.PI / 2) * R) / (1 << TREE_TILE_LEVEL);
-    const fullReach = fullRange + tileSize;
     const reach = crestRange + tileSize;
     const radial = this.scratch.copy(eye).normalize();
-    const east = new Vec3d(0, 1, 0).cross(radial);
-    if (east.length() < 1e-6) east.set(1, 0, 0);
-    east.normalize();
-    const north = radial.clone().cross(east);
-    const wanted = new Map<string, { tile: TileKey; part: TreePart }>();
-    const step = tileSize / TREE_SPLIT / 2;
-    const n = Math.ceil(reach / step);
-    const d = new Vec3d();
-    const size = 1 << TREE_TILE_LEVEL;
-    const keyOf = (k: TileKey, part: TreePart) =>
-      `${tileKeyString(k)}/${part.i}${part.j}${part.crestOnly ? 'c' : ''}`;
-    for (let j = -n; j <= n; j++) {
-      for (let i = -n; i <= n; i++) {
-        const r2 = (i * i + j * j) * step * step;
-        if (r2 > reach * reach) continue;
-        d.copy(radial)
-          .addScaled(east, (i * step) / R)
-          .addScaled(north, (j * step) / R)
-          .normalize();
-        const k = tileForDirection(d, TREE_TILE_LEVEL);
-        // Which part of the tile the direction falls in.
-        const uv = directionToCubeFace(d);
-        const part: TreePart = {
-          i: Math.min(TREE_SPLIT - 1, Math.floor((uv.u * size - k.x) * TREE_SPLIT)),
-          j: Math.min(TREE_SPLIT - 1, Math.floor((uv.v * size - k.y) * TREE_SPLIT)),
-        };
-        const full = { tile: k, part };
-        if (r2 <= fullReach * fullReach) wanted.set(keyOf(k, part), full);
-        else if (!wanted.has(keyOf(k, part)))
-          wanted.set(keyOf(k, { ...part, crestOnly: true }), {
-            tile: k,
-            part: { ...part, crestOnly: true },
-          });
-      }
+    // Kept between frames: the set costs some nine hundred directions and their keys, and 40 m
+    // change little of it. Anything else it is worked out from sets `wanted` to null.
+    if (!this.wanted || !wantedServes(this.wanted, eye, R, fullRange, crestRange)) {
+      // After a range changed, the set is as a layer new at that range has it, no whole part
+      // kept beyond the whole range: a smaller range gives back what the larger one held.
+      const ranged = fullRange !== this.ranges[0] || crestRange !== this.ranges[1];
+      this.ranges = [fullRange, crestRange];
+      this.wanted = {
+        parts: wantedTreeParts(
+          eye,
+          R,
+          fullRange,
+          crestRange,
+          ranged ? undefined : (s) => this.tiles.has(s) && !this.old.has(s),
+        ),
+        eye: eye.clone(),
+        radius: R,
+        fullRange,
+        crestRange,
+      };
     }
-    // A part wanted whole is not wanted crest-only too.
-    for (const [s, w] of [...wanted])
-      if (w.part.crestOnly && wanted.has(s.slice(0, -1))) wanted.delete(s);
+    const wanted = this.wanted.parts;
 
     // Build missing tiles (nearest first) within the frame's build budget, a few rows an item.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'trees');
@@ -866,6 +1057,18 @@ export class ForestLayer {
       giants: this.giants ?? undefined,
     };
     for (const [s, { tile: k, part }] of missing) {
+      // A crest-only part whose whole part stands is cut from it: no second placement.
+      const from = part.crestOnly ? s.slice(0, -1) : '';
+      const whole = this.old.has(from) ? undefined : this.tiles.get(from);
+      if (whole) {
+        this.building.delete(s);
+        const was = this.tiles.get(s);
+        if (was) this.dispose(was);
+        this.tiles.set(s, this.cut(whole, k, part));
+        this.old.delete(s);
+        this.letGo(from, whole);
+        continue;
+      }
       const data = this.terrain.dataTile(treeDataTile(k));
       // Low priority: after the terrain's own tiles (whose priorities are pixels of error).
       if (!data) this.terrain.requestDataTile(treeDataTile(k), 1);
@@ -891,6 +1094,7 @@ export class ForestLayer {
           if (was) this.dispose(was);
           this.tiles.set(s, this.build(r.value));
           this.old.delete(s);
+          if (!part.crestOnly) this.wanted = null;
           done = true;
           break;
         }
@@ -913,10 +1117,11 @@ export class ForestLayer {
     this.terrain.canopy.treeReach.value = impostors ? Math.max(standing, 1) : 0;
     this.terrain.canopy.nearRadius.value = this.tiers.meshRange.value;
 
-    // Place, and evict tiles not wanted for a while. A part in view is compacted again
-    // once the camera has moved COMPACT_STEP m (a tenth of its distance for far parts): its
-    // meshes then hold only the trees in range, each in its near or far mesh or its impostors
-    // by its own distance. The nearest stale parts go first, within the frame's build budget.
+    // Place, and let go of tiles out of the wanted set in their time (TREE_KEEP). A part in view
+    // is compacted again once the camera has moved COMPACT_STEP m (a tenth of its distance for
+    // far parts): its meshes then hold only the trees in range, each in its near or far mesh or
+    // its impostors by its own distance. The nearest stale parts go first, within the frame's
+    // build budget.
     const ex = this.terrain.exaggerationUniform.value;
     const shownReach = crestRange;
     const meshReach = this.tiers.meshRange.value + this.tiers.meshFade.value;
@@ -932,10 +1137,23 @@ export class ForestLayer {
       for (const tile of this.tiles.values()) tile.compactedAt = null;
       this.grown?.changed();
     }
+    const now = performance.now();
+    const keep = TREE_KEEP.margin * tileSize;
+    const kept: { s: string; tile: TreeTile; usedAt: number; beyond: number }[] = [];
     for (const [s, tile] of this.tiles) {
       tile.seen = false;
-      if (wanted.has(s)) {
+      let used = wanted.has(s);
+      let beyond = Infinity;
+      if (!used) {
+        const twin = tile.crestOnly ? s.slice(0, -1) : `${s}c`;
+        // Its twin is wanted in its place. A whole part marked old draws on until its
+        // crest-only twin is placed, as an old part does until its new one is.
+        if (wanted.has(twin)) used = !tile.crestOnly && this.old.has(s) && !this.tiles.has(twin);
+        else beyond = this.center.copy(tile.origin).normalize().distanceTo(radial) * R - reach;
+      }
+      if (used) {
         tile.lastUsed = this.frame;
+        tile.usedAt = now;
         const radius = instanceSphere(tile.origin, tile.extent, ex, TREE_MARGIN, this.center);
         const inView = !view || !sphereOutsideView(this.center, radius, view);
         const nearest = this.center.distanceTo(eye) - radius;
@@ -946,12 +1164,14 @@ export class ForestLayer {
           stale.push({ tile, nearest });
         // Mesh trees far behind: their buffers go.
         if (nearest > meshReach + 600) this.dropMeshes(tile);
-      } else if (this.frame - tile.lastUsed > 120) {
-        this.dispose(tile);
-        this.tiles.delete(s);
-        this.old.delete(s);
+      } else {
+        const frames = this.frame - tile.lastUsed;
+        if (treePartGoes(frames, (now - tile.usedAt) / 1000, beyond, keep)) this.letGo(s, tile);
+        // Counted against the most kept only past the frames: none goes sooner than it did.
+        else if (frames > TREE_KEEP.frames) kept.push({ s, tile, usedAt: tile.usedAt, beyond });
       }
     }
+    for (const { s, tile } of overKept(kept)) this.letGo(s, tile);
     stale.sort((a, b) => a.nearest - b.nearest);
     const sorts = layerLease(this.builds, this.ownSorts, this.compactBudgetMs, 'tree sorting');
     for (const { tile } of stale) {
@@ -1283,12 +1503,26 @@ export class ForestLayer {
       impostors,
       origin: inst.origin,
       lastUsed: this.frame,
+      usedAt: performance.now(),
       extent: instanceExtent([...inst.lists.values()], INSTANCE_FLOATS),
       compactedAt: null,
       seen: false,
       nearest: Infinity,
       crestOnly: inst.part.crestOnly === true,
     };
+  }
+
+  /** A whole part cut down to its crests, as crest-only part `part` of `tile` (`crestTrees`). */
+  private cut(whole: TreeTile, tile: TileKey, part: TreePart): TreeTile {
+    return this.build(
+      crestTrees({
+        tile,
+        part,
+        origin: whole.origin,
+        lists: new Map(whole.lists.map((l) => [l.key, l.data])),
+        shapes: new Map(whole.lists.flatMap((l) => (l.own ? [[l.key, l.own] as const] : []))),
+      }),
+    );
   }
 
   /**
@@ -1321,6 +1555,15 @@ export class ForestLayer {
   private drop(touched: (key: string) => boolean): void {
     for (const key of this.building.keys()) if (touched(key)) this.building.delete(key);
     for (const key of this.tiles.keys()) if (touched(key)) this.old.add(key);
+    this.wanted = null;
+  }
+
+  /** Lets go of a placed part that is no longer kept. */
+  private letGo(key: string, tile: TreeTile): void {
+    this.dispose(tile);
+    this.tiles.delete(key);
+    this.old.delete(key);
+    if (!tile.crestOnly) this.wanted = null;
   }
 
   /** Drops all trees (world change). */
@@ -1329,6 +1572,7 @@ export class ForestLayer {
     for (const tile of this.tiles.values()) this.dispose(tile);
     this.tiles.clear();
     this.old.clear();
+    this.wanted = null;
   }
 
   dispose(): void;

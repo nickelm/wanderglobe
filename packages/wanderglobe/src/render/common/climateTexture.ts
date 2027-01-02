@@ -42,7 +42,6 @@ import {
   mix,
   select,
   texture,
-  uniform,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -50,6 +49,7 @@ import { CUBE_FACES, directionToCubeFace } from '../../core/coords';
 import type { Vec3d } from '../../core/vec3d';
 import { LAPSE_RATE } from '../../world/climate';
 import type { World } from '../../world/pipeline';
+import { sceneUniform } from './sceneUniforms';
 
 type V3 = Node<'vec3'>;
 
@@ -113,7 +113,7 @@ export class ClimateTexture {
   readonly texture: DataArrayTexture;
 
   /** Texels per face edge, for `sampleFine`. */
-  private readonly size = uniform(1);
+  private readonly size = sceneUniform(1);
 
   constructor(private n = 1) {
     this.size.value = n;
