@@ -764,7 +764,7 @@ export function planLink(
     wander(points, s, cls, routedCrossings, G, task, radius, isRoad ? banks : null);
     bends?.(points);
   }
-  const moved = isRoad && keepOffBanks(points, s, bed, routedCrossings, banks, radius);
+  const moved = isRoad && keepOffBanks(points, s, bed, routedCrossings, banks, height, radius);
   if (G.seed !== undefined || moved)
     for (let i = 1; i < points.length; i++)
       s[i] = s[i - 1]! + points[i]!.distanceTo(points[i - 1]!) * radius;

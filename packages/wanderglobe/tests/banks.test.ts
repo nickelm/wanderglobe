@@ -1,6 +1,7 @@
 /** Roads beside rivers (WP-2.296): no bend cut through water, the bed off the bank, the design over the water. */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
+import { CHANNEL_PROTECTION } from '../src/world/edits';
 import { simplify, STRUCTURE } from '../src/world/networks/alignment';
 import { BANK_TUNING, bankClear, Banks, fillOver, keepOffBanks } from '../src/world/networks/banks';
 import { alignLink, CROSSING_FIELDS, NETWORK, planLink } from '../src/world/networks/link';
@@ -148,7 +149,17 @@ describe('a road along a bank', () => {
   it('moves off it, smoothly, and comes back to its line', () => {
     const points = straight();
     expect(leastEdge(points, at)).toBeLessThan(0);
-    expect(keepOffBanks(points, s, () => 4.5, [], banks(), R)).toBe(true);
+    expect(
+      keepOffBanks(
+        points,
+        s,
+        () => 4.5,
+        [],
+        banks(),
+        () => 100,
+        R,
+      ),
+    ).toBe(true);
     expect(leastEdge(points, at)).toBeGreaterThan(4.5 + bankClear(60) - 1);
     expect(tightest(points)).toBeGreaterThan(BANK_TUNING.bend / 2);
     // Far from the river no point moves, to the bit.
@@ -156,10 +167,34 @@ describe('a road along a bank', () => {
     for (const i of [0, 50, 100, 500, 550, 600]) expect(points[i]).toEqual(before[i]);
   });
 
+  it('goes past the whole protection on ground that needs a fill', () => {
+    const points = straight();
+    keepOffBanks(
+      points,
+      s,
+      () => 4.5,
+      [],
+      banks(),
+      () => 90,
+      R,
+    );
+    expect(leastEdge(points, at)).toBeGreaterThan(
+      4.5 + bankClear(60) + CHANNEL_PROTECTION.fade - 1,
+    );
+  });
+
   it('meets the river where it crosses it', () => {
     const points = straight();
     const cross = [{ at: points[300]!.clone(), width: 60 }];
-    keepOffBanks(points, s, () => 4.5, cross, banks(), R);
+    keepOffBanks(
+      points,
+      s,
+      () => 4.5,
+      cross,
+      banks(),
+      () => 100,
+      R,
+    );
     expect(points[300]).toEqual(straight()[300]);
   });
 

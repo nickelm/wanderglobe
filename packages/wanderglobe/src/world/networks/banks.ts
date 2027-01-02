@@ -99,7 +99,8 @@ export class Banks {
 
 /**
  * Moves the line `points` (arc lengths `s`) off the banks of the rivers it does not cross there,
- * until its bed, `bed(i)` m to either side, lies `bankClear` m off the water's edge. A point
+ * until its bed, `bed(i)` m to either side, lies `bankClear` m off the water's edge, and
+ * past the protection's fade too where the ground (`height`) is so low that it takes a fill. A point
  * moves straight away from the water; its dry neighbors within the ease go as far the same way, and two
  * running means over half of that bring the shift in and out without a kink. So a hairpin moves as a
  * whole, where a shift along its normals would fold it. Where the line has moved, the routed line's
@@ -112,6 +113,7 @@ export function keepOffBanks(
   bed: (i: number) => number,
   crossings: readonly { at: Vec3d; width: number }[],
   banks: Banks,
+  height: (d: Readonly<Vec3d>) => number,
   radius: number,
 ): boolean {
   const n = points.length;
@@ -141,8 +143,13 @@ export function keepOffBanks(
     let most = 0;
     for (let i = 1; i + 1 < n; i++) {
       const b = banks.at(points[i]!);
-      const short = b ? Math.min(bed(i) + bankClear(b.width) - b.edge, T.most) : 0;
-      if (!b || short <= T.least || free(i) <= 0) continue;
+      if (!b) continue;
+      const fade = CHANNEL_PROTECTION.fade;
+      let short = bed(i) + bankClear(b.width) - b.edge;
+      // On ground that needs a fill, on past where the bank's protection fades out.
+      if (short > -fade && height(points[i]!) < b.level() + T.over) short += fade;
+      short = Math.min(short, T.most);
+      if (short <= T.least || free(i) <= 0) continue;
       // Where the line runs at the river rather than along it, moving it back is no help.
       const away = b.away();
       const [p, q] = [points[i - 1]!, points[i + 1]!];
