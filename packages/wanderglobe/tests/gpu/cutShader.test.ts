@@ -116,7 +116,7 @@ describe.skipIf(!gpu)("the shared grid's vertex functions (GPU)", () => {
     for (const x of [tileBuf, out, morphs]) x.destroy();
   });
 
-  it('hold a vertex still to a millimeter near an eye that walks', async () => {
+  it('hold a vertex still to a millimeter near an eye that walks, alike on two levels', async () => {
     const R = 500_000;
     const n = 64 * 2 ** 12;
     const face = 2;
@@ -142,7 +142,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let k = gid.x;
   if (k >= ${eyes.length * at.length}u) { return; }
   let g = at[k % ${at.length}u];
-  out[k] = vec4f(cutLocal(${face}, g.x, g.y, ${n}, eyes[k / ${at.length}u]), 0.0);
+  let a = eyes[k / ${at.length}u];
+  let p = cutLocal(${face}, g.x, g.y, ${n}, a);
+  // The same vertex on the next finer level, which a leaf beside it may draw.
+  let same = all(p == cutLocal(${face}, 2 * g.x, 2 * g.y, ${2 * n}, a));
+  out[k] = vec4f(p, select(1.0, 0.0, same));
 }`),
       [eyeBuf, atBuf, out],
       [Math.ceil((eyes.length * at.length) / WORKGROUP_SIZE), 1, 1],
@@ -150,6 +154,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     gpu!.flush();
     const got = new Float32Array(await gpu!.read(out));
     let worst = 0;
+    let torn = 0;
     eyes.forEach(([ua, va], e) => {
       const anchor = cubeFaceUvToDirection(face, ua, va).scale(R);
       at.forEach(([x, y], v) => {
@@ -159,9 +164,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         const o = (e * at.length + v) * 4;
         const off = Math.hypot(got[o]! - exact.x, got[o + 1]! - exact.y, got[o + 2]! - exact.z);
         worst = Math.max(worst, off);
+        torn += got[o + 3]!;
       });
     });
     expect(worst).toBeLessThan(1e-3);
+    expect(torn).toBe(0);
     for (const x of [eyeBuf, atBuf, out]) x.destroy();
   });
 });

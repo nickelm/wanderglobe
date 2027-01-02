@@ -3,7 +3,8 @@
  * D-574): a body walks along a road at 6 m/s and turns on the spot, the CDLOD cut of lodCut.ts is
  * run frame by frame as `TerrainRenderer.updateCut` runs it, and fixed points of the ground, edited
  * (roads' cuts and banks, pads, a village's terraces) and natural, are followed through the surface
- * its leaves draw. Whatever moves a fixed point in view is the morph's doing.
+ * its leaves draw. Whatever moves a fixed point is the morph's doing, and with `SINE` also the card's:
+ * what the ground did until WP-2.228a, whose vertex shader took a builtin sine.
  *
  *   SEED=1983 GIVEN=<history> ALIGNMENTS=<record> \
  *   npx vitest run --config vitest.tools.config.ts tools/stillGround.preview.ts --disable-console-intercept
@@ -487,12 +488,12 @@ function measure(
     const at = (xs: number[]) => xs.filter((_, k) => k % FPS === 0).map((x) => x.toFixed(2));
     console.log(`${name}: needed ${needs.filter((_, k) => k % FPS === 0).join(' ')}`);
     console.log(`${name}: fit ${at(fits).join(' ')}`);
-    for (const k of [0, poses.findIndex((q) => q.part > 0)]) {
-      const q = poses[Math.max(0, k)]!;
+    for (let k = 0; k < poses.length; k += 10 * FPS) {
+      const q = poses[k]!;
       const lat = Math.asin(q.d.y);
       const lon = Math.atan2(q.d.x, q.d.z);
       console.log(
-        `${name}: at ${(lat / DEG).toFixed(6)}, ${(lon / DEG).toFixed(6)}, heading ${(q.heading / DEG).toFixed(0)}`,
+        `${name}: ${k / FPS} s, ${(lat / DEG).toFixed(6)}, ${(lon / DEG).toFixed(6)}, heading ${(q.heading / DEG).toFixed(0)}`,
       );
     }
   }
