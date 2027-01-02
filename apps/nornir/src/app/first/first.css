@@ -212,6 +212,11 @@
   align-self: flex-end;
   width: 220px;
   margin: -22px -22px -22px 0;
+  /* A long weapon fades out where the picture ends. */
+  mask:
+    linear-gradient(transparent, #000 7%),
+    linear-gradient(90deg, transparent, #000 7% 93%, transparent);
+  mask-composite: intersect;
 }
 
 .first-portrait[hidden] {
@@ -241,7 +246,7 @@
 
 .first-heroes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: 12px;
 }
 
@@ -250,7 +255,6 @@
   flex-direction: column;
   gap: 5px;
   align-items: center;
-  justify-content: center;
   min-height: 132px;
   padding: 12px 8px;
   text-align: center;

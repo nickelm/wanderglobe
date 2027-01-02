@@ -93,7 +93,10 @@ try {
   await page.fill('.first-going input', await page.textContent('.first-main h2'));
   await page.click('.first-going .ni-main');
   await page.waitForTimeout(100);
-  check('but with its name', (await asked(page)).endsWith('remove Tove, forget Aarhus'));
+  check(
+    'but with its name',
+    (await asked(page)).endsWith('remove Tove, remove Gorm, forget Aarhus'),
+  );
   check('and another is turned to', (await page.textContent('.first-seed-of')) === 'Seed 1983');
   await page.keyboard.press('Tab');
   await page.click('button:text-is("New world")');

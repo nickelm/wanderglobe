@@ -53,8 +53,8 @@ export const STAGE_TUNING = {
   post: { height: 3, x: 1.5, z: -0.35, edge: 0.84 },
   /** The same in heights of the face, from the chin to the brow's top. */
   face: { span: 2.7, at: 0.62 },
-  /** A portrait: what it frames and the height it looks at, in statures, and how far the figure is turned. */
-  portrait: { span: 0.86, at: 0.63, turn: -0.4 },
+  /** A portrait: what it frames (`broad` for a troll) and the height it looks at, in statures, and how far the figure is turned. */
+  portrait: { span: 0.86, broad: 1, at: 0.63, turn: -0.4 },
   /** How far the camera stands over what it looks at, a share of its distance: 0 for a face. */
   over: 0.07,
   /** How fast the camera follows a change (1/s). */
@@ -541,7 +541,7 @@ export class CreatorStage {
     let at = Math.max(T.body.low * span * this.zoom, T.body.at * height);
     let ahead = 0;
     if (this.sits) {
-      span = T.portrait.span * height;
+      span = (figure!.appearance.people === 'troll' ? T.portrait.broad : T.portrait.span) * height;
       at = T.portrait.at * height;
     } else if (this.focus === 'face') {
       // The middle of the face as the head carries it now: a troll's lies under its brow.
