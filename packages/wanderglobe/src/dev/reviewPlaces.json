@@ -1466,7 +1466,7 @@
       "package": "WP-2.295",
       "date": "2027-01-02",
       "name": "the round map among the roads round Docrof",
-      "look": "Five ways meet at this town. Each road on the round map should leave the town in the direction it leaves it below.",
+      "look": "Two roads meet at this town, one from the north and one from the south-east, and a track comes from the east. On the round map each should leave the town in the direction it leaves it below.",
       "eye": {
         "lat": -41.251172,
         "lon": -175.678431,
