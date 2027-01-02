@@ -40,6 +40,7 @@ import { COMBAT, SHAPE_RULE, STAG_RULE } from '../combat';
 import { build, buildPerSecond, PLAIN, shareAt } from '../classes';
 import type { ClassId } from '../classes';
 import type { ArmorWeight, OffHandClass, WeaponClass } from '../items';
+import { foeKind } from './kinds';
 import type { KindId } from './kinds';
 import { isMember, MEMBER_GEAR } from './members';
 
@@ -552,8 +553,10 @@ export const FOES = {
 /** The row of a kind on a people's body: the kind's own for its usual people or for none. */
 /** A member of a group has the body of its people's rövare. */
 export function foeVariant(of: KindId, people?: string | null, usual?: string): FoeVariant {
-  const kind = isMember(of) ? 'rovare' : of;
-  const id = !people || people === usual ? kind : `${kind}.${people}`;
+  const like = isMember(of) ? 'rovare' : foeKind(of).like;
+  const kind = like ?? of;
+  const own = like ? foeKind(like).peoples?.[0] : usual;
+  const id = !people || people === own ? kind : `${kind}.${people}`;
   if (!Object.hasOwn(FOES.variants, id)) throw new Error(`foes: no numbers for ${id}`);
   return id as FoeVariant;
 }

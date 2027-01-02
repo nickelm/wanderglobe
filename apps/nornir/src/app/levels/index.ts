@@ -6,8 +6,16 @@ import { KM, Vec3d } from '@nickelm/wanderglobe/core';
 import type { WorldSeed } from '@nickelm/wanderglobe/core';
 import type { WorldMapScene } from '@nickelm/wanderglobe/render';
 import type { OpenedWorld } from '@nickelm/wanderglobe/world';
-import { AreaIndex, Arrivals, pointAt, SheetHaunts, sheetOf } from '../../game/director';
-import type { Area, LevelMap } from '../../game/director';
+import {
+  AreaIndex,
+  Arrivals,
+  Country,
+  Land,
+  pointAt,
+  SheetHaunts,
+  sheetOf,
+} from '../../game/director';
+import type { Area, Landmarks, LevelMap } from '../../game/director';
 import type { Realm, Start } from '../../game/hero';
 import type { Remains } from '../worldMarks';
 import { AreaTitle } from './areaTitle';
@@ -45,8 +53,10 @@ export interface LevelsHost {
   radius: number;
   /** Walks from a village's middle, turned toward `ahead`: the beginning of a hero of `realm`. */
   begin(spot: Vec3d, ahead: Vec3d, realm: Realm): void;
-  /** Who lives round the starts that have a sheet (`SheetHaunts`), null where no world is open. */
-  populate(haunts: SheetHaunts | null): void;
+  /** What stands in the land that somebody may live at. */
+  marks: Landmarks;
+  /** Who lives round the start that has a sheet, null where no world is open. */
+  populate(haunts: Land | null): void;
 }
 
 export class WorldLevels {
@@ -110,7 +120,8 @@ export class WorldLevels {
       const { seed, radius } = world.params;
       const { zones } = world.global.finish;
       const { map } = levels;
-      const { names } = world.graphWorld.graph.settlements;
+      const { graph } = world.graphWorld;
+      const { names } = graph.settlements;
       const now = {
         map,
         index: new AreaIndex(map.areas, { seed, radius, zones }),
@@ -124,7 +135,10 @@ export class WorldLevels {
       };
       this.now = now;
       this.sheet = this.sheetIn(map, seed);
-      this.host.populate(this.sheet);
+      const of = { seed, radius, graph, zones };
+      this.host.populate(
+        this.sheet && new Land(this.sheet, of, new Country(of, map, now.index), this.host.marks),
+      );
       this.screen.show(beginnings(map, remains.homes, names));
       this.draw();
       const cells = await levels.cells;

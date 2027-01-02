@@ -90,6 +90,8 @@ export interface DrawnCharacter {
   held: number | null;
   /** A flash of light on it, 0 to 1. */
   flash: number;
+  /** A ghost: nearly white, and one sees through it (D-1694). */
+  ghost?: boolean;
   /** The rank of what is in its hands or hangs at rest (`plan.ts`). */
   hold: number;
 }
@@ -161,6 +163,8 @@ export const SURFACE_TUNING = {
    * without it the back of a figure in the sun is black.
    */
   bounce: { sky: 1.1, sun: 0.2, tint: [1.1, 1, 0.74] },
+  /** How much of a ghost is not there, and how white the rest is. */
+  ghost: [0.5, 0.85],
   /** The widest edge on metal and round a wrist or an ankle, where no figures go (m). */
   gilt: 0.012,
   /** What a metal sees of the sky, of the ground, and its highlight. */
@@ -273,11 +277,13 @@ export function surfaceNodes(
   const T = SURFACE_TUNING;
   const who = uniform(new Vector4()).onObjectUpdate((f, u) => {
     const c = (f.object?.userData.character as DrawnCharacter | undefined) ?? NOBODY;
-    u.value.set(c.row, c.dissolve, c.flash, c.hold);
+    // A ghost's flash is told from another's by being over 2.
+    const [thin, more] = c.ghost ? [T.ghost[0], 2] : [0, 0];
+    u.value.set(c.row, Math.max(c.dissolve, thin), c.flash + more, c.hold);
   }) as unknown as V4;
   const heldGone = uniform(0).onObjectUpdate((f, u) => {
     const c = (f.object?.userData.character as DrawnCharacter | undefined) ?? NOBODY;
-    u.value = c.held ?? c.dissolve;
+    u.value = Math.max(c.held ?? c.dissolve, c.ghost ? T.ghost[0] : 0);
   }) as unknown as F;
 
   // The row and the layer are the same at a triangle's three corners; the edge's distance is not.
@@ -570,7 +576,9 @@ export function surfaceNodes(
         .pow(1 / 3),
     );
     const out = lit.mul(eased.div(most.max(1e-4)));
-    return vec4(mix(out, FLASH, who.z.mul(0.75)), metalness);
+    const ghost = step(1.5, who.z);
+    const white = mix(out, GHOST, ghost.mul(T.ghost[1]));
+    return vec4(mix(white, FLASH, who.z.sub(ghost.mul(2)).mul(0.75)), metalness);
   })().toVar() as unknown as V4;
 
   const isHeld = piece.w.greaterThan(HELD_RANK - 0.5).and(piece.w.lessThan(HANGS - 0.5));
@@ -633,3 +641,5 @@ export function surfaceNodes(
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 const FLASH = vec3(1.4, 1.05, 0.75);
+/** And of a ghost. */
+const GHOST = vec3(0.72, 0.82, 0.9);

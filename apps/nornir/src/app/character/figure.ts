@@ -308,7 +308,7 @@ export class CharacterFigure {
 
   set dissolve(d: number) {
     this.drawn.dissolve = Math.min(1, Math.max(0, d));
-    this.castShadows = this.drawn.dissolve < 0.5;
+    this.castShadows = !this.drawn.ghost && this.drawn.dissolve < 0.5;
   }
 
   /** The same for its weapons alone, where they do not go with the body; null where they do. */
@@ -328,6 +328,12 @@ export class CharacterFigure {
   set castShadows(on: boolean) {
     if (this.layer) this.layer.entity.castShadows = on;
     else this.mesh.castShadow = on;
+  }
+
+  /** Whether it is a ghost's: pale, seen through, and without a shadow. */
+  set ghost(on: boolean) {
+    this.drawn.ghost = on;
+    this.castShadows = !on && this.dissolve < 0.5;
   }
 
   /** A flash of light on the whole figure when it is struck, 0 to 1. */
