@@ -1172,6 +1172,48 @@
   display: none;
 }
 
+/* ---- The hour and the weather ---- */
+
+.ni-sky {
+  display: grid;
+  gap: 2px;
+  padding: 6px 11px 7px;
+}
+
+.ni-sky.ni-unknown {
+  display: none;
+}
+
+.ni-sky-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.ni-sky-hour,
+.ni-sky-warmth {
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.ni-sky-icon,
+.ni-sky-arrow {
+  display: grid;
+}
+
+.ni-sky-arrow[hidden] {
+  display: none;
+}
+
+.ni-sky-wind {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  pointer-events: auto;
+}
+
 /* ---- The round map ---- */
 
 .ni-map {

@@ -257,8 +257,9 @@ export class Fighter {
   movedAt = -Infinity;
   /** When it may cast each spell that has a wait again (s). */
   readonly spellAt = new Map<SpellId, number>();
-  /** Its next spell is a quick one; and when it may have another so (s). */
+  /** Its next spell is a quick one, until when unless a spell follows; and when it may have another so (s). */
   quick = false;
+  quickUntil = -Infinity;
   quickAt = -Infinity;
   /** What charms lie on it (WP-2.213). */
   readonly charmed = new Charmed();

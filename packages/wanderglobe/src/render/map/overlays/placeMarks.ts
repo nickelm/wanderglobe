@@ -22,7 +22,8 @@ export interface GamePlace {
   settlement?: number;
 }
 
-export type PlaceLayer = 'towns' | 'places';
+/** `near`: the dots of the closest look alone (`buildNearMarks`). */
+export type PlaceLayer = 'towns' | 'places' | 'near';
 
 export const PLACE_SIZE = 26;
 
@@ -35,8 +36,47 @@ export const TOWN_DOT: Readonly<
   village: { size: 6, bands: ['region'] },
 };
 const DOT = { color: 0xf5c542, casingColor: 0x3a2a16, casing: 1.5 } as const;
+/** A hamlet's dot on the round map (CSS px of its picture). */
+export const HAMLET_DOT = 4.5;
 /** The pale edge round a shield, which also fills its cuts (px). */
 const SHIELD_CASING = 2;
+
+/**
+ * The dots that only the small map has: the settlements whose own dot gave way to a game's shield, for
+ * it draws no shields, and the hamlets within `reach` (rad) of `at`, for it is the closest look at the
+ * country; none with a reach of 0. They lie under the other dots.
+ */
+export function buildNearMarks(
+  settlements: Pick<SettlementList, 'points' | 'population'>,
+  places: readonly GamePlace[],
+  at: Readonly<Point>,
+  reach: number,
+): MapOverlays<PlaceLayer> {
+  const { points, population } = settlements;
+  const taken = new Set(places.map((p) => p.settlement));
+  const least = reach > 0 ? Math.cos(reach) : 2;
+  const marks: OverlayMark<PlaceLayer>[] = [];
+  for (let i = 0; i < population.length; i++) {
+    const own = TOWN_DOT[settlementKind(population[i]!)];
+    if (own && !taken.has(i)) continue;
+    const [x, y, z] = [points[3 * i]!, points[3 * i + 1]!, points[3 * i + 2]!];
+    if (!own && x * at[0] + y * at[1] + z * at[2] < least) continue;
+    const size = own?.size ?? HAMLET_DOT;
+    marks.push({
+      ...DOT,
+      axis: [0, 0, 0],
+      outline: 0,
+      layer: 'near',
+      shape: 'dot',
+      point: [x, y, z],
+      length: size,
+      width: size,
+      casing: own ? DOT.casing : 1,
+      bands: own?.bands ?? ['region'],
+    });
+  }
+  return { lines: [], marks: marks.sort((a, b) => a.length - b.length) };
+}
 
 /** The marks, the smaller places first, so that the greater lie over them. */
 export function buildPlaceMarks(

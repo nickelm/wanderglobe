@@ -4312,9 +4312,50 @@ World track draws it, the class and interface session shows it while the ground 
 
 **Done when:** it reads as a drawn map at a village, in the hills and at a coast; it holds the page for no more than 50 ms at a time and adds nothing to a frame once drawn.
 
+**Also** (Niklas, 2027-01-01, of the round map by Freksolm: "I see a straight road there, but no mention of a town or the actual winding of the road"): in the map's nearest band a road is drawn by its aligned line, and the towns have their dots.
+
+**Built** (2027-01-02): `src/render/map/parchment/` and `parchmentMap(view, world, options)` in `@nickelm/wanderglobe/render`; the README's section "A map on parchment" has the call, `visual-style.md`'s "The Parchment Map" the look. `GENERATOR_VERSION`, `ALIGNMENT_VERSION` and the contract's digests stand.
+
+- **The sheet.** Center, side (100 m to 20 km, 5 km by default), size (256 to 2048 px), the paper's color, a color behind it or plain paper to the edge, a title. It gives the canvas, its meters per pixel, where the frame lies and `at(direction)` for the hero's mark; north is up. `onStep` comes after the land and again after roads, houses and names.
+- **From what is at hand.** The page reads tiles, rivers, climate, alignments, plans, fields and stones in slices of a few milliseconds; a worker draws. It asks for what it lacks and names it in `lacks`; `refresh()` draws again once more has come. A town without a plan gets roofs by its size.
+- **Near sheets.** Under 1.8 km plots, hedges, gardens and the names over the doors come (smithy, inn, shrine, mill), from the plans (D-1663).
+- **The round map.** `infra/roadLines.ts` takes the laid roads, simplified to 40 m, at their own heights, with the bridges on them; roads not laid yet and the Continent band keep the coarse line. Under 120 km the small map marks the hamlets, and settlements under a game's shield. The large map's roads wind in its nearest band too.
+
+**Costs.** On this machine, without a GPU:
+
+| Step                                            | Takes                    | Longest hold of the page |
+| ----------------------------------------------- | ------------------------ | ------------------------ |
+| Reading the world (page)                        | 80 to 180 ms of slices   | 11 ms in one slice       |
+| Land (worker, 1024 px; 2048 px)                 | 62 to 240 ms; 288 ms     | none                     |
+| Roads, houses, names (worker, 1024 px; 2048 px) | 3 to 41 ms; 27 ms        | none                     |
+| The whole call in Chromium, three runs          | 250 to 301 ms            | 8 to 33 ms               |
+| The map's roads, once when the map is built     | 53 ms before, 116 ms now | as long as it takes      |
+
+Nothing is added to a frame of the world. The map draws 64,973 line segments on seed 1983 where it drew 36,470, and its own work a frame is 0.02 to 0.03 ms as before.
+
+**What to look at.** The two review places, for the round map. The sheets come with the screen that shows them (WP-2.292's session); until then `tools/parchment.preview.ts` draws them (`VIEWS=freksolm:5000,denog:600`) from places that `tools/parchmentKeep.preview.ts` has kept.
+
+**Not verified.** The call from end to end in the app: the reading was run on the real `WorldScene` at Freksolm (158 ms, 4.6 ms at the longest, nothing lacking) and the call with its worker in Chromium on a kept world, never both at once. The round map in the app itself, and frame times on a GPU. No bridge has come into a sheet yet. Only seed 1983 was drawn.
+
+**Open.**
+
+- The map's roads are built in one go, 116 ms on this machine, once when a world is opened. Recommendation: leave it, and slice it if the G14 shows a hitch.
+- The round map's picture has 80 m to the pixel, so at its closest zoom the road is right but soft. Recommendation: that zoom shows a parchment sheet later, in place of a finer globe.
+- A road by Docrof crosses a lake with no bed in the world; the sheet draws dots there. Recommendation: WP-2.309 takes it.
+
+**Signed off** 2027-01-02, from pictures (Niklas: "Wow, that's a great parchment map. … The round map is awesome. … Signing off"). D-1686 to D-1688; the road by Docrof goes to WP-2.309. To follow: an icon at each landmark (D-1688).
+
 ### WP-2.300 to WP-2.303 Living heights
 
 World track, after WP-2.231b (P-100, D-1645 to D-1647). Scopes and each package's _done when_ stand in the proposal's table: WP-2.300 sorted ground, WP-2.301 stone, WP-2.302 the forest's torn edge, WP-2.303 snow and meltwater. Each is a layer that can be switched off (D-814), costs at most 0.5 ms a frame on the G14, and leaves the large relief as it is.
+
+### WP-2.228 Ground that stays still, and plants that give way
+
+World track, in work since 2027-01-02, after WP-2.295 (Niklas, 2027-01-01: "The road/riverbank around there still shivers. Did we get around to looking at that?"). Two parts on branches of their own.
+
+**WP-2.228a, the shiver.** D-574 names the cause: as one walks or turns, the ground's tiles slide from a coarser shape to a finer one, and that slide is timed for natural ground. Road cuts, banks, pads and walls slide 5 to 20 times as far in the same time, so the eye sees them rise and sink. Files: `src/render/common/terrain/` (`lodCut.ts`, `quadtree.ts`, `detailKernel.ts`, the page summary), `src/render/world/terrain/`, `tools/editsMorph.preview.ts`. _Done when_ a walk along the reported road (seed 1983, 51.377386, 113.883107) and past a village pad moves no edited ground by more than about a pixel a frame, and by no more in all than natural ground beside it moves today; turning on the spot moves none of it; the bench paths draw at most 10% more triangles, and a walk asks for no more than 10% more tiles; no crack opens.
+
+**WP-2.228b, plants that give way.** Fronds, branches of bushes, saplings, grass and tall flowers bend away from one who passes and come back behind (Niklas at Pael Kych, 2026-12-30). Files: `src/render/world/ground/`, `src/render/world/forest/undergrowth*`, the wind's shader part. _Done when_ a walk through ferns parts them without a plant standing through the walker; several figures may pass at once; the cost is a few instructions in the vertex stage of the near plants, none where nobody is; and it switches off.
 
 ### WP-2.309 Roads that keep out of lakes and ponds
 
@@ -5348,7 +5389,7 @@ _Done when_: healing and striking by turns changes no target; keys are given and
   - _Landmarks_ on the compass with small labels: a town's middle, its inn, guild hall and temple, and a ruin (`world/landmarks.ts`).
   - _A hollow diamond_ on the plate of an animal that is not hostile (the history track's WP-3.22c gives the fact).
   - _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
-- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`). **Status 2027-01-02: signed off** (D-1641 to D-1643, hold; D-1671, Quick Cast's 5 s). `interface/skyPanel.ts` draws it, `world/sky.ts` names what the engine's calendar, weather report and wind say; Alt with H or the Game tab turns it on and off.
 
 ### WP-2.307 After the first hero's play
 
@@ -5672,7 +5713,7 @@ World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `
 
 World track (D-1623), after WP-2.294 (Niklas: "maybe the Celtic temple should take a leaf out of that book"). The crowns over the temple's roof are drawn with the leaves of the grown trees. _Done when_ they match the street's trees in summer, fall and winter, near and far, and the small lights hang on them.
 
-**Built** 2027-01-02, for Niklas to judge from pictures. The part `temple-grove` keeps its boughs and loses its leaves; its manifest says where 48 masses of them are (`masses`), `leavesOf` (`src/world/settlements/grown/leaves.ts`) stands them in the plan, and `GrownLayer` hands them to `SettlementTrees`. No plan changes and nothing is stored: the masses follow from the house. The lights, 130 in place of 96, hang on the places that `massPlaces` gives. The leaves cost one draw of 1,022, 506 or 260 triangles near, middle and far; the temple itself falls from 9,571 triangles to 6,715, and the Celtic file from 0.77 to 0.68 MB. A temple that burnt has no leaves and no lights. Left out: the guardian tree keeps its own leaves, since it is to walk one day (D-1530) and the masses stand still. Not measured: frame time on a real GPU.
+**Built** 2027-01-02, for Niklas to judge from pictures. The part `temple-grove` keeps its boughs and loses its leaves; its manifest says where 48 masses of them are (`masses`), `leavesOf` (`src/world/settlements/grown/leaves.ts`) stands them in the plan, and `GrownLayer` hands them to `SettlementTrees`. No plan changes and nothing is stored: the masses follow from the house. The lights, 130 in place of 96, hang on the places that `massPlaces` gives. The leaves cost one draw of 1,022, 506 or 260 triangles near, middle and far; the temple itself falls from 9,571 triangles to 6,715, and the Celtic file from 0.77 to 0.68 MB. A temple that burnt has no leaves and no lights. Left out: the guardian tree keeps its own leaves, since it is to walk one day (D-1531) and the masses stand still. Not measured: frame time on a real GPU.
 
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
