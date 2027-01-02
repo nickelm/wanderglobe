@@ -474,7 +474,7 @@ export class BrowserBench {
       size: [canvas.width, canvas.height],
       devicePixelRatio: window.devicePixelRatio,
       // The page's URL switches, so that two runs can be told apart (`?bindings=three`).
-      query: window.location.search,
+      query: (window as { location?: Location }).location?.search ?? '',
       // What it was drawn with: the render scale of the pin and the scene's samples a pixel
       // (three's count: 4 with MSAA, 0 without), and in one frame of how many three's path was
       // timed by part (0: in none).
