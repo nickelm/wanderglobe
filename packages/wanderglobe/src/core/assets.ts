@@ -1,7 +1,7 @@
 /**
  * Where the package's runtime files load from (WP-2.137, D-790): the three label fonts
- * (`assets/fonts/`) and the nine module workers: in the published package eight in
- * `dist/workers/`, and the water sheets' beside its layer in the renderer.
+ * (`assets/fonts/`) and the module workers: in the published package most in `dist/workers/`, the
+ * water sheets' and the parchment map's beside their own modules in the renderer.
  *
  * By default each file loads by `new URL('…', import.meta.url)` beside the module that needs
  * it, the pattern Vite, webpack 5, Rollup with its URL plugin, Parcel 2 and plain browser
@@ -42,7 +42,7 @@ export function assetUrl(path: string): URL | undefined {
 
 /**
  * The worker `name` (`worldgen`, `water`, `alignment`, `city`, `paint`, `forestKit`, `materialKit`,
- * `walk`, and `sheet` in a `folder` of its own) started from
+ * `walk`, and `sheet` and `parchment` in a `folder` of their own) started from
  * `<base>/dist/<folder>/<name>.worker.js` when an asset base is set, else undefined: the caller
  * then starts it with its own `new Worker(new URL('./….worker.ts', import.meta.url), { type:
  * 'module' })`, written out so that bundlers see the worker.

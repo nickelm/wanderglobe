@@ -664,10 +664,15 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   /**
    * Replaces the overlays of moving things (flights, carriers) every frame: each
    * layer's instance buffers are rewritten in place while they have room, and grow
-   * to the next power of two when they do not.
+   * to the next power of two when they do not. With `only`, the other layers stay as they are.
    */
-  updateOverlays(o: MapOverlays<L>, heightAt: (p: Readonly<Point>) => number): void {
+  updateOverlays(
+    o: MapOverlays<L>,
+    heightAt: (p: Readonly<Point>) => number,
+    only?: readonly L[],
+  ): void {
     this.layers.forEach((layer, i) => {
+      if (only && !only.includes(layer)) return;
       const list = this.meshes.get(layer) ?? [];
       this.alsoIn(layer, [...o.lines, ...o.marks]);
       const kinds = [

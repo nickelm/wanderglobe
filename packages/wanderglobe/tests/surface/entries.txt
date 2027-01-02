@@ -654,6 +654,11 @@
   type ObserverPose
   type ObserverStation
   OrbitCamera
+  PARCHMENT_MOST
+  type ParchmentLack
+  type ParchmentMap
+  type ParchmentOptions
+  type ParchmentStep
   type PathLayer
   type PlaceShield
   PlanetLighting
@@ -694,6 +699,7 @@
   litModelMaterial
   loadLabelFonts
   modelGeometry
+  parchmentMap
   placeCameraRelative
   placePlanetCentered
   probeWebGpu
