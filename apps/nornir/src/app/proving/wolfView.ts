@@ -17,7 +17,7 @@
  * the host hangs from the root keeps its own size.
  */
 import type { Group } from 'three/webgpu';
-import type { RestActivity, WolfState } from '../../game/wolves';
+import type { RestActivity, Wolf, WolfState } from '../../game/wolves';
 
 /** What a figure needs to know of its wolf each frame. */
 export interface WolfPose {
@@ -66,7 +66,7 @@ export interface WolfView {
 }
 
 /** Makes a wolf's figure. */
-export type WolfViewFactory = () => WolfView;
+export type WolfViewFactory = (wolf: Wolf) => WolfView;
 
 /** A lean or a shift on a spring: it follows `target`, and an impulse throws it. */
 export class Spring {

@@ -1,12 +1,13 @@
 /** The main window (WP-2.264): what its pages say of every class, and what is carried, worn and put on the bars. */
+import { keyList } from '../src/app/interface/keyList';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TAB_ACTIONS } from '../src/app/input/actions';
+import { DEFAULT_BINDINGS, TAB_ACTIONS, withInterface } from '../src/app/input/actions';
 import type { TabAction } from '../src/app/input/actions';
 import { ICONS } from '../src/app/interface/icons';
 import { Bag } from '../src/app/proving/bag';
 import { Deeds } from '../src/app/proving/deedView';
 import { itemFacts, itemLook, kindOf } from '../src/app/proving/itemLook';
-import { MainPages } from '../src/app/proving/mainPages';
+import { MainPages, NOT_IN_HAND } from '../src/app/proving/mainPages';
 import { has, isDeed, itemDeed, itemOf, NO_BARS, put, readBars } from '../src/game/bars';
 import { defaultPlayer } from '../src/game/character/player';
 import type { PlayerCharacter } from '../src/game/character/player';
@@ -42,10 +43,30 @@ function window_(id: ClassId, level: number, trains?: string) {
     refuse: (text) => said.push(text),
   });
   let character: PlayerCharacter = defaultPlayer();
+  // In the hands as in the fight.
+  const { equipment } = character;
+  const { mainHand, offHand: _, ...rest } = equipment.items;
+  const type = HELD[id] ?? 'sword';
+  const shield = ITEM_TYPES.find((t) => t.slot === 'offHand')!;
+  if (mainHand)
+    character = {
+      ...character,
+      equipment: {
+        ...equipment,
+        items: {
+          ...rest,
+          mainHand: { ...mainHand, type } as Item,
+          ...(id === 'tank' || id === 'priest'
+            ? { offHand: { ...mainHand, id: 'a-shield', slot: 'offHand', type: shield.id } as Item }
+            : {}),
+        },
+      },
+    };
   const bag = new Bag({ character: () => character, change: (c) => (character = c) });
   bag.fill(stubPartCatalog());
   deeds.bag = bag;
   const train = vi.fn();
+  const ask = vi.fn();
   const pages = new MainPages({
     fight: {
       combat,
@@ -60,12 +81,15 @@ function window_(id: ClassId, level: number, trains?: string) {
     refuse: (text) => said.push(text),
     train,
     script: () => undefined,
+    ask,
+    keyOf: (a) => (a === 'look' ? 'Alt I' : ''),
+    keys: () => keyList(withInterface(DEFAULT_BINDINGS), [['F2', 'A note']]),
   });
-  return { pages, deeds, bag, said, train, worn: () => character.equipment };
+  return { ask, pages, deeds, bag, said, train, worn: () => character.equipment };
 }
 const cardsOf = (pages: MainPages, tab: TabAction) => pages.page(tab).flatMap((s) => s.cards);
 
-describe('the seven pages', () => {
+describe('the eight pages', () => {
   it.each(CLASS_IDS)('%s: each page speaks at every level, and its buttons fit a slot', (id) => {
     for (const level of [1, 20, 50]) {
       const { pages } = window_(id, level);
@@ -93,9 +117,26 @@ describe('the seven pages', () => {
     const { pages, deeds } = window_(id, 20);
     for (const tab of ['abilities', 'styles', 'magic'].map((t) => tabOf(t)))
       for (const c of cardsOf(pages, tab)) {
-        if (c.button) expect(has(deeds.having, c.button as never), c.id).toBe(true);
+        if (c.button && !pages.more(c.id)!.facts.includes(NOT_IN_HAND))
+          expect(has(deeds.having, c.button as never), c.id).toBe(true);
         if (c.later) expect(c.button, c.id).toBeFalsy();
       }
+  });
+
+  it('has a section for each line of blows, and that of the weapon in hand stands open', () => {
+    const { pages } = window_('lightTank', 50);
+    const folds = pages.page(tabOf('styles')).filter((s) => s.folds);
+    expect(folds.map((s) => s.name)).toEqual(['Sword', 'Axe', 'Hammer', 'Left axe', 'Parry']);
+    expect(folds.filter((s) => s.folds === 'open').map((s) => s.name)).toEqual(['Sword']);
+    expect(folds.at(-1)).toMatchObject({ note: 'no styles', cards: [{ id: 'parrying' }] });
+    const magic = window_('shaman', 50).pages.page(tabOf('magic'));
+    expect(magic.map((s) => s.name)).toEqual([
+      'The best one now',
+      'By level',
+      'Mending',
+      'Augmentation',
+      'Subterranean',
+    ]);
   });
 
   it('marks the bag, and nothing else, as a sample', () => {
@@ -223,5 +264,27 @@ describe('an item on the bars', () => {
     deeds.act(itemDeed(helm));
     expect(bag.wears(helm)).toBe(true);
     expect(said).toHaveLength(1);
+  });
+});
+
+describe('the Game tab', () => {
+  it('opens what there is to set, by the action of its key', () => {
+    const { pages, ask } = window_('tank', 10);
+    const [settings] = pages.page('tabGame');
+    const look = settings.cards.find((c) => c.name === 'Skin and size')!;
+    expect(look.keys).toBe('Alt I');
+    pages.does(look.id, 'do');
+    expect(ask).toHaveBeenCalledWith('look');
+  });
+
+  it('lists the keys as they are, the page’s own at the end', () => {
+    const lists = window_('tank', 10)
+      .pages.page('tabGame')
+      .filter((s) => s.keys);
+    const all = new Map(lists.flatMap((s) => s.keys!.map((k) => [k.name, k.keys])));
+    expect(all.get('Copy the view, for a report')).toBe('Alt P');
+    expect(all.get('This page')).toBe('F1');
+    expect(all.get('Sprint')).toBe('F');
+    expect(lists.at(-1)!.keys).toEqual([{ name: 'A note', keys: 'F2' }]);
   });
 });

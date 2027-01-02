@@ -228,6 +228,8 @@ describe('city rendering data', () => {
     expect(ways.length).toBeGreaterThan(grown.grown.houses.length * 0.6);
     for (const w of ways) {
       const [x, y] = [w[w.length - 2]!, w[w.length - 1]!];
+      // But for the ring worn about the great fire, which comes back on itself.
+      if (w.length > 4 && Math.hypot(x - w[0]!, y - w[1]!) < 0.01) continue;
       const off = Math.min(
         ...grown.streets.flatMap(({ points: p }, k) =>
           Array.from(

@@ -99,6 +99,8 @@ export class SiteLayer {
 
   /** Told of the ground a laid site keeps free of trees. */
   onClear: ((lines: readonly SiteClearing[]) => void) | null = null;
+  /** Told of a laid site that flowers (`LaidSite.flowers`). */
+  onFlowers: ((key: string, site: LaidSite) => void) | null = null;
 
   private held: Held[] = [];
   private field: SiteField | null = null;
@@ -318,6 +320,7 @@ export class SiteLayer {
     if (edits && got.operators.length > 0)
       this.terrain.refreshGround(edits.adoptSite(h.site.key, got.operators) ?? []);
     if (got.clear?.length) this.onClear?.(got.clear);
+    if (got.flowers) this.onFlowers?.(h.site.key, got);
     if (got.more?.length) this.addSites(got.more);
     if (got.stones.length === 0) return;
     h.item = {

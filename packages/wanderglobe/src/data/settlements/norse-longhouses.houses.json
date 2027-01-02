@@ -2,6 +2,7 @@
   "id": "norse-longhouses",
   "title": "Norse longhouses",
   "kit": "medieval-north",
+  "kitFiles": ["norse"],
   "houses": {
     "cottage": {
       "length": [10, 14],

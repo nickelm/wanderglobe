@@ -49,6 +49,7 @@ import { ClimateTexture } from '../common/climateTexture';
 import { CloudLayer } from './clouds/cloudLayer';
 import { Volumetrics } from './clouds/volumetrics';
 import { WeatherTexture } from './clouds/weatherTexture';
+import { SettlementTrees } from './forest/settlementTrees';
 import { ForestLayer } from './forest/forestLayer';
 import { GrassLayer } from './ground/grassLayer';
 import { FLOOR_KIT } from './ground/coverKit';
@@ -411,6 +412,15 @@ export class WorldScene {
     );
     this.cities.grown = this.grown;
     this.cities.group.add(this.grown.group);
+    // Their trees are the forest's (WP-2.294).
+    this.grown.trees = new SettlementTrees(
+      this.forest,
+      this.lighting,
+      this.climate,
+      this.terrain.land,
+      () => this.renderer.samples > 1,
+    );
+    this.grown.group.add(this.grown.trees.group);
     this.grown.lanternLights = this.lanternLights;
     this.fieldBoundaries = new FieldBoundaryLayer(this.terrain, this.lighting);
     for (const layer of [
@@ -462,6 +472,8 @@ export class WorldScene {
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
     this.sites = new SiteLayer(this.terrain, this.lighting);
+    this.sites.onFlowers = (key, { dir, radius, flowers: strength = 0 }) =>
+      this.grass.flowers.setSpot(key, { at: new Vec3d(...dir), radius, strength, sort: 'daisy' });
     // Trees and the shell over them leave the ground a site keeps clear, and what grows low there too.
     this.sites.onClear = (lines) => {
       this.terrain.currentWorld?.infra?.keepClear(lines);
@@ -1109,6 +1121,7 @@ export class WorldScene {
         aboveGround,
         { view: this.weatherView, gameTime: this.gameTime, dt: effectDt },
         this.renderer,
+        cull,
       );
       // Settlements from their plans replace the town scatter where they draw.
       this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;

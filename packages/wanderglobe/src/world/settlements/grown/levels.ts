@@ -14,7 +14,9 @@ import type { Draft } from './houses';
 import { ruleOf } from './houses';
 import { packOf } from './packs';
 import { footprintCorners } from './lines';
+import { hasRoom } from './stylePack';
 import type { Town } from './town';
+import { benchOrder } from './groundOps';
 import type { Bench, GroundPatch, GrownPlan, RetainingRun } from './types';
 
 const LEVEL = {
@@ -54,7 +56,7 @@ export function shaped(
   benches: readonly Bench[],
   streets: readonly Strip[],
 ): HeightAt {
-  const order = benches.map((_, i) => i).sort((a, b) => benches[a]!.z - benches[b]!.z || a - b);
+  const order = benchOrder(benches);
   const rank = new Map(order.map((i, k) => [i, k]));
   const middle = benches.map((b) => {
     let x = 0;
@@ -242,10 +244,28 @@ export function setFloors(t: Town, l: Levels, drafts: readonly Draft[]): void {
   for (const d of drafts)
     if (!d.yard) {
       const { up, down } = postsOf(t, d) ?? { up: LEVEL.dig, down: LEVEL.story };
-      l.benches.push(...dugGround(d, cutGround, up), ...madeGround(d, cutGround, down));
+      l.benches.push(...dugGround(d, cutGround, up));
+      // Nothing is heaped up in a mill's stream.
+      if (d.house.water === undefined) l.benches.push(...madeGround(d, cutGround, down));
     }
-  const ground = shaped(l.base, l.benches, l.strips);
+  let ground = shaped(l.base, l.benches, l.strips);
   floors(t, drafts, ground);
+  // A neighbor's higher terrace may still run in over the floor of a room: there its own ground wins.
+  const own = drafts.filter(
+    (d) => d.buried && !postsOf(t, d) && hasRoom(packOf(t.pack, d.house).houses[d.house.type]),
+  );
+  if (own.length) {
+    for (const d of own)
+      for (const f of d.feet)
+        l.benches.push({
+          ring: footprintCorners(f, 0.3),
+          z: Math.min(d.house.floorZ - 0.25, d.house.frontZ! + 0.1),
+          tilt: [0, 0],
+          over: true,
+        });
+    ground = shaped(l.base, l.benches, l.strips);
+    floors(t, drafts, ground, new Set(own));
+  }
   l.walls = l.walls.map((w) => measured(w, ground));
 }
 
@@ -442,13 +462,20 @@ function yards(t: Town, drafts: readonly Draft[], ground: HeightAt, benches: Ben
 }
 
 /** Floors a plinth over the ground at the door, never under the ground at any wall. */
-function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
+function floors(
+  t: Town,
+  drafts: readonly Draft[],
+  ground: HeightAt,
+  /** Houses whose floors are set. */
+  set?: ReadonlySet<Draft>,
+): void {
   for (const d of drafts) {
     const h = d.house;
     const f = d.feet[0]!;
     const plinth = ruleOf(packOf(t.pack, h), h.type).plinth;
+    const whole = packOf(t.pack, h).houses[h.type]?.whole;
     // Before the door, or before the stoop of a house that has a deep one.
-    const before = f.hv + (packOf(t.pack, h).houses[h.type]?.whole?.before ?? 0) + 0.6;
+    const before = f.hv + (whole?.before ?? 0) + 0.6;
     const doorX = f.x + before * f.uy;
     const doorY = f.y - before * f.ux;
     const door = ground(doorX, doorY);
@@ -469,16 +496,21 @@ function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
         }
       }
     }
-    const floor = Math.max(door + plinth, Math.min(hi + 0.12, door + plinth + 1.1));
+    // A temple's wide floor may stand higher: the hill behind it must not come in over the floor.
+    const most = door + plinth + (whole ? 1.6 : 1.1);
+    // A mill's floor keeps clear of its stream.
+    const dry = h.water === undefined ? -Infinity : h.water + 0.7;
+    const floor = set?.has(d) ? h.floorZ : Math.max(door + plinth, Math.min(hi + 0.12, most), dry);
     d.buried = hi - floor > 0.3;
     h.floorZ = floor;
-    h.lowZ = Math.min(lo, floor);
+    // A mill's wall goes down to the bed of its stream.
+    h.lowZ = Math.min(lo, floor, (h.water ?? Infinity) - 0.9);
     h.frontZ = door;
     if (postsOf(t, d) && hi - door > 0.3) h.rise = hi - door;
     let low: NonNullable<typeof h.lowSide> = 'back';
     for (const s of ['front', 'right', 'back', 'left'] as const)
       if (side[s] < side[low] - 0.15) low = s;
-    h.lowSide = low;
+    h.lowSide = h.water === undefined ? low : 'back';
   }
 }
 

@@ -156,7 +156,13 @@ export class ChallengeGame {
     if (play.card !== (this.words?.card ?? null))
       this.words = play.card && {
         card: play.card,
-        text: cardText(play.card, attempt, to, this.host.body?.killer),
+        text: cardText(
+          play.card,
+          attempt,
+          to,
+          this.host.body?.killer,
+          play.card === 'fallen' ? this.host.wakes?.()?.where : null,
+        ),
       };
     this.screen.setCard(this.words?.text ?? null);
     const shown = walking && !play.holding;

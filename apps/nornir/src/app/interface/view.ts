@@ -7,6 +7,7 @@
 import type { ConId } from './conSign';
 import type { IconId } from './icons';
 import type { SlotLook } from './slot';
+import type { Said } from './talk';
 
 /** Something that lies on a fighter: its sign, its few words (seconds, points), and whether it harms. */
 export interface EffectView {
@@ -63,11 +64,15 @@ export interface MemberView extends UnitView {
 export interface PlateView {
   readonly id: string;
   readonly name: string;
+  /** Smaller, under the name: a title, a guild. */
+  readonly under?: readonly string[];
   readonly side: 'enemy' | 'friend' | 'self';
   /** Larger: one that leads others. */
   readonly chief: boolean;
   /** How an enemy compares with the player; null for a friend. */
   readonly con: ConId | null;
+  /** An enemy that would not attack unasked: its diamond is hollow. */
+  readonly calm?: boolean;
   readonly health: number;
   /** How far from the player (m). */
   readonly away: number;
@@ -83,23 +88,20 @@ export interface QuestView {
   readonly line: string;
 }
 
+/** What one may look for nearby: a town's middle, its inn, guild hall and temple, and a ruin. */
+export type SightId = 'center' | 'inn' | 'guild' | 'temple' | 'ruin';
+
 /** Something on the ribbon or the round map: where it lies, clockwise from north (rad), and how far (m). */
 export interface MarkView {
-  readonly kind: 'goal' | 'place' | 'enemy' | 'friend';
+  readonly kind: 'goal' | 'place' | 'enemy' | 'friend' | SightId;
   readonly bearing: number;
   readonly away: number;
   /** One of the two targets: on the ribbon too, where the others are on the map alone. */
   readonly target?: boolean;
   /** Its words under the ribbon while one looks its way. */
   readonly label?: string;
-}
-
-export interface MessageView {
-  readonly text: string;
-  /** Seconds since it was said. */
-  readonly age: number;
-  /** It tells of health that one lost, or of a critical hit that took it. */
-  readonly taken?: 'hit' | 'critical';
+  /** A word or two that stand under it all the time, where there is room. */
+  readonly tag?: string;
 }
 
 export interface MapView {
@@ -142,8 +144,9 @@ export interface GameView {
   readonly quests: readonly QuestView[];
   /** Whether the quests stand for some that the game has not yet. */
   readonly sample: boolean;
-  /** The newest last. */
-  readonly messages: readonly MessageView[];
+  /** What was said lately, the newest last, and what the clock says now that it was said by (s). */
+  readonly messages: readonly Said[];
+  readonly time: number;
   readonly map: MapView | null;
 }
 
@@ -172,13 +175,26 @@ export interface SectionView {
   readonly note?: string;
   /** Made up for now, and marked so. */
   readonly sample?: boolean;
+  /** Lines of a name and its keys, in place of cards. */
+  readonly keys?: readonly { readonly name: string; readonly keys: string }[];
+  /** It opens and closes by its heading, and is open or closed at first; left out, it is always open. */
+  readonly folds?: 'open' | 'closed';
   readonly cards: readonly CardView[];
+}
+
+/** A number taken apart: what it is made of, one row for each, and what they come to. */
+export interface AccountView {
+  readonly name: string;
+  readonly total?: string;
+  readonly rows: readonly { readonly name: string; readonly value: string }[];
 }
 
 /** What stands beside the cards on the one that was chosen. */
 export interface MoreView {
   readonly lead: string;
   readonly facts: readonly string[];
+  /** Where its numbers come from. */
+  readonly sums?: readonly AccountView[];
   /** What can be done with it besides putting it into a slot. */
   readonly acts: readonly { readonly id: string; readonly name: string; readonly on?: boolean }[];
 }

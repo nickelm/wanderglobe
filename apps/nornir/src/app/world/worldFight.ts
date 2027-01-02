@@ -14,27 +14,35 @@
 import type { PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import { Quaternion } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
-import type { WorldSeed } from '@nickelm/wanderglobe/core';
+import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
 import type { ChaseCamera, WorldScene } from '@nickelm/wanderglobe/render';
 import type { Walker } from '@nickelm/wanderglobe/reference';
+import { LEVELS } from '../../game/classes';
 import type { CharacterController } from '../../game/character/controller';
 import { querySight } from '../../game/combat';
+import { Wake } from '../../game/director';
+import type { Haunt, Haunts, SheetHaunts, SheetPlace } from '../../game/director';
+import { Learning, LogBook } from '../../game/hero';
+import type { HeroRecord, Lesson } from '../../game/hero';
+import { peopleById } from '../../game/character/peoples';
 import type { CombatEvent } from '../../game/combat';
-import { partCatalog } from '../../game/items';
-import type { Part } from '../../game/items';
+import { deriveStyle, partCatalog, phonemeNameSource } from '../../game/items';
+import type { Item, Part, PartCatalog } from '../../game/items';
 import type { PlayBody } from '../challenge/play';
 import { loadCharacterAssets } from '../character/assets';
 import { currentCharacter, onCharacterChange, setCurrentCharacter } from '../character/current';
+import type { PlayerCharacter } from '../../game/character/player';
 import type { CharacterFigure } from '../character/figure';
 import type { PlayerFigure } from '../character/player';
 import type { SurfaceSource } from '../character/sharedSurface';
 import type { Action } from '../input/actions';
 import type { ChaseControls, Steer } from '../input/chaseControls';
 import type { InputManager } from '../input/inputManager';
+import type { MessageKind } from '../interface/talk';
 import type { BarsHost } from '../proving/barsView';
 import { Bag } from '../proving/bag';
-import { BlockyWolf } from '../proving/blockyWolf';
+import { AnimalFigures } from '../proving/animals';
 import type { ClassStore } from '../proving/classStore';
 import { Fight, PLAYER } from '../proving/fight';
 import type { Trained } from '../proving/fight';
@@ -48,7 +56,11 @@ import type { Led } from '../proving/pursuing';
 import { TargetRing } from '../proving/targetRing';
 import { WolfHost } from '../proving/wolfHost';
 import type { WalkGround } from '../walkGround';
-import { WorldGroups } from './worldGroups';
+import { Bundles } from './bundles';
+import { CampFires } from './campFires';
+import { HeroFinds } from './heroFinds';
+import { holds, WorldGroups } from './worldGroups';
+import type { WorldGroup } from './worldGroups';
 import { worldLit } from './worldLit';
 
 /** How much ground the target's ring lies on, from its middle (m). */
@@ -56,9 +68,12 @@ const RING = 0.6;
 /** The sun this far under the horizon (sine of its height) makes it night for the foes. */
 const DARK = -0.05;
 
+/** Slower than this one stands (m/s). */
+const STILL = 0.5;
+
 /** What the fight asks of the page. */
 export interface FightPage {
-  globe: Pick<WorldScene, 'actors' | 'lighting' | 'chase' | 'sun'> & {
+  globe: Pick<WorldScene, 'actors' | 'lighting' | 'chase' | 'sun' | 'effects'> & {
     readonly camera: PerspectiveCamera;
     readonly obstacles: ObstacleField;
   };
@@ -76,15 +91,32 @@ export interface FightPage {
   /** What the player is, kept in the browser. */
   classes: ClassStore;
   trained: Trained;
-  say(text: string): void;
+  say(text: string, kind?: MessageKind): void;
+  /** Whether the hero is on its journey, and what it learns is its own. */
+  onJourney(): boolean;
+  /** The hero has risen a level. */
+  rose(level: number): void;
+  /** The player puts on something that is there for trying only. */
+  tries(c: PlayerCharacter): void;
+  /** It has found gear. */
+  found(gear: readonly Item[]): void;
+  /** The names of the towns round here, for what is called after one. */
+  towns(): readonly string[];
 }
+
+/** Who lives round here: the sheet's, which knows its places, or any other haunts. */
+type Lives = Pick<Haunts, 'near'> & Partial<Pick<SheetHaunts, 'fires' | 'foundAt' | 'placeOf'>>;
 
 export class WorldFight extends Fight implements PlayBody {
   readonly wolves: WolfHost;
   readonly foes: FoeHost;
   /** Who comes and goes. */
   readonly groups: WorldGroups;
-  readonly bag = new Bag({ character: currentCharacter, change: setCurrentCharacter });
+  readonly bag = new Bag({
+    character: currentCharacter,
+    // What one tries on a visit is not the hero's.
+    change: (c) => (this.page.onJourney() ? setCurrentCharacter(c) : this.page.tries(c)),
+  });
   /** What the interface asks of everybody. */
   readonly company: Company;
   readonly pursuing: Pursuing;
@@ -98,6 +130,32 @@ export class WorldFight extends Fight implements PlayBody {
   /** The world is not walked in: the map lies over it, or the main window. */
   paused = false;
   killer: string | null = null;
+  private wake: Wake<WorldGroup> | null = null;
+  private lives: Lives | null = null;
+  /** What the hero learns on its way (WP-3.38). */
+  readonly learning = new Learning({
+    on: () => this.page.onJourney(),
+    level: () => this.playerClass.level,
+    rise: (level) => {
+      this.train({ ...this.playerClass, level });
+      const me = this.combat.get(PLAYER);
+      me.health = me.full;
+      this.page.rose(level);
+    },
+  });
+  /** What it did, evening by evening (WP-3.39). */
+  readonly log = new LogBook(() => Date.now() / 1000);
+  /** What foes leave it, and what it carries. */
+  readonly finds: HeroFinds;
+  private readonly bundles: Bundles;
+  private catalog: PartCatalog | null = null;
+  private seed: WorldSeed = '';
+  private realm = '';
+  /** Where it stood at the step before, to tell walking from standing. */
+  private readonly stoodAt = new Vec3d();
+  /** The place of the sheet it stands in. */
+  private within: SheetPlace | null = null;
+  private fires: CampFires | null | undefined = null;
 
   constructor(private readonly page: FightPage) {
     super(
@@ -132,12 +190,10 @@ export class WorldFight extends Fight implements PlayBody {
 
     const ground: FoesGround = { ...walk.ground, radius };
     const obstacles = globe.obstacles;
-    this.wolves = new WolfHost(
-      ground,
-      combat,
-      { seed, attempt: 1, obstacles, relight },
-      () => new BlockyWolf(),
+    this.wolves = new WolfHost(ground, combat, { seed, attempt: 1, obstacles, relight }, (w) =>
+      figures.figure(w),
     );
+    const figures = new AnimalFigures(this.wolves, import.meta.env.BASE_URL);
     this.foes = new FoeHost(ground, combat, {
       seed,
       attempt: 1,
@@ -152,8 +208,28 @@ export class WorldFight extends Fight implements PlayBody {
     this.groups = new WorldGroups(wolves, foes, {
       query: () => walk.query,
       ready: (d) => walk.laid(d),
-      firstWolf: () => this.loadWolf(),
+      first: (animal) => void figures.load(animal),
     });
+    this.bundles = new Bundles(relight);
+    this.finds = new HeroFinds(
+      {
+        bag: this.bag,
+        log: this.log,
+        finder: () => {
+          const { appearance, equipment } = currentCharacter();
+          const { people } = appearance;
+          return {
+            of: { ...this.playerClass, people },
+            people: peopleById(people)!,
+            wears: equipment,
+          };
+        },
+        makers: () => this.makers(),
+        say: page.say,
+        worth: (gear) => page.found(gear),
+      },
+      radius,
+    );
     const figure = () => page.hero.figure !== null;
     const mine = (id: string) => id === PLAYER && figure();
     const drawnFeet = (id: string) =>
@@ -164,12 +240,13 @@ export class WorldFight extends Fight implements PlayBody {
     this.hud.tallOf = drawnTall;
     this.hunters.push(traces, wolves, foes);
     this.hud.moodOf = (id) => foes.moodOf(id);
-    globe.actors.add(wolves.group, foes.group, traces.traces.group);
+    globe.actors.add(wolves.group, foes.group, traces.traces.group, this.bundles.group);
     this.company = {
       feetOf: drawnFeet,
       tallOf: drawnTall,
       hides: (id) => foes.hides(id),
       leads: (id) => wolves.rules.all.some((w) => w.leader && w.id === id),
+      calm: (id) => this.temperOf(id) === 'neutral',
     };
 
     this.pursuing = new Pursuing(
@@ -190,18 +267,64 @@ export class WorldFight extends Fight implements PlayBody {
     onCharacterChange((c) => this.arm(c));
     void fetch(`${import.meta.env.BASE_URL}characters/manifest.json`)
       .then((r) => r.json())
-      .then((m: { parts: readonly Part[] }) => this.bag.fill(partCatalog(m.parts)))
+      .then((m: { parts: readonly Part[] }) => {
+        this.catalog = partCatalog(m.parts);
+        this.bag.fill(this.catalog);
+      })
       .catch((e: unknown) => console.warn('An empty bag:', e));
   }
 
-  /** The wolves' model, fetched as the first of them comes; the blocky one stands in. */
-  private loadWolf(): void {
-    import('../proving/gltfWolf')
-      .then(async ({ GltfWolf, loadWolfModel, WOLF_MODEL_PATH }) => {
-        const model = await loadWolfModel(`${import.meta.env.BASE_URL}${WOLF_MODEL_PATH}`);
-        this.wolves.setFactory(() => new GltfWolf(model), 'gltf');
-      })
-      .catch((e: unknown) => console.warn('The wolves stay blocky:', e));
+  /**
+   * A hero sets out in this world, or null where the walk is no hero's. On its journey it has what it has
+   * found; on any other walk the best gear of its level (D-1441).
+   */
+  sets(hero: Readonly<HeroRecord> | null, seed: WorldSeed): void {
+    this.ready = hero ? 'none' : 'gear';
+    if (!hero) return this.finds.end();
+    [this.seed, this.realm] = [seed, hero.realm ?? 'norse'];
+    this.learning.begin(String(seed), hero.learned);
+    this.log.begin(hero.log);
+    this.finds.begin(seed, hero.id, hero.pack);
+  }
+
+  private makers() {
+    const { catalog, seed, realm } = this;
+    const towns = this.page.towns();
+    const spoken = phonemeNameSource(seed, realm);
+    return (
+      catalog && {
+        catalog,
+        style: deriveStyle(seed, realm),
+        names: towns.length
+          ? {
+              ...spoken,
+              place: (r: Rng) => r.pick(towns),
+              epithet: (r: Rng) => `of ${r.pick(towns)}`,
+            }
+          : spoken,
+      }
+    );
+  }
+
+  /** Who lives round here, or nobody (`Wake`): they come as the hero nears them. */
+  populate(haunts: Lives | null): void {
+    this.lives = haunts;
+    this.within = null;
+    this.wake?.clear();
+    this.fires?.clear();
+    this.fires =
+      haunts?.fires && new CampFires(haunts.fires, this.page.globe.effects, this.page.radius);
+    this.wake = haunts && new Wake(haunts, this.groups, this.page.radius);
+  }
+
+  /** Whether who is there attacks unasked now; null for who is not. */
+  temperOf(id: string): 'hostile' | 'neutral' | null {
+    if (!this.combat.fighters.has(id) || id === PLAYER) return null;
+    // A bjära runs from everybody and bites only when it is cornered.
+    return (
+      this.wolves.temperOf(id) ??
+      (this.foes.entries.get(id)?.foe.kind.id === 'bjara' ? 'neutral' : 'hostile')
+    );
   }
 
   override train(of: Trained): void {
@@ -217,6 +340,13 @@ export class WorldFight extends Fight implements PlayBody {
     this.foes.clear();
     this.traces.clear();
     this.groups.forget();
+    this.finds.end();
+    this.bundles.show([]);
+    this.wake = null;
+    this.lives = null;
+    this.within = null;
+    this.fires?.clear();
+    this.fires = null;
   }
 
   // ---- The page's frame.
@@ -241,8 +371,74 @@ export class WorldFight extends Fight implements PlayBody {
     if (this.paused) return;
     const { spot } = this.page.walker;
     this.groups.step();
-    this.foes.night = spot.dot(this.page.globe.sun) < DARK;
+    this.foes.night = this.wolves.rules.night = spot.dot(this.page.globe.sun) < DARK;
+    this.wake?.step(this.combat.time, spot.x, spot.y, spot.z);
+    const { query } = this.page.walk;
+    if (query) this.fires?.step(this.combat.time, spot, query, this.groups);
     this.frame(dt, this.body, pressed, picks);
+    this.find(spot);
+    if (!this.page.onJourney()) return;
+    const me = this.combat.get(PLAYER);
+    this.finds.step(spot, this.combat.time, me.dead);
+    this.bundles.show(this.finds.lying.all);
+    const went = spot.distanceTo(this.stoodAt) * this.page.radius;
+    this.stoodAt.copy(spot);
+    const doing = me.inCombat ? 'fighting' : went > STILL * dt ? 'walking' : 'still';
+    this.log.pass(dt, doing, this.playerClass.level);
+  }
+
+  /** Runs what may teach something that counts once; whether it did. */
+  private first(teach: () => readonly Lesson[]): boolean {
+    const before = this.learning.learned.done.length;
+    this.tell(teach());
+    return this.learning.learned.done.length > before;
+  }
+
+  /** Learns of the place one comes to, the first time. */
+  private find(spot: Readonly<Vec3d>): void {
+    const at = this.playerDead ? null : (this.lives?.foundAt?.(spot) ?? null);
+    if (at && at !== this.within) {
+      const lesson = () => this.learning.at(at.id, `You find a place: ${at.title}`);
+      if (this.first(lesson)) this.log.found(at.title);
+    }
+    this.within = at;
+  }
+
+  private hauntOf(id: string): Haunt | null {
+    for (const { haunt, group } of this.wake?.awake.values() ?? [])
+      if (holds(group, id)) return haunt;
+    return null;
+  }
+
+  private tell(lessons: readonly Lesson[]): void {
+    for (const { text, points, rose } of lessons) {
+      this.page.say(`${text}. ${points} experience.`, 'lesson');
+      if (rose)
+        this.page.say(
+          rose === LEVELS.classAt
+            ? `You are level ${rose} now and may choose your class: the map (M), then Class.`
+            : `You are level ${rose} now.`,
+          'lesson',
+        );
+    }
+  }
+
+  /** What the fall of a foe teaches. */
+  private felled({ id, shares }: Extract<CombatEvent, { type: 'death' }>): void {
+    const { spec } = this.combat.get(id);
+    if (spec.side === 'player' || spec.level === undefined) return;
+    const haunt = this.hauntOf(id);
+    const place = haunt && this.lives?.placeOf?.(haunt.id);
+    const share = shares[PLAYER] ?? 0;
+    const { name, level } = spec;
+    const own = this.playerClass.level;
+    const lesson = () => this.learning.felled(name, level, share, place?.leads);
+    if (this.first(lesson)) this.log.did(`The first fall of ${place?.title ?? name}`);
+    if (!haunt || share <= 0 || !this.page.onJourney()) return;
+    this.log.felled(haunt.kind, { name, level, own });
+    const on = this.company.feetOf(id);
+    if (on)
+      this.finds.fell(id, { name, kind: haunt.kind, level }, on, this.combat.time, place?.find);
   }
 
   fresh(): void {
@@ -255,8 +451,13 @@ export class WorldFight extends Fight implements PlayBody {
 
   protected override showed(events: readonly CombatEvent[], dt: number): void {
     for (const e of events)
-      if (e.type === 'death' && e.id === PLAYER)
-        this.killer = e.by && e.by !== PLAYER ? this.combat.get(e.by).name : null;
+      if (e.type === 'death') {
+        if (e.id !== PLAYER) this.felled(e);
+        else {
+          this.killer = e.by && e.by !== PLAYER ? this.combat.get(e.by).name : null;
+          if (this.page.onJourney()) this.log.fell(this.killer ?? 'nobody');
+        }
+      }
     this.hero.frame(this.page.walker.body, dt);
     const { target } = this.combat.get(PLAYER);
     this.ring.show(
@@ -281,6 +482,7 @@ export class WorldFight extends Fight implements PlayBody {
   place(eye: Readonly<Vec3d>): void {
     this.hero.place(eye);
     for (const o of [this.wolves, this.foes, this.traces]) o.place(eye);
+    this.bundles.place(eye, this.combat.time);
     const { target } = this.combat.get(PLAYER);
     const on = target === null ? undefined : this.company.feetOf(target);
     const lies = on && this.page.walk.query?.slope(on.clone().normalize(), { footprint: RING });

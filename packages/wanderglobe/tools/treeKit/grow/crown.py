@@ -15,6 +15,8 @@ TILES = {"oak": (0, 1), "broad": (2, 3), "birch": (4, 5), "fir": (6,), "pine": (
 #: The largest side of a card (m): its corner must fit in a byte (export.py REACH).
 WIDEST = 3.5
 UP = np.array([0, 1.0, 0])
+#: A card's leaves fill a disc of this share of its side, and how far two that touch lie over each other (m).
+LEAFY, TOUCH = 0.4, 0.16
 
 
 def ellipse(mass, habit, p):
@@ -81,12 +83,68 @@ def cards(tree, key, form):
     if not tree.masses:
         return []
     out = fans(tree, key) if tree.boughs else cushions(tree, key)
+    if not tree.boughs:
+        out = join(out)
     if form == 1:
         out = gather(tree, out, key)
+        if not tree.boughs:
+            # The branches are left out: what they carried hangs free. A pine's pads stand apart as they are.
+            out = join(out, None if tree.habit.leaf == "pine" else limbs(tree))
     # From the crown's outside in, so that what is drawn first hides the most.
     mid, half = bounds(tree)
     out.sort(key=lambda c: (-round(float(np.linalg.norm((c["center"] - mid) / half)), 6), tuple(np.round(c["center"], 6))))
     return out
+
+
+def limbs(tree):
+    """Points along the wood that the middle form keeps; the thin ends of its limbs are lost there."""
+    return np.array([b.curve.at(s)[0] for b in tree.bones if b.kind != "branch" for s in np.linspace(0, 0.75, 24)])
+
+
+def join(cs, wood=None):
+    """Draws in the leaves that hang in the air by themselves until they touch the next ones: up to
+    three cards together with no end of wood among them. A mass that stands apart on its limb stays.
+    With `wood`, the points of the wood that is drawn, any number together that no wood runs into;
+    of more than three the gap is filled instead."""
+    for _ in range(6 if wood is None else 12):
+        at, r = np.array([c["center"] for c in cs]), LEAFY * np.array([c["side"] for c in cs])
+        way = at[None] - at[:, None]
+        gap = np.linalg.norm(way, axis=2) - (r[:, None] + r[None])
+        group = np.arange(len(cs))
+        # Each card takes the least number it can reach through cards that touch.
+        while True:
+            least = np.where(gap < 0, group[None], len(cs)).min(1)
+            if (least == group).all():
+                break
+            group = least
+        sizes = np.bincount(group)
+        moved = False
+        for g in np.nonzero(sizes)[0]:
+            own = group == g
+            if g == sizes.argmax():
+                continue
+            if wood is None:
+                stays = sizes[g] > 3 or any(cs[i]["end"] for i in np.nonzero(own)[0])
+            else:
+                stays = (np.linalg.norm(at[own][:, None] - wood[None], axis=2).min(1) < 0.25 * r[own]).any()
+            if stays:
+                continue
+            i, k = np.unravel_index(np.argmin(np.where(own[:, None] & ~own[None], gap, np.inf)), gap.shape)
+            if sizes[g] > 3:
+                # Too much of the crown to move: a spray in the gap carries on from one to the other.
+                a = cs[i]
+                mid = a["center"] + unit(way[i, k]) * (r[i] + gap[i, k] / 2)
+                side = (gap[i, k] / 2 + 2 * TOUCH) / LEAFY
+                cs.append({**a, "center": mid, "at": mid + (a["at"] - a["center"]) * (side / a["side"]), "side": side})
+                moved = True
+                break
+            step = unit(way[i, k]) * (gap[i, k] + TOUCH)
+            for n in np.nonzero(own)[0]:
+                cs[n]["center"], cs[n]["at"] = cs[n]["center"] + step, cs[n]["at"] + step
+            moved = True
+        if not moved:
+            break
+    return cs
 
 
 def cushions(tree, key):

@@ -68,6 +68,7 @@ export function itemFacts({ type, weaponClass, armorWeight, stats, speed }: Item
     ...(armorWeight ? [`${armorWeight[0].toUpperCase()}${armorWeight.slice(1)}`] : []),
     ...(isWeapon(type) ? [`Speed ${(speed ?? WEAPONS[type].speed).toFixed(1)} s`] : []),
     ...(takesBothHands(weaponClass) ? ['Both hands'] : []),
+    ...(stats.health ? [`${stats.health} health`] : []),
     ...(stats.swiftness ? [`Swings ${stats.swiftness}% faster`] : []),
   ];
 }

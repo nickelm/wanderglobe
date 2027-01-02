@@ -5,7 +5,7 @@
  */
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
-import { NO_SURFACE } from '../riverIndex';
+import { BROOK_FIELDS, NO_SURFACE } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
 import { ROAD_WIDTH, SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
@@ -42,8 +42,8 @@ export interface SettlementWorld {
   biomes: Uint8Array;
   rivers: RiverSegments | null;
   /**
-   * The small streams within `reach` m of a place, seven values a piece: its ends' directions and
-   * its width (m); absent where the world has none.
+   * The small streams within `reach` m of a place, `BROOK_FIELDS` values a piece: its ends'
+   * directions, its width and its water's level at each end (m); absent where the world has none.
    */
   brooks?: (center: Readonly<Vec3d>, reach: number) => ArrayLike<number>;
   ground: WorldGround;
@@ -305,16 +305,23 @@ export function settlementInput(
       rivers.push({
         points: [a[0], a[1], b[0], b[1]],
         halfWidth: Math.max(seg.data[o + 6]!, seg.data[o + 7]!),
-        ...(level < NO_SURFACE * 0.5 ? { level } : {}),
+        ...(level < NO_SURFACE * 0.5
+          ? { level, levels: [seg.data[o + 10]!, seg.data[o + 11]!] as [number, number] }
+          : {}),
       });
     }
   }
   const brooks: NonNullable<SettlementInput['brooks']> = [];
   const small = w.brooks?.(new Vec3d(...center), Math.max(...outline) * 1.1) ?? [];
-  for (let o = 0; o + 6 < small.length; o += 7) {
+  for (let o = 0; o + BROOK_FIELDS <= small.length; o += BROOK_FIELDS) {
     const a = frame.toPlane(small[o]!, small[o + 1]!, small[o + 2]!);
     const b = frame.toPlane(small[o + 3]!, small[o + 4]!, small[o + 5]!);
-    brooks.push({ points: [a[0], a[1], b[0], b[1]], halfWidth: 0.5 * small[o + 6]! });
+    const wet = Math.max(small[o + 7]!, small[o + 8]!) < NO_SURFACE * 0.5;
+    brooks.push({
+      points: [a[0], a[1], b[0], b[1]],
+      halfWidth: 0.5 * small[o + 6]!,
+      ...(wet ? { levels: [small[o + 7]!, small[o + 8]!] as [number, number] } : {}),
+    });
   }
   const dir = new Vec3d();
   const tmp: [number, number, number] = [0, 0, 0];

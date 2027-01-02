@@ -7808,6 +7808,8 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 
 **Accepted as recommended** (Niklas, 2026-12-28).
 
+**Changed** 2027-01-01 by D-1632: three from level 10, five from 15, eight from 25.
+
 ### D-1351 · 2026-12-28 · holds · Whom one may recruit, and whom one may control
 
 **Question** (P-070). Niklas: only people of the same or a lower level; and following someone "means you can control them". **Recommendation.** Whoever is at or below the level of the hero one plays may be asked. One who outgrows the player while in the group stays until it breaks up. Any member takes orders; only a followed one may be taken over. The second narrows D-163 and D-198, by which any hero within reach and any member may be taken over.
@@ -9114,7 +9116,7 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Question.** Niklas wants less harm from running downhill. D-701 counts the speed straight down, so a jump at a run down a 39° slope cost most of one's health. **Recommended**, and so in the code (WP-2.260): the speed square into the ground counts, by D-701's figures. That jump costs nothing on any slope one can climb. Uphill a landing never costs more than on flat ground. On a deck, a roof or a stone the whole speed counts, as before.
 
-**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended.
+**Decided** 2026-12-31 (Niklas: "Accept as recommended"). Holds as recommended. (In part superseded 2027-01-01: a slope takes no more off a fall from a cliff than off a jump on the slope itself, and a cliff is one fall to its foot, D-1633.)
 
 ### D-1486 · 2026-12-31 · holds · Every people moves alike
 
@@ -9446,6 +9448,44 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **As built** (WP-2.281): `grown/desert.ts`, `SettlementInput.desert`, `driedPack`.
 
+### D-1537 · 2027-01-01 · holds · A wall the sun skims takes no shadow from the map
+
+**Question.** Niklas, 2027-01-01, on a picture of an oval house: "What are the gray triangle patterns near the door?" They are the shadow of the house's own eave and posts. Where the sun only skims a wall, one texel of the shadow map (12 cm) is drawn out to some 70 cm, and each triangle of the slightly uneven wall has its own bias, so the shadow's edge comes in spikes. With the buildings' shadows switched off, the wall is clean. What should such a wall do?
+
+**Recommendation.** An upright face takes the map's shadow in full from a cosine of 0.35 to the sun (about 20° off the wall) and less and less below it, where the painted ramp shades it alone (`ObjectShadow.wallTerminator`); the ground keeps its limit of 0.05, so shadows on streets and greens stay as they were. A finer map would cost memory and time in every frame and only make the spikes smaller. The cost of the recommendation: under a skimming sun an eave's shadow on the wall fades out.
+
+**Decision** (Niklas, 2027-01-01): yes, as recommended and built. The wattle walls are also laid flat and behind their corner posts, so that neither rods nor plaster show through (`greens.py`).
+
+### D-1538 · 2027-01-01 · holds · A mill's wheel stands in its stream
+
+**Question.** Niklas, 2027-01-01, in Denog Erthin: the mill is "really cool!", but "not in the water, though (it is some 5m from the stream)". The plan sought a spot near water and never moved the house up to it: mills stood 1 to 13 m from it, and the wheel hung on the side where the ground is lowest, which need not be the water's.
+
+**Recommendation.** A mill goes down to the bank of a stream at least 2.4 m wide, by the stream's own line, width and water level, and the wall with the wheel stands up to 1.4 m out in it, so that half a meter of the wheel is under water. Where no path fits, the next best spots are tried. A mill that only broad, still water could serve is not built: no current would turn it.
+
+**Decision** (Niklas, 2027-01-01): yes, as recommended and built (`berth` in `grown/services.ts`, `House.water`; the small streams now tell the plan their water's level). Plans of places with mills change; the stored world does not. That the wheels should in time turn with the current is D-1471.
+
+### D-1539 · 2027-01-01 · holds · Each people lights its ways in its own manner
+
+**Decision** (P-098; Niklas, 2027-01-01: "Good about the night lightng"). The English light their ways with lamps, one about every 30 m of a main street and 45 m of the others, a pair at each way in and one at the door of every house that all come to. The Norse light fires: a great one in the open middle of a village, every night, and a basket of fire on a post at each way in. The Celts keep their pale green lamps and colored lights.
+
+**Rationale.** A player who looks down on a village at night should know whose it is. More lanterns everywhere would have lit the ways and left the realms alike; colored lights in all three would have taken from the Celtic village what makes it known. A fire takes one of the 16 lights that fall on the ground at once, so the ground costs no more than before.
+
+### D-1540 · 2027-01-01 · holds · Where no wood grows, people build of what does not
+
+**Decision** (P-099; Niklas, 2027-01-01). What an ordinary house is made of follows the forest within 8 km of the place, as far as a cart hauls a beam in a day. In warm, dry land with under 5% forest, three of four ordinary houses are earthen, and the inn, the hall, the temple and each trade's own house stay in the people's style. In cold land with as little forest the people build their own houses, with walls of stone and roofs of turf. Between 5 and 15% forest it is half of either. Fences there are low walls, and no woodpiles stand about.
+
+**Rationale.** Niklas asked in Satholow, in a red rock desert: "how do these people get all this wood?" They could not. About one place in eight is touched on seed 1983. Timber that was hauled from afar for the great houses shows who is rich.
+
+### D-1470 · 2027-01-01 · holds · Building files load when a town needs them, and go when none does
+
+**Decision** (Niklas, 2027-01-01, who asked whether assets can be loaded on demand and unloaded when not needed). The northern kit, one file of 9.9 MB for three peoples, is split by what each pack uses; a file that no settlement near the eye needs leaves the memory again; and the shapes are stored more compactly. It comes before the temples of the earthen and the raised-timber kits (WP-2.239), which add to the files.
+
+**Rationale.** A walk in an English village loads the Celtic and the Norse houses too, and a phone pays for it in both download and memory.
+
+### D-1471 · 2027-01-01 · holds · A mill's wheel turns with its stream
+
+**Decision** (Niklas, 2027-01-01: "Mills should eventually spin with the current"). The wheel turns as fast as the water under it runs, and stands still where the mill is abandoned or ruined or its stream is dry or frozen.
+
 ### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
 
 **Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
@@ -9542,7 +9582,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question.** Who falls in the walk rises where? The code puts one back where the walk began. **Recommended**: in the graveyard of the nearest settlement, or of a ruined town that has one (Niklas's wish; WP-3.19 lays them and the game can ask for their middle), in a package of its own, with what a death costs (P-077).
 
-**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet. Narrowed by D-1653 and D-1654 (2027-01-01): a bind stone in the village, and the graveyard by choice.
 
 ### D-1586 · 2027-01-01 · holds · The map holds the fight, and a fight holds the save
 
@@ -9560,7 +9600,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question.** A class in the walk is at level 50 unless the address says another (`?level=`), and the zones near a start hold levels 1 to 10: every foe there would be gray, and leave one alone. **Recommended**: until WP-3.23 a walk gives one the middle of its first zone's levels. Not built; it belongs with WP-3.22c, which brings the foes.
 
-**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Not built yet.
+**Decided** 2027-01-01 (Niklas: "Your recommendations are good. Accept 1582 to 1589."): as recommended. Built in WP-3.22c; since WP-3.38 a hero begins at level 1 (D-1628), and this holds for no walk any more.
 
 ### D-1589 · 2027-01-01 · holds · What a difference in level does to a blow
 
@@ -9633,14 +9673,284 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (Niklas, 2027-01-01: "Should be able to zoom the map in and out"). Six steps, each twice the last: in the world 6, 12, 24 (as before), 48, 96 and 192 km from edge to edge, on the proving ground 30 m to 960 m. The wheel over the map, two buttons beside it, or Alt with = and with −. A layout keeps its step. The world map itself has the wheel already. **Found on the way**: the picture leaned as the world map leans at its lowest height, so the round map showed more land than it said, and it slid by a wrong measure as one walked; it is drawn straight down now.
 
+### D-1576 · 2027-01-01 · holds · One starting area first
+
+**Decision** (P-093; Niklas, 2027-01-01: "Yes to all three, start the animals and camps around Freksolm"). Freksolm of seed 1983 is built to the end before any other place: its animals and camps, then its people, errands and guards, each walked and signed off. Nobody lives anywhere else in the walk until then. What lives there is on one sheet (`game/director/sheet.ts`), laid by hand to find the rules by which the director will lay the others; `Haunts`, which fills the whole world by rule (WP-3.22a), waits. **Meanwhile** a new walk from Freksolm begins at level 3, from where its foxes are green and its robbers red, and not at the 5 that D-1588 would give, from where the foxes would be gray. An address with `?level=` and a save keep their own.
+
+### D-1577 · 2027-01-01 · holds · A temper: who attacks unasked
+
+**Decision** (P-093; Niklas: yes to "neutral means that they never attack first"). Every group is hostile, neutral or neutral by day (`Temper`). A neutral one never looks for anybody and fights back when struck; a herd of hinds is shy besides, so the one struck fights and the others run and come back. The vargar of a starting area hunt after dark alone; elsewhere they are as they were. Below level 5 nothing at Freksolm attacks first by day. The rules know it (`hunts`, `temperOf`); the sign at the name comes with WP-2.291.
+
+### D-1578 · 2027-01-01 · holds · One that roams is a camp whose place moves
+
+**Decision** (Niklas, 2027-01-01: "a roaming animal may just be a single animal with a very large camp region"). A roaming animal goes a closed round through the land at 0.6 m/s and grazes within a few meters of where it is. Its place follows from the time alone (`placeAt`), so nobody computes it while the hero is far, it has gone on meanwhile, and it can be tracked. Three roam at Freksolm: a stag, a fox and two wolves. The patrols on the roads (P-091) will use the same rule. **Instead of** a wide range round a fixed place, in which an animal would be anywhere or nowhere and would leave its range's middle as soon as one looked.
+
+### D-1579 · 2027-01-01 · holds · Herbs and ore grow where the land has them; tracking is a hunter's skill
+
+**Decision** (Niklas, 2027-01-01: "herbs and mine and other resources should occur naturally"; "WoW has 'track animals' as a skill, which could be used for hunting"). What one can gather follows from the land: herbs from biome, soil and water, ore from the rock. No sheet names a spot for them; P-093's two marked places become the land's answer there. Tracking shows the animals near, those that roam too, on the round map. Neither is built; both belong to the proposal on gathering and crafting.
+
+### D-1599 · 2027-01-01 · open · Snow for the Norse, and a calendar that moves
+
+**Question** (Niklas, 2027-01-01: "I'd like the Norse player to see snow pretty soon since the realm is Midgard"; "we could randomize time and date (or progress it automatically from when you created the world on a speeded calendar; we discussed 10x)"). **What the code has.** Every world opens in mid-August and its clock runs at one second a second, so nobody sees a winter. Freksolm's coldest month has a mean of −1 °C, and the ground is white from −5 °C: midwinter there gives a dusting. Along the realm's road late January has −4 °C at 26 km, −5 at 38, −6 at 51 and −15 at 155 km. **Recommended**: (1) the calendar runs ten times as fast as the day, counted from the world's making, so that a year takes 36.5 days while a day stays a day; (2) a new world begins on a random day; (3) cold spells, which lower the air by some 4 °C for a few days and turn Freksolm white several times a winter. All three are the engine's (the first is D-159's) and belong to the world track.
+
+**Corrected** (2027-01-01, WP-3.37). A world opens in mid-August of its main continent's hemisphere. That of seed 1983 lies in the south, so Freksolm opens on 13 February, in its late winter, and the clock leaves it there. The cold of the recommendation's third part is what is missing, and a moving calendar would bring the summer.
+
 ### D-1602 · 2027-01-01 · holds · The game waits while the main window is open
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). While the main window is open, the world's clock, the rules, the foes and the character stand still, in the middle of a jump too, in the world and on the proving ground. Before, only the keys rested and a foe could come meanwhile. The window still does not open in a fight: a pause there would be a way out of every one. A world shared on a server (D-1371) could not wait, so nothing in the rules counts on it.
 
 ### D-1603 · 2027-01-01 · holds · Damage one takes is told in the messages
 
-**Decision** (from Niklas's walk on the G14, 2027-01-01: "You take 45 damage from falling."). A fall, a blow, a spell and a wound each give a line of their own, in a color of the skin for it (`names.taken`); a critical hit says so, and its number over one's head is larger and red. Of the five lines at most three tell of damage, so that a fight leaves room for the rest, until combat has a tab of its own (WP-2.291).
+**Decision** (from Niklas's walk on the G14, 2027-01-01: "You take 45 damage from falling."). A fall, a blow, a spell and a wound each give a line of their own, in a color of the skin for it (`names.taken`); a critical hit says so, and its number over one's head is larger and red. Of the five lines at most three tell of damage, so that a fight leaves room for the rest, until combat has a tab of its own (WP-2.291). Superseded in part by D-1637: combat has its tab, and the limit of three is gone.
 
 ### D-1604 · 2027-01-01 · holds · The map in the corner, and one's own name
 
 **Decision** (from Niklas's walk on the G14, 2027-01-01). The round map stands in the upper right corner when it is shown, and the quests under it; either stays where a player has moved it. Its arrowhead points where the character faces, the ribbon where the camera looks. One's own name stands over one's head, without a bar since the health stands in one's frame; Alt with Y or the third sign beside _Names_ takes it away. It is on at first.
+
+### D-1605 · 2027-01-01 · holds · Styles and spells stand by line, and the line in hand is open
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Styles and Magic pages have a section for each line of the class, which opens and closes by its heading. The lines of what is in the hands stand first and open; the others are closed at first, and their learned styles can still be put in a slot, for a player who changes weapons. Spells that come with the level and no line stand under _By level_. What a player opened stays so until the page is loaded again. Recommended: as built; signed off so with WP-2.291a, 2027-01-01.
+
+### D-1606 · 2027-01-01 · holds · What the main window says of an attribute
+
+**Decision** (from Niklas's walk on the G14, 2027-01-01; the details are ours). The Character page shows an attribute as it is now, with spells, curses and disease counted; before, it left them out. The details name each source with its share, what all the points do, and what ten more would give. A share of damage is told against one with no points at all, a time against the points from which quickness or dexterity begins to count. Every figure comes from the functions the fight uses. Recommended: as built; signed off so with WP-2.291a, 2027-01-01.
+
+### D-1611 · 2027-01-01 · holds · A hero is kept apart from the world
+
+**Decision** (P-097; Niklas, 2027-01-01: "Yes to all four, start with the lasting save. But remember that, maybe around L10 or so, we should likely start to group up with AI group members that we can track/recruit and maybe eventually switch to (not 100% sure about this anymore)."). A hero has a record of its own (`game/hero/record.ts`): name, people and looks, realm, class and level, bars, time played, and the place where it stands. Each part has its own version and its own reader. A part that a build cannot read stays in the record untouched and is written back, so an older build loses nothing of a newer one's. A class that is gone becomes another of the same base. **The rule from here on**: every package that adds to the hero adds a part or a version, a reader for the form before, and a file under `tests/data/heroes/`; a file there is never edited. Whether a finished game ties heroes to one world (P-094) stays open.
+
+### D-1612 · 2027-01-01 · holds · A walk is the hero's own way or a visit
+
+**Decision** (WP-3.37). The hero moves only on its own way: by _Begin here_, by _Go on_, and by what it walks from there. A click on the map, the list of places, a link, a saved walk, a test with `?level=` or `?class=` and the challenge are visits. They borrow the hero's looks and change nothing in its record. _Go on_ brings the hero back to where it stood. **Why**: Niklas tests the world and plays his hero in the same browser, and a test must never cost him an evening.
+
+### D-1613 · 2027-01-01 · holds · When a hero is kept, and its copies
+
+**Decision** (WP-3.37). The record is written once a minute, on opening the map, on leaving the page and on Ctrl S, never in a fight or after a fall. The last ten states stay beside it: one for each level, one for each time the hero sets out, one before a changed world. Any of them can be taken up again. A hero let go leaves its copies, so it can be brought back. A hero goes out to a file and comes in from one. When two windows play the same hero, the one that wrote last goes on and the other stops writing.
+
+**Addition** 2027-01-01 (WP-3.38). Closing or reloading the page kept nothing: the database answers later than a closing page waits, so up to a minute was lost. The page now writes the hero at once into the browser's local storage, and the next page takes it into the database unless a newer state stands there.
+
+### D-1614 · 2027-01-01 · holds · A hero wakes in a changed world
+
+**Decision** (P-097; WP-3.37). A record names the generator and the history it stood in. When either has changed, its three numbers count for nothing. The hero wakes in the settlement it was nearest to, by name; if that is gone, in the starting village of its realm; in a world without realms, in the settlement nearest to where it stood. One line says what happened.
+
+### D-1615 · 2027-01-01 · holds · A viking chooses a weapon and trains the shield
+
+**Decision** (P-097; Niklas: yes to all four). A viking chooses hammer, sword or axe when it is made and trains the shield from level 1. Built in WP-3.38.
+
+### D-1616 · 2027-01-01 · open · Companions from about level 10, and whether to become one
+
+**Decision** (Niklas, 2027-01-01, quoted in D-1611). Heroes walk alone at first. From about level 10 they find adventurers, follow them and ask them along, by the rules of D-1350 to D-1354. **Open**: whether the player may switch to one of them (D-198, D-1351), of which Niklas is no longer sure. Recommendation: play the group without it in chapter 3, then decide.
+
+### D-1607 · 2027-01-01 · holds · A title says what a place is
+
+**Decision** (P-096; Niklas, 2027-01-01: "Nice, agreed"). On stepping into an old place its title says what it is. Whose it was and how old stays for a scholar to find out.
+
+### D-1608 · 2027-01-01 · holds · When the old places get their names
+
+**Decision** (P-096; Niklas, 2027-01-01: "Yes"). The titles (WP-3.35) come after the climb and the finds (WP-3.38, WP-3.39), the mountains' own past (WP-3.36) after the first errands.
+
+### D-1617 · 2027-01-01 · holds · The map names few places, and marks those that matter
+
+**Question** (WP-2.293). The map named every place that fitted, in small type. How many names should it show, and how does it mark towns and the realms' villages?
+
+**Decision** (Niklas, 2027-01-01: "too many labels shown; it gets too cluttered"; on the frames: "The new map looks good, the shields and place names too"). Some 40 names stand in a view that held 518, in type a quarter to a half larger, and hamlets have none. Each city, town and village has a yellow dot. The village a realm begins in has a shield in its realm's shape and color, at every height.
+
+### D-1618 · 2027-01-01 · holds · Open land's bushes turn in the fall
+
+**Question** (WP-2.160a, 1). Do the bushes of open land turn with the trees, where they stayed green all year?
+
+**Decision** (Niklas, 2027-01-01: "Yes to make them turn orange and red. (Unless there are evergreen bushes too.)"). They turn orange and red. The gray-green bushes of dry land are evergreen and keep their color.
+
+### D-1619 · 2027-01-01 · holds · Where the flower meadows end: ruins, weak machines, fields
+
+**Question** (WP-2.160b). Which old sites fill with daisies, do flowers show on the smaller profile, and do they grow at the fields' edges?
+
+**Decision** (Niklas, 2027-01-01: "I accept your three flower recommendations"). Daisies fill the sites with standing walls or headstones in green country, at 0.9 of the densest, and no others; the host says which (`LaidSite.flowers`). The device profile has none. Flowers on fallow land and along the fields come with the farmland's own package.
+
+### D-1620 · 2027-01-01 · holds · Phones and tablets are dropped
+
+**Decision** (Niklas, 2027-01-01: "I think we should drop phones. This never worked reliably on them before anyway, and the UI is so complex now that I shudder to think what it would take to build touch-enabled ones"). D-1521 set them aside for now; this ends them, tablets included, since both need the same touch interface. Nothing is built, tested or kept slim for them. What serves them alone may go when its file is next in hand: the touch controls and menu, the shell's device budget, the half-size textures. Limits that WebGPU itself sets stay, such as the shaders' room for private variables.
+
+### D-1625 · 2027-01-01 · holds · One clock for each world
+
+**Decision** (Niklas, 2027-01-01: "I think there is one clock, yes... But when you log back in, you will not be back at the time you logged out, but at the time the world is in", and "we will have a global time as soon as you start the game (one clock shared between all)"). A world has one time for everybody in it. A hero taken up again finds the hour the world has come to, by whichever hero was played there last. An older copy of a hero comes back at the world's hour too. The first hero to begin in a world sets its clock.
+
+**In the code.** `app/hero/worldClock.ts` keeps the time by the seed, so a world made anew by a later build keeps it; it is written each time a hero is kept. A hero's own record still says when it was left, which serves where the world has no clock yet. Visits, tests and the challenge keep hours of their own and leave the clock alone. A hero nobody plays is out of the world for now; whether it lives on where it was left belongs to the simulation of adventurers (P-027).
+
+**Since.** We spend no time on the best hour for a first evening: after the first hero nobody begins at it.
+
+### D-1626 · 2027-01-01 · holds · Whether the clock runs on while nobody plays
+
+**Question.** D-164 says that the world stops when the game closes. Niklas's words of 2027-01-01 ("at the time the world is in") fit that, and also a clock that runs on by the wall. **Today:** it stops (D-164). **Recommended:** that it stays so until there are adventurers and villagers whose lives would fill the hours; a world that moved on by itself would change nothing yet but the light.
+
+**Decided** 2027-01-01 (Niklas: "Yes."). As recommended.
+
+### D-1627 · 2027-01-01 · holds · What a hero learns from
+
+**Decision** (P-097, accepted by Niklas 2027-01-01; the numbers are first guesses). A yellow kill is worth 100 points, and the other colors 0, 40, 70, 130 and 170 (D-1581). Levels 2, 3, 4 and 5 take 10, 20, 30 and 40 such kills; P-097 had 35 for the last, and the simulated hero came out just under its 90 minutes. Each place of the area counts as two kills at its first sight, and the robbers' leader as ten at his first fall. Who shared a kill learns its share. Level 5 is the last until the next chapter is built (`CLIMB.last`).
+
+**What is kept** is what was learned since the level, never a sum from the beginning: when we change these numbers the next level moves and none is taken away. It is a part of the hero's record of its own, `learned`, with what has counted once (`tests/data/heroes/2027-01b-v1.json`).
+
+### D-1628 · 2027-01-01 · holds · A hero begins at level 1, and wakes by the well
+
+**Decision** (P-097). A new hero begins at level 1 at Freksolm; D-1588's level 3 was for the time without experience. One that falls wakes by the well of the village whose area it fell in, or of the nearest settlement, with all it has and all it has learned. At a new level it is whole again at once. A walk that is no hero's journey rises where it began, as before. Since D-1653 (2027-01-01) a bind stone is to take the well's place, in WP-3.40.
+
+### D-1629 · 2027-01-01 · holds · Half levels from 40, and what a Warrior can afford
+
+**Decision** (Niklas, 2027-01-01, on P-097: "A common spec is 50 weapon, 50 shield, and 28 parry (or similar). DAoC gives you "half-dings" at every half level from 40(?) or 45"). Halfway through each level from 40 to 49 a hero gets half a level's points again. OpenDAoC does so (`OnLevelSecondStage`: figure × level / 2). Our rules lack it: a Warrior of level 50 has 2,548 points, and the ten half levels bring 445 more, 2,993 in all. Two lines at 50 cost 2,548; what remains buys parry 29, where the original's 2,979 buy 28. P-097's three plans were reckoned without this and are replaced by 50, 50 and 28. **To build** by the class track, before anybody nears level 40.
+
+### D-1630 · 2027-01-01 · holds · The Warrior wears mail to the last, and has no thrown weapon
+
+**Decision** (Niklas, 2027-01-01: "No plate for warrior, only chain"; "not use thrown weapon or something"). Mail from level 5 to 50; the plate at 15 goes. It takes back the plate of D-1147's sheet; plate stays with the Armsman. The stag is "probably left for Heroes only; we'll see": until he decides, the Norse Warrior's sheet keeps it at 15 and P-097 promises nothing of it. This would reverse D-1205. **Recommendation:** the Hero's alone, since each realm's tank then has one thing of its own: the Hero the stag, the Warrior the shout and the free change of weapons (D-1631), the Armsman plate.
+
+### D-1631 · 2027-01-01 · holds · The Warrior's shout, and the free change of weapons
+
+**Decision** (Niklas, 2027-01-01: "The warrior should be given a taunt shout (insta, 1500 range, whatever that is in our units, 15 sec reuse, does not interrupt in RvR)"; "Warriors can switch between s/s and 2h weapons with no cost, btw (one of the strengths of the class)"). The shout is instant, reaches 30 m, which is what the original's 1,500 units are here (`CASTING.range`), and can be used every 15 s. It draws a monster's anger and does not break another player's casting. One key changes between shield and large weapon, and the change costs the Warrior nothing: no time, no lost blow. **As I read it:** the shout comes with the class at level 5. **To build** by the class track.
+
+### D-1632 · 2027-01-01 · holds · How large a group is, by level
+
+**Question** (Niklas, 2027-01-01: "I think there might be a max size of groups for 10-15, maybe increase later, and then full 8 from 25? or 30?"). D-1350 has five at every level. **Recommendation:** three from level 10, five from 15, eight from 25. Each step adds roles rather than numbers: first somebody who heals and somebody who strikes, then room for a second of each and for control, then the original's full group. 25 rather than 30, because chapter 4 begins at 20 and needs something new to look forward to. What eight costs is seven companions to command; that belongs to chapter 3's proposal, which we discuss before it is built.
+
+**Decided** 2027-01-01 (Niklas: "Sounds good (for now)."). As recommended; it changes D-1350, whose five now begin at level 15.
+
+### D-1609 · 2027-01-01 · holds · Every viking trains the shield until level 5
+
+**Question** (Niklas, 2027-01-01: "do all vikings get shield spec? I guess even a Thane gets that"). In OpenDAoC's data the Viking trains axe, hammer, sword and parry; the shield comes at level 5, to the Warrior and the Thane, and never to the Berserker, the Skald or the Savage. Ours departs from it on purpose (D-1615): a viking trains it from level 1, because the stun at level 3 and the blow from behind at level 4 are the first combination one learns. Whoever becomes a Berserker gets those points back at 5. **Confirmed** 2027-01-01 (Niklas: "Yes.").
+
+### D-1610 · 2027-01-01 · holds · Robbers drop what chance makes
+
+**Decision** (Niklas, 2027-01-01: "Robbers might drop RoG (random object generator) items and weapons"). Beasts give what they are made of: hides, antlers, meat. Robbers carry coins and, now and then, a thing from the generator (`game/items/`), of their own level. The three sure finds stay beside it, so that luck decides what is extra and never whether a hero is dressed. WP-3.39.
+
+### D-1505 · 2027-01-01 · holds · A hero on its journey has what it wears
+
+**Question** (WP-3.39). D-1441 gives everybody the best gear of their level until there is something to find. Now there is. **Today** a hero on its journey has the health its own finds add (`stats.health`, every piece from uncommon on), up to the original's 4 a level, and nothing of the best gear's attributes and haste. At level 5 that is at most 20 points beside a viking's 112; three finds give about 13. A visit, a test address and the proving ground keep the best gear. The simulated climb of WP-3.38 always fought without it, so its 90 to 150 minutes hold, and a hero of today's build is a little weaker than yesterday's at the same level. What a class counts as wearing stays as in D-1244. **Recommendation:** keep it for chapter 1. Attributes on gear come with the itemization proposal, which the crafts need too.
+
+**Decided** 2027-01-01 (Niklas: "keep D-1505"). As recommended.
+
+### D-1506 · 2027-01-01 · holds · What foes leave, and how one takes it up
+
+**Decision** (WP-3.39, after P-097 and D-1610). Every kind has its own: pelts and hides, venison and aurochs beef, antlers, horns, a lock of a bäckahäst's wet mane, and of a bjära the charred yarn it was made of. People have coins, 3 to 7 copper for each of their levels, and one in seven a piece of gear that its finder can use. It lies where the foe fell, in a sack with a glint over it that shows above the grass, for five minutes, and whoever comes within 4 m takes it up: one who fights hand to hand has it at once, an archer walks over. There is no window and no key for it. Goods are counted and take no room, until a full bag means something.
+
+**In the code.** `game/finds/` has the tables and the rules, `app/world/heroFinds.ts` the hero's own. Each find is rolled by the hero's id and its number, so that loading a hero again changes no luck.
+
+### D-1560 · 2027-01-01 · holds · The three sure finds
+
+**Decision** (WP-3.39, P-097). The first stag leaves a cloak (for a troll, who wears none, something for the head), the bäckahäst a weapon like the one in the hero's hand, and the robbers' leader, rarest of the three, something for the chest in the heaviest stuff the class may wear. Each comes once to a hero; after that the same foe leaves what its kind leaves. Either stag will do, the one of the clearing or the one that roams.
+
+### D-1561 · 2027-01-01 · holds · The log book goes by evenings
+
+**Decision** (WP-3.39; Niklas on P-097: Warhammer Online's log book, Darktide's counts). The hero's record keeps what it did evening by evening: time at each level, fighting, on the way and standing still, the longest stretch without a fight, kills by kind, the hardest foe, falls and before whom, places, deeds, gear, coins. Four hours away end an evening. The start screen shows the latest and all of them together (_Log book_ beside the hero), and the file of notes carries the same pages. The interface's session may draw it in the main window from `WorldFight.log` and `pagesOf`.
+
+### D-1562 · 2027-01-01 · holds · What one tries on is not the hero's, and no find is lost to the creator
+
+**Decision** (WP-3.39). On a visit the bag has its samples, and wearing one of them changed the hero for good. Since finds count, that would have given a level 50 sword to a hero of level 1 and taken its own away: now whatever is put on during a visit stays there. The other way about, a find that the creator takes off goes into the hero's bag. The record has three new parts, each with its version and a file in `tests/data/heroes/`: `pack`, `log`, and `names` for a last name and a title, which nothing sets yet.
+
+### D-1633 · 2027-01-01 · holds · A cliff is one fall, to its foot
+
+**Question.** Niklas fell over 100 m and lost some 20%, and another time nothing. D-1485 was too kind twice. A slope took as much off a fall from a cliff as off a jump at a run down the slope itself: 25 m onto a 39° slope cost 0.7 of one's health. And each touch of the cliff began the count anew, so a face slid or hopped down cost nothing at any height. **Recommended**, and so in the code (WP-2.299, `game/character/fall.ts`):
+
+- The height over the ground counts beside the speed into it. Onto any slope a cliff costs nearly what it costs on flat ground: nothing to 5 m, half at 13.5 m, all at 22 m (D-701's figures). A jump at a run down any slope one can climb stays free.
+- A fall ends where one stands or swims. Ground too steep to stand on only hands it on, and each meter is counted once.
+- A slide adds to the fall, less than the air does: nothing at 43°, where a slide ends, and the more the steeper. This world's cliffs are faces of 55 to 65°, and one slides down most of them. Niklas's cliff on seed 1983 (68 m at up to 61°) kills straight down; aslant it costs 0.7 to 0.9 of one's health, and along its gentle end 0.2 or less. A bank stays free: 20 m at 50°, or 12 m at 55°; 40 m at 55° cost half.
+
+Running downhill costs nothing and is no slower, as before. Every figure is in `CHARACTER_TUNING` (`fallSafe`, `fallLethal`, `fallBrake`). Supersedes D-1485 in part. Niklas: "We may need to iterate on fall damage."
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1634 · 2027-01-01 · holds · A drag hides the cursor, and locks it at the screen's edge alone
+
+**Question.** Each time the camera turns, the browser says over the picture that Esc gives the cursor back. A page cannot turn these words off; they come with the pointer lock (P-019). **Recommended**, and so in the code (WP-2.299): a drag hides the cursor and does without the lock, and takes it only within 48 px of the screen's edge, where the drag would end. The cursor then reappears where the drag ended, not where it began. The lock no longer asks for raw movement, so that the speed of turning does not change in the middle of a drag; the system's pointer acceleration applies throughout. Turning far to one side still brings the words.
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1635 · 2027-01-01 · holds · What stands over one's own head
+
+**Decision** (Niklas, 2027-01-01; the sizes are ours). One's own name is 18 px where others' are 13, in bold. Under it, smaller, is room for a title and a guild in angle brackets, a line each, and a last name follows the first. They show once the hero's record has them (WP-3.39). Recommended: as built.
+
+**Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
+
+### D-1636 · 2027-01-01 · holds · Worlds and their heroes
+
+**Decision** (P-094; Niklas, 2027-01-01). His answers to its five questions:
+
+1. _One save for each hero._ "Heros have one save."
+2. _Heroes of different realms in one world._ "Yes. Maybe you have tabs per world." So the screen of heroes may have a tab for each world.
+3. _One clock for all heroes of a world._ "Yes, one clock."
+4. _What is fixed._ "Class is fixed (people respec is possible)." Read so: a class stays once it is chosen at level 5 (P-097); a hero may change its people later, as well as spend its points anew. How, and at what price, is open.
+5. _How many heroes._ "No. Let's not put a cap on anything now." No limit on heroes or worlds; the lists scroll. Departs from the recommended eight.
+
+### D-1637 · 2027-01-01 · holds · Messages in tabs, each kind with its color
+
+**Question.** Niklas wants the combat messages in a tab of their own, and to say which window shows which messages and in what color, as Dark Age of Camelot has it. **Decision** (accepted by Niklas, 2027-01-01), and so in the code (WP-2.291b, `interface/talk.ts`):
+
+- Eight kinds: the game, places, what one learns, who falls and rises, one's own blows, blows on oneself, what holds whom, the group's fight.
+- Three tabs at first, in one window: _Main_ (the first four), _Combat_ (who falls, one's own blows, those on oneself, what holds whom), _Group_ (who falls, what holds whom, the group's fight). A player may have one to four, name them, and move a tab to a second window.
+- Each kind has one of six colors. They are names for the skin's own, so they change with the skin and stay readable. A critical hit says so, and is larger.
+- A tab with something new that the open one does not show has a dot. A press on the open tab holds its lines and lets one read back a hundred of them.
+- All of it is kept with the layout, so _Healer_ and _Melee_ may have tabs of their own.
+
+One's own blows, misses, parries and the group's blows were not told in words before; they are now, in _Combat_ and _Group_ alone. Supersedes D-1603 in part: no more than three lines of damage.
+
+### D-1638 · 2027-01-01 · holds · A Game tab, with the keys
+
+**Question.** Niklas could not find how to copy the view, and asked for reminders on a tab of the interface. **Decision** (accepted by Niklas, 2027-01-01), and so in the code (WP-2.291b): an eighth tab, _Game_, on F1. It has the settings as buttons (messages, quickbinds, skin and size, moving the windows, full screen, copying the view) and under them every key as it is now, a player's own among them. F1 no longer shows a line of keys at the foot of the screen. A button under the coordinates (H) copies the view as well.
+
+### D-1639 · 2027-01-01 · holds · Landmarks on the compass
+
+**Question.** Niklas: "show nearby landmarks: a marker and a small label underneath." **Decision** (accepted by Niklas, 2027-01-01), and so in the code (WP-2.291b, `world/landmarks.ts`): in a settlement its middle, the nearest inn, guild hall and temple; outside, the nearest ruin or villa within 3 km. A ruin lies where the ground took it, which may be more than 1 km from the spot its land is named for: the Ruins of Taurmoor stand 1,151 m from theirs. So one may enter _The Ruins of Darecrof_ and see none. Where two labels would meet, the nearer has its own. Not shown: graves, mines, caves, battlefields and monuments, which are for the player to find (pillar 4). The fog of war, once it is discussed, may hide what the hero has not seen yet.
+
+### D-1640 · 2027-01-01 · holds · The sign of an animal that lets one be
+
+**Question.** An animal that does not attack unasked looked like one that does. **Decision** (accepted by Niklas, 2027-01-01), and so in the code (WP-2.291b): the diamond before its name is hollow, and the line over its frame, once it is one's target, says _neutral_. In a fight it is full like any enemy's.
+
+### D-1653 · 2027-01-01 · holds · A bind stone in the middle of each village
+
+**Decision** (Niklas, 2027-01-01: "I guess we should introduce bind stones in the center of the village; nice DAoC feature (instead of a well)"; "Could be done later"). A village has a bind stone at its center, and the fallen wake beside it. It takes the well's part in D-1628; the well itself stays, for the people who draw water there. It is the bind point of D-169. To be built as WP-3.40; until then a hero wakes by the well.
+
+### D-1654 · 2027-01-01 · holds · A nearer graveyard, if one chooses
+
+**Decision** (Niklas, 2027-01-01: "If a graveyard is closer, you can choose to raise there instead"). Who falls nearer to a graveyard than to their stone is asked which it shall be. This narrows D-1585, which had the nearest graveyard as the only place. The graveyards are those of WP-3.19, in ruined towns with a temple; living towns with a temple get one too (D-1656).
+
+### D-1655 · 2027-01-01 · holds · Whose stone one wakes at
+
+**Question** (WP-3.40). In Dark Age of Camelot a hero binds at a stone, by choice, and wakes there until they bind at another. **Today** one wakes in the village whose area one fell in, or in the nearest settlement (D-1628), without having chosen anything. **Recommendation:** binding, by a key at the stone, with a new hero bound in its first village. To move on then means something: one binds in the next village before the harder land, and the game says so on the first visit to a stone. Should somebody fall very far from their stone, the nearer graveyard of D-1654 is there.
+
+**Decided** 2027-01-01 (Niklas: "And you use /bind (or a button) to bind at the well."). By hand, with `/bind` or a button that shows when one stands at the bind stone. He wrote "the well"; we read it as the stone that D-1653 puts in its place.
+
+### D-1656 · 2027-01-01 · holds · Living towns with a temple have a graveyard
+
+**Decision** (Niklas, 2027-01-01: "graveyards should also exist in living towns _with_ a temple (not just ruins)"). Until now only ruins have them (WP-3.19). The graveyard belongs to the temple's ground in the town's plan, so that no house, street or wall stands on it, and the game can ask for its middle as it does in a ruin. A living town tends its graves: the stones stand, the grass is short, and no tree lies dead. A place without a temple has none, and its people wake at the stone. The plan is the engine's, so the world track builds the graveyard and WP-3.40 uses it.
+
+### D-1657 · 2027-01-01 · holds · A base as the hero is made, the class at level 5
+
+**Question** (Niklas, 2027-01-01, on the live site: "I actually can't make a warrior. It is berserker by default and I can't change this."). P-097 has a viking choose its class at level 5, and neither choice was built. The walk took whatever class the proving ground had last, or the berserker.
+
+**Decision** (Niklas, later that evening: "I should be a Viking first, and then I go to my Warrior trainer at L5 and choose that path"). A new hero is a viking, a mystic, a seer or a rogue: the creator's first page. It is called so, and fights by the sheet of its base's first class. At level 5 a message says that it may choose, and the page offers the two classes of its base. A hero made before this, below level 5, is of its base again. A new hero carries its base's arms, sword and shield for a viking; one that is there already keeps what it carries unless those were its old class's.
+
+**Left open.** The trainers are people of the village, and the villagers come with WP-3.28 and WP-3.29. Until then one chooses at the start screen, and may still change it while at level 5, where the first chapter ends.
+
+### D-1658 · 2027-01-01 · holds · Plain labels for the heroes' list
+
+**Decision** (Niklas, 2027-01-01: 'I dislike the "looks", "let go", "earlier" buttons... We need more normal labels, and also maybe icons'). New hero, Import, Deleted heroes; Play, Edit (Appearance from level 5 on), Export, Log book, Backups, Delete, Restore. Icons come with the start screen's own redesign (P-094), which replaces this list.
+
+### D-1659 · 2027-01-01 · holds · A hero enters its realm at the bind stone
+
+**Decision** (Niklas, 2027-01-01: "Should probably spawn in by the bindstone the first time you join"). Part of WP-3.40. Until the stone is there a new hero begins in the middle of its village, where the stone will stand (D-1653).
+
+### D-1660 · 2027-01-01 · holds · Enter copies a note
+
+**Decision** (the historian's, after Niklas's "it said 'Noted.' and nothing happened"). Enter used to keep a note in the browser and only Ctrl Enter copied it. Enter does both now, and the line says that the note is not sent by itself: one pastes it into the chat.
+
+### D-1661 · 2027-01-01 · holds · More animals near the start
+
+**Decision** (Niklas, 2027-01-01, after his first fox: "Probably need to increase the mob density; there are not enough foxes here"). Ten foxes in place of seven on a ground a third wider, and five bjäror in place of three. Twelve would have had sixteen groups awake at once, over the fourteen the world allows (`WAKE.most`). Numbers to be tuned as he plays. He also says that "we are going to need lots of mob camps" and that he did not know where to go: the next package answers both, with more camps on Freksolm's sheet and their grounds shown on the map (WP-3.41).
+
+### D-1662 · 2027-01-01 · holds · A quest's ground is shown on the map
+
+**Decision** (Niklas, 2027-01-01: "if you get a quest, there should be a highlighted region on your map to show where to find mobs to kill etc. Similar to WoW"). An errand that asks for a kind of animal or for goods marks the grounds of the sheet where they are found, on the world's map and on the round one. The sheet has each ground's middle and width already. For the errands of WP-3.31.
+
+### D-1663 · 2027-01-01 · open · Parchment maps of settlements, and where one gets them
+
+**Question** (Niklas, 2027-01-01: the parchment map "should also be available in a settlement or other point of interest ... zoomed in enough to show the smithy and guild house and maybe the nearby environs. Perhaps you can later acquire this parchment from a local mapmaker or mayor or something (explorer/historian route)"). **Today** WP-2.295 plans one picture, about 5 km square round the hero, for the time in which the ground settles. Nothing draws a settlement close up; its plan names its smithy, guild house, temple, well and the rest.
+
+**Recommendation:** yes, as a second scale of the same drawing: a sheet of the settlement, its houses, streets, walls and named places, with a strip of the land round it. The map of one's first village is in one's pack from the start, since it is there to help. Elsewhere a mapmaker or the village's head has it, for coins or an errand; a ruin's map, with its old name and its lost quarters, is a find for those who seek the past (P-082). A map once owned belongs to the hero's record. The drawing is the world track's with WP-2.295, who sells it comes with the villagers (WP-3.28), and it should be settled together with the fog of war, which is still to be discussed.

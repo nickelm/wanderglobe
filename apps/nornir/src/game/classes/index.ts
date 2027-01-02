@@ -17,7 +17,16 @@ export {
   weaponPerSecond,
 } from './levels';
 export type { HealthWith } from './levels';
-export { BASE_IDS, BASES, CLASS_IDS, CLASSES, classNamed } from './sheets';
+export {
+  BASE_IDS,
+  BASES,
+  callingOf,
+  CLASS_IDS,
+  CLASSES,
+  classesOf,
+  classFor,
+  classNamed,
+} from './sheets';
 export type {
   BaseId,
   BaseSheet,
@@ -43,7 +52,7 @@ export {
   trainingWith,
 } from './guard';
 export type { Worn } from './guard';
-export { GROWTH, grownStyle, LINE_STYLES, stylesOf } from './styles';
+export { GROWTH, grownStyle, LINE_STYLES, lineStyles, stylesOf } from './styles';
 export type { LineStyle, LineStyleId, StyleEffect, StyleLineId, StyleOpening } from './styles';
 export { CARES, caresAt, surgeAt } from './guard';
 export type { Care } from './guard';
@@ -58,6 +67,7 @@ export {
   isSpell,
   manaOf,
   placed,
+  spellLine,
   placedSecond,
   quickCastAt,
   spellName,
@@ -77,7 +87,7 @@ export {
   strengthsAt,
 } from './strengths';
 export type { Gifts, Strengthening, StrengthId } from './strengths';
-export { HEAL_IDS, healRange, HEALS, healsAt, RAISING, RENEWAL, SICKNESS } from './heals';
+export { HEAL_IDS, healRange, HEALS, healsAt, isHealer, RAISING, RENEWAL, SICKNESS } from './heals';
 export type { Healing, HealId, Raising } from './heals';
 export { BREAKS_FREE, HOLD_IDS, HOLD_SPELLS, HOLDS } from './holds';
 export type { Hold, HoldId, Holding } from './holds';

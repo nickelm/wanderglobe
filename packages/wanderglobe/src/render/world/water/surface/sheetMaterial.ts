@@ -114,6 +114,11 @@ export const SURFACE_LOOK = {
   veil: 0.3,
   /** Depth added to fresh water's own for its color (m): running, standing. */
   deeper: [0.35, 1.3] as const,
+  /**
+   * Near the eye running water gives up this share of its veil and of its added depth, all of it
+   * within the first distance and none past the second (m): one sees a ford's bed at one's feet.
+   */
+  clear: { share: 0.8, within: [12, 60] as const },
   /** A wet bed is this much darker than a dry one. */
   wet: 0.72,
   /** Deep fresh water (linear albedo): blue-green. */
@@ -273,6 +278,9 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
   const wavesAt = attribute('waves', 'vec4') as V4;
 
   const m = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: true });
+  // Three draws a clear two-sided material twice, its backs first. The sheet reads what lies under
+  // it from a copy and writes its depth, so that one draw gives the same picture.
+  m.forceSinglePass = true;
   m.name = 'water surface';
   const apIn = varyingProperty('vec3', 'vWaterInscatter');
   const apTr = varyingProperty('vec3', 'vWaterTransmittance');
@@ -720,9 +728,17 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const level = dot(v, up).toVar();
     // Fresh water counts a little deeper than it is, a lake or a pond more so: they are to read as
     // water from afar, not as wet ground.
+    const away = float(1).sub(
+      float(1)
+        .sub(smoothstep(...look.clear.within, length(relative)))
+        .mul(float(1).sub(still))
+        .mul(float(1).sub(sea))
+        .mul(look.clear.share),
+    );
     const optical = max(depth, 0).add(
       smoothstep(0.02, 0.3, depth)
         .mul(mix(look.deeper[0], look.deeper[1], still))
+        .mul(away)
         .mul(float(1).sub(sea)),
     );
     const path = max(shallowDepth(optical as F, water.reliefScale as unknown as F), 0)
@@ -743,7 +759,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const deep = mix(deepLake, deepSea, sea);
     // How much of the bed shows through.
     const through = exp(path.mul(lost).negate())
-      .mul(smoothstep(0.05, 0.5, depth).mul(-look.veil).add(1))
+      .mul(smoothstep(0.05, 0.5, depth).mul(away).mul(-look.veil).add(1))
       .toVar() as unknown as V3;
     const load = mix(
       vec3(...look.flour),

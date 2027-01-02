@@ -163,6 +163,7 @@
         "per": 40000,
         "from": 1000
       },
+      { "type": "temple", "trade": null, "per": 40000, "from": 1000 },
       {
         "type": "shrine",
         "trade": null,

@@ -182,9 +182,8 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
 };
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
 const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock or Mouse 4 autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · Alt P copy place · R reset · Tab target, click select, Esc clear`;
-/** What the interface adds (P-084). */
-const HELP_UI =
-  ' · P the main window, I K L B N G its tabs · Alt N names of enemies · Alt F of friends · Alt M map · Alt B quickbinds · Alt I skin and size · Alt Enter full screen · Alt K unlock the windows · Alt L next layout';
+/** The interface lists its keys itself (P-084). */
+const HELP_UI = 'F1 the list of keys · R reset · Ctrl S save · F9 free camera';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
@@ -262,7 +261,7 @@ async function start(): Promise<void> {
     const v = Number(query.get(k));
     return query.has(k) && Number.isFinite(v) ? v : fallback;
   };
-  const input = new InputManager({ window, element: canvas, document });
+  const input = new InputManager({ window, element: canvas, document, screen: window.screen });
   // The game's interface (P-084) on a computer; a phone, and `?ui=interim`, keep the interim one.
   const ui =
     touchOn || query.get('ui') === 'interim'
@@ -406,6 +405,12 @@ async function start(): Promise<void> {
       train,
       script: () => script.toggle(),
       others: { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
+      keyLines: [
+        [['actionMenu'], 'Emotes'],
+        [['playerLight'], 'Your light'],
+        ['R', 'Begin anew'],
+        ['Ctrl S', 'Save'],
+      ],
     },
   );
   const led = {
@@ -454,7 +459,9 @@ async function start(): Promise<void> {
           fight!.combat.styles,
           fight!.combat.get(PLAYER).spec.spells?.some((s) => s.damage) === true,
         )
-      : HELP_KEYS + (ui ? HELP_UI : '');
+      : ui
+        ? HELP_UI
+        : HELP_KEYS;
   const panel = new ProvingPanel(document.body, help(), ground.elevation);
   panel.el.classList.toggle('pg-panel-touch', touchOn);
   // Under the group's window, and only its title until it is asked for.

@@ -101,6 +101,17 @@ export const treeShaper =
   (kind: TreeKind, at: Readonly<ShapeSite>): number =>
     shapeAt(shapes, kind, at, seed);
 
+/** How far a grown tree's foot and its roots reach from its middle, in radii of its trunk at a chest's height. */
+const FOOT = 1.4;
+
+/** How wide a tree of a shape stands on the ground (m from its middle), for `TreeContext.foot`. */
+export const treeFoot =
+  (shapes: GrownShapes) =>
+  (kind: TreeKind, shape: number, scale: number): number => {
+    const own = shapes[kind]?.[shape];
+    return own ? FOOT * own.girth * shapeScale(kind, own, scale) : 0;
+  };
+
 /** The index into `shapes[kind]` of the shape a tree takes; 0 where the kind has none. */
 export function shapeAt(
   shapes: GrownShapes,

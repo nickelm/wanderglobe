@@ -9,7 +9,8 @@ import { Land } from './net';
 import { arcs, nearestOn, onLine, resample, sq } from './lines';
 import { mergeLots } from './lots';
 import { leastWay, worn } from './paths';
-import { pointInPoly } from '../geom';
+import { pointInPoly, segDist } from '../geom';
+import { depthOfWidth, flowSpeed } from '../../water/hydraulics';
 import { SPECIALTIES } from '../specialties';
 import { apart, layWay, pathRule } from './streets';
 import { roomBefore } from './stylePack';
@@ -208,7 +209,120 @@ export function claimServices(t: Town, past: SettlementPast): void {
   }
 }
 
-/** A mill on running water within reach of the streets, with a path to it. */
+/** A mill's place: its middle, the way from the water, and the water's level (m). */
+interface Berth {
+  x: number;
+  y: number;
+  nx: number;
+  ny: number;
+  level: number;
+  /** The water's velocity past the wheel (m/s); none on a lake or the sea. */
+  flow?: [number, number];
+}
+
+const MILL = {
+  /** The stretch of a stream over which its fall, and so its speed, is taken (m). */
+  stretch: 40,
+  /** How far the wall with the wheel stands out into a river from its bank (m). */
+  out: 1.4,
+  /** The least half width of a stream that turns a wheel (m). */
+  least: 1.2,
+  /** How deep the water under the wheel is where the shore falls off slowly (m). */
+  deep: 0.35,
+  /** The farthest a spot moves to its water (m). */
+  near: 24,
+  /** The highest the ground under a mill lies over the water (m). */
+  high: 3,
+};
+
+/**
+ * A spot near the water moved down to it, so that the wheel stands in the stream: a river's bank
+ * by its own line and width, which the ground's lattice is too coarse for, another shore by its
+ * level. Null where the house would stand in a bend's water or too high over it.
+ */
+function berth(
+  t: Town,
+  q: { x: number; y: number; nx: number; ny: number },
+  hl: number,
+  hw: number,
+): Berth | null {
+  const g = t.ground;
+  const streams = [
+    // The input gives a river's whole width as its half (`fromGraph.ts`).
+    ...t.input.rivers.map((r) => ({ ...r, half: 0.5 * r.halfWidth })),
+    ...(t.input.brooks ?? []).map((b) => ({ ...b, half: b.halfWidth, level: undefined })),
+  ];
+  /** Distance from a point to the nearest bank (m, negative in the water), and the stream there. */
+  const bank = (x: number, y: number) => {
+    let d = Infinity;
+    let on: { x: number; y: number; half: number; level?: number } | null = null;
+    for (const r of streams) {
+      const [ax, ay, bx, by] = r.points as [number, number, number, number];
+      const s = segDist(x, y, ax, ay, bx, by);
+      if (s.d - r.half >= d) continue;
+      d = s.d - r.half;
+      const level = r.levels ? r.levels[0] + (r.levels[1] - r.levels[0]) * s.t : r.level;
+      on = { x: ax + (bx - ax) * s.t, y: ay + (by - ay) * s.t, half: r.half, level };
+    }
+    return { d, on };
+  };
+  /** How the stream runs by a point of it: by its fall over some tens of meters and its width. */
+  const flow = (x: number, y: number, half: number): [number, number] => {
+    let [dx, dy, fall, length] = [0, 0, 0, 0];
+    for (const r of streams) {
+      const [ax, ay, bx, by] = r.points as [number, number, number, number];
+      const { d } = segDist(x, y, ax, ay, bx, by);
+      if (!r.levels || d > MILL.stretch) continue;
+      // Every stream runs from its first point to its last.
+      const k = 1 / (1 + sq(d / r.half));
+      [dx, dy] = [dx + k * (bx - ax), dy + k * (by - ay)];
+      fall += Math.max(0, r.levels[0] - r.levels[1]);
+      length += exact.hypot(bx - ax, by - ay);
+    }
+    const l = exact.hypot(dx, dy);
+    if (!(l > 0)) return [0, 0];
+    const v = flowSpeed(depthOfWidth(2 * half), fall / length);
+    return [(v * dx) / l, (v * dy) / l];
+  };
+  let out: Berth | null = null;
+  const { d, on } = bank(q.x, q.y);
+  if (on && d > 0 && d < MILL.near) {
+    if (on.level === undefined || on.half < MILL.least) return null;
+    const l = exact.hypot(q.x - on.x, q.y - on.y);
+    const [nx, ny] = [(q.x - on.x) / l, (q.y - on.y) / l];
+    const r = on.half - Math.min(MILL.out, 0.4 * on.half) + hw;
+    out = {
+      x: on.x + nx * r,
+      y: on.y + ny * r,
+      nx,
+      ny,
+      level: on.level,
+      flow: flow(on.x, on.y, on.half),
+    };
+  } else {
+    const level = g.patch.lakeLevel ?? g.patch.highWater ?? 0;
+    for (let k = 0; k < MILL.near && !out; k += 0.25) {
+      const [x, y] = [q.x - q.nx * k, q.y - q.ny * k];
+      // The wheel's middle is 0.7 m before the wall.
+      const r = hw + 0.7;
+      if (g.height(x, y) < level - MILL.deep)
+        out = { ...q, x: x + q.nx * r, y: y + q.ny * r, level };
+    }
+  }
+  if (!out) return null;
+  const { x, y, nx, ny, level } = out;
+  for (const u of [-hl, 0, hl])
+    for (const v of [-hw - 3, 0, hw - 2.8]) {
+      const [px, py] = [x - ny * u - nx * v, y + nx * u - ny * v];
+      const h = g.height(px, py) - level;
+      // At the back the lattice blends the ground with the bed of a small stream.
+      if (h < (v > 0 ? -0.5 : 0.1) || h > MILL.high) return null;
+      if (bank(px, py).d < 0 || t.net.at(px, py) === Land.Plot) return null;
+    }
+  return out;
+}
+
+/** A mill in running water within reach of the streets, with a path to it. */
 function placeMill(t: Town, trade: string | null): void {
   const g = t.ground;
   const rule = t.pack.houses.mill;
@@ -220,7 +334,7 @@ function placeMill(t: Town, trade: string | null): void {
   const ring = millRoom ? t.walls.find((w) => w.standing)?.ring : undefined;
   const wall = ring && [...ring, ring[0]!, ring[1]!];
   const along = wall && arcs(wall);
-  let best: { x: number; y: number; nx: number; ny: number; s: number } | null = null;
+  const spots: { x: number; y: number; nx: number; ny: number; s: number }[] = [];
   const step = Math.max(6, g.radius / 60);
   const n = Math.ceil(g.radius / step);
   for (let j = -n; j <= n; j++)
@@ -247,18 +361,34 @@ function placeMill(t: Town, trade: string | null): void {
         }
       if (across >= 150) continue;
       const s = -away / g.radius - across / 90 - 2 * g.slope(x, y);
-      if (away < 40 || (best && s <= best.s)) continue;
+      if (away < 40) continue;
       if (wall && nearestOn(wall, along!, x, y).d < millRoom!) continue;
-      best = { x, y, nx: wx / l, ny: wy / l, s };
+      spots.push({ x, y, nx: wx / l, ny: wy / l, s });
     }
-  if (!best) return;
-  const { x, y, nx, ny } = best;
+  spots.sort((a, b) => b.s - a.s);
+  let tries = 0;
+  for (const q of spots.slice(0, 60)) {
+    const b = berth(t, q, hl, hw);
+    if (b && (reachMill(t, b, hl, hw, trade, ring) || ++tries === 6)) return;
+  }
+}
+
+/** Lays a mill's path and its lot; false where no path fits. */
+function reachMill(
+  t: Town,
+  { x, y, nx, ny, level, flow }: Berth,
+  hl: number,
+  hw: number,
+  trade: string | null,
+  ring: readonly number[] | undefined,
+): boolean {
+  const g = t.ground;
   // The door looks away from the water, toward the way that comes.
   const front = hw + 3;
   const fx = x + nx * front;
   const fy = y + ny * front;
   const old = t.net.nearest(fx, fy, 260, (w) => w.role === 'path');
-  if (!old) return;
+  if (!old) return false;
   const p = leastWay(
     g,
     t.net,
@@ -266,9 +396,9 @@ function placeMill(t: Town, trade: string | null): void {
     (px, py) => sq(px - fx) + sq(py - fy) < sq(1.2 * g.cell),
     pathRule(t),
   );
-  if (!p) return;
+  if (!p) return false;
   // No gate is cut for it.
-  if (ring && pointInPoly(p[0]!, p[1]!, ring) !== pointInPoly(fx, fy, ring)) return;
+  if (ring && pointInPoly(p[0]!, p[1]!, ring) !== pointInPoly(fx, fy, ring)) return false;
   p[p.length - 2] = fx;
   p[p.length - 1] = fy;
   const o = apart(t, worn(p, g.cell));
@@ -277,7 +407,7 @@ function placeMill(t: Town, trade: string | null): void {
     : old.d < 14
       ? old.way
       : null;
-  if (!w) return;
+  if (!w) return false;
   w.tip.open = false;
   // The house's +v is toward the water, +u to its right seen from the door's side.
   const vx = -nx;
@@ -304,12 +434,13 @@ function placeMill(t: Town, trade: string | null): void {
     era: Math.min(t.era, 2),
     year: t.year,
     net: t.net.net(w, e.a),
-    claim: { type: 'mill', trade },
+    claim: { type: 'mill', trade, water: level, ...(flow ? { flow } : {}) },
     gone: false,
     regular: true,
     scar: 'none',
   });
   t.net.paintPoly(polygon, Land.Plot, t.lots.length - 1);
+  return true;
 }
 
 /** Lots run back into free land behind them once nobody else wants it: gardens and orchards. */

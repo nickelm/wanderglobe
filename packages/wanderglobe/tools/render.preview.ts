@@ -19,6 +19,7 @@
  *          stands still, a PNG per frame (WATER_TIDE=1,-1 lets the tide run out over the film),
  *        LIMIT the longest a run may take (s, 600),
  *        STEP_ON=m walks each observer view on once it stands and draws it with nothing more built,
+ *        COUNTS=1 counts the draws and triangles of one more frame, by pass, shadows apart,
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
@@ -183,7 +184,7 @@
  * (gitignored).
  */
 import { carryBefore } from './carried';
-import { readKit } from './grownKit.scene';
+import { readKitFile } from './kitDisk';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/dev/bench/benchStats';
@@ -226,6 +227,7 @@ import {
   TILE_STRIDE,
   TILE_TEXELS,
 } from '../src/core/tiles';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { TileKey } from '../src/core/tiles';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import type { CubeFace } from '../src/core/coords';
@@ -235,6 +237,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import { DEVICE_PROFILE, GROUND_PROFILE } from '../src/profiles';
 import { WorldScene } from '../src/render/world/worldScene';
+import type { BloomSpot } from '../src/render/world/ground/bloom';
 import { DEFAULT_GRASS, GRASS_MODES, TIP_CONTRAST } from '../src/render/world/ground/grassLayer';
 import type { GrassMode } from '../src/render/world/ground/grassLayer';
 import { strikeAtPlace } from '../src/render/world/weather/lightning';
@@ -259,6 +262,7 @@ import {
   alignmentCorridors,
   mouthTerraform,
   firstLinks,
+  linksByLine,
   pickLinks,
   withoutTracks,
 } from '../src/world/networks/alignments';
@@ -360,6 +364,7 @@ import { SettlementFrame } from '../src/world/settlements/frame';
 import { planSettlement } from '../src/world/settlements/plan';
 import { segDist } from '../src/world/settlements/geom';
 import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
+import { forestAt } from '../src/world/settlements/treeless';
 import { Ground, LandmarkKind, StreetKind, Style } from '../src/world/settlements/types';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
@@ -2931,6 +2936,36 @@ function gateStation(
   }
 }
 
+/** What one more frame draws, by the size of the picture it draws into: COUNTS=1. */
+function frameCounts(renderer: WebGPURenderer, frame: () => void): string {
+  const { info } = renderer;
+  const passes = new Map<string, [number, number]>();
+  const was = renderer.render.bind(renderer);
+  const { autoReset } = info;
+  info.autoReset = false;
+  info.reset();
+  let inner = [0, 0] as [number, number];
+  renderer.render = ((...a: Parameters<typeof was>) => {
+    const t = renderer.getRenderTarget();
+    const key = t ? `${t.texture?.name || 'target'} ${t.width}x${t.height}` : 'canvas';
+    const outer = inner;
+    inner = [0, 0];
+    const [d, n] = [info.render.drawCalls, info.render.triangles];
+    was(...a);
+    const all = [info.render.drawCalls - d, info.render.triangles - n] as const;
+    const sum = passes.get(key) ?? [0, 0];
+    passes.set(key, [sum[0] + all[0] - inner[0], sum[1] + all[1] - inner[1]]);
+    inner = [outer[0] + all[0], outer[1] + all[1]];
+  }) as typeof renderer.render;
+  frame();
+  renderer.render = was;
+  info.autoReset = autoReset;
+  return (
+    `  counts: ${info.render.drawCalls} draws, ${info.render.triangles} triangles; ` +
+    [...passes].map(([k, [d, n]]) => `${k}: ${d} / ${n}`).join('; ')
+  );
+}
+
 /** Draw statistics for PERF lines: visible meshes and triangles per scene group, and layer counts. */
 function drawStats(scene: WorldScene): string {
   const names = new Map<unknown, string>([
@@ -3734,7 +3769,7 @@ it('renders preview views', { timeout }, async () => {
   // Settlements from their plans; CITIES=0 draws the old town scatter.
   scene.citiesOn = process.env.CITIES !== '0';
   // The kit from the disk: Node does not fetch a file.
-  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
+  scene.grown.readKit = async (file) => readKitFile(file);
   // EARTHEN=0 leaves the earthen and the raised-timber packs out (WP-2.210, D-1438).
   if (process.env.EARTHEN === '0') scene.cities.earthen = false;
   scene.cities.setWorld({
@@ -3748,6 +3783,7 @@ it('renders preview views', { timeout }, async () => {
     highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     moistureOf: (i) => built.world.maps.moisture[built.graph.settlements.cells[i]!] ?? 1,
+    forestOf: (i) => forestAt(global, built.graph, i),
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
@@ -3761,13 +3797,24 @@ it('renders preview views', { timeout }, async () => {
   // SITES=<module>: what a host puts on the world (P-079, tools/hostSites.ts). A still waits for
   // what is near, so a site takes one frame.
   scene.sites.budgetMs = 10_000;
-  await setHostSites(scene, built.graph.settlements);
+  await setHostSites(scene, built.graph.settlements, record ? [record] : []);
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   if (late) scene.addWalks([], late.laid);
   scene.terrainReady = true;
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
   scene.settings.fineScales = parseFineScales(process.env.FINE_SCALE).scales;
   switchOff(scene, process.env.OFF);
+  // BLOOM_SPOTS=<json>: places that flower more, as old ruins will (WP-2.160b): a list of
+  // { lat, lon (rad), radius (m), strength, sort }.
+  if (process.env.BLOOM_SPOTS) {
+    const spots = JSON.parse(readFileSync(process.env.BLOOM_SPOTS, 'utf8')) as (Omit<
+      BloomSpot,
+      'at'
+    > & { lat: number; lon: number })[];
+    spots.forEach((s, k) =>
+      scene.grass.flowers.setSpot(`spot ${k}`, { ...s, at: latLonToDirection(s.lat, s.lon) }),
+    );
+  }
   // TERRACE_FACES=1: the terraces' draped stone faces (WP-2.64c), off by default (D-772).
   scene.fieldBoundaries.stoneFaces = process.env.TERRACE_FACES === '1';
   switchOn(scene, process.env.TRY);
@@ -6001,6 +6048,7 @@ it('renders preview views', { timeout }, async () => {
         `  frame ${f}: lower mean ${(sum / (px.length / 2)).toFixed(1)}, drawn ${s.drawn}, visited ${s.visited}, deepest ${s.deepest}, meshes ${s.meshes}, data ${s.dataTiles}, pending ${s.pending}, generated ${s.generated}, waiting ${s.waiting}, bubble ${s.bubbleReady}/${s.bubble}, ahead ${s.ahead}`,
       );
     }
+    if (process.env.COUNTS === '1') console.log(frameCounts(head.renderer, () => scene.render(0)));
     const perfFrames = Number(process.env.PERF ?? 0);
     if (perfFrames > 0) {
       await gpu.finish();
@@ -6469,6 +6517,13 @@ it('renders preview views', { timeout }, async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      if (scene.grass.flowers.group.visible) {
+        const bunches = await scene.grass.flowers.count(head.renderer);
+        const { drawCalls, triangles } = head.renderer.info.render;
+        console.log(
+          `${v.name}: ${bunches} bunches of flowers, ${scene.grass.flowers.stats.triangles} triangles in one draw; the last pass ${drawCalls} draws, ${triangles} triangles`,
+        );
+      }
       if (waterSurface) {
         const w = waterSurface.stats;
         const ms = (x: number) => (x / Math.max(1, w.built)).toFixed(1);
@@ -6878,17 +6933,17 @@ function tracksNear(
     return p ? [latLonToDirection(p.lat, p.lon)] : [];
   });
   if (cam) spots.push(latLonToDirection(cam[0]!, cam[1]!));
-  const near = linkTasks(graph, al.radius, { paths: true, tracks: al }).filter(
-    (t) =>
-      t.network === NETWORK.Track &&
-      t.id < al.count &&
-      spots.some((d) => taskOff(t, d, al.radius) <= SHOWN),
-  );
-  if (near.length === 0) return null;
-  return pickLinks(
-    al,
-    near.map((t) => t.id),
-  );
+  // By the track's line: a record of the links near a place (NEAR in the alignment tool) has other ids.
+  const laid = linksByLine(al, NETWORK.Track);
+  const near = linkTasks(graph, al.radius, { paths: true, tracks: al })
+    .filter(
+      (t) =>
+        t.network === NETWORK.Track &&
+        laid.has(t.line) &&
+        spots.some((d) => taskOff(t, d, al.radius) <= SHOWN),
+    )
+    .map((t) => laid.get(t.line)!);
+  return near.length > 0 ? pickLinks(al, near) : null;
 }
 
 /** LATE_PATHS: the roads' record, the paths near the place looked at, and the tasks of the rest. */

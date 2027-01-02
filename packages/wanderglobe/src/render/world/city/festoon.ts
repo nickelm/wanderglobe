@@ -7,7 +7,8 @@
 import { buildModel } from '../../common/models/builder';
 import { MODEL_SPECS } from '../../common/models/library';
 import { hash01 } from '../../common/kit/cellMesh';
-import type { Prop } from '../../../world/settlements/grown/types';
+import { kitOf } from '../../../world/settlements/grown/packs';
+import type { House, Prop } from '../../../world/settlements/grown/types';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import { isColored, plantModel } from './kitProps';
 
@@ -110,15 +111,47 @@ export interface CrownLight {
   color: Rgb;
 }
 
-/** The lights in the crowns of a settlement's trees. */
-export function crownLights(pack: StylePack | null, props: readonly Prop[]): CrownLight[] {
+/** The lights in the trees that bear a house, where its part says they hang (`spark-0` and on). */
+export function houseLights(pack: StylePack | null, houses: readonly House[]): CrownLight[] {
+  const f = pack?.festoon;
+  if (!f) return [];
+  const out: CrownLight[] = [];
+  for (const h of houses) {
+    const rule = pack.houses[h.type];
+    if (!rule?.whole || h.state === 'burnt' || h.state === 'ruined' || h.state === 'abandoned')
+      continue;
+    const anchors = kitOf(pack)?.parts[rule.whole.part]?.anchors ?? {};
+    const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+    for (let k = 0; anchors[`spark-${k}`]; k++) {
+      const [u, up, w] = anchors[`spark-${k}`]!;
+      const color = f.colors[Math.floor(hash01(h.seed + k, 59) * f.colors.length)]!;
+      out.push({
+        x: h.x + c * u + s * w,
+        y: h.y + s * u - c * w,
+        z: h.floorZ + up - rule.plinth,
+        color,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The lights in the crowns of a settlement's trees. `grown` gives the points of a tree that is drawn as
+ * one of the forest's (`grownCrownPoints`, planted.ts), null for the others.
+ */
+export function crownLights(
+  pack: StylePack | null,
+  props: readonly Prop[],
+  grown: (p: Prop) => Float32Array | null = () => null,
+): CrownLight[] {
   const f = pack?.festoon;
   if (!f) return [];
   const out: CrownLight[] = [];
   const trees = props.filter((p) => p.part.startsWith('tree:') && hash01(p.seed, 47) < f.trees);
   const each = Math.min(f.lights, FESTOON.most / Math.max(1, trees.length));
   for (const p of trees) {
-    const points = crownPoints(plantModel(p.part)!);
+    const points = grown(p) ?? crownPoints(plantModel(p.part)!);
     const n = points.length / 3;
     const lit = Math.min(n, Math.round(each * p.scale * p.scale));
     const from = Math.floor(hash01(p.seed, 53) * n);

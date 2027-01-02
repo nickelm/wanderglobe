@@ -101,6 +101,8 @@ export function mistMaterial(
     depthTest: sceneDistance === null,
     depthWrite: false,
     side: DoubleSide,
+    // A card faces one way at a time: one draw, where three would take two.
+    forceSinglePass: true,
   });
   m.name = sceneDistance ? 'waterfall mist' : 'waterfall mist, direct';
   /** The card's middle from the eye (m), and its radius. */

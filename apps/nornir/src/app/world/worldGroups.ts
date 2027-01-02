@@ -9,15 +9,21 @@ import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import { campOn } from '../../game/director';
 import type { CampGround, Haunt, Haunts, Unmade, WakeHost } from '../../game/director';
 import type { FoeGroup } from '../../game/foes';
-import type { WolfPack } from '../../game/wolves';
+import { isBeast } from '../../game/wolves';
+import type { BeastId, WolfPack } from '../../game/wolves';
 import type { FoeHost } from '../proving/foeHost';
 import type { WolfHost } from '../proving/wolfHost';
 
 export type WorldGroup = { pack: WolfPack } | { foes: FoeGroup };
 const bodies = (g: WorldGroup) => ('pack' in g ? g.pack.wolves : g.foes.foes);
+/** Whether a fighter is of a group. */
+export const holds = (g: WorldGroup, id: string): boolean => bodies(g).some((f) => f.id === id);
 
 /** What a group is made of. */
-type Lodging = Pick<Haunt, 'id' | 'dir' | 'kind' | 'people' | 'count' | 'level'>;
+type Lodging = Pick<
+  Haunt,
+  'id' | 'dir' | 'kind' | 'people' | 'count' | 'level' | 'temper' | 'range'
+>;
 /** One to try a fight with. */
 export type Asked = Pick<Haunt, 'kind' | 'people'> & { count?: number };
 
@@ -32,8 +38,8 @@ export interface GroupsGround {
   query(): CampGround | null;
   /** Whether the finest ground is in; asks for it. */
   ready(d: Readonly<Vec3d>): boolean;
-  /** The first wolf is about to come. */
-  firstWolf(): void;
+  /** The first animal of its kind is about to come, whose figure is to be fetched. */
+  first(animal: BeastId | 'varg'): void;
 }
 
 export class WorldGroups implements WakeHost<WorldGroup> {
@@ -42,7 +48,7 @@ export class WorldGroups implements WakeHost<WorldGroup> {
   private asked: { tries: number; lodging: (again: number) => Lodging }[] = [];
   /** Those of them that came. */
   private came: WorldGroup[] = [];
-  private noWolfYet = true;
+  private readonly met = new Set<BeastId | 'varg'>();
 
   constructor(
     private readonly wolves: WolfHost,
@@ -57,12 +63,20 @@ export class WorldGroups implements WakeHost<WorldGroup> {
     const home = campOn(on, this, haunt, foes.ground.radius);
     if (typeof home === 'string') return home;
     if (!ground.ready(home)) return 'wait';
-    const { kind, people, count, level, id: key } = haunt;
-    if (kind !== 'varg' && kind !== 'jattevarg')
+    const { kind, people, count, level, temper, range, id: key } = haunt;
+    const beast = isBeast(kind) ? kind : undefined;
+    if (!isBeast(kind) && kind !== 'varg' && kind !== 'jattevarg')
       return { foes: foes.spawn(kind, home, { count, people, level, key }) };
-    if (this.noWolfYet) ground.firstWolf();
-    this.noWolfYet = false;
-    return { pack: wolves.spawn(home, count, { leader: kind === 'jattevarg', level, key }) };
+    const animal = beast ?? 'varg';
+    if (!this.met.has(animal)) ground.first(animal);
+    this.met.add(animal);
+    const leader = kind === 'jattevarg';
+    return { pack: wolves.spawn(home, count, { leader, level, key, beast, temper, range }) };
+  }
+
+  /** One that roams has gone on. People do not, so far. */
+  move(g: WorldGroup, [x, y, z]: Haunt['dir']): void {
+    if ('pack' in g) this.wolves.rules.moveHome(g.pack, new Vec3d(x, y, z));
   }
 
   dismiss(g: WorldGroup): void {

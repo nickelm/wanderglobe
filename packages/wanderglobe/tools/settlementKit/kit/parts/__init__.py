@@ -11,8 +11,8 @@ GROUPS = {
           "roofs_shingle", "roofs_turf", "roofs_cone", "roofs_dormers"],
     "B": ["doors", "windows", "openings_doors", "openings_windows", "chimneys",
           "attach_chimneys", "attach_porches", "attach_trade", "attach_signs", "attach_mill", "attach_banners", "attach_norse"],
-    "C": ["fences", "props_fences", "props_masonry", "props_market", "props_yard", "props_training", "gardens",
-          "defense_palisade", "defense_walls", "greens", "guardians", "temples", "temple_signs"],
+    "C": ["fences", "props_fences", "props_masonry", "low_walls", "props_market", "props_yard", "props_training", "gardens",
+          "defense_palisade", "defense_walls", "greens", "fires", "guardians", "temples", "temple_grove", "temple_signs"],
 }
 
 # The families of each kit. A build loads one kit's alone, so that two kits may use one part id.
@@ -21,6 +21,21 @@ KITS = {
     "earthen-courts": ["earthen.walls", "earthen.openings", "earthen.roofs", "earthen.court", "earthen.trade",
                        "earthen.yard", "earthen.defense", "earthen.market", "earthen.colors"],
     "raised-timber": ["raised.walls", "raised.frame", "raised.roofs", "raised.openings", "raised.trade", "raised.goods", "raised.village"],
+}
+
+# The parts that only one people uses, by the file they go to beside the kit's own, so that a
+# village of another people does not fetch them. Every other part is in the kit's own file.
+FILES = {
+    "medieval-north": {
+        "english": ["guardian-hound", "temple-crown", "temple-crown-room"],
+        "norse": ["barge-board", "barge-horn", "entry-carved", "entry-gabled", "fire-basket", "fire-ring",
+                  "gable-wave-board", "guardian-mason", "log-seat", "post-raking", "smoke-hood",
+                  "temple-long", "temple-long-room"],
+        "celtic": ["bank-bay", "bank-end", "bank-gate", "bank-tower", "end-stone", "end-wattle",
+                   "guardian-tree", "ivy-wall", "lamp-bough", "lamp-bracket", "lamp-hung", "lamp-ridge",
+                   "pavilion-long", "pavilion-round", "post-carved", "spire-tower", "stone-broad",
+                   "stone-low", "stone-tall", "temple-grove", "temple-grove-room", "wall-wattle-bay"],
+    },
 }
 
 

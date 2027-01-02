@@ -92,7 +92,25 @@ const TABS = [
   ['magic', 'KeyB'],
   ['specialization', 'KeyN', '&class=tank'],
   ['group', 'KeyG'],
+  ['game', 'F1'],
 ];
+/** Opens the messages' tabs from the Game tab, and shows a tab of theirs. */
+const openTalk = async (page) => {
+  await page.keyboard.press('F1');
+  await page.waitForTimeout(150);
+  await page.locator('.ni-card', { has: page.locator(':text-is("Messages")') }).click();
+  await page.waitForTimeout(100);
+  await page.click('.ni-main-window button:text-is("Open")');
+  await page.waitForTimeout(200);
+};
+const talkTab = async (page, name) => {
+  await page.click(`.ni-talk-tab:text-is("${name}")`);
+  await page.waitForTimeout(150);
+};
+const lines = (page, window = 'messages') =>
+  page.$$eval(`.ni-window[data-window="${window}"] .ni-message`, (all) =>
+    all.map((m) => m.textContent).filter(Boolean),
+  );
 
 const alt = async (page, key) => {
   await page.keyboard.press(`Alt+${key}`);
@@ -123,6 +141,10 @@ if (does('shots'))
         await p.waitForTimeout(200);
       });
       await shot('skin', '', (p) => alt(p, 'KeyI'));
+      await shot('messages', '', async (p) => {
+        await talkTab(p, 'Combat');
+        await openTalk(p);
+      });
       await shot('large', '&scale=1.25');
       // The main window hides the world, so one ground will do.
       if (ground === list(env.GROUNDS, 'grass,snow,night')[0])
@@ -194,6 +216,13 @@ if (does('read')) {
           const { layout } = layouts;
           layouts.layout = {
             ...layout,
+            // Every kind in the open tab, so that each color is read.
+            talk: {
+              ...layout.talk,
+              tabs: layout.talk.tabs.map((t, i) =>
+                i ? t : { ...t, kinds: Object.keys(layout.talk.colors) },
+              ),
+            },
             windows: Object.fromEntries(
               Object.entries(layout.windows).map(([id, w]) => [id, { ...w, back, shown: true }]),
             ),
@@ -427,6 +456,23 @@ if (does('play')) {
   await page.waitForTimeout(150);
   check('B opens the main window', await page.isVisible('.ni-main-window'));
   check('and nothing else is drawn', !(await page.isVisible('.ni-windows')));
+  const heading = () => page.locator('.ni-fold').first();
+  const opened = () => heading().getAttribute('aria-expanded');
+  const was = await opened();
+  await heading().click();
+  await page.waitForTimeout(150);
+  check('a line shuts by its heading', was === 'true' && (await opened()) === 'false');
+  await page.keyboard.press('KeyP');
+  await page.waitForTimeout(150);
+  await card('Strength').click();
+  await page.waitForTimeout(150);
+  const sums = await page.locator('.ni-sum').count();
+  check('an attribute says where its points come from', sums > 0, `${sums} sums`);
+  await page.keyboard.press('KeyB');
+  await page.waitForTimeout(150);
+  check('and stays shut in another tab meanwhile', (await opened()) === 'false');
+  await heading().click();
+  await page.waitForTimeout(150);
   const seven = await on(1, 7);
   await carry(card('Lend dexterity'), slot(2, 8));
   check('a card is dragged into a slot', (await on(2, 8)) === 'Lend dexterity', await on(2, 8));
@@ -468,6 +514,66 @@ if (does('play')) {
       .join(),
   );
   check('and where the windows are', same(await box('group'), group2));
+
+  // The messages: a fight in a tab of its own, and what the player sets there.
+  const main = await lines(page);
+  check('the first tab has no blows', main.length > 0 && !main.some((t) => / hits? /.test(t)));
+  check('a tab with something new has a dot', (await page.locator('.ni-news').count()) > 0);
+  await talkTab(page, 'Combat');
+  const combat = await lines(page);
+  check(
+    'the second has them',
+    combat.some((t) => /^You hit/.test(t)),
+    combat.join(' | '),
+  );
+  await openTalk(page);
+  const talk = page.locator('.ni-talk');
+  check('the Game tab opens the list of tabs', await talk.isVisible());
+  await talk.locator('[title="Places in Combat"]').click();
+  await talk.locator('[title^="Your blows and spells: white"]').click();
+  await talk.locator('.ni-talk-row').nth(1).locator('.ni-field').fill('Fight');
+  await talk.locator('.ni-talk-row').nth(1).locator('.ni-field').press('Enter');
+  await talk.locator('.ni-talk-row').nth(1).locator(':text-is("First window")').click();
+  await page.waitForTimeout(200);
+  const fight = await lines(page, 'messages2');
+  // Five lines at a time: one's last blow is the one that missed.
+  const dye = (p = page) =>
+    p.$$eval(
+      '.ni-message',
+      (all) => all.find((m) => /^Raider Chief parries/.test(m.textContent))?.dataset.dye,
+    );
+  check(
+    'a tab moves to the second window',
+    fight.some((t) => /^Raider Chief parries/.test(t)),
+    fight.join(' | '),
+  );
+  check(
+    'and shows places now',
+    fight.some((t) => /^You enter/.test(t)),
+  );
+  check('one’s blows have the next color', (await dye()) === 'gold', await dye());
+  await page.close();
+  page = await open('still&bare', 1, context);
+  check('a reload keeps the tabs', (await lines(page, 'messages2')).join() === fight.join());
+  check('and the color', (await dye()) === 'gold');
+  check(
+    'and the name',
+    (await page.textContent('.ni-window[data-window="messages2"] .ni-talk-tab')) === 'Fight',
+  );
+  const low = await box('messages');
+  await talkTab(page, 'Main');
+  check('the open tab pressed again reads back', await page.isVisible('.ni-reading'));
+  const back = await box('messages');
+  check('where the lines stood', Math.abs(back.y + back.height - low.y - low.height) < 2);
+  await talkTab(page, 'Main');
+  check('and once more lets go', !(await page.isVisible('.ni-reading')));
+  await page.keyboard.press('F1');
+  await page.waitForTimeout(150);
+  const keys = await page.textContent('.ni-main-window');
+  check('F1 has the list of keys', /Autorun|Run on by yourself/.test(keys) && /Alt P/.test(keys));
+  await page.keyboard.press('F1');
+  await page.waitForTimeout(150);
+  check('and shuts it', !(await page.isVisible('.ni-main-window')));
 
   await page.setViewportSize({ width: 900, height: 560 });
   await page.waitForTimeout(250);

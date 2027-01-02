@@ -112,6 +112,35 @@ describe('tree placement', () => {
     expect(c.lists.get('tree-fir/crown')).not.toEqual(a.lists.get('tree-fir/crown'));
   });
 
+  it('stands a big tree lower on a slope, so that its roots end in the ground', () => {
+    const hill = data(k7, 0.8);
+    const level = data(k7, 0.8);
+    for (let sy = 0; sy < TILE_STRIDE; sy++)
+      for (let sx = 0; sx < TILE_STRIDE; sx++)
+        hill.height[sy * TILE_STRIDE + sx] = 4000 + 14 * sx + 9 * sy;
+    const plant = (ground: TileData, foot: number) =>
+      [
+        ...placeTrees(t, ground, opts, 1983, {
+          ...climateOf(0),
+          shape: () => 0,
+          foot: () => foot,
+        }).lists.values(),
+      ].flatMap((l) =>
+        Array.from({ length: l.length / INSTANCE_FLOATS }, (_, k) => l[k * INSTANCE_FLOATS + 6]!),
+      );
+    const small = plant(hill, 0.3);
+    const big = plant(hill, 1.2);
+    expect(big).toHaveLength(small.length);
+    const sampleM = ((Math.PI / 2) * PLANET_RADIUS) / (2 ** 6 * TILE_TEXELS);
+    const fall = (Math.hypot(14, 9) / sampleM) * 2.1 * 1.2 + 0.14 * 1.2;
+    // Each follows its own ground: the fine relief moves it round the plain slope's fall.
+    const falls = big.map((h, k) => (small[k]! - h) / fall).sort((a, b) => a - b);
+    expect(falls[falls.length >> 1]).toBeCloseTo(1, 1);
+    expect(falls[0]).toBeGreaterThan(0.4);
+    expect(falls.at(-1)).toBeLessThan(1.7);
+    expect(plant(level, 1.2)).toEqual(plant(level, 0.3));
+  });
+
   it('closes the canopy in forest, scatters trees in the open, none at sea', () => {
     expect(count(placeTrees(t, data(k7, 0), opts, 1, climateOf(0)))).toBe(0);
     const dense = placeTrees(t, data(k7, 1), opts, 1, climateOf(0));

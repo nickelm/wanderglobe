@@ -215,10 +215,16 @@ export interface SettlementInput {
   /** It stands in a desert, warm or cold: bare ground about its houses, whoever builds them. */
   desert?: 'warm' | 'cold';
   /**
-   * Houses of a neighboring region's among its own (WP-2.211): their pack's id, their share of its
-   * houses, and the unit direction (east, north) those neighbors live in.
+   * Houses of another pack among its own: its id, their share of its houses, and, for a neighboring
+   * region's (WP-2.211), the unit direction (east, north) those neighbors live in. Without one they
+   * are its own people's, built of what is at hand (WP-2.306).
    */
-  guests?: { pack: string; share: number; toward: [number, number] };
+  guests?: { pack: string; share: number; toward?: [number, number] };
+  /**
+   * Hardly any wood grows within a day's haul (`treeless.ts`): the share of its ordinary houses that
+   * do without (1 none, 0.5 little), and whether the land is warm and dry.
+   */
+  treeless?: { share: number; warm: boolean };
   /** It stands on piles over the water (P-068). */
   piles?: boolean;
   /** Where the road to a village on piles ends on the shore (m), if it has one. */
@@ -226,9 +232,18 @@ export interface SettlementInput {
   /** Bearings (rad, counterclockwise from east) of the tracks that leave it (D-140). */
   ways?: number[];
   /** Rivers with their half-widths (m) and their water's level (m) where it is known, and coasts as polylines. */
-  rivers: { points: number[]; halfWidth: number; level?: number }[];
-  /** Small streams: streets and plots run over them, but no building stands in one. */
-  brooks?: { points: number[]; halfWidth: number }[];
+  rivers: {
+    points: number[];
+    halfWidth: number;
+    level?: number;
+    /** The same at each end (m). */
+    levels?: [number, number];
+  }[];
+  /**
+   * Small streams, with their water's level at each end (m) where they have water: streets and
+   * plots run over them, but no building stands in one.
+   */
+  brooks?: { points: number[]; halfWidth: number; levels?: [number, number] }[];
   coasts: Polyline[];
   port: boolean;
   /** What a city is known for, a good no neighboring city shares (`specialties.ts`). */

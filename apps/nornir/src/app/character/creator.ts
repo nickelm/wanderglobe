@@ -13,6 +13,8 @@ import { FACE_SHAPES } from '../../game/character/face';
 import { PEOPLES, SLIDERS } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
+import { BASE_IDS, BASES, CLASSES, classesOf, LEVELS } from '../../game/classes';
+import type { ClassId } from '../../game/classes';
 import { DYE_MATERIALS, NOTHING, startingMaterials } from '../../game/items';
 import type { StartingDye } from '../../game/items';
 import type { SaveStore } from '../saves';
@@ -29,6 +31,7 @@ import {
   partWord,
   PEOPLE_WORDS,
   placeWord,
+  ROLE_WORDS,
   SLIDER_WORDS,
 } from './creatorWords';
 import {
@@ -49,6 +52,14 @@ export interface CreatorOptions {
   character: PlayerCharacter;
   /** What the button that takes the character says. */
   accept: string;
+  /** Its class where the player may still choose one; without it the creator does not ask. */
+  class?: ClassId;
+  /** Its level: before `LEVELS.classAt` the page asks for a base, at it for one of its classes. */
+  level?: number;
+  /** A new character: it gets its class's arms. */
+  fresh?: boolean;
+  /** Told the class once the character is taken. */
+  chose?(id: ClassId): void;
   /** Of the random draws; another one at every opening by default. */
   seed?: string;
   /** The page's GPU device, if it has one. */
@@ -56,6 +67,7 @@ export interface CreatorOptions {
 }
 
 const PAGES = [
+  { id: 'class', name: 'Class' },
   { id: 'people', name: 'People' },
   { id: 'body', name: 'Body' },
   { id: 'face', name: 'Face' },
@@ -90,6 +102,8 @@ class Creator {
   private readonly accept: HTMLButtonElement;
   private readonly weapon: Control;
   private weaponOut = false;
+  private chose: CreatorOptions['chose'];
+  private level = 1;
   private finish: ((c: PlayerCharacter | null) => void) | null = null;
   private quieted: HTMLElement[] = [];
   /** What had the focus before it opened. */
@@ -169,7 +183,14 @@ class Creator {
     head.append(title, named);
 
     const page = () => element('div', 'nc-page');
-    this.pages = { people: page(), body: page(), face: page(), hair: page(), clothes: page() };
+    this.pages = {
+      class: page(),
+      people: page(),
+      body: page(),
+      face: page(),
+      hair: page(),
+      clothes: page(),
+    };
     this.bar = tabs(
       'What to change',
       PAGES.map((p) => ({ ...p, page: this.pages[p.id] })),
@@ -214,9 +235,20 @@ class Creator {
   open(o: CreatorOptions): Promise<PlayerCharacter | null> {
     this.close(null);
     const seed = o.seed ?? Date.now().toString(36);
-    this.state = new CreatorState(o.character, seed, this.assets?.available, this.assets?.catalog);
+    this.state = new CreatorState(
+      o.character,
+      seed,
+      this.assets?.available,
+      this.assets?.catalog,
+      o.class,
+      o.fresh,
+    );
     this.accept.textContent = o.accept;
+    this.chose = o.chose;
+    this.level = o.level ?? 1;
+    this.bar.offer('class', this.state.class !== null);
     this.builtFor = '';
+    delete this.controls.class;
     this.weaponOut = false;
     this.stage?.setWeaponOut(false);
     for (const c of document.body.children)
@@ -228,7 +260,7 @@ class Creator {
     window.addEventListener('keydown', this.stray, true);
     document.body.append(this.el);
     this.changed();
-    this.bar.select('people');
+    this.bar.select(this.state.class ? 'class' : 'people');
     this.stage?.resetView();
     this.stage?.start();
     this.accept.focus();
@@ -278,6 +310,7 @@ class Creator {
   };
 
   private take(): void {
+    if (this.state.class) this.chose?.(this.state.class);
     this.close(this.state.character);
   }
 
@@ -390,6 +423,7 @@ class Creator {
 
   private build(): void {
     const made: Record<PageId, Control[]> = {
+      class: this.controls.class ?? this.classPage(),
       // Kept as it is: the people's own choice may hold the focus.
       people: this.controls.people ?? this.peoplePage(),
       body: this.bodyPage(),
@@ -401,6 +435,35 @@ class Creator {
       if (made[id] !== this.controls[id])
         this.pages[id].replaceChildren(...made[id].map((c) => c.el));
     this.controls = made;
+  }
+
+  private classPage(): Control[] {
+    const big = (word: string) => word[0].toUpperCase() + word.slice(1);
+    const { base } = CLASSES[this.state.class ?? 'tank'];
+    const first = this.level < LEVELS.classAt;
+    return [
+      choice({
+        label: first ? `Base class (at level ${LEVELS.classAt} you choose its class)` : 'Class',
+        kind: 'list',
+        // A base stands as the first of its classes until one is chosen.
+        options: first
+          ? BASE_IDS.map((id) => ({
+              value: classesOf(id)[0]!,
+              label: big(BASES[id].name.one),
+              note: `Becomes a ${classesOf(id)
+                .map((c) => big(CLASSES[c].name.one))
+                .join(' or a ')}.`,
+            }))
+          : classesOf(base).map((id) => ({
+              value: id,
+              label: big(CLASSES[id].name.one),
+              aside: ROLE_WORDS[CLASSES[id].role],
+              note: `${CLASSES[id].thing}.`,
+            })),
+        get: () => this.state.class ?? '',
+        set: (id) => this.act(() => this.state.setClass(id as ClassId)),
+      }),
+    ];
   }
 
   private peoplePage(): Control[] {

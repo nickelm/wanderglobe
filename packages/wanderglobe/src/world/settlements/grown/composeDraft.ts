@@ -82,6 +82,7 @@ export interface PartOptions {
   lods?: number;
   clip?: number[];
   about?: V3;
+  spin?: number;
 }
 
 /** One bay of a run: its middle and width along it. */
@@ -176,6 +177,7 @@ export class Draft {
       ...(o.tint ? { tint: o.tint } : {}),
       ...(o.clip?.length ? { clip: o.clip } : {}),
       ...(o.about ? { about: o.about } : {}),
+      ...(o.spin ? { spin: o.spin } : {}),
     });
     return this.parts.length - 1;
   }

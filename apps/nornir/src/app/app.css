@@ -252,6 +252,22 @@
   line-height: 1.5;
 }
 
+.wg-hud-copy {
+  margin: 4px 0;
+  padding: 3px 10px;
+  color: inherit;
+  font: inherit;
+  background: #2a2f35;
+  border: 1px solid #5a626b;
+  border-radius: 5px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.wg-hud-copy:hover {
+  border-color: #ffb347;
+}
+
 .wg-hud-hint {
   color: #8a929a;
   font-size: 10px;
@@ -361,6 +377,7 @@
 }
 
 .wg-ui .wg-hud {
+  align-items: flex-start;
   inset: 50% auto auto 14px;
   text-align: left;
 }
@@ -376,4 +393,44 @@
 /* The walk has a card of its own for a fall. */
 .wg-ui .pg-fallen {
   display: none;
+}
+
+/* The heroes: the one that walks is marked, and its buttons stand under its name. */
+.wg-heroes .wg-save-row,
+.wg-hero-log-title {
+  margin-top: 0.6rem;
+  font-weight: 600;
+}
+
+.wg-hero-log {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.8rem;
+  margin: 0.3rem 0;
+  font-size: 0.85em;
+}
+
+.wg-hero-log dt {
+  opacity: 0.7;
+}
+
+.wg-hero-log dd {
+  margin: 0;
+}
+
+.wg-hero-more .wg-save-row {
+  flex-wrap: wrap;
+}
+
+.wg-heroes .wg-save-text {
+  flex: 1 0 100%;
+}
+
+.wg-heroes {
+  margin-bottom: 10px;
+}
+
+.wg-hero-chosen {
+  border-left: 2px solid #ffb347;
+  padding-left: 8px;
 }

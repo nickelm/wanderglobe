@@ -10,10 +10,11 @@
  * `TOWER=1` a bell tower on a hall, `INSIDE=1` the room alone, seen through its near walls and ceiling, `INSIDE=eye` from a spot in it
  * (`SPOT` its number or its name), `NAME` the file → `tools/out/grown-houses/`.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { parseKit, type Kit } from '../src/render/common/kit/kitGlb';
+import type { Kit } from '../src/render/common/kit/kitGlb';
+import { readKit } from './kitDisk';
 import { RockKind } from '../src/world/geology/rocks';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import {
@@ -31,8 +32,6 @@ import { encodePng } from './png';
 const env = process.env;
 const list = (v: string | undefined, or: string) => (v ?? or).split(',').filter(Boolean);
 const OUT = join(import.meta.dirname, 'out/grown-houses');
-const ASSETS = join(import.meta.dirname, '../assets/kits');
-const DATA = join(import.meta.dirname, '../src/data/settlements');
 
 type V3 = [number, number, number];
 const norm = (v: V3): V3 => {
@@ -290,14 +289,7 @@ function shoot(
 function openKit(): { kit: Kit | null; manifest: KitManifest | null } {
   const id = PACKS[env.PACK ?? 'medieval-north']!.kit;
   if (env.KIT === 'none' || !id) return { kit: null, manifest: null };
-  const glb = env.KIT ?? join(ASSETS, `${id}.glb`);
-  const json = env.MANIFEST ?? join(DATA, `${id}.kit.json`);
-  if (!existsSync(glb) || !existsSync(json)) return { kit: null, manifest: null };
-  const b = readFileSync(glb);
-  return {
-    kit: parseKit(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer),
-    manifest: JSON.parse(readFileSync(json, 'utf8')) as KitManifest,
-  };
+  return readKit(id) ?? { kit: null, manifest: null };
 }
 
 it('draws a sheet of composed houses', () => {

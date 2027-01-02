@@ -1,7 +1,7 @@
 /**
  * Names and health bars above heads (P-084): apart for enemies and friends, for those near enough, and
  * for so many at the most; one's target is always among them. An enemy's bar is squared with a diamond
- * before the name and its con behind it, a friend's rounded with a dot; the player has a name alone. Whoever is held keeps the sign of it over its head with
+ * before the name and its con behind it, a hollow one where it lets one be, a friend's rounded with a dot; the player has a name alone. Whoever is held keeps the sign of it over its head with
  * the names off, so that nobody wakes a foe unawares (WP-2.222).
  */
 import { ConSign } from './conSign';
@@ -37,6 +37,7 @@ export function platesOf(all: readonly PlateView[], names: Named): PlateView[] {
 class Plate {
   readonly el = el('ni-plate');
   private readonly name: Slot<string>;
+  private readonly under: Slot<string>;
   private readonly health: (share: number) => void;
   private readonly kind = new Slot<string>((k) => (this.el.dataset.kind = k));
   private readonly target = flagOf(this.el, 'ni-picked');
@@ -46,15 +47,19 @@ class Plate {
   private readonly at = new Slot<string>((t) => (this.el.style.transform = t));
   private readonly holds = new Effects(3, 18);
   private readonly con = new ConSign(12);
+  private readonly calm = flagOf(this.el, 'ni-calm');
 
   constructor() {
     const name = el('ni-plate-name', 'span');
     this.name = textOf(name);
+    const under = el('ni-plate-under');
+    this.under = textOf(under);
     const fill = el('ni-fill');
     this.health = fillOf(fill);
     this.el.append(
       this.holds.el,
       el('ni-plate-head', 'div', el('ni-side', 'span'), name, this.con.el),
+      under,
       el('ni-bar', 'div', fill),
     );
   }
@@ -62,9 +67,11 @@ class Plate {
   show(p: PlateView, bare: boolean, scale: number): void {
     this.bare.set(bare);
     this.name.set(p.name);
+    this.under.set(p.under?.join('\n') ?? '');
     this.health(p.health);
     this.kind.set(p.side === 'enemy' && p.chief ? 'chief' : p.side);
     this.con.set(p.con);
+    this.calm.set(p.calm === true);
     this.target.set(p.target);
     this.far.set(p.away > PLATES.far && !p.target);
     this.holds.show(p.holds);

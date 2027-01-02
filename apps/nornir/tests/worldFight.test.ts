@@ -46,7 +46,7 @@ function plain(known = { in: true }) {
   const groups = new WorldGroups(wolves, foes, {
     query: () => (known.in ? query : null),
     ready: () => known.in,
-    firstWolf: () => firsts++,
+    first: () => firsts++,
   });
   const p = {
     wet: (_: Vec3d): boolean => false,

@@ -118,7 +118,8 @@ function roofOf(
 ): { material: RoofMaterial; rule: RoofRule } {
   const w = Math.max(0, Math.min(1, house.wealth + r.range(-0.12, 0.12)));
   const row = rule.roof.find(([, to]) => w <= to) ?? rule.roof[rule.roof.length - 1]!;
-  return { material: row[0], rule: pack.roofs[row[0]]! };
+  const material = house.stuff?.roof ?? row[0];
+  return { material, rule: pack.roofs[material]! };
 }
 
 const OPPOSITE: Record<Side, Side> = {
@@ -175,7 +176,7 @@ export function shapeOf(house: House, rule: HouseRule, pack: StylePack, r: Rng):
 
   const stories = Math.max(1, Math.round(house.stories));
   const kinds = r.fork('walls');
-  const ground = weighted(rule.walls, (w) => w.weight, kinds).part;
+  const ground = house.stuff?.wall ?? weighted(rule.walls, (w) => w.weight, kinds).part;
   const upper = rule.upperWalls ? weighted(rule.upperWalls, (w) => w.weight, kinds).part : ground;
   if (flat) {
     const drop = Math.max(0.12, house.floorZ - house.lowZ);

@@ -1906,16 +1906,7 @@ export class Combat {
   private avoided({ from, to, swing, shot }: Blow): Avoided | null {
     const { luck } = this;
     if (!luck || !to.spec.guard) return null;
-    const { guard: own } = to.spec;
-    const { dexterity: clumsy = 0, quickness: slow = 0 } = to.charmed.less(this.time) ?? {};
-    const guard =
-      clumsy || slow
-        ? {
-            ...own,
-            dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy),
-            quickness: Math.max(0, (own.quickness ?? 50) - slow),
-          }
-        : own;
+    const guard = this.guardNow(to);
     const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
     const { made } = swing;
     if (to.out(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;
@@ -1929,6 +1920,18 @@ export class Combat {
         if (falls(blockChance(guard, made))) return 'blocked';
     }
     return falls(DEFENSE.miss) ? 'missed' : null;
+  }
+
+  /** What a fighter defends itself with, as curses and what strengthens it leave it now. */
+  guardNow({ spec: { guard: own = {} }, charmed }: Fighter): Guard {
+    const { dexterity: clumsy = 0, quickness: slow = 0 } = charmed.less(this.time) ?? {};
+    return clumsy || slow
+      ? {
+          ...own,
+          dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy),
+          quickness: Math.max(0, (own.quickness ?? 50) - slow),
+        }
+      : own;
   }
 
   /** The share of its blow that curses leave a fighter. */

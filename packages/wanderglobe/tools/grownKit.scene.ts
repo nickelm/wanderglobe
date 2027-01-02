@@ -3,14 +3,8 @@
  * sky, sun and object shadows, a small town laid out by hand, and a `GrownLayer` that draws it.
  * `tools/grownKit.preview.ts` renders it and `tests/gpu/kitScene.test.ts` measures it.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { parseKit } from '../src/render/common/kit/kitGlb';
-import type { Kit } from '../src/render/common/kit/kitGlb';
+import { readKit } from './kitDisk';
 import type { V3 } from '../src/world/settlements/grown/warp';
-import type { KitManifest } from '../src/world/settlements/grown/kitManifest';
 import { AgXToneMapping, BufferGeometry, Mesh, PerspectiveCamera, Scene } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
@@ -25,7 +19,7 @@ import { ALWAYS, shellMaterial } from '../src/render/world/city/kitMaterial';
 import { setPacked, slotColors } from '../src/render/world/city/kitProps';
 import { LanternLights } from '../src/render/world/city/lanternLights';
 import { CarriedGlow, CarriedLight } from '../src/render/world/lighting/carriedLight';
-import { ObjectShadow } from '../src/render/world/lighting/objectShadow';
+import { ObjectShadow, setObjectShadows } from '../src/render/world/lighting/objectShadow';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { PostPipeline } from '../src/render/world/post/postPipeline';
 import { LandShading } from '../src/render/world/terrain/landShading';
@@ -369,19 +363,6 @@ export function planPoint(h: House, x: number, z: number): [number, number] {
   return [h.x + c * x + s * z, h.y + s * x - c * z];
 }
 
-/** The kit of a pack, or of its own name, and its manifest from the disk, or null without one. */
-export function readKit(pack: string): { kit: Kit; manifest: KitManifest } | null {
-  const id = PACKS[pack]?.kit ?? pack;
-  const url = kitUrl(id);
-  const json = join(import.meta.dirname, `../src/data/settlements/${id}.kit.json`);
-  if (!url || !existsSync(fileURLToPath(url)) || !existsSync(json)) return null;
-  const b = readFileSync(fileURLToPath(url));
-  return {
-    kit: parseKit(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer),
-    manifest: JSON.parse(readFileSync(json, 'utf8')) as KitManifest,
-  };
-}
-
 /** The ground's normal in the plan's build frame (x, up, −y). */
 function slopeOf(ground: (x: number, y: number) => number, x: number, y: number): V3 {
   const dx = (ground(x + 2, y) - ground(x - 2, y)) / 4;
@@ -434,6 +415,7 @@ export class KitStage {
     this.lighting.localLight = (relative) => this.lanterns.at(relative);
     this.lighting.carried = this.carried;
     this.scene.add(this.glow.mesh);
+    setObjectShadows(this.shadow, process.env.SHADOWS);
     this.lighting.objectShadow = (p, n, r, o) => this.shadow.visibility(p, n, r, o);
     this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
     // The place has weather of its own only for the impostors: no snow on the stage.
