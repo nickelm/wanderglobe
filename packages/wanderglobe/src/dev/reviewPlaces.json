@@ -1186,13 +1186,13 @@
       "package": "WP-2.297",
       "date": "2027-01-01",
       "name": "Girbis: a basket of fire at the way in",
-      "look": "A fire on a post beside each way in to a Norse village, until dawn. The light on the snow is warm; it was violet before.",
+      "look": "A fire on a post beside each way in to a Norse village, until dawn. The light it throws on the road is warm.",
       "eye": {
-        "lat": 57.909473,
-        "lon": 94.985897,
-        "height": 1.8,
-        "heading": 76.9,
-        "pitch": 0.9
+        "lat": 57.897274,
+        "lon": 94.99079,
+        "height": 2,
+        "heading": 63.3,
+        "pitch": 1.1
       },
       "clock": {
         "day": 355,
@@ -1228,11 +1228,11 @@
       "name": "Blorcrof: lamps at the way in",
       "look": "The English set a pair of lamps at each way in and a lamp every 30 m along the main street.",
       "eye": {
-        "lat": -29.717521,
-        "lon": 159.91766,
-        "height": 1.9,
-        "heading": 105.6,
-        "pitch": 1.4
+        "lat": -29.757315,
+        "lon": 159.942582,
+        "height": 2,
+        "heading": 15.1,
+        "pitch": 1.1
       },
       "clock": {
         "day": 172,
