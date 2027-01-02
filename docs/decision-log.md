@@ -10030,3 +10030,7 @@ One's own blows, misses, parries and the group's blows were not told in words be
 **Question** (P-100 (c)). **Recommendation.** Drifts and cushions brighter and broader than in nature in the hollows and on the lee, by D-959; the ridges stay bare.
 
 **Decided** 2027-01-02 (Niklas: "Sounds like a good plan."). Holds as recommended.
+
+### D-1693 · 2027-01-02 · holds · A world that teems, from Freksolm outward, with monsters at its landmarks
+
+**Decision** (P-101; Niklas, 2027-01-02: "We have decided to work from Freksolm; that's fine. I will level up from 1 ... the goal is that I live it from the start"; "monsters are a common thing in this magical world. There will be random trolls around the big mossy boulder. Maybe dirges stalking the ruins. Evil gnome camp that gets refilled quickly by the huge tree stump"). Life comes by rule and far more of it, first round Freksolm and then everywhere. Great boulders, giant stumps, ruins and still waters are lairs. Trolls who live wild may be foes, as P-054 allows; the gnomes are vättar and the dirge is a _gast_, by the Norse rule of D-916. Only what is near the hero exists, as WP-3.22a already has it: a group wakes within 320 m and goes beyond 480 m. The packages are WP-3.42 to WP-3.45, before WP-3.35.
