@@ -51,7 +51,7 @@ export interface LevelsHost {
 
 export class WorldLevels {
   readonly title = new AreaTitle();
-  private readonly screen: BeginHere;
+  readonly screen: BeginHere;
   private readonly arrivals = new Arrivals();
   private readonly at = new Vec3d();
   private now: {
@@ -213,7 +213,8 @@ export class WorldLevels {
     return this.now?.starts ?? (this.laying ? null : []);
   }
 
-  private begin(k: number): void {
+  /** Begins in a realm, by its way. */
+  begin(k: number): void {
     const way = this.now?.map.ways[k];
     const start = this.starts?.[k];
     if (way && start)

@@ -2,7 +2,7 @@
 import { callingOf, LEVELS } from '../../game/classes';
 import { peopleById } from '../../game/character/peoples';
 import { pagesOf, placeWords } from '../../game/hero';
-import type { HeroRead, HeroRecord } from '../../game/hero';
+import type { HeroRead, HeroRecord, LogPart } from '../../game/hero';
 import type { HeroCopy } from './store';
 
 export interface HeroBoxEvents {
@@ -15,7 +15,7 @@ export interface HeroBoxEvents {
   save(id: string): void;
   read(file: File): void;
   /** Lets one go (the box has asked twice). */
-  remove(id: string): void;
+  remove(id: string): Promise<void>;
   copies(id: string): Promise<HeroCopy[]>;
   /** Those who were let go. */
   gone(): Promise<HeroCopy[]>;
@@ -53,6 +53,28 @@ const button = (text: string, act: () => void, title = '') => {
   b.addEventListener('click', act);
   return b;
 };
+
+/** The first pages of one's log book. */
+export const logPages = (log: LogPart): HTMLElement[] =>
+  pagesOf(log).flatMap(({ title, rows }) => {
+    const page = el('dl', 'wg-hero-log');
+    for (const { what, said } of rows) page.append(el('dt', '', what), el('dd', '', said));
+    return [el('div', 'wg-hero-log-title', title), page];
+  });
+
+/** A line for a copy; `gone` for one of a hero that was let go. */
+export function copyWords(c: HeroCopy, gone: boolean): string {
+  const level = (c.hero.training as { level?: unknown } | undefined)?.level;
+  const looks = (c.hero.character as { appearance?: { name?: unknown } } | undefined)?.appearance;
+  return [
+    gone ? String(looks?.name ?? 'A hero') : '',
+    new Date(c.at * 1000).toLocaleString(),
+    typeof level === 'number' ? `level ${level}` : '',
+    gone ? '' : c.why,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 
 export class HeroBox {
   private readonly list = el('div', 'wg-heroes');
@@ -129,7 +151,7 @@ export class HeroBox {
         ),
       );
     } else text.append(el('div', '', h.name), el('div', 'wg-note', h.reason));
-    go.append(this.twice('Delete', 'Delete?', () => this.on.remove(h.id)));
+    go.append(this.twice('Delete', 'Delete?', () => void this.on.remove(h.id)));
     row.append(go);
     return row;
   }
@@ -140,11 +162,7 @@ export class HeroBox {
     this.open = this.open === key ? null : key;
     this.more.replaceChildren();
     if (!this.open || !log) return;
-    for (const { title, rows } of pagesOf(log)) {
-      const page = el('dl', 'wg-hero-log');
-      for (const { what, said } of rows) page.append(el('dt', '', what), el('dd', '', said));
-      this.more.append(el('div', 'wg-hero-log-title', title), page);
-    }
+    this.more.append(...logPages(log));
   }
 
   /** The copies of one under the list, closed by a second click. */
@@ -161,21 +179,7 @@ export class HeroBox {
       );
     for (const c of copies) {
       const row = el('div', 'wg-save-row');
-      const level = (c.hero.training as { level?: unknown } | undefined)?.level;
-      const looks = (c.hero.character as { appearance?: { name?: unknown } } | undefined)
-        ?.appearance;
-      const text = el(
-        'div',
-        'wg-save-text wg-note',
-        [
-          now === 'gone' ? String(looks?.name ?? 'A hero') : '',
-          new Date(c.at * 1000).toLocaleString(),
-          typeof level === 'number' ? `level ${level}` : '',
-          now === 'gone' ? '' : c.why,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      );
+      const text = el('div', 'wg-save-text wg-note', copyWords(c, now === 'gone'));
       const back = () => this.on.restore(c);
       row.append(
         text,
