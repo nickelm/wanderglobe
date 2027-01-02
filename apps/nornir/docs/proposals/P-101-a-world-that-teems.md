@@ -48,7 +48,7 @@ Simulating the animals is cheap. Eighty idle foxes cost about 0.2 ms a frame of 
 | A ruin or grave field | Draugar, and a _gast_, the shrieking ghost of Swedish folklore, which walks the walls at dusk | Most danger at night                                       |
 | Still water           | A bäckahäst                                                                                   | Harmless until it is touched                               |
 
-Trolls and vättar have bodies in the game already, as peoples. P-054 calls no monster a troll, but allows a troll for a foe, as a human may be a robber; these are trolls who live wild. The gast needs a figure of its own. In the other realms the same landmarks have beings of their own myths.
+Trolls and vättar have bodies in the game already, as peoples. P-054 calls no monster a troll, but allows a troll for a foe, as a human may be a robber; these are trolls who live wild. The gast needs no new figure either. Dark Age of Camelot makes its ghosts by drawing ordinary figures nearly white and half transparent (Niklas, 2027-01-02), and we do the same with our peoples and animals (D-1694). That gives ghosts of every people a ruin remembers, and ghostly wolves and stags, for the price of a material. In the other realms the same landmarks have beings of their own myths.
 
 **A bubble round the hero.** Only what is near exists: a group comes to life within 320 m and goes when it is 480 m away, and nothing else costs anything, however large the world (WP-3.22a has it so). Who lives where follows from the seed, so a camp is the same when one returns. What was killed stays away for its time.
 
