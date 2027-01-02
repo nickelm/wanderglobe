@@ -3,7 +3,6 @@
  * of what a town's people hold to in its middle, and two healers.
  */
 import { describe, expect, it } from 'vitest';
-import northJson from '../src/data/settlements/medieval-north.kit.json';
 import { grammarModeler } from '../src/render/world/city/grownLayer';
 import type { KitLibrary } from '../src/render/world/city/kitProps';
 import { litRoomOf, sheltersOf, type Shelter } from '../src/render/world/city/roomLight';
@@ -12,10 +11,10 @@ import { solidsOf } from '../src/world/obstacles/grownSolids';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { INSIDE, meshHouse } from '../src/world/settlements/grown/composeMesh';
 import { FAR } from '../src/world/settlements/grown/composeTypes';
+import { pointInPoly } from '../src/world/settlements/geom';
 import { growSettlement } from '../src/world/settlements/grown';
 import { believe, burning, middleOf } from '../src/world/settlements/grown/composeWhole';
-import type { KitManifest } from '../src/world/settlements/grown/kitManifest';
-import { PACKS } from '../src/world/settlements/grown/packs';
+import { kitOf, PACKS } from '../src/world/settlements/grown/packs';
 import { hasRoom } from '../src/world/settlements/grown/stylePack';
 import { overSolid } from '../src/world/settlements/grown/solids';
 import {
@@ -29,8 +28,15 @@ import { sampleHouse } from '../tools/grownHouseSamples';
 import { walkRoom } from '../tools/grownRoomWalk';
 import { place, plain } from './grownSites';
 
-const kit = northJson as unknown as KitManifest;
-const WITH = ['medieval-north', 'norse-longhouses', 'celtic-greens'] as const;
+const WITH = [
+  'medieval-north',
+  'norse-longhouses',
+  'celtic-greens',
+  'earthen-courts',
+  'raised-timber',
+] as const;
+/** Each kit by one of its packs: the signs are in all of them. */
+const KITS = ['medieval-north', 'earthen-courts', 'raised-timber'] as const;
 /** The largest people of the game. */
 const TROLL = { height: 3.2, radius: 0.773 };
 const SIGNS: (TempleSign | undefined)[] = [
@@ -40,14 +46,16 @@ const SIGNS: (TempleSign | undefined)[] = [
 const temple = (id: string, sign?: TempleSign, o: Partial<House> = {}, slope = 0) => {
   const p = PACKS[id]!;
   const house = { ...sampleHouse(p, 'temple', 3, { slope }), ...o, ...(sign ? { sign } : {}) };
-  return { house, b: composeHouse(house, p, kit, RockKind.Granite) };
+  return { house, b: composeHouse(house, p, kitOf(p), RockKind.Granite) };
 };
 
 describe('what stands in the middle', () => {
   it('is a hearth until somebody says, and a part the kit has for every faith', () => {
     expect(middleOf(undefined)).toEqual(['sign-hearth']);
-    for (const s of SIGNS)
-      for (const id of middleOf(s)) expect(Object.keys(kit.parts), id).toContain(id);
+    for (const pack of KITS) {
+      const { parts } = kitOf(PACKS[pack]!)!;
+      for (const s of SIGNS) for (const id of middleOf(s)) expect(Object.keys(parts)).toContain(id);
+    }
     expect(new Set(SIGNS.map((s) => middleOf(s).join())).size).toBe(1 + 2 * ASPECTS.length + 1);
   });
 
@@ -113,7 +121,7 @@ describe.each(WITH)('the temple of %s', (id) => {
 
   it('shows its room through the open door from across the market, not from afar', () => {
     const { house } = temple(id);
-    const shape = grammarModeler(kit)(house, {
+    const shape = grammarModeler(kitOf(pack))(house, {
       pack,
       stone: RockKind.Granite,
       year: 1000,
@@ -128,7 +136,8 @@ describe.each(WITH)('the temple of %s', (id) => {
   it('is lit through its roof, and rain falls through the opening alone', () => {
     const { b } = temple(id);
     const room = litRoomOf(b)!;
-    expect(room.marked).toBe(true);
+    // A hall without walls is lit whole, its shell too.
+    expect(room.marked).toBe(!b.interior!.airy);
     const { min, max } = room.rooms[0]!;
     const { open, cut = [0, 0, 1] } = b.interior!;
     const shelters = sheltersOf(b);
@@ -165,6 +174,21 @@ describe('the ground before its door', () => {
         const side = Math.abs(dx * door.outY - dy * door.outX);
         if (q.solid && out > 0 && out < 8) expect(side, `${q.part} at ${out} m`).toBeGreaterThan(2);
       }
+    }
+  });
+});
+
+describe('the ground beside it', () => {
+  it('has no wall standing loose, as a house in an earthen row has one', () => {
+    for (const seed of [7, 8, 9, 10]) {
+      const site = place('town', 1500, plain());
+      const pack = PACKS['earthen-courts']!;
+      const { houses, plots, props } = growSettlement(site.input, site.patch, seed, pack).grown;
+      const plot = plots[houses.find((h) => h.type === 'temple')!.plot]!;
+      const own = props.filter(
+        (q) => q.part === 'yard-wall' && pointInPoly(q.x, q.y, plot.polygon),
+      );
+      expect(own, `seed ${seed}`).toEqual([]);
     }
   });
 });

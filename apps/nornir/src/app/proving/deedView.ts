@@ -438,14 +438,20 @@ export class Deeds {
           : plain(CARE_NAMES[care], look);
       }
       case 'quick': {
-        const { lasts, waits } = c.n.casting.quick;
+        const { lasts, waits, ready } = c.n.casting.quick;
         const look = {
           held: me.quick || me.casting?.quick === true,
           badge: me.quick ? 'next' : '',
           short: !me.spec.quickCast || c.checkQuick(id) !== null,
-          title: said('Quick Cast', `next spell in ${lasts} s, not interrupted · every ${waits} s`),
+          title: said(
+            'Quick Cast',
+            `a spell within ${ready} s takes ${lasts} s, not interrupted · every ${waits} s`,
+          ),
         };
-        return plain('Quick Cast', look, me.quickAt - c.time, waits);
+        // What is left of it first, then the wait.
+        return me.quick
+          ? plain('Quick Cast', look, me.quickUntil - c.time, ready)
+          : plain('Quick Cast', look, me.quickAt - c.time, waits);
       }
       case 'surge': {
         const { lasts, speed } = c.n.surge;

@@ -137,6 +137,8 @@ export interface WholeRule {
   inside: string;
   /** How far its stoop stands out before the front wall (m). */
   before: number;
+  /** Whether its own stair goes on down into the ground, so that no steps are laid before it. */
+  stair?: boolean;
   /**
    * The room from its middle (half sizes, and its height over the floor, m); where its plan is no
    * rectangle, also |x| · a + |z| · b < c.
@@ -144,6 +146,8 @@ export interface WholeRule {
   room: { x: number; z: number; top: number; cut?: [number, number, number] };
   /** The opening in the roof over its middle (half sizes, m). */
   open: { x: number; z: number };
+  /** It has no walls: the day comes in on every side, and its fire lights the eaves and the stair. */
+  airy?: boolean;
 }
 
 /** One building type's grammar: masses, roof and the parts that dress it. */

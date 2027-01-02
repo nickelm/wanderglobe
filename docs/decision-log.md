@@ -7666,6 +7666,8 @@ _Superseded by D-1390, 2026-12-29: the classes have the original's names._
 
 **Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
 
+Since 2027-01-02 it waits for its spell 5 s, no longer without end (D-1671).
+
 ### D-1278 · 2026-12-27 · holds · How much mana, and how fast it returns
 
 **Question** (WP-2.206). Players count 7 points returned at a time at level 50, which at the maker's 2.5% is a pool of about 280. **Today** 5 a level and 1 for each point of intelligence over 50: 65 at level 10, 185 at 30 and 305 at 50, some ten strikes. In a fight 2.5% returns every 5 s; out of one 2% a second, which is ours and stands in for sitting down. **Recommendation:** as built.
@@ -9903,6 +9905,36 @@ One's own blows, misses, parries and the group's blows were not told in words be
 
 **Question.** An animal that does not attack unasked looked like one that does. **Decision** (accepted by Niklas, 2027-01-01), and so in the code (WP-2.291b): the diamond before its name is hollow, and the line over its frame, once it is one's target, says _neutral_. In a fight it is full like any enemy's.
 
+### D-1641 · 2027-01-02 · holds · A small window for the hour and the weather
+
+**Question** (WP-2.291c). Where one reads the time and the weather, and how much of them.
+
+**Today**: a window of two lines over the switches at the lower right, off at first: a sign of the sky, the hour and the date; the temperature, what is in the air, and the wind with an arrow that points the way it goes, north up. Resting the mouse on the wind gives its speed and where it comes from. It moves, fades and is kept with the other windows. The proving ground has no weather and shows none.
+
+**Recommendation**: as built.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recos"). Holds as recommended.
+
+### D-1642 · 2027-01-02 · holds · Alt+H, and the Game tab
+
+**Question** (WP-2.291c). Which key shows the window; `/clock` was the other way, and there is no line to type in yet.
+
+**Today**: Alt with H, or _Hour and weather_ on the Game tab.
+
+**Recommendation**: as built.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recos"). The Game tab says whether the window is on, and turns it on or off; "good to toggle (make sure there is a setting in the game dialog to toggle too)".
+
+### D-1643 · 2027-01-02 · holds · The months keep Earth's names for now
+
+**Question** (WP-2.291c). The engine writes a date as `15 Aug`, and the world is no Earth.
+
+**Today**: the engine's date, with the season after it: winter is December to February in the north and June to August in the south, and nearer the equator than 15° no season is named.
+
+**Recommendation**: keep them, as everybody knows when August is; months named by each people could come from the naming system later.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recos"). Holds as recommended, with the month first: "Please write Aug 16, not 16 Aug." The game turns the engine's date round, here and in its own lines (`dateWords`).
+
 ### D-1653 · 2027-01-01 · holds · A bind stone in the middle of each village
 
 **Decision** (Niklas, 2027-01-01: "I guess we should introduce bind stones in the center of the village; nice DAoC feature (instead of a well)"; "Could be done later"). A village has a bind stone at its center, and the fallen wake beside it. It takes the well's part in D-1628; the well itself stays, for the people who draw water there. It is the bind point of D-169. To be built as WP-3.40; until then a hero wakes by the well.
@@ -9998,6 +10030,10 @@ Foes and companions swing as before: they choose a target only to strike it. Thi
 
 **Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
 
+### D-1671 · 2027-01-02 · holds · Quick Cast goes off by itself
+
+**Decision** (Niklas, 2027-01-02: "quickcast has a toggle that is on for like 5 seconds and then goes off automatically if it is not followed by a spell"). It is on for 5 s from the press, and its button counts them down. A spell begun in that time, or asked for while another is under way, is the quick one. Without one it goes off and costs nothing: its 15 s run only from a spell. Pressed again, it goes off at once. OpenDAoC has 3 s. This changes D-1277, by which it waited for its spell without end.
+
 ### D-1673 · 2027-01-01 · holds · Sixteen grounds round Freksolm
 
 **Question** (Niklas, 2027-01-01: "We are going to need lots of mob camps. Now I am unsure where to go here"; then "More camps sounds good"). Where do they lie, and what lives on them? **Decision.** Nine more on Freksolm's sheet, beside the seven that were there: foxes at the wood's edge (levels 1 to 2) and in a glade (2), deer by the west road (2 to 3), bjäror in the wood (3), young wolves (3), stags (4), old stags (5), bulls on the moor (4 to 5), and two robbers on the lookout by the east road (5). Every level has at least two grounds with a foe of its own color, so that one comes back while the other is hunted, and from a ground of each level it is at most 1,100 m to one of the next. Nobody but robbers attacks unasked by day, and none below level 5 (P-093). The far bank stays empty.
@@ -10081,6 +10117,10 @@ Foes and companions swing as before: they choose a target only to strike it. Thi
 ### D-1694 · 2027-01-02 · holds · A ghost is an ordinary figure, pale and half transparent
 
 **Decision** (Niklas, 2027-01-02: "a tried and true way to create ghosts and undead in DAoC is to draw normal mobs with a lot of white and transparency"). Ghosts are the figures the game has, of any people or animal, drawn nearly white and half transparent. No ghost gets a model of its own. Whom a ruin's ghosts were follows from the history: the people who lived there. Those with a body, the draugar, stay solid and are paler at most. It comes with the lairs of WP-3.43.
+
+### D-1695 · 2027-01-02 · holds · An animal is one draw, its poses are worked out once, and far off it costs less
+
+**Question** (WP-3.42). What does an animal cost, and what must go before there can be five times as many? **Found.** The rules are cheap: 80 idle animals take 0.2 ms a frame. The figures were not. Each was four meshes on four skeletons of 51 bones, moved by a mixer of its own at every frame however far away, and drawn whether in the picture or not. Eighty took 4.1 ms of the page's thread a frame (measured in Node on the build machine, without the drawing), and the page's thread is what has just been cleared at some cost (D-1679). **Decision.** The parts are one mesh with the colors in it (`animalBody.ts`). Every clip is played through once, at 30 moments a second, and its bones' matrices kept; a figure looks up two moments and blends them into the engine's `EntitySkeleton` (`bakedClips.ts`). Beyond 35 m an animal has the file's own 1,962 triangles in place of 7,848; beyond 25 m it poses itself at every second frame, beyond 70 m at every fourth; beyond 60 m it casts no shadow; out of the picture it is not drawn. Eighty now take 0.44 ms near by and 0.15 ms far off. No corner of the wolf lies more than 9 mm off the source's pose. **Left out:** cheaper rules for those far off, since they cost next to nothing already.
 
 ### D-1679 · 2027-01-02 · holds · The frame's cost on the page's own thread
 

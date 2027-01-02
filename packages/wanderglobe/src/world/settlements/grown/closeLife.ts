@@ -50,6 +50,8 @@ export function closeRows(l: Life, homes: readonly (number | undefined)[], r: Rn
   g.plots.forEach((plot, k) => {
     if (plot.use !== 'house' || homes[k] === undefined) return;
     const h = g.houses[homes[k]]!;
+    // A temple stands free behind a court of its own.
+    if (h.type === 'temple') return;
     if (h.state === 'ruined' || h.state === 'burnt') return;
     const own = r.fork(`${k}`);
     // Along the house's front (u), a hand's breadth behind it.

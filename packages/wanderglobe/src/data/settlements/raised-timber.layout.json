@@ -164,6 +164,7 @@
         "per": 40000,
         "from": 1000
       },
+      { "type": "temple", "trade": null, "per": 40000, "from": 1000 },
       {
         "type": "shrine",
         "trade": null,
@@ -396,6 +397,7 @@
     "bench": "bench-low",
     "yard-wall": "fence-slat",
     "lantern-post": "lamp-stake",
+    "lantern-bracket": "lantern-basket",
     "handcart": "basket-stack",
     "trough": "jar-cluster"
   }

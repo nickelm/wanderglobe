@@ -472,8 +472,7 @@ describe('Quick Cast', () => {
     const a = duel();
     const { combat, player } = a;
     combat.quicken('player');
-    a.run(5);
-    // It waits for its spell as long as that takes.
+    a.run(4.9);
     expect(player.quick).toBe(true);
     expect(combat.checkQuick('player')).toBeNull();
     combat.cast('player', 'shardStrike');
@@ -487,6 +486,22 @@ describe('Quick Cast', () => {
     combat.quicken('player');
     expect(player.quick).toBe(false);
     expect(combat.checkQuick('player')).toBeNull();
+  });
+});
+
+describe('Quick Cast without a spell', () => {
+  it('goes off after 5 s, and costs nothing', () => {
+    const a = duel();
+    a.combat.quicken('player');
+    a.run(4.9);
+    expect(a.player.quick).toBe(true);
+    a.run(0.2);
+    expect(a.player.quick).toBe(false);
+    expect(a.combat.checkQuick('player')).toBeNull();
+    // On again, it has its 5 s anew.
+    a.combat.quicken('player');
+    a.run(3);
+    expect(a.player.quick).toBe(true);
   });
 });
 

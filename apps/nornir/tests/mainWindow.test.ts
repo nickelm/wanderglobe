@@ -83,6 +83,7 @@ function window_(id: ClassId, level: number, trains?: string) {
     script: () => undefined,
     ask,
     keyOf: (a) => (a === 'look' ? 'Alt I' : ''),
+    isOn: (a) => (a === 'sky' ? false : null),
     keys: () => keyList(withInterface(DEFAULT_BINDINGS), [['F2', 'A note']]),
   });
   return { ask, pages, deeds, bag, said, train, worn: () => character.equipment };
