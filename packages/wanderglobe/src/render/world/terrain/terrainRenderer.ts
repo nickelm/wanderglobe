@@ -1828,7 +1828,7 @@ export class TerrainRenderer {
       const urbanShare = townCover.mul(urban.w).toVar();
       const townPaint = clamp(town.dirt.add(town.grass), 0, 1).toVar();
       // Through a settlement's own ground no grass stands between a road's ruts: too many tread there.
-      const troddenMedian = prof.median.mul(clamp(urbanShare.mul(townPaint).mul(2), 0, 1)).toVar();
+      const troddenMedian = prof.median.mul(clamp(urbanShare.mul(townPaint).mul(8), 0, 1)).toVar();
       prof.road.assign(max(prof.road, troddenMedian));
       prof.grass.assign(max(prof.grass.sub(troddenMedian), 0));
       // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
