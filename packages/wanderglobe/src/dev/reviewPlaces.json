@@ -1448,10 +1448,10 @@
       "name": "Goyeng: the temple on posts",
       "look": "A round floor without walls under one thatch with an open crown. Go up the stair: bowls of clear water round the hearth, eight beds, two healers’ places.",
       "eye": {
-        "lat": 1.663666,
-        "lon": 67.850527,
+        "lat": 1.6094,
+        "lon": 67.845538,
         "height": 2.2,
-        "heading": 74.9,
+        "heading": 258.6,
         "pitch": 3.4
       },
       "clock": {
@@ -1468,10 +1468,10 @@
       "name": "Goyeng: the temple on posts by night",
       "look": "The fire and the lamps light the thatch from below; two lanterns hang at the stair.",
       "eye": {
-        "lat": 1.663666,
-        "lon": 67.850527,
+        "lat": 1.6094,
+        "lon": 67.845538,
         "height": 2.2,
-        "heading": 74.9,
+        "heading": 258.6,
         "pitch": 3.4
       },
       "clock": {
@@ -1488,10 +1488,10 @@
       "name": "Khozong: the temple from above",
       "look": "The thatch and its crown among the houses of a town in the wet tropics.",
       "eye": {
-        "lat": 14.75296,
-        "lon": 73.016731,
+        "lat": 14.75273,
+        "lon": 73.0163,
         "height": 17,
-        "heading": 307.2,
+        "heading": 307.6,
         "pitch": -22.9
       },
       "clock": {
