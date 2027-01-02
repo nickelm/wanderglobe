@@ -2,15 +2,22 @@
  * The shared grid's vertex functions (terrainInputs.ts, WP-2.13c) on the GPU against the CPU's
  * rules: the morph each vertex takes and the vertices its morph target comes from
  * (lodCut.ts), and the face a vertex on a face's edge is computed on, so that two tiles sharing
- * a vertex across a seam feed the same numbers to the same code.
+ * a vertex across a seam feed the same numbers to the same code; and the place it gives a vertex,
+ * which holds still as the anchor follows the eye (WP-2.228a).
  */
 import { describe, expect, it } from 'vitest';
+import { cubeFaceUvToDirection } from '../../src/core/coords';
 import { neighborTile, tileKey } from '../../src/core/tiles';
 import type { TileKey } from '../../src/core/tiles';
 import { WORKGROUP_SIZE } from '../../src/world/gpu/gpuContext';
 import { morphSources, vertexMorph } from '../../src/render/common/terrain/lodCut';
 import type { CutLeaf } from '../../src/render/common/terrain/lodCut';
-import { CUT_CANON_WGSL, CUT_EDGE, CUT_VERTICES } from '../../src/render/common/terrain/cutGrid';
+import {
+  CUT_CANON_WGSL,
+  CUT_EDGE,
+  CUT_VERTICES,
+  cutLocalWgsl,
+} from '../../src/render/common/terrain/cutGrid';
 import { CUT_MORPH_WGSL, CUT_SOURCES_WGSL } from '../../src/render/world/terrain/terrainInputs';
 import { testGpu } from './device';
 
@@ -107,5 +114,61 @@ describe.skipIf(!gpu)("the shared grid's vertex functions (GPU)", () => {
     for (let k = 0; k < CUT_EDGE; k++)
       expect(bEdge.has(canonOf.get(`0:${CUT_EDGE - 1},${k}`)!), `edge vertex ${k}`).toBe(true);
     for (const x of [tileBuf, out, morphs]) x.destroy();
+  });
+
+  it('hold a vertex still to a millimeter near an eye that walks, alike on two levels', async () => {
+    const R = 500_000;
+    const n = 64 * 2 ** 12;
+    const face = 2;
+    // Eyes 7 cm apart, as a step a frame, and vertices 3 m to 400 m from them.
+    const eyes = Array.from({ length: 64 }, (_, k): [number, number] => [
+      Math.fround(0.3141 + k * 9e-8),
+      Math.fround(0.6273 + k * 5e-8),
+    ]);
+    const steps = [1, -2, 7, -13, 40, -71, 128, -133];
+    const at = steps.flatMap((i) =>
+      steps.map((j): [number, number] => [Math.round(0.3141 * n) + i, Math.round(0.6273 * n) + j]),
+    );
+    const eyeBuf = gpu!.storageFrom(new Float32Array(eyes.flat()), 'test.eyes');
+    const atBuf = gpu!.storageFrom(new Int32Array(at.flat()), 'test.at');
+    const out = gpu!.storage(eyes.length * at.length * 16, 'test.out');
+    gpu!.dispatch(
+      gpu!.kernel(`${cutLocalWgsl(R)}
+@group(0) @binding(0) var<storage, read> eyes: array<vec2f>;
+@group(0) @binding(1) var<storage, read> at: array<vec2i>;
+@group(0) @binding(2) var<storage, read_write> out: array<vec4f>;
+@compute @workgroup_size(${WORKGROUP_SIZE})
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let k = gid.x;
+  if (k >= ${eyes.length * at.length}u) { return; }
+  let g = at[k % ${at.length}u];
+  let a = eyes[k / ${at.length}u];
+  let p = cutLocal(${face}, g.x, g.y, ${n}, a);
+  // The same vertex on the next finer level, which a leaf beside it may draw.
+  let same = all(p == cutLocal(${face}, 2 * g.x, 2 * g.y, ${2 * n}, a));
+  out[k] = vec4f(p, select(1.0, 0.0, same));
+}`),
+      [eyeBuf, atBuf, out],
+      [Math.ceil((eyes.length * at.length) / WORKGROUP_SIZE), 1, 1],
+    );
+    gpu!.flush();
+    const got = new Float32Array(await gpu!.read(out));
+    let worst = 0;
+    let torn = 0;
+    eyes.forEach(([ua, va], e) => {
+      const anchor = cubeFaceUvToDirection(face, ua, va).scale(R);
+      at.forEach(([x, y], v) => {
+        const exact = cubeFaceUvToDirection(face, x / n, y / n)
+          .scale(R)
+          .sub(anchor);
+        const o = (e * at.length + v) * 4;
+        const off = Math.hypot(got[o]! - exact.x, got[o + 1]! - exact.y, got[o + 2]! - exact.z);
+        worst = Math.max(worst, off);
+        torn += got[o + 3]!;
+      });
+    });
+    expect(worst).toBeLessThan(1e-3);
+    expect(torn).toBe(0);
+    for (const x of [eyeBuf, atBuf, out]) x.destroy();
   });
 });

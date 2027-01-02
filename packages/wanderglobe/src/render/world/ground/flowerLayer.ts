@@ -75,6 +75,8 @@ import { placeCameraRelative } from '../../common/cameraRelative';
 import { kernelReady } from '../../common/drawingPipelines';
 import { dropMesh } from '../../common/dropMesh';
 import { latticeHashNode } from '../../common/latticeHash';
+import { bentNode } from './passerBend';
+import { TALL_GRASS } from './passers';
 import type { CullView } from '../../common/terrain/quadtree';
 import { GROUND_PROFILE } from '../../../profiles/ground';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -506,6 +508,11 @@ export class FlowerLayer {
         normalize(cross(up, toEye)).mul(corner.x.mul(thick)),
       );
       const p = mix(head, stem, isStem).toVar();
+      // And it gives way to who passes, head and stem, as the grass it stands in does (WP-2.228b).
+      const rel = (v: Node) => modelWorldMatrix.mul(vec4(v as V3, 1)).xyz as V3;
+      const whole = height.add(size.mul(sort.y).mul(spike)).toVar();
+      const flex = smoothstep(...TALL_GRASS, whole) as F;
+      p.addAssign(bentNode(rel(p), { foot: rel(foot), up, height: whole, flex }));
       const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 3);
       apIn.assign(ap.inscatter);
       apTr.assign(ap.transmittance);
