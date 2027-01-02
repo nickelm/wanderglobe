@@ -775,6 +775,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-2.292a** the first screen, worlds and their heroes (P-094, D-1672): signed off 2027-01-02.
 - [x] **WP-2.292b** entering: full screen, and the map while the ground settles (D-1644): signed off 2027-01-02.
 - [ ] **WP-2.292c** the creator's points, peoples by class, portraits and the worlds' names (D-1704 and D-1705 open): built 2027-01-02, waits for sign-off.
+- [ ] **WP-2.313** the unexplored parts of the map, and experience for finding land (P-102, open): waits for Niklas.
 - [ ] _Parchment in the round map and the log book_ (Niklas, 2027-01-02, through the world track, D-1689): near by the round map is the parchment without its frame, farther out today's map; the log book's window shows the large sheet, later with the quests' places. Game track, after WP-2.292; the drawing is the world track's.
 - [ ] _The inn's name as a title_ when one walks in at its door (Niklas, 2027-01-02, through the world track: "Early Kettle should show on the screen when I enter"); the names over the doors come from the settlement's plan. Game track, after WP-2.292.
 - [ ] _Camps marked on the map_ by a sheriff, a hunter or a witch hunter (Niklas, 2027-01-02, through the world track): the errands are the history session's, the marks on the map this track's. Not placed yet.
