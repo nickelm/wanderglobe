@@ -269,6 +269,15 @@ function view(now: number): GameView {
       { name: 'A Blade for Hedda', line: 'Search the barrow above Kessmoor' },
     ],
     sample: true,
+    sky: {
+      hour: 14.34,
+      date: 'Aug 15, summer',
+      night: false,
+      air: 'rain',
+      words: 'Light rain',
+      warmth: 12.4,
+      wind: { to: 0.9, words: 'strong wind', told: '12 m/s from the southwest' },
+    },
     messages: said.all,
     time: clock(now),
     map,
@@ -320,6 +329,7 @@ const game = workbenchGame(
     say,
     ask: (a) => input.ask(a),
     keyOf: (a) => keyOf(a),
+    isOn: (a) => ui.isOn(a),
     keys: () => keyList(keys.map),
   },
 );

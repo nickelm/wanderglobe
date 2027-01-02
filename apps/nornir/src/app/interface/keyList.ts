@@ -65,6 +65,7 @@ const GROUPS: readonly (readonly [name: string, lines: readonly KeyLine[]])[] = 
       [['ownName'], 'Your own name'],
       [['roundMap'], 'The round map'],
       [['mapCloser', 'mapFarther'], 'The round map closer, farther out'],
+      [['sky'], 'The hour and the weather'],
       [['lockWindows'], 'Move the windows'],
       [['nextLayout'], 'The next layout'],
       [['quickbinds'], 'Quickbinds'],

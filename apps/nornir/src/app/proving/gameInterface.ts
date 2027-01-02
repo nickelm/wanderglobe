@@ -84,7 +84,7 @@ const effectOf = ({ id, text }: Sign): EffectView => ({
 });
 
 /** Where one is, and what of it the interface shows. */
-export type Here = Pick<GameView, 'zone' | 'place' | 'marks' | 'quests' | 'sample' | 'map'>;
+export type Here = Pick<GameView, 'zone' | 'place' | 'marks' | 'quests' | 'sample' | 'map' | 'sky'>;
 
 export abstract class GameInterface extends PlayerInterface {
   protected fight!: Fight;
