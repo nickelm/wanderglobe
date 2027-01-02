@@ -12,7 +12,14 @@
  * In the world the engine's entity layer places it (`addTo`, `place`); in a plain scene its
  * `object` is added like any other.
  */
-import { BufferAttribute, BufferGeometry, Group, SkinnedMesh } from 'three/webgpu';
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Group,
+  Mesh,
+  PlaneGeometry,
+  SkinnedMesh,
+} from 'three/webgpu';
 import type { EventDispatcher } from 'three/webgpu';
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { EntitySkeleton } from '@nickelm/wanderglobe/render';
@@ -40,6 +47,7 @@ import type { CharacterAssets, CharacterFrame } from './assets';
 import { BowPull } from './bow';
 import { CloakSwing } from './cloak';
 import { bodyFor, bodyProportions, carriageOf, heldSize } from './carriage';
+import { SURFACE_TUNING } from './material';
 import type { CharacterSurface, DrawnCharacter } from './material';
 import {
   ARROW_ENTRY,
@@ -184,6 +192,9 @@ export function fetchAhead(
     if (!files.has(key)) void files.want(key, true);
 }
 
+/** The quad of a ghost's light, everybody's. */
+const HAZE = new PlaneGeometry(2, 2);
+
 export class CharacterFigure {
   /** +z forward, +y up, +x to its left, the origin between the feet, as glTF has it. */
   readonly object = new Group();
@@ -207,6 +218,8 @@ export class CharacterFigure {
   private readonly mesh: SkinnedMesh;
   private readonly skeleton: EntitySkeleton;
   private readonly drawn: DrawnCharacter;
+  /** A ghost's light round it. */
+  private haze: Mesh | null = null;
   private holds: Hold[] = [];
   /** The outermost points of what each of `HELD_SLOTS` holds. */
   private ends: readonly Float32Array[] = HELD_SLOTS.map(() => new Float32Array(0));
@@ -309,6 +322,7 @@ export class CharacterFigure {
   set dissolve(d: number) {
     this.drawn.dissolve = Math.min(1, Math.max(0, d));
     this.castShadows = !this.drawn.ghost && this.drawn.dissolve < 0.5;
+    if (this.haze) this.haze.visible = this.drawn.dissolve < 0.5;
   }
 
   /** The same for its weapons alone, where they do not go with the body; null where they do. */
@@ -334,6 +348,16 @@ export class CharacterFigure {
   set ghost(on: boolean) {
     this.drawn.ghost = on;
     this.castShadows = !on && this.dissolve < 0.5;
+    this.haze?.removeFromParent();
+    this.haze = null;
+    if (!on || !this.surface.haze) return;
+    const { height } = this.bounds;
+    this.haze = new Mesh(HAZE, this.surface.haze);
+    this.haze.name = 'ghostlight';
+    this.haze.position.y = height / 2;
+    this.haze.scale.setScalar((height * SURFACE_TUNING.ghostlight.wide) / 2);
+    this.haze.visible = this.dissolve < 0.5;
+    this.object.add(this.haze);
   }
 
   /** A flash of light on the whole figure when it is struck, 0 to 1. */

@@ -168,6 +168,19 @@ export const SURFACE_TUNING = {
    * up to which height (m, in the bind pose) its feet fade.
    */
   ghost: { white: 0.85, there: [0.5, 1], feet: [-0.15, 0.55] },
+  /**
+   * A ghost's own light by night (D-1715), blue to green (linear): the body's where it is seen head on and
+   * how much more at its rim, and that of the haze round it, with how much wider than it is tall that
+   * is and how far before it (m). It is gone at its feet, where the ground would cut it.
+   */
+  ghostlight: {
+    color: [0.22, 1, 0.78],
+    body: 0.11,
+    rim: 0.4,
+    haze: 0.022,
+    wide: 1.7,
+    before: 0.4,
+  },
   /** The widest edge on metal and round a wrist or an ankle, where no figures go (m). */
   gilt: 0.012,
   /** What a metal sees of the sky, of the ground, and its highlight. */
@@ -179,6 +192,8 @@ export interface CharacterSurface {
   readonly material: Material;
   readonly dyes: DyeTable;
   readonly textures: CharacterTextures;
+  /** The haze of light round a ghost by night, where the host draws one. */
+  readonly haze?: Material;
   dispose(): void;
 }
 
@@ -246,14 +261,17 @@ export function surfaceOf(
   material: Material,
   dyes: DyeTable,
   textures: CharacterTextures,
+  haze?: Material,
 ): CharacterSurface {
   material.name = 'Character';
   return {
     material,
     dyes,
     textures,
+    ...(haze ? { haze } : {}),
     dispose() {
       material.dispose();
+      haze?.dispose();
       dyes.dispose();
       textures.dispose();
     },
@@ -275,6 +293,8 @@ interface SurfaceNodes {
   cover: F;
   /** How much of it there is: 1, and less on a ghost. */
   there: F;
+  /** A ghost's own light, as a share of `ghostlight.color`; 0 on everybody else. */
+  glow: F;
   /** 1 on a beast's coat, 0 elsewhere. */
   fur: F;
 }
@@ -656,6 +676,7 @@ export function surfaceNodes(
     opacity: float(1).sub(select(isHeld, heldGone, who.y)) as F,
     cover,
     there: mix(float(1), sheer, ghost) as F,
+    glow: ghost.mul(rim.mul(rim).mul(T.ghostlight.rim).add(T.ghostlight.body)) as F,
     fur: select(isFur, float(1), float(0)) as unknown as F,
   };
 }

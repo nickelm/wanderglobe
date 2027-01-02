@@ -48,6 +48,8 @@ export interface Haunt {
   temper?: Temper;
   /** How far (m) it wanders from its place, in place of its kind's own. */
   range?: number;
+  /** The last of its people walks along these at rest, there and back. */
+  way?: readonly Triple[];
   /** One that roams: its place goes round these, at a pace (m/s). `dir` is the first. */
   beat?: Beat;
   /** When it is back once beaten (s), and how far off (m) the hero must be, in place of `WAKE`'s. */

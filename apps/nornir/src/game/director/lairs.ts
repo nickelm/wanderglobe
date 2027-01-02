@@ -41,6 +41,18 @@ export const LAIRS = {
   unseen: { boulder: 120, giant: 18, ruin: 60, grave: 120 },
   /** From its edge outward (m), so far off they stand. */
   off: 2.5,
+  /**
+   * How they move at rest: how far they wander (m), and what share of them walks a way of its own round
+   * the landmark instead, over so much of the circle (rad) and there and back.
+   */
+  moves: {
+    boulder: { range: 7, walks: 0.6, round: 1.6 * Math.PI },
+    giant: { range: 5, walks: 0.3, round: 0.7 * Math.PI },
+    ruin: { range: 7, walks: 0.5, round: 0.8 * Math.PI },
+    grave: { range: 4, walks: 0, round: 0 },
+  },
+  /** From one point of a way to the next (rad). */
+  step: 0.35,
 } as const;
 
 /** Those who live at a landmark, each a group of its own, so that one fight is with one; none at most. */
@@ -64,7 +76,18 @@ export function lairOf(
   ): Haunt => {
     // Round it, each on its own side.
     const turn = (2 * Math.PI * (k + r.nextFloat() * 0.6)) / n;
-    const d = offsetPoint(at, turn, mark.radius + LAIRS.off + 2 * r.nextFloat(), 0, radius);
+    const off = mark.radius + LAIRS.off + 2 * r.nextFloat();
+    const d = offsetPoint(at, turn, off, 0, radius);
+    const { range, walks, round } = LAIRS.moves[kind];
+    const own = r.fork(`moves ${k}`);
+    const way: Triple[] = [];
+    if (own.nextFloat() < walks) {
+      const by = own.nextFloat() < 0.5 ? LAIRS.step : -LAIRS.step;
+      for (let i = 0; i * LAIRS.step <= round; i++) {
+        const p = offsetPoint(at, turn + i * by, off, 0, radius);
+        way.push([p.x, p.y, p.z]);
+      }
+    }
     return {
       id: `m${mark.key}.${k}`,
       dir: [d.x, d.y, d.z],
@@ -74,6 +97,8 @@ export function lairOf(
       level,
       again: LAIRS.again[kind],
       unseen: LAIRS.unseen[kind],
+      range,
+      ...(way.length ? { way } : {}),
       ...more,
     };
   };

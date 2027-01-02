@@ -16,8 +16,7 @@ export function sharedSurface(
   let lent: CharacterSurface | null = null;
   const source = (assets: CharacterAssets): CharacterSurface => {
     own ??= make(assets);
-    const { material, dyes, textures } = own;
-    return (lent ??= { material, dyes, textures, dispose() {} });
+    return (lent ??= { ...own, dispose() {} });
   };
   return Object.defineProperty(source, 'made', { get: () => own }) as SurfaceSource & {
     readonly made: CharacterSurface | null;

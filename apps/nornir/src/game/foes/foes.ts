@@ -5,7 +5,8 @@
  *
  * **The base machine** of every foe on two legs, with its row's numbers (`FoeNumbers`):
  *
- * - **Rest.** Round the group's home: the first stands, the others patrol within `group.home` m
+ * - **Rest.** Round the group's home: the first stands, unless its host gives the group a range or a
+ *   way (D-1714), the others patrol within `group.home` m
  *   at a walk, pausing between goals drawn from the foe's stream.
  * - **Alert.** A player-side fighter within the aggro range (by day, and after sunset, `night`)
  *   that the foe can see (`Combat.sight`, the host's line of sight), or one that strikes a
@@ -87,8 +88,8 @@ import { FOE_OVERLAYS } from './overlays';
 import { along, drive, offset, toward, towardDir, turnTo } from './steer';
 import type { Offset } from './steer';
 
-/** What a resting foe does: stands at its place, or patrols round the group's home. */
-export type FoeActivity = 'stand' | 'patrol';
+/** What a resting foe does: stands at its place, patrols round the group's home, or walks its way. */
+export type FoeActivity = 'stand' | 'patrol' | 'way';
 
 /**
  * A kind's own rules over the base machine. Every hook is optional; a kind without an overlay (the
@@ -182,6 +183,10 @@ export interface SpawnOptions {
   key?: string;
   /** How far from where the chase began it follows (m), in place of its row's `leash`. */
   leash?: number;
+  /** Nobody stands: all wander this far (m) round the home, in place of its row's. */
+  range?: number;
+  /** The last of them walks along these at rest (unit directions), there and back. */
+  way?: readonly Readonly<Vec3d>[];
 }
 
 /** A group: its home, its foes, and the fight it is in. */
@@ -199,6 +204,9 @@ export class FoeGroup {
   lastBlow = 0;
   /** How far it follows, where its host says so (m). */
   leash: number | null = null;
+  /** How far they wander at rest, where the host says so (m), and the way one of them walks. */
+  range: number | null = null;
+  way: readonly Readonly<Vec3d>[] = [];
 
   constructor(
     /** 0, 1, 2, … in the order spawned. */
@@ -229,6 +237,8 @@ export class Foe {
   state: FoeState = 'rest';
   mood: FoeMood = 'calm';
   activity: FoeActivity;
+  /** On its way: the point it goes to, and whether it is going there (1) or back (-1). */
+  leg = { to: 0, by: 1 };
   /** The rules' clock when the state and the mood began (s). */
   since = 0;
   moodSince = 0;
@@ -510,6 +520,8 @@ export class Foes {
       opts.friendOf ?? null,
     );
     group.leash = opts.leash ?? null;
+    group.range = opts.range ?? null;
+    group.way = opts.way ?? [];
     const friendly = opts.friendOf !== undefined;
     const top =
       Math.max(n.speed.chase, n.speed.walk, n.speed.back, n.speed.flee, n.speed.circle) *
@@ -578,6 +590,8 @@ export class Foes {
       f.since = f.moodSince = this.time;
       f.pauseUntil = this.time + r.range(n.rest.pause[0], n.rest.pause[1]);
       f.lookAt = this.time + (i * n.aggro.every) / size;
+      if (group.range !== null) f.activity = 'patrol';
+      if (group.way.length > 1 && i === size - 1) f.activity = 'way';
       this.keep(f);
       this.pose(f);
       group.foes.push(f);
@@ -925,16 +939,28 @@ export class Foes {
       this.halt(f, dt);
       return;
     }
+    const { way } = f.group;
     if (!f.hasGoal) {
-      const a = f.rolls.range(0, 2 * Math.PI);
-      const r = n.group.home * Math.sqrt(f.rolls.nextFloat());
-      offset(f.group.home, Math.sin(a) * r, Math.cos(a) * r, this.radius, f.goal);
+      if (f.activity === 'way') f.goal.copy(way[f.leg.to]);
+      else {
+        const a = f.rolls.range(0, 2 * Math.PI);
+        const r = (f.group.range ?? n.group.home) * Math.sqrt(f.rolls.nextFloat());
+        offset(f.group.home, Math.sin(a) * r, Math.cos(a) * r, this.radius, f.goal);
+      }
       f.hasGoal = true;
     }
     const { e, nn, dist } = this.towardDir(f, f.goal);
     const blocked = f.controller.last.blocked !== null && f.speed < 0.05 && now - f.since > 0.5;
     if (dist < n.rest.arrive || blocked) {
       f.hasGoal = false;
+      if (f.activity === 'way') {
+        // At either end, and where something stands in its way, it rests a while and turns.
+        const { leg } = f;
+        const turns = blocked || !way[leg.to + leg.by];
+        if (turns) leg.by = -leg.by;
+        leg.to = Math.max(0, Math.min(way.length - 1, leg.to + leg.by));
+        if (!turns) return this.rest(f, dt);
+      }
       f.pauseUntil = now + f.rolls.range(n.rest.pause[0], n.rest.pause[1]);
       this.halt(f, dt);
       return;

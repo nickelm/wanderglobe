@@ -4,7 +4,7 @@
  * where it lives; what it looks like and how it decides is drawn by its haunt's own name, so that the same
  * people live there at every visit.
  */
-import { Vec3d } from '@nickelm/wanderglobe/core';
+import { rng, Vec3d } from '@nickelm/wanderglobe/core';
 import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import { campOn } from '../../game/director';
 import type { CampGround, Haunt, Haunts, Unmade, WakeHost } from '../../game/director';
@@ -22,7 +22,7 @@ export const holds = (g: WorldGroup, id: string): boolean => bodies(g).some((f) 
 /** What a group is made of. */
 type Lodging = Pick<
   Haunt,
-  'id' | 'dir' | 'kind' | 'people' | 'count' | 'level' | 'temper' | 'range' | 'close'
+  'id' | 'dir' | 'kind' | 'people' | 'count' | 'level' | 'temper' | 'range' | 'close' | 'way'
 >;
 /** One to try a fight with. */
 export type Asked = Pick<Haunt, 'kind' | 'people'> & { count?: number };
@@ -33,6 +33,24 @@ export type Asked = Pick<Haunt, 'kind' | 'people'> & { count?: number };
  */
 const AHEAD = { first: 50, next: 60, aside: 12, on: 90, tries: 8 } as const;
 const USUAL = 2;
+/** One who is alone wanders this far round its place (m), where the director does not say. */
+const ALONE = 6;
+/** Of a camp of so many one keeps watch, up and down so long a line so far outside it (m). */
+const SENTRY = { from: 3, out: 11, half: 14 } as const;
+
+/** The line the watch of a camp walks, the same at every visit; none for a smaller group. */
+export function sentryWay(
+  key: string,
+  home: Readonly<Vec3d>,
+  count: number,
+  radius: number,
+): Vec3d[] | undefined {
+  if (count < SENTRY.from) return undefined;
+  const bearing = 2 * Math.PI * rng(key, 'nornir-sentry').nextFloat();
+  return [-SENTRY.half, SENTRY.half].map((aside) =>
+    offsetPoint(home, bearing, SENTRY.out, aside, radius),
+  );
+}
 
 export interface GroupsGround {
   query(): CampGround | null;
@@ -64,9 +82,14 @@ export class WorldGroups implements WakeHost<WorldGroup> {
     if (typeof home === 'string') return home;
     if (!ground.ready(home)) return 'wait';
     const { kind, people, count, level, temper, range, id: key } = haunt;
+
     const beast = isBeast(kind) ? kind : undefined;
-    if (!isBeast(kind) && kind !== 'varg' && kind !== 'jattevarg')
-      return { foes: foes.spawn(kind, home, { count, people, level, key }) };
+    if (!isBeast(kind) && kind !== 'varg' && kind !== 'jattevarg') {
+      const way =
+        haunt.way?.map((d) => new Vec3d(...d)) ?? sentryWay(key, home, count, foes.ground.radius);
+      const own = range ?? (count === 1 ? ALONE : undefined);
+      return { foes: foes.spawn(kind, home, { count, people, level, key, range: own, way }) };
+    }
     const animal = beast ?? 'varg';
     if (!this.met.has(animal)) ground.first(animal);
     this.met.add(animal);

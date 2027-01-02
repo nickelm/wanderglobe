@@ -49,6 +49,20 @@ describe('the lairs at what stands in the land', () => {
     }
   });
 
+  it('has them move a little round it, and some walk a way that never goes through it', () => {
+    for (const kind of ['boulder', 'giant', 'ruin'] as const) {
+      const all = lived(marks(kind), 8).flat();
+      for (const h of all) expect(h.range).toBe(LAIRS.moves[kind].range);
+      const walk = all.filter((h) => h.way);
+      const share = walk.length / all.length;
+      expect(Math.abs(share - LAIRS.moves[kind].walks), kind).toBeLessThan(0.1);
+      for (const h of walk) {
+        expect(h.way!.length).toBeGreaterThan(5);
+        for (const p of h.way!) expect(away({ ...h, dir: p })).toBeGreaterThan(3 + 2.4);
+      }
+    }
+  });
+
   it('leaves the young hero and the villages alone', () => {
     for (const kind of ['boulder', 'giant', 'grave'] as const)
       expect(lived(marks(kind), LAIRS[kind].from - 1), kind).toEqual([]);

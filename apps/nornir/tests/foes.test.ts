@@ -60,6 +60,40 @@ describe('foes: rest and patrol', () => {
     expect(shouts(a)).toHaveLength(0);
   });
 
+  it('wander where the host gives one alone a range, and walk a way there and back', () => {
+    const a = foesArena();
+    a.place(0, -100, 0);
+    const lone = a.spawn('rovare', 0, 40, { count: 1, range: 6 }).foes[0];
+    const line = [-12, 0, 12].map((x) => a.ground.direction(x + 60, 40));
+    const camp = a.spawn('rovare', 60, 46, { count: 3, way: line });
+    const walker = camp.foes[2];
+    expect([lone, ...camp.foes].map((f) => f.activity)).toEqual([
+      'patrol',
+      'stand',
+      'patrol',
+      'way',
+    ]);
+    let far = 0;
+    let moved = 0;
+    let before = a.at(lone);
+    const xs: number[] = [];
+    a.run(90, () => {
+      const p = a.at(lone);
+      far = Math.max(far, Math.hypot(p.x, p.y - 40));
+      moved += Math.hypot(p.x - before.x, p.y - before.y);
+      before = p;
+      xs.push(a.at(walker).x - 60);
+    });
+    expect(far).toBeLessThan(6.5);
+    expect(moved).toBeGreaterThan(8);
+    // To the one end, to the other, and back again.
+    const left = xs.findIndex((x) => x < -11);
+    const right = xs.findIndex((x, i) => i > left && x > 11);
+    expect(left).toBeGreaterThan(0);
+    expect(right).toBeGreaterThan(left);
+    expect(xs.slice(right).some((x) => x < 5)).toBe(true);
+  });
+
   it('spawn two or three människor by default, one to three on request, and one troll', () => {
     const a = foesArena();
     a.place(0, -100, 0);

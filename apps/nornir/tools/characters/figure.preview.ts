@@ -6,7 +6,7 @@
  * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain
  * and axes.ready, axes.readyRear, axes.front, axes.side and axes.rear for two axes on every people,
  * and armed.ready, armed.strike and armed.back (.1 and .2) for how large what is held is drawn,
- * and skins or faces at .noon, .dusk or .night for some of them (all by default); heads,
+ * and ghosts.night and ghosts.noon, and skins or faces at .noon, .dusk or .night for some of them (all by default); heads,
  * heads.back, heads.far and eyes are the ones to look at after a change to the textures of hair,
  * brows and eyes; bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a
  * shape's, bear.sizes, bear.huge, bear.huge.far, bear.small, bear.blades and bear.wild.troll at the
@@ -451,6 +451,30 @@ const SHOTS: Record<string, Shot> = {
   ...headShots('noon', NOON),
   ...headShots('dusk', [3, 235]),
   ...headShots('night', [-18, 215]),
+  // A gast of each people by night and by day, and a människa beside them (D-1715).
+  ...Object.fromEntries(
+    (
+      [
+        ['ghosts.night', [-20, 215]],
+        ['ghosts.noon', NOON],
+      ] as const
+    ).map(([name, sun]) => [
+      name,
+      {
+        host: 'world',
+        cast: [
+          ...['human', 'dvarg', 'alv', 'vatte', 'firbolg', 'troll'].map((people): Cast => ({
+            people,
+            frame: 'masculine',
+            foe: { kind: 'gast' },
+          })),
+          { people: 'human', frame: 'masculine' },
+        ],
+        view: { ...front(2, 11, 28), sun },
+        step: 1.9,
+      } satisfies Shot,
+    ]),
+  ),
   run: {
     host: 'plain',
     cast: RUN,
@@ -513,6 +537,7 @@ it('draws the figures', async () => {
         return f;
       });
       await Promise.all(figures.map((f) => f.ready));
+      figures.forEach((f, i) => (f.ghost = shot.cast[i].foe?.kind === 'gast'));
       const [ex, , ez] = shot.view.eye;
       figures.forEach((f, i) => {
         const [east, north] = shot.places?.[i] ?? [
