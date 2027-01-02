@@ -11,11 +11,12 @@
  * This is the picture alone. What the world answers with is the queries' (`world/query/tide.ts`).
  */
 import type { Node } from 'three/webgpu';
-import { clamp, float, max, min, smoothstep, uniform } from 'three/tsl';
+import { clamp, float, max, min, smoothstep } from 'three/tsl';
 import { cubeFaceUvToDirection } from '../../../core/coords';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { localFrame } from '../../../world/edits/frame';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 
@@ -43,9 +44,9 @@ export const boundStep = (m: number): number => Math.ceil(4 * m) / 4;
 
 export class LowSea {
   /** How far the painted sea sinks (m); less than 0 where the paint is the sea, at high tide. */
-  readonly drop = uniform(0);
+  readonly drop = sceneUniform(0);
   /** Water from this height (m over the mean sea) up does not move; under it, by its share. */
-  readonly high = uniform(1);
+  readonly high = sceneUniform(1);
   /** Where the painted sea covers dry ground at high tide; nowhere without. */
   flood: FloodReach | null = null;
 

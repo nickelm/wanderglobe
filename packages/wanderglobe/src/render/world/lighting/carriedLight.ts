@@ -37,6 +37,7 @@ import {
 import { Vec3d } from '../../../core/vec3d';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { lightQuad } from '../infra/lightPoints';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -78,11 +79,11 @@ export class CarriedLight {
   readonly color = new Color().setRGB(...CARRIED_LOOK.color);
 
   /** About the eye (m), and its strength this frame; 0 is off. */
-  readonly place = uniform(new Vector4());
-  private readonly tint = uniform(this.color);
+  readonly place = sceneUniform(new Vector4());
+  private readonly tint = sceneUniform(this.color);
   /** 1 / half², 1 / end². */
-  private readonly inHalf = uniform(1);
-  private readonly inEnd = uniform(1);
+  private readonly inHalf = sceneUniform(1);
+  private readonly inEnd = sceneUniform(1);
 
   get lit(): boolean {
     return this.place.value.w > 0;

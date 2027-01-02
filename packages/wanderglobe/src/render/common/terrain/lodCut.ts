@@ -42,8 +42,14 @@
 import { childTiles, neighborTile, parentTile, tileKey } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import type { CubeFace } from '../../../core/coords';
-import { lodViewTests, reliefError, TILE_SEGMENTS } from './quadtree';
-import type { HeightRange, LodOptions, LodView, NodeError } from './quadtree';
+import {
+  HORIZON_BEYOND,
+  HORIZON_INSIDE,
+  lodViewTests,
+  reliefError,
+  TILE_SEGMENTS,
+} from './quadtree';
+import type { HeightRange, LodOptions, LodView, NodeError, TileBounds } from './quadtree';
 
 /** Morph units per second a node in view moves toward its target. */
 export const MORPH_RATE = 3;
@@ -124,6 +130,34 @@ interface Node {
   beyond: boolean;
   /** Asked to split by a finer neighbor (balance). */
   forced: boolean;
+  /**
+   * The children of a split node, in `childTiles`' order: the nodes the map has under their ids.
+   * Set by the split and dropped by the merge; nothing else adds or removes a node but `reset`,
+   * which makes all anew.
+   */
+  kids: Node[] | null;
+  /**
+   * The eight neighbors' standing, edges first (EDGE_STEPS), then the diagonals (CORNERS): the
+   * node there, the leaf that covers it where the cut is coarser, and in `standing` two bits
+   * each (SAME, FINER, COARSER). They hang on which nodes exist and which are split alone, so
+   * they hold while `aroundAt` is the cut's `topology`, which every split and merge raises.
+   */
+  around: (Node | null)[] | null;
+  standing: number;
+  aroundAt: number;
+  /** The leaf last handed out with the morphs of its frame, handed out again while it still holds. */
+  leaf: CutLeaf | null;
+  /**
+   * The tile's bounds for the height range `lo`..`hi` on a planet of `radius`, which are all
+   * they hang on: held while a step's range and radius are these, asked anew when one differs.
+   */
+  bounds: TileBounds | null;
+  lo: number;
+  hi: number;
+  radius: number;
+  /** The nodes added before and after this one that are still nodes: the order leaves are drawn in. */
+  older: Node | null;
+  newer: Node | null;
 }
 
 /** A numeric key, unique for levels up to 20. */
@@ -131,15 +165,87 @@ export function nodeId(t: TileKey): number {
   return (t.level * 6 + t.face) * 2 ** 40 + t.y * 2 ** 20 + t.x;
 }
 
-type Status = 'same' | 'finer' | 'coarser';
+/** How the cut stands at a neighbor: a leaf of the same level, finer leaves, a coarser leaf. */
+const SAME = 0;
+const FINER = 1;
+const COARSER = 2;
+/** The bits of `Node.standing` that say a neighbor is finer, or coarser. */
+const ANY_FINER = 0x5555;
+const ANY_COARSER = 0xaaaa;
+/** The eight steps of `Node.around`. */
+const STEP_X: readonly number[] = [
+  ...EDGE_STEPS.map((s) => s[0]),
+  ...CORNERS.map((c) => c.step[0]),
+];
+const STEP_Y: readonly number[] = [
+  ...EDGE_STEPS.map((s) => s[1]),
+  ...CORNERS.map((c) => c.step[1]),
+];
+/** A corner's two edges (CORNERS order). */
+const CORNER_EDGE_A: readonly number[] = CORNERS.map((c) => c.edges[0]);
+const CORNER_EDGE_B: readonly number[] = CORNERS.map((c) => c.edges[1]);
 
-/** The CDLOD cut. One per terrain; `reset` when its meshes are dropped. */
+/** Whether a leaf holds these morphs and flags, bit for bit. */
+function sameLeaf(l: CutLeaf, own: number, e: Float64Array, coarser: number): boolean {
+  const { edges, corners, coarser: c } = l;
+  return (
+    Object.is(l.morph, own) &&
+    Object.is(edges[0], e[0]) &&
+    Object.is(edges[1], e[1]) &&
+    Object.is(edges[2], e[2]) &&
+    Object.is(edges[3], e[3]) &&
+    Object.is(corners[0], e[4]) &&
+    Object.is(corners[1], e[5]) &&
+    Object.is(corners[2], e[6]) &&
+    Object.is(corners[3], e[7]) &&
+    c[0] === ((coarser & 1) !== 0) &&
+    c[1] === ((coarser & 2) !== 0) &&
+    c[2] === ((coarser & 4) !== 0) &&
+    c[3] === ((coarser & 8) !== 0)
+  );
+}
+
+/**
+ * The CDLOD cut. One per terrain; `reset` when its meshes are dropped.
+ *
+ * **What a step costs.** Every step walks the whole cut from the six roots, since every node's
+ * error and place in the view hang on the eye, and asks `ready`, the height range and the node
+ * error anew, a node once, in the order of the walk: nothing of the view or of the callers'
+ * answers is kept. What hangs on neither is kept on the node, each with what ends it:
+ * - a split node's children (`Node.kids`): until its merge;
+ * - a leaf's eight neighbors (`Node.around`): until the next split or merge anywhere
+ *   (`topology`), which are rare against frames; a finer watch would save little;
+ * - a tile's bounds (`Node.bounds`): while the height range a step is answered with and the
+ *   planet's radius are those they were made for, compared each step, so a range that changes
+ *   in place is seen by the step that is told it;
+ * - the leaf last handed out (`Node.leaf`): compared value for value each step and handed out
+ *   again only where nothing differs, so a drawn leaf that holds still costs no new object. A
+ *   `CutLeaf` is never written after it is made, and a step's lists are its own.
+ * A `reset` makes every node anew, with nothing kept.
+ */
 export class LodCut {
   private readonly nodes = new Map<number, Node>();
+  private readonly roots: Node[] = [];
+  /**
+   * The nodes in the order they were added, as the map lists them, without its iterator: the
+   * drawn leaves come in this order. `add` and `remove` keep the two alike.
+   */
+  private oldest: Node | null = null;
+  private newest: Node | null = null;
   /** Morph units per second; Infinity moves at once. */
   rate = MORPH_RATE;
   /** Leaves whose morph moved in the last step. */
   private moved = 0;
+  /** Raised by every split and merge: what `Node.around` is good for. */
+  private topology = 0;
+  /** A step's lists, kept for their room only: the leaves, the parents of four, the nodes to keep. */
+  private readonly leafList: Node[] = [];
+  private readonly parentList: Node[] = [];
+  private readonly keepList: TileKey[] = [];
+  private readonly drawList: CutLeaf[] = [];
+  private readonly previousList: CutLeaf[] = [];
+  /** A leaf's edge and corner morphs while it is made. */
+  private readonly morphs = new Float64Array(8);
 
   constructor() {
     this.reset();
@@ -148,7 +254,12 @@ export class LodCut {
   /** Back to the six faces, each a leaf at morph 1. */
   reset(): void {
     this.nodes.clear();
-    for (let f = 0; f < 6; f++) this.add(tileKey(f as CubeFace, 0, 0, 0), 1);
+    this.oldest = this.newest = null;
+    this.roots.length = 0;
+    for (let f = 0; f < 6; f++) this.roots.push(this.add(tileKey(f as CubeFace, 0, 0, 0), 1));
+    // The lists hold last step's nodes until the next step writes over them: let them go.
+    this.leafList.length = this.parentList.length = this.keepList.length = 0;
+    this.drawList.length = this.previousList.length = 0;
   }
 
   /** Every leaf, in view or not, with its morphs now or as they were (tests and tools). */
@@ -175,32 +286,76 @@ export class LodCut {
       visible: false,
       beyond: false,
       forced: false,
+      kids: null,
+      around: null,
+      standing: 0,
+      aroundAt: -1,
+      leaf: null,
+      bounds: null,
+      lo: Number.NaN,
+      hi: Number.NaN,
+      radius: Number.NaN,
+      older: this.newest,
+      newer: null,
     };
     this.nodes.set(n.id, n);
+    if (this.newest) this.newest.newer = n;
+    else this.oldest = n;
+    this.newest = n;
     return n;
   }
 
-  /** The same-level tile across a step, and how the cut stands there. */
-  private status(t: TileKey, dx: number, dy: number): { status: Status; node: Node | null } {
-    const m = neighborTile(t, dx, dy);
-    const n = this.nodes.get(nodeId(m));
-    if (!n) {
-      // A coarser leaf covers it: its parent (or above, where the balance is still restoring).
-      for (let p = parentTile(m); p; p = parentTile(p)) {
-        const a = this.nodes.get(nodeId(p));
-        if (a) return { status: 'coarser', node: a };
-      }
-      return { status: 'coarser', node: null };
-    }
-    return { status: n.split ? 'finer' : 'same', node: n };
+  private remove(n: Node): void {
+    this.nodes.delete(n.id);
+    if (n.older) n.older.newer = n.newer;
+    else this.oldest = n.newer;
+    if (n.newer) n.newer.older = n.older;
+    else this.newest = n.older;
+    n.older = n.newer = null;
+    n.around = null;
   }
 
-  /** The eight neighbors' standing: edges first (EDGE_STEPS), then the diagonals (CORNERS). */
-  private around(t: TileKey) {
-    const out: { status: Status; node: Node | null }[] = [];
-    for (const [dx, dy] of EDGE_STEPS) out.push(this.status(t, dx, dy));
-    for (const c of CORNERS) out.push(this.status(t, c.step[0], c.step[1]));
-    return out;
+  /**
+   * The eight neighbors of a node, edges first (EDGE_STEPS), then the diagonals (CORNERS), with
+   * `n.standing` set: at each the same-level tile across the step, if it is a node (a leaf, SAME,
+   * or split, FINER), else the coarser leaf that covers it (COARSER: its parent, or above, where
+   * the balance is still restoring). Looked up anew only after the cut's topology changed.
+   */
+  private around(n: Node): (Node | null)[] {
+    const a = (n.around ??= [null, null, null, null, null, null, null, null]);
+    if (n.aroundAt === this.topology) return a;
+    const { nodes } = this;
+    const t = n.tile;
+    const level = t.level;
+    const size = 2 ** level;
+    let standing = 0;
+    for (let k = 0; k < 8; k++) {
+      let face: number = t.face;
+      let x = t.x + STEP_X[k]!;
+      let y = t.y + STEP_Y[k]!;
+      if (x < 0 || y < 0 || x >= size || y >= size) {
+        // Over the face's edge.
+        const m = neighborTile(t, STEP_X[k]!, STEP_Y[k]!);
+        face = m.face;
+        x = m.x;
+        y = m.y;
+      }
+      let at = nodes.get((level * 6 + face) * 2 ** 40 + y * 2 ** 20 + x) ?? null;
+      let status = COARSER;
+      if (at) status = at.split ? FINER : SAME;
+      else {
+        for (let l = level - 1; l >= 0 && !at; l--) {
+          x >>= 1;
+          y >>= 1;
+          at = nodes.get((l * 6 + face) * 2 ** 40 + y * 2 ** 20 + x) ?? null;
+        }
+      }
+      a[k] = at;
+      standing |= status << (2 * k);
+    }
+    n.standing = standing;
+    n.aroundAt = this.topology;
+    return a;
   }
 
   /**
@@ -244,191 +399,272 @@ export class LodCut {
   ): CutResult {
     const tests = lodViewTests(view, opts, heightRange);
     const tau = opts.sseThreshold;
-    const out: CutResult = {
-      draw: [],
-      drawPrevious: [],
-      wanted: [],
-      held: [],
-      waiting: [],
-      keep: [],
-      visited: 0,
-      settling: 0,
-      splits: 0,
-      merges: 0,
-    };
+    const maxLevel = opts.maxLevel;
+    const morphSpan = Math.max(1e-6, opts.morphRange - 1);
+    const wanted: CutResult['wanted'] = [];
+    const held: TileKey[] = [];
+    const waiting: TileKey[] = [];
+    let settling = 0;
+    let splits = 0;
+    let merges = 0;
 
     // 1. Errors, visibility and morph targets, top down (a parent before its children).
-    const leaves: Node[] = [];
-    const parentsOfLeaves: Node[] = [];
-    const visit = (n: Node, parentSse: number, parentRelief: number) => {
-      out.visited++;
-      const b = tests.bounds(n.tile);
-      n.relief = reliefError(n.tile.level, nodeError(n.tile), parentRelief, view, opts);
-      n.beyond = tests.beyondHorizon(b, tests.marginAngle);
-      n.visible = !n.beyond && tests.visible(b);
-      const sse = tests.sse(n.tile, b, n.relief);
+    const leaves = this.leafList;
+    const parentsOfLeaves = this.parentList;
+    const keep = this.keepList;
+    let leafCount = 0;
+    let parentCount = 0;
+    let visited = 0;
+    const { radius, maxHeight } = view;
+    const visit = (n: Node, parent: Node | null) => {
+      const t = n.tile;
+      // The tile's bounds, made anew only where its height range or the planet changed.
+      const range = heightRange(t);
+      const lo = range ? range[0] : 0;
+      const hi = range ? range[1] : maxHeight;
+      let b = n.bounds;
+      if (!b || n.lo !== lo || n.hi !== hi || n.radius !== radius) {
+        b = n.bounds = tests.boundsIn(t, lo, hi);
+        n.lo = lo;
+        n.hi = hi;
+        n.radius = radius;
+      }
+      n.relief = reliefError(t.level, nodeError(t), parent ? parent.relief : Infinity, view, opts);
+      const horizon = tests.horizon(b);
+      n.beyond = horizon === HORIZON_BEYOND;
+      n.visible = horizon === HORIZON_INSIDE && tests.inFrustum(b);
+      const sse = tests.sse(t, b, n.relief);
       n.sse = n.beyond ? 0 : n.visible ? sse : sse * OFFSCREEN_SSE;
       n.forced = false;
-      n.target =
-        n.tile.level === 0
-          ? 1
-          : clamp01((parentSse / tau - 1) / Math.max(1e-6, opts.morphRange - 1));
-      out.keep.push(n.tile);
-      if (!n.split) {
-        leaves.push(n);
+      n.target = parent ? Math.min(1, Math.max(0, (parent.sse / tau - 1) / morphSpan)) : 1;
+      keep[visited++] = t;
+      const kids = n.kids;
+      if (!kids) {
+        leaves[leafCount++] = n;
         return;
       }
       let leafKids = 0;
-      for (const c of childTiles(n.tile)) {
-        const k = this.nodes.get(nodeId(c));
-        if (!k) continue;
+      for (let i = 0; i < kids.length; i++) {
+        const k = kids[i]!;
         if (!k.split) leafKids++;
-        visit(k, n.sse, n.relief);
+        visit(k, n);
       }
-      if (leafKids === 4) parentsOfLeaves.push(n);
+      if (leafKids === 4) parentsOfLeaves[parentCount++] = n;
     };
-    for (let f = 0; f < 6; f++) {
-      const root = this.nodes.get(nodeId(tileKey(f as CubeFace, 0, 0, 0)))!;
-      visit(root, Infinity, Infinity);
-    }
+    for (let f = 0; f < 6; f++) visit(this.roots[f]!, null);
 
     // 2. What each leaf wants, and the targets that follow from it.
-    const wantsSplit = (n: Node) => (n.sse > tau || n.forced) && n.tile.level < opts.maxLevel;
-    const neighbors = new Map<number, ReturnType<LodCut['around']>>();
-    const aroundOf = (n: Node) => {
-      let a = neighbors.get(n.id);
-      if (!a) {
-        a = this.around(n.tile);
-        neighbors.set(n.id, a);
-      }
-      return a;
-    };
+    const wantsSplit = (n: Node) => (n.sse > tau || n.forced) && n.tile.level < maxLevel;
     // A leaf that would split past a coarser neighbor asks it to split first (to the root of
     // the imbalance: the asked leaf may itself have a coarser neighbor).
-    for (let pass = 0; pass < opts.maxLevel; pass++) {
+    for (let pass = 0; pass < maxLevel; pass++) {
       let asked = 0;
-      for (const n of leaves) {
+      for (let i = 0; i < leafCount; i++) {
+        const n = leaves[i]!;
         if (!wantsSplit(n)) continue;
-        for (const a of aroundOf(n)) {
-          if (a.status === 'coarser' && a.node && !a.node.split && !a.node.forced) {
-            a.node.forced = true;
+        const a = this.around(n);
+        if ((n.standing & ANY_COARSER) === 0) continue;
+        for (let k = 0; k < 8; k++) {
+          const x = a[k];
+          if (((n.standing >> (2 * k)) & 3) === COARSER && x && !x.split && !x.forced) {
+            x.forced = true;
             asked++;
           }
         }
       }
       if (asked === 0) break;
     }
-    for (const n of leaves) {
-      const a = aroundOf(n);
-      const touchesFiner = a.some((x) => x.status === 'finer');
-      if (wantsSplit(n) || touchesFiner) n.target = 1;
-      if (wantsSplit(n))
-        for (const x of a) if (x.status === 'same' && x.node && !x.node.split) x.node.target = 1;
+    for (let i = 0; i < leafCount; i++) {
+      const n = leaves[i]!;
+      const a = this.around(n);
+      const wants = wantsSplit(n);
+      if (wants || (n.standing & ANY_FINER) !== 0) n.target = 1;
+      if (wants)
+        for (let k = 0; k < 8; k++) if (((n.standing >> (2 * k)) & 3) === SAME) a[k]!.target = 1;
     }
 
     // 3. Morphs: toward the target at the rate, at once in a still view. Out of view too: a leaf
     // in view shares its edges with leaves out of it, and an edge takes the lesser morph (the
     // summit's turn popped where leaves out of view moved at once).
     const step = dt > 0 ? this.rate * dt : Infinity;
-    this.moved = 0;
-    for (const n of leaves) {
+    let moved = 0;
+    for (let i = 0; i < leafCount; i++) {
+      const n = leaves[i]!;
       n.prev = n.morph;
       n.morph =
         n.morph < n.target
           ? Math.min(n.target, n.morph + step)
           : Math.max(n.target, n.morph - step);
-      if (n.morph !== n.prev) this.moved++;
+      if (n.morph !== n.prev) moved++;
     }
+    this.moved = moved;
 
     // 4. Splits: a leaf at morph 1 whose neighbors of its level are at 1 and none is coarser.
-    for (const n of leaves) {
+    for (let i = 0; i < leafCount; i++) {
+      const n = leaves[i]!;
       if (n.split || !wantsSplit(n)) continue;
       const kids = childTiles(n.tile);
-      const missing = kids.filter((c) => !ready(c));
-      if (missing.length < 4) for (const c of kids) if (!missing.includes(c)) out.held.push(c);
-      if (missing.length > 0) {
-        for (const c of missing) out.wanted.push({ tile: c, priority: Math.max(n.sse, tau) });
-        out.waiting.push(n.tile);
-        if (n.visible) out.settling++;
+      let missing = 0;
+      for (let c = 0; c < kids.length; c++) if (!ready(kids[c]!)) missing |= 1 << c;
+      if (missing !== 15)
+        for (let c = 0; c < kids.length; c++) if (!(missing & (1 << c))) held.push(kids[c]!);
+      if (missing !== 0) {
+        const priority = Math.max(n.sse, tau);
+        for (let c = 0; c < kids.length; c++)
+          if (missing & (1 << c)) wanted.push({ tile: kids[c]!, priority });
+        waiting.push(n.tile);
+        if (n.visible) settling++;
         continue;
       }
       // Complete since the last frame too: a split never shares a frame with the morph's step,
       // so what moved and what split stay apart (the benchmark's pops of the selection).
-      const complete = (x: Node) => x.morph === 1 && x.prev === 1;
-      const a = this.around(n.tile);
-      const blocked =
-        !complete(n) ||
-        a.some((x) => x.status === 'coarser' || (x.status === 'same' && !complete(x.node!)));
+      let blocked = !(n.morph === 1 && n.prev === 1);
+      if (!blocked) {
+        const a = this.around(n);
+        blocked = (n.standing & ANY_COARSER) !== 0;
+        for (let k = 0; k < 8 && !blocked; k++) {
+          const x = a[k]!;
+          blocked = ((n.standing >> (2 * k)) & 3) === SAME && !(x.morph === 1 && x.prev === 1);
+        }
+      }
       if (blocked) {
-        out.waiting.push(n.tile);
-        if (n.visible) out.settling++;
+        waiting.push(n.tile);
+        if (n.visible) settling++;
         continue;
       }
       n.split = true;
-      out.splits++;
+      splits++;
+      const made: Node[] = [];
       for (const c of kids) {
         const k = this.add(c, 0);
         k.visible = n.visible;
         k.prev = 0;
+        made.push(k);
       }
+      n.kids = made;
+      n.around = null;
+      this.topology++;
     }
 
-    // 5. Merges, finest first: four leaves at morph 0 that no finer leaf touches.
-    parentsOfLeaves.sort((a, b) => b.tile.level - a.tile.level);
-    for (const p of parentsOfLeaves) {
+    // 5. Merges, finest first: four leaves at morph 0 that no finer leaf touches. Only a parent
+    // whose error is within the threshold is a candidate; they keep the walk's order by level.
+    let candidates = 0;
+    for (let i = 0; i < parentCount; i++) {
+      const p = parentsOfLeaves[i]!;
       if (!p.split || p.sse > tau) continue;
-      const kids = childTiles(p.tile).map((c) => this.nodes.get(nodeId(c))!);
-      if (kids.some((k) => !k || k.split)) continue;
+      let at = candidates++;
+      for (; at > 0 && parentsOfLeaves[at - 1]!.tile.level < p.tile.level; at--)
+        parentsOfLeaves[at] = parentsOfLeaves[at - 1]!;
+      parentsOfLeaves[at] = p;
+    }
+    for (let i = 0; i < candidates; i++) {
+      const p = parentsOfLeaves[i]!;
+      const kids = p.kids!;
+      if (kids[0]!.split || kids[1]!.split || kids[2]!.split || kids[3]!.split) continue;
       if (!ready(p.tile)) {
-        out.wanted.push({ tile: p.tile, priority: tau });
-        if (p.visible) out.settling++;
+        wanted.push({ tile: p.tile, priority: tau });
+        if (p.visible) settling++;
         continue;
       }
-      const touched = kids.some((k) => this.around(k.tile).some((x) => x.status === 'finer'));
-      if (touched || kids.some((k) => k.morph > 0 || k.prev > 0)) {
-        if (p.visible && !touched) out.settling++;
+      let touched = false;
+      let moving = false;
+      for (const k of kids) {
+        this.around(k);
+        if ((k.standing & ANY_FINER) !== 0) touched = true;
+        if (k.morph > 0 || k.prev > 0) moving = true;
+      }
+      if (touched || moving) {
+        if (p.visible && !touched) settling++;
         continue;
       }
-      for (const k of kids) this.nodes.delete(k.id);
+      for (const k of kids) this.remove(k);
       p.split = false;
+      p.kids = null;
       p.morph = p.prev = p.target = 1;
-      out.merges++;
+      merges++;
+      this.topology++;
     }
 
     // 6. The leaves to draw, now and as they were.
-    for (const n of this.nodes.values()) {
+    const draw = this.drawList;
+    const drawPrevious = this.previousList;
+    let drawn = 0;
+    for (let n = this.oldest; n; n = n.newer) {
       if (n.split || !n.visible) continue;
-      if (n.morph !== n.target) out.settling++;
-      const a = this.around(n.tile);
-      out.draw.push(this.leafOf(n, false, a));
-      out.drawPrevious.push(this.leafOf(n, true, a));
+      if (n.morph !== n.target) settling++;
+      const before = n.leaf;
+      const now = this.leafOf(n, false, before);
+      n.leaf = now;
+      draw[drawn] = now;
+      drawPrevious[drawn++] = this.leafOf(n, true, now, before);
     }
-    return out;
+    return {
+      draw: draw.slice(0, drawn),
+      drawPrevious: drawPrevious.slice(0, drawn),
+      wanted,
+      held,
+      waiting,
+      keep: keep.slice(0, visited),
+      visited,
+      settling,
+      splits,
+      merges,
+    };
   }
 
-  /** A leaf with its edge and corner morphs, from the morphs now or as they were. */
-  private leafOf(n: Node, previous: boolean, a = this.around(n.tile)): CutLeaf {
-    const m = (x: Node) => (previous ? x.prev : x.morph);
-    const own = m(n);
-    const edges: Four<number> = [0, 0, 0, 0];
-    const coarser: Four<boolean> = [false, false, false, false];
+  /**
+   * A leaf with its edge and corner morphs, from the morphs now or as they were: `kept` or
+   * `other` where one of them holds exactly these, else a new one.
+   */
+  private leafOf(
+    n: Node,
+    previous: boolean,
+    kept: CutLeaf | null = null,
+    other: CutLeaf | null = null,
+  ): CutLeaf {
+    const a = this.around(n);
+    const standing = n.standing;
+    const own = previous ? n.prev : n.morph;
+    const m = this.morphs;
+    let coarser = 0;
     for (let e = 0; e < 4; e++) {
-      const x = a[e]!;
-      coarser[e] = x.status === 'coarser';
-      edges[e] = x.status === 'finer' ? 1 : x.status === 'coarser' ? 0 : Math.min(own, m(x.node!));
+      const status = (standing >> (2 * e)) & 3;
+      if (status === COARSER) coarser |= 1 << e;
+      const x = a[e];
+      m[e] =
+        status === FINER
+          ? 1
+          : status === COARSER
+            ? 0
+            : Math.min(own, previous ? x!.prev : x!.morph);
     }
-    const corners: Four<number> = [0, 0, 0, 0];
-    CORNERS.forEach((c, k) => {
-      const touching = [a[c.edges[0]]!, a[c.edges[1]]!, a[4 + k]!];
-      if (touching.some((x) => x.status === 'finer')) corners[k] = 1;
-      else if (touching.some((x) => x.status === 'coarser')) corners[k] = 0;
-      else corners[k] = Math.min(own, ...touching.map((x) => m(x.node!)));
-    });
-    return { tile: n.tile, morph: own, edges, corners, coarser };
+    for (let k = 0; k < 4; k++) {
+      const ea = CORNER_EDGE_A[k]!;
+      const eb = CORNER_EDGE_B[k]!;
+      // The three that touch the corner: its two edges' neighbors and the diagonal one.
+      const touching = (3 << (2 * ea)) | (3 << (2 * eb)) | (3 << (2 * (4 + k)));
+      if ((standing & touching & ANY_FINER) !== 0) m[4 + k] = 1;
+      else if ((standing & touching & ANY_COARSER) !== 0) m[4 + k] = 0;
+      else {
+        const p = a[ea]!;
+        const q = a[eb]!;
+        const d = a[4 + k]!;
+        m[4 + k] = previous
+          ? Math.min(own, p.prev, q.prev, d.prev)
+          : Math.min(own, p.morph, q.morph, d.morph);
+      }
+    }
+    if (kept && sameLeaf(kept, own, m, coarser)) return kept;
+    if (other && sameLeaf(other, own, m, coarser)) return other;
+    return {
+      tile: n.tile,
+      morph: own,
+      edges: [m[0]!, m[1]!, m[2]!, m[3]!],
+      corners: [m[4]!, m[5]!, m[6]!, m[7]!],
+      coarser: [(coarser & 1) !== 0, (coarser & 2) !== 0, (coarser & 4) !== 0, (coarser & 8) !== 0],
+    };
   }
 }
-
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 const S = TILE_SEGMENTS;
 

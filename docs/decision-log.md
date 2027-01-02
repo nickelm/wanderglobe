@@ -10008,3 +10008,19 @@ One's own blows, misses, parries and the group's blows were not told in words be
 **Question** (P-100 (c)). **Recommendation.** Drifts and cushions brighter and broader than in nature in the hollows and on the lee, by D-959; the ridges stay bare.
 
 **Decided** 2027-01-02 (Niklas: "Sounds like a good plan."). Holds as recommended.
+
+### D-1679 · 2027-01-02 · holds · The frame's cost on the page's own thread
+
+**Decision** (WP-2.308; Niklas, 2027-01-01: "Yes, go ahead with the page thread's cost"; his runs of `?bench=village` on an NVIDIA desktop, 2878 × 1546, Chrome). The frame rate there was set by the page's own thread, 39 ms a frame at first, and not by the GPU. What was found by measuring and taken away, with the picture unchanged: the look-ahead asked for data of tiles that were already built (5,129 tiles generated in a run, now 1); the forest placed its parts again at every step (D-1590's kin; parts are kept and cut in place); three wrote every changed uniform of an object as a write of its own (4,928 writes a frame, now some 360: `writeUniformsOnce`), and every scene-wide value sat in each object's own block (`sceneUniform`, `sceneArray`: the render group); the terrain's cut walked from the six roots at 8 µs a node (4.3 ms a frame, now 1.0); the grass sent its whole field at every upload, copied it at every 4 m and looked at all of it every 6 s (3.4 ms, now 1.7, and at rest where nothing changes). His run of 2027-01-02: 36.1 frames a second against 20.4 at the start and 28.7 before this round, the page thread at 19.7 ms, 19 frames over 50 ms against 285. The GPU's scene pass, 23 ms at full resolution, is what limits now.
+
+### D-1680 · 2027-01-02 · holds · A step down of the render scale must show its gain
+
+**Decision.** The adaptive render scale stood at its floor of 35 % in play on that machine (Niklas read 1007 × 541 in a window of 2878 × 1546, and had not noticed why the picture was soft): its frames were slow by the page thread, and a step down was never checked against the frame time it bought. Every step down is now a trial, kept only if the ordinary frame gets shorter by a share (`SHARE` 0.35) of what the pixels alone would give, and taken back otherwise (`renderScale.ts`'s header has the rule). Replayed on his four recorded runs the scale stays at full for 98 % of the time. **Known and accepted for now:** the controller is some 870 lines with many states and was judged by simulated machines, not in a browser; a page-bound machine capped at 30 frames a second changes scale some 79 times an hour; a blunter rule (a floor of 70 %) would be a few lines, if this one misbehaves in play.
+
+### D-1681 · 2027-01-02 · holds · The quality governor stays as it is on a machine the page thread limits
+
+**Decision** (Niklas, 2027-01-02: "Leave the governor as it is"). The governor lowered the volumetrics and the particles only once the render scale had reached its floor. With D-1680 the scale stays up on a page-bound machine, so the governor no longer steps there, and that stands: none of its levels is known to relieve the page thread, and a signal of its own from the controller would change the public surface.
+
+### D-1682 · 2027-01-02 · holds · The village path lies on the plan the app grows
+
+**Decision** (Niklas, 2027-01-01, on the first path: "the path moved a little erratically and jumped around… At times it went through houses too"). The tool had grown the village on the unaligned coarse road, since the record it was given held no link near it; the app lays that road first. `tools/benchVillage.preview.ts` now takes the roads up to the settlement's as the app lays them, refuses a record of another world (`tools/recordFrom.ts`), and walks the streets clear of the plan's solids with rounded corners and a heading on every key. His run of 2027-01-02: "continuous now; no jerking or discontinuous jumps".

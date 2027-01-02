@@ -112,10 +112,10 @@ export class WeatherFeed {
     const alone = this.alone;
     if (!alone || this.chosen === 'live') return 0;
     const shown = alone.view(t).report(dir, t).temperature;
-    // The model's own temperature: the same frames, shown live for a moment.
-    alone.preset = 'live';
-    const live = alone.view(t).report(dir, t).temperature;
-    alone.preset = this.chosen;
+    // The model's own temperature, from the same hours' live frames. The preset stays as it
+    // is: switching it to live and back made the shown frames, the texture and the clouds'
+    // shadows anew at every call.
+    const live = alone.liveView(t).report(dir, t).temperature;
     this.show(alone, t);
     return shown - live;
   }

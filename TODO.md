@@ -479,6 +479,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.23 to WP-3.24: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 - WP-3.27: `claude/quirky-noether-jmjqxs`, camps, patrols and guards on the roads, 2027-01-01.
 - D-1664: `claude/quirky-noether-jmjqxs`, the names of old places (WP-3.35), 2027-01-01.
+- P-101, WP-3.42 to WP-3.45, D-1693 to D-1699: `claude/quirky-noether-jmjqxs`, a world that teems, 2027-01-02.
 - WP-3.41, D-1673 to D-1678: `claude/quirky-noether-jmjqxs`, more camps round Freksolm and where they are, 2027-01-01.
 - WP-3.31 to WP-3.34: `claude/quirky-noether-jmjqxs`, one starting area as the trial for everything that lives in the land, 2027-01-01.
 - WP-2.276 to WP-2.278, D-1570 to D-1572: `claude/dazzling-bohr-upjos0`, the first mount and the field glass (P-084 to P-086), 2026-12-31.
@@ -487,7 +488,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1648 to D-1652: `claude/vigilant-bohr-26kl2c`, spares for the mountains (P-100), 2027-01-01.
 - D-1641 to D-1644: `claude/dazzling-bohr-upjos0`, the hour and the weather (WP-2.291c), 2027-01-01.
 - WP-2.307, D-1665 to D-1672: `claude/dazzling-bohr-upjos0`, attacking, the mouse and targets after the first hero's play, 2027-01-01.
-- WP-2.308, D-1679 to D-1683: `claude/blissful-goldberg-570egq`, the frame's cost on the page thread (the cut, the grass, the uniforms, the render scale, the village path), 2027-01-02.
 - D-1686 to D-1692: `claude/vigilant-bohr-26kl2c`, the parchment map (WP-2.295) and the river banks, 2027-01-02.
 
 ## Known Gaps

@@ -83,7 +83,6 @@ import {
   smoothstep,
   sqrt,
   texture,
-  uniform,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -106,6 +105,7 @@ import type { AtmosphereLuts, AtmosphereParams } from './model';
 import { SKY_PENUMBRA, SUN_PENUMBRA } from './model';
 import { MOON_TINT, SkyView } from './skyView';
 import type { SkyUniforms } from './skyView';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -197,9 +197,9 @@ export class AtmosphereNodes {
   readonly multiScatteringLut = lutTexture(MULTI_SCATTERING_SIZE, MULTI_SCATTERING_SIZE);
   readonly irradiance = lutTexture(IRRADIANCE_SIZE, 1);
   /** Multiplies every coefficient in the shaders (the LUTs are rebuilt to match). */
-  readonly density = uniform(1);
+  readonly density = sceneUniform(1);
   /** Atmosphere on (1) or off (0): off leaves sunlight unfiltered and the sky black. */
-  readonly enabled = uniform(1);
+  readonly enabled = sceneUniform(1);
   /**
    * How much of Earth's air path sunlight near the horizon crosses, 0..1 (P-018, WP-2.9b). A
    * grazing path through the air is √(R / R_Earth) as long on a small planet, so a low sun
@@ -208,20 +208,20 @@ export class AtmosphereNodes {
    * light's elevation: 1 overhead, √(R_Earth / R) at the horizon (3.6 at 500 km). The ozone's
    * absorption carries the same correction in the coefficients (`earthLikeAtmosphere`).
    */
-  readonly earthPath = uniform(EARTH_PATH);
+  readonly earthPath = sceneUniform(EARTH_PATH);
   /**
    * Half-width (in the cosine of the light's angle) of the planet's shadow edge as the sky's
    * own scattering sees it. About the sun's size is physical; wider softens the band of the
    * Earth's shadow opposite a set sun, which is a hard stripe on a small planet (WP-2.9b).
    * Light on surfaces and clouds keeps the sun's size.
    */
-  readonly skyPenumbra = uniform(SKY_PENUMBRA);
+  readonly skyPenumbra = sceneUniform(SKY_PENUMBRA);
   /**
    * Display units per unit of in-scattered radiance (`IN_SCATTER_SCALE`): the
    * brightness of the sky and of the haze over distant ground against the
    * sunlit ground itself. A tuning knob; only π is physically consistent.
    */
-  readonly inScatter = uniform(IN_SCATTER_SCALE);
+  readonly inScatter = sceneUniform(IN_SCATTER_SCALE);
   /**
    * Haze of the air in front of surfaces: the share of the in-scattered light
    * that aerial perspective shows while the air between the camera and the
@@ -229,7 +229,7 @@ export class AtmosphereNodes {
    * consistent amount everywhere; weather raises it for humid or dusty air.
    * The sky itself does not change with it.
    */
-  readonly haze = uniform(CLEAR_AIR_HAZE);
+  readonly haze = sceneUniform(CLEAR_AIR_HAZE);
   /**
    * The ground's own share of the thin path's haze in `aerialPerspective` (T-002, the art
    * loop's alpine-meadow arc): the veil the air lays over ground near and middling is
@@ -239,27 +239,27 @@ export class AtmosphereNodes {
    * *Aerial perspective*). The far end keeps the full amount (`groundAerialGain`); the
    * sky view, the clouds and the volumetrics scale their own air and do not take this.
    */
-  readonly groundInScatter = uniform(0.5);
+  readonly groundInScatter = sceneUniform(0.5);
   /**
    * Saturation of the sky's light about its luminance (`graded`): 1 leaves it
    * as computed. The lighting sets it from the sun's elevation each frame.
    */
-  readonly vibrance = uniform(1);
+  readonly vibrance = sceneUniform(1);
   /**
    * The painted saga's deep air (WP-2.49's prototype of WP-2.52, `TRY=sagaAir`): 1 draws it
    * where the study's shader code is built (`sagaStudy.compiled`); 0 by default. Its knobs are
    * `deep` (DEEP_AIR's defaults); `deep.base` (m over the radius) is where the fog pools, the
    * mean ground round the camera, which the terrain sets each frame.
    */
-  readonly deepAir = uniform(0);
+  readonly deepAir = sceneUniform(0);
   readonly deep = {
-    base: uniform(0),
-    density: uniform(DEEP_AIR.density),
-    height: uniform(DEEP_AIR.height),
-    aerial: uniform(DEEP_AIR.aerial),
-    far: uniform(new Vector3Value(...DEEP_AIR.far)),
-    warm: uniform(new Vector3Value(...DEEP_AIR.warm)),
-    cool: uniform(new Vector3Value(...DEEP_AIR.cool)),
+    base: sceneUniform(0),
+    density: sceneUniform(DEEP_AIR.density),
+    height: sceneUniform(DEEP_AIR.height),
+    aerial: sceneUniform(DEEP_AIR.aerial),
+    far: sceneUniform(new Vector3Value(...DEEP_AIR.far)),
+    warm: sceneUniform(new Vector3Value(...DEEP_AIR.warm)),
+    cool: sceneUniform(new Vector3Value(...DEEP_AIR.cool)),
   };
   /** The sky: its LUT, the sun, the moon and the stars (skyView.ts). */
   readonly sky: SkyView;

@@ -95,13 +95,13 @@ import {
   sign,
   smoothstep,
   texture,
-  uniform,
   vec2,
   vec4,
 } from 'three/tsl';
 import { DEG } from '../../../core/units';
 import { GROUND_PROFILE } from '../../../profiles/ground';
 import { Vec3d } from '../../../core/vec3d';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type F = Node<'float'>;
 type State = Record<string, unknown>;
@@ -242,38 +242,38 @@ export class ObjectShadow {
     entities: true,
   };
   /** 1 while the map holds this frame's shadows; 0 makes every lookup return 1. */
-  readonly on = uniform(0);
+  readonly on = sceneUniform(0);
   /** The map's center, camera-relative (m), and the light's axes: right, up and toward the sun. */
-  readonly center = uniform(new Vector3());
-  readonly right = uniform(new Vector3(1, 0, 0));
-  readonly upAxis = uniform(new Vector3(0, 1, 0));
-  readonly toSun = uniform(new Vector3(0, 0, 1));
+  readonly center = sceneUniform(new Vector3());
+  readonly right = sceneUniform(new Vector3(1, 0, 0));
+  readonly upAxis = sceneUniform(new Vector3(0, 1, 0));
+  readonly toSun = sceneUniform(new Vector3(0, 0, 1));
   /** The ground's up at the center: the fade measures along the ground. */
-  readonly groundUp = uniform(new Vector3(0, 1, 0));
+  readonly groundUp = sceneUniform(new Vector3(0, 1, 0));
   /** The filter's spread in texels (1: a 3 × 3 tent). */
-  readonly blur = uniform(2);
+  readonly blur = sceneUniform(2);
   /** The receiver's offset along its face's normal, in texels. */
-  readonly normalOffset = uniform(1.5);
+  readonly normalOffset = sceneUniform(1.5);
   /** The receiver's depth moved toward the sun (m). */
-  readonly bias = uniform(0.08);
+  readonly bias = sceneUniform(0.08);
   /** The slope-scaled bias's factor: 1 moves it by the filter's reach times the face's tangent. */
-  readonly slope = uniform(1);
+  readonly slope = sceneUniform(1);
   /**
    * The faces the map shades: from N·L 0 (none) to this (fully), so a face turned from the sun
    * keeps the painted ramp's wrapped light and soft terminator rather than its own shadow.
    */
-  readonly terminator = uniform(0.05);
+  readonly terminator = sceneUniform(0.05);
   /**
    * The same for an upright face. On a wall that the sun only skims, a texel of the map is drawn out
    * to most of a meter, and each triangle has its own bias, so the eave's shadow came in gray spikes
    * (D-1537). Such a wall gets little sun in any case: the ramp shades it alone.
    */
-  readonly wallTerminator = uniform(0.35);
+  readonly wallTerminator = sceneUniform(0.35);
   /** The fade toward the edge: from this share of `SHADOW_REACH` to its end (`fadeEnd`). */
-  readonly fadeStart = uniform(0.7);
-  readonly fadeEnd = uniform(0.95);
+  readonly fadeStart = sceneUniform(0.7);
+  readonly fadeEnd = sceneUniform(0.95);
   /** The share of the sun's light a full shadow takes away (`SHADOW_STRENGTH`). */
-  readonly strength = uniform(SHADOW_STRENGTH);
+  readonly strength = sceneUniform(SHADOW_STRENGTH);
   /**
    * For the swimming check (the render preview's `SWIM=1`): the center moved by this many
    * texels along the light's right and up axes before it is snapped, and the snap itself.

@@ -14,6 +14,7 @@ import {
   TILE_TEXELS,
 } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
+import { tileNumber } from '../src/core/tileNumber';
 import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_LOD, TILE_SEGMENTS, vertexSpacing } from '../src/render/common/terrain/quadtree';
@@ -21,6 +22,7 @@ import { MAX_BAKED_LEVEL } from '../src/world/gpu/tileSynth';
 import {
   buildTileIndex,
   buildTileMesh,
+  dataNumberFor,
   dataTileFor,
   displacedPosition,
   facetSampler,
@@ -213,6 +215,22 @@ describe('buildTileMesh', () => {
     const s9 = vertexSpacing(9, R);
     expect(s9).toBeGreaterThanOrEqual(20);
     expect(s9 * Math.SQRT2).toBeLessThanOrEqual(60);
+  });
+
+  it("numbers a tile's data tile as the tile itself would be numbered", () => {
+    for (let level = 0; level <= 12; level++) {
+      const last = (1 << level) - 1;
+      for (const face of [0, 2, 5] as const)
+        for (const [x, y] of [
+          [0, 0],
+          [last, 0],
+          [last >> 1, last],
+          [last, last >> 2],
+        ]) {
+          const t = tileKey(face, level, x!, y!);
+          expect(dataNumberFor(t)).toBe(tileNumber(dataTileFor(t)));
+        }
+    }
   });
 
   it('has outward normals and puts the origin on the sphere', () => {

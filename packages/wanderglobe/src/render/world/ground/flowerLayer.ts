@@ -121,6 +121,11 @@ export interface FlowerGround {
   readonly nodes: number;
   /** Nodes across the field. */
   readonly n: Node<'int'>;
+  /**
+   * Where the field's node (a, b) lies in the buffers; without it, row by row (b n + a). The
+   * carpet's nodes keep their slots while its patch shifts (`GrassField`).
+   */
+  slot?(a: Node<'int'>, b: Node<'int'>): Node<'int'>;
   /** The wind's sway at a ground point (the carpet's). */
   sway(foot: V3, up: V3, phase: F): { along: V3; lean: F };
 }
@@ -132,6 +137,8 @@ export interface FlowerField {
   readonly n: number;
   /** What its positions are relative to (planet-centered, m). */
   readonly anchor: Vec3d;
+  /** The ground point it lies round, where that is not the anchor: the flowers' up. */
+  readonly center?: Vec3d;
 }
 
 /** The heads' corners: a fan round the middle for each, and its stem. */
@@ -171,6 +178,8 @@ export class FlowerLayer {
   enabled = GROUND_PROFILE.layers.flowers.enabled;
   /** How far heads are drawn (m), the profile's range at most. */
   range = GROUND_PROFILE.layers.flowers.range[1];
+  /** The mesh's place in the frame's opaque draws (the carpet's, `CARPET_ORDER`). */
+  order = 0;
   readonly stats = {
     /** Bunches drawn, as `count` last read them, and their triangles. */
     bunches: 0,
@@ -241,7 +250,7 @@ export class FlowerLayer {
     u.range.value = Math.min(this.range, half * SPACING);
     const o = field.anchor.clone().sub(eye);
     u.offset.value.set(o.x, o.y, o.z);
-    const up = field.anchor.clone().normalize();
+    const up = (field.center ?? field.anchor).clone().normalize();
     u.up.value.set(up.x, up.y, up.z);
     if (view) {
       const right = view.forward.clone().cross(view.up).normalize();
@@ -275,6 +284,7 @@ export class FlowerLayer {
       g.setIndirect(this.args);
       this.mesh = new Mesh(g, this.material);
       this.mesh.frustumCulled = false;
+      this.mesh.renderOrder = this.order;
       this.group.add(this.mesh);
     }
     return this.mesh;
@@ -338,20 +348,28 @@ export class FlowerLayer {
             const b = floor(y);
             const s = x.sub(a).toVar();
             const t = y.sub(b).toVar();
-            const k = int(b).mul(g.n).add(int(a)).toVar();
-            // The bloom of one of the four nodes round it, each as often as it is near.
-            const beside = k
-              .add(select(hash(3).lessThan(s), int(1), int(0)))
-              .add(select(hash(4).lessThan(t), g.n, int(0)));
+            // The four nodes round it, where the carpet keeps them.
+            const slot =
+              g.slot?.bind(g) ??
+              ((i: Node<'int'>, j: Node<'int'>) => j.mul(g.n).add(i) as unknown as Node<'int'>);
+            const ia = int(a).toVar();
+            const ib = int(b).toVar();
+            const k00 = slot(ia, ib).toVar();
+            const k10 = slot(ia.add(1), ib).toVar();
+            const k01 = slot(ia, ib.add(1)).toVar();
+            const k11 = slot(ia.add(1), ib.add(1)).toVar();
+            // The bloom of one of the four, each as often as it is near.
+            const right = hash(3).lessThan(s);
+            const beside = select(
+              hash(4).lessThan(t),
+              select(right, k11, k01),
+              select(right, k10, k00),
+            );
             const bloom = (kind.element(beside.add(g.nodes)) as unknown as V4).toVar();
             If(hash(5).lessThan(bloom.x), () => {
               const lerp = (node: StorageBufferNode<'vec4'>) => {
                 const e = (i: Node<'int'>) => node.element(i) as unknown as V4;
-                return mix(
-                  mix(e(k), e(k.add(1)), s),
-                  mix(e(k.add(g.n)), e(k.add(g.n).add(1)), s),
-                  t,
-                ) as V4;
+                return mix(mix(e(k00), e(k10), s), mix(e(k01), e(k11), s), t) as V4;
               };
               const P = lerp(pos).xyz.toVar();
               const p = P.add(u.offset).toVar();

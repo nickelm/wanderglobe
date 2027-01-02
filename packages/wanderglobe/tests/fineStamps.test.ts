@@ -377,6 +377,20 @@ describe('the fine relief’s gullies and talus fans', () => {
     expect(under(11, 6)).toBeLessThan(under(9, 24));
     expect(under(12, 3)).toBeLessThan(under(11, 6));
     expect(under(8, 48)).toBe(0);
+    // The relief keeps a tile's error for its data tile and its scales: the same asked again,
+    // another tile's its own, and made anew once the scales change.
+    const kept = relief();
+    const [nine, eleven] = [tileForDirection(g.at, 9), tileForDirection(g.at, 11)];
+    const made = (t: typeof nine, spacing: number) =>
+      kept.stamps!.error(d, t, spacing, kept.heights.stamps);
+    for (let again = 0; again < 2; again++) {
+      expect(kept.stampError(d, nine, 24)).toBe(under(9, 24));
+      expect(kept.stampError(d, eleven, 6)).toBe(under(11, 6));
+    }
+    expect(kept.setScales({ gullies: 2 })).toBe(true);
+    expect(made(nine, 24)).toBeGreaterThan(under(9, 24));
+    expect(kept.stampError(d, nine, 24)).toBe(made(nine, 24));
+    expect(kept.stampError(d, eleven, 6)).toBe(made(eleven, 6));
     // Farther apart they draw it wider and shallower, and too far apart not at all.
     const far = deep(g.half / FINE_STAMPS.gully.resolved[1]);
     expect(far).toBeLessThan(0.65 * deep(3));

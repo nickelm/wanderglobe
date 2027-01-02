@@ -264,8 +264,13 @@ describe('QualityGovernor', () => {
   it('follows a load that comes and goes: down while it lasts, back up after it', () => {
     const g = new QualityGovernor();
     const scale = new RenderScaleController(TARGET);
-    // 10 ms frames, 50 ms from 20 s to 60 s whatever the resolution and the level, 10 ms again.
-    const cost = (_s: number, _l: number, now: number) => (now >= 20_000 && now < 60_000 ? 50 : 10);
+    // 10 ms frames; from 20 s to 60 s 400 ms at full resolution, all of it in the pixels and
+    // 49 ms still at the render scale's floor, whatever the level; 10 ms again. (This load was
+    // 50 ms whatever the resolution. The render scale now keeps a step down only for what it
+    // gains and stays at full scale under such a load, and the governor steps only once the
+    // scale is at its floor: it does not answer a load that no resolution shortens.)
+    const cost = (s: number, _l: number, now: number) =>
+      now >= 20_000 && now < 60_000 ? 400 * s * s : 10;
     const changes = run(g, scale, cost, 180);
     expect(changes.map((c) => c.level)).toEqual([1, 2, 1, 0]);
     // Down: after the dwell, one step at a time, and not before the load.

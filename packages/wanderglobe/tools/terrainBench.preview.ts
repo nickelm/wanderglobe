@@ -11,6 +11,10 @@
  * ALIGNMENTS), ALIGNMENTS (a record of tools/alignment.preview.ts, SAVE: the roads' corridors,
  * bridges and tunnels, as the app has them once aligned), STEP (the simulated frame, s; 1/30), W and H
  * (1280×704; W a multiple of 64), WEATHER (fair), HOUR (local hour at the path's start: the path's own `hour`, else 11),
+ * FROM and TO (s: a stretch of the path alone, settled at its first pose),
+ * SPLIT (n: three's path for each drawn object is timed by part in one frame of n, `watchDraws`;
+ * 7 by default, 0 for none; the timed frames are slower by their timers, and the summary's
+ * `untimed` has the times over the others, to set beside a run from before the watch),
  * WARMUP (most frames to settle before the path, 900), SITE_MS (ms a frame for laying the host's
  * sites while it settles, until none waits), OUT (tools/out), TAG (added to the
  * file names), SHOTS (n: also saves n frames spread over each path, the first and the last
@@ -88,15 +92,27 @@ import {
   mean,
   quantile,
   round,
+  addWriteSizes,
+  cameraLook,
+  countQueueWrites,
+  DrawRun,
+  PARTS,
+  sceneBusy,
   sceneCounters,
   sceneIdle,
   SECTIONS,
+  SPLIT_EVERY,
   stat,
   summarizeTerrain,
   switchOff,
   prepareTrials,
   switchOn,
+  summarizeLayerDraws,
+  summarizeUntimed,
+  timeParts,
   timeSections,
+  watchDraws,
+  writeSizes,
 } from '../src/dev/bench/benchStats';
 import { previewGiven } from './previewWorld';
 import type { BenchPath } from '../src/dev/bench/path';
@@ -118,7 +134,15 @@ interface BenchFrame {
   /** Waiting for the GPU to finish the frame after submitting it. */
   gpuWait: number;
   sections: Record<string, number>;
+  /** The scene's other calls and the sections' parts (`PARTS`), never summed with the sections. */
+  parts?: Record<string, number>;
+  /** Writes to the GPU's queue in the frame: buffer writes, their bytes, texture writes. */
+  writes?: { buffers: number; bufferBytes: number; textures: number };
   calls: number;
+  /** The frame's draw calls by pass and material: a number for each of the result's `drawKeys`. */
+  draws?: number[];
+  /** True in a frame whose draws went through the timers of three's path (SPLIT). */
+  timed?: boolean;
   triangles: number;
   terrain: TerrainCounters;
   trees: number;
@@ -182,6 +206,10 @@ function summarize(frames: BenchFrame[]) {
   const total = frames.map((f) => f.cpu + f.gpuWait);
   const sections: Record<string, ReturnType<typeof stat>> = {};
   for (const [label] of SECTIONS) sections[label] = stat(frames.map((f) => f.sections[label] ?? 0));
+  const parts: Record<string, ReturnType<typeof stat>> = {};
+  for (const [label] of PARTS)
+    if (frames.some((f) => f.parts && label in f.parts))
+      parts[label] = stat(frames.map((f) => f.parts?.[label] ?? 0));
   return {
     frames: frames.length,
     cpu: stat(frames.map((f) => f.cpu)),
@@ -190,7 +218,20 @@ function summarize(frames: BenchFrame[]) {
     over33: total.filter((x) => x > 1000 / 30).length,
     over50: total.filter((x) => x > 50).length,
     sections,
+    parts,
+    writes: frames.some((f) => f.writes)
+      ? {
+          buffers: stat(frames.map((f) => f.writes?.buffers ?? 0)),
+          bufferBytes: stat(frames.map((f) => f.writes?.bufferBytes ?? 0)),
+          textures: stat(frames.map((f) => f.writes?.textures ?? 0)),
+        }
+      : null,
+    // The times over the frames in which three's path was not timed by part: the ones to set
+    // beside a run from before the watch (null where no frame was timed or every frame was).
+    untimed: summarizeUntimed(frames),
     calls: stat(frames.map((f) => f.calls)),
+    // The draws outside the objects' shadow pass, and the layers' own counts.
+    layerDraws: summarizeLayerDraws(frames),
     triangles: stat(frames.map((f) => f.triangles)),
     terrain: summarizeTerrain(frames),
     treesMax: Math.max(0, ...frames.map((f) => f.trees)),
@@ -396,6 +437,16 @@ it(
       b.head.renderer.info.autoReset = false;
       const acc: Record<string, number> = {};
       timeSections(s, acc);
+      const partsAcc: Record<string, number> = {};
+      timeParts(s, partsAcc);
+      // The draws by pass and material, and three's path for each drawn object by part in one
+      // measured frame of SPLIT (0: in none); before the queue's count, which is not in their time.
+      const splitEvery = Math.max(0, Math.round(Number(env.SPLIT ?? SPLIT_EVERY)) || 0);
+      const draws = watchDraws(b.head.renderer, splitEvery > 0);
+      if (draws) draws.timing = false;
+      const drawRun = new DrawRun();
+      let measured = 0;
+      const writes = countQueueWrites(b.head.renderer);
       // HOUR overrides the path's own hour (the saga's evening, WP-2.49); else 11.
       const hour = Number(env.HOUR ?? path.hour ?? 11);
       const t0 = benchTime(b, path.keys[0]!.lon, hour);
@@ -427,6 +478,10 @@ it(
           await gpu.finish();
         }
         for (const k of Object.keys(acc)) acc[k] = 0;
+        for (const k of Object.keys(partsAcc)) partsAcc[k] = 0;
+        writes?.reset();
+        draws?.reset();
+        if (draws) draws.timing = measuring && draws.split && measured++ % splitEvery === 0;
         b.head.renderer.info.reset();
         const generated = s.terrain.stats.generated;
         place(t);
@@ -436,8 +491,15 @@ it(
         await gpu.finish();
         const c2 = performance.now();
         const r = b.head.renderer.info.render;
+        const wrote = writes
+          ? { buffers: writes.buffers, bufferBytes: writes.bufferBytes, textures: writes.textures }
+          : undefined;
         const calls = r.drawCalls;
         const triangles = r.triangles;
+        // The frame's own draws: the checks below draw more.
+        const drew = measuring ? drawRun.add(draws) : undefined;
+        const timed = draws?.timing === true;
+        if (draws) draws.timing = false;
         const checked =
           check && checks ? await checks.after(s, s.observer.eye, b.params.radius) : undefined;
         if (checked && checks && env.CHECK_CONTROL === '1' && !controlled) {
@@ -469,9 +531,14 @@ it(
           cpu: round(c1 - c0, 3),
           gpuWait: round(c2 - c1, 3),
           sections: Object.fromEntries(Object.entries(acc).map(([k, v]) => [k, round(v, 3)])),
+          parts: Object.fromEntries(Object.entries(partsAcc).map(([k, v]) => [k, round(v, 3)])),
+          writes: wrote,
           calls,
+          draws: drew,
+          ...(timed ? { timed } : {}),
           triangles,
           ...sceneCounters(s, generated),
+          ...cameraLook(s),
           gpuBytes: b.head.renderer.info.memory.total ?? 0,
           heapBytes: process.memoryUsage().heapUsed,
           checks: checked,
@@ -480,6 +547,10 @@ it(
         } satisfies BenchFrame;
       };
 
+      // FROM and TO (s): a stretch of the path alone, to measure one place of it.
+      const duration = pathDuration(path);
+      const from = Math.max(0, Number(env.FROM ?? 0));
+      const to = Math.min(duration, Number(env.TO ?? duration));
       // Settle at the first pose: shaders compile, the cache fills.
       const w0 = performance.now();
       let settled = 0;
@@ -487,20 +558,20 @@ it(
       const siteMs = s.sites.budgetMs;
       if (process.env.SITE_MS) s.sites.budgetMs = Number(process.env.SITE_MS);
       for (; warm < warmup && settled < 3; warm++) {
-        await frame(0);
+        await frame(from);
         const laid = !process.env.SITE_MS || s.sites.stats.pending === 0;
         settled = laid && sceneIdle(s) ? settled + 1 : 0;
       }
       s.sites.budgetMs = siteMs;
       const warmSeconds = (performance.now() - w0) / 1000;
       console.log(
-        `${name}: settled in ${warm} frames, ${warmSeconds.toFixed(1)} s${settled < 3 ? ' (not idle: WARMUP reached)' : ''}`,
+        `${name}: settled in ${warm} frames, ${warmSeconds.toFixed(1)} s${settled < 3 ? ` (not idle: WARMUP reached; still busy: ${sceneBusy(s).join(', ') || 'nothing now'})` : ''}`,
       );
 
       const frames: BenchFrame[] = [];
-      const duration = pathDuration(path);
+      const runSizes = new Map<number, number>();
       const r0 = performance.now();
-      const count = Math.floor(duration / step + 1e-9) + 1;
+      const count = Math.floor((to - from) / step + 1e-9) + 1;
       const shots = Math.min(count, Number(env.SHOTS ?? 0));
       const shotAt = new Set(
         Array.from({ length: shots }, (_, k) =>
@@ -511,11 +582,14 @@ it(
       const tagged = `${date}${off.length ? `-off-${off.join('-')}` : ''}${trials.length ? `-try-${trials.join('-')}` : ''}${env.MICRO ? `-micro${env.MICRO}` : ''}${env.TAG ? `-${env.TAG}` : ''}`;
       for (let i = 0; i < count; i++) {
         const f = await frame(
-          i * step,
-          i % checkEvery === 0 && i * step >= checkFrom - 1e-9 && i * step <= checkTo + 1e-9,
+          from + i * step,
+          i % checkEvery === 0 &&
+            from + i * step >= checkFrom - 1e-9 &&
+            from + i * step <= checkTo + 1e-9,
           true,
         );
         frames.push(f);
+        addWriteSizes(runSizes, writes);
         if (f.checks && checks) {
           for (const k of ['coplanar', 'cracks', 'popped'] as const) {
             if (f.checks[k] <= worst[k]) continue;
@@ -530,17 +604,21 @@ it(
         }
         if (shotAt.has(i)) {
           const png = encodePng(width, height, await b.head.readRgb());
-          const at = (i * step).toFixed(1).padStart(5, '0');
+          const at = (from + i * step).toFixed(1).padStart(5, '0');
           writeFileSync(join(out, `bench-${name}-${tagged}-${at}s.png`), png);
         }
         if (i % 300 === 299)
           console.log(
-            `${name}: ${(i * step).toFixed(1)} / ${duration} s, ${((performance.now() - r0) / 1000).toFixed(0)} s`,
+            `${name}: ${(from + i * step).toFixed(1)} / ${duration} s, ${((performance.now() - r0) / 1000).toFixed(0)} s`,
           );
       }
       const appeared = frames.flatMap((f) => (f.appear ? [f.appear] : []));
       const summary = {
         ...summarize(frames),
+        // The buffer writes by size, per frame: a table of uniforms shows as its own size.
+        writeSizes: writes ? writeSizes(runSizes, frames.length) : null,
+        // The draws by pass and material, and three's own path for each drawn object by part.
+        draws: drawRun.summary(),
         ground: summarizeGround(frames, passing),
         appearance: appeared.length ? appearance(appeared, R) : null,
       };
@@ -579,6 +657,8 @@ it(
         globalResolution: path.globalResolution,
         size: [width, height],
         step,
+        // In one measured frame of how many three's path was timed by part (0: in none).
+        split: draws?.split ? splitEvery : 0,
         weather: env.WEATHER ?? 'fair',
         hour,
         off,
@@ -589,6 +669,8 @@ it(
         runSeconds: round((performance.now() - r0) / 1000, 1),
         summary,
         interest,
+        // The pass and the material of each number of a frame's `draws`.
+        drawKeys: [...drawRun.keys],
         frames,
       };
       const file = join(out, `bench-${name}-${tagged}.json`);

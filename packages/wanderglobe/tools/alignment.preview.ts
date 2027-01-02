@@ -6,10 +6,14 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/alignment.preview.ts
  *
- * Env: SEED (1983), GRES (512), LIMIT (tasks, default all), FROM (first task),
+ * Env: SEED (1983), GRES (512), LIMIT (tasks, default all; without FROM and NEAR the record is the
+ * app's cut after so many links: a road's corridor is drawn from its link's number and from its
+ * points' place in the record, so only such a record gives the ground beside a road that a
+ * settlement's plan reads in the app, tools/benchVillage.preview.ts), FROM (first task),
  * NEAR=lat,lon,km (only links with an anchor that
  * close; several places apart by semicolons), ROWS=1 (a line per link), SAVE=path (writes the record with
- * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts), LOAD=path
+ * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts, and beside it `path.from.json`: the
+ * generator, seed, history, water plan, cut and switches it was made with, tools/recordFrom.ts), LOAD=path
  * (measures a saved record instead of aligning: no GPU, no tiles),
  * PATHS=1 (aligns the footpaths and game trails with the roads, WP-2.6 part C:
  * they ride the record, D-582, and edit no ground — the corridors stay the roads'),
@@ -31,6 +35,8 @@ import { BRIDGE_KIND_NAMES, BridgeKind, RoadClass } from '../src/world/graph/gra
 import { STRUCTURE } from '../src/world/networks/alignment';
 import { buildWorld } from '../src/world/worldBuild';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
+import { tileWonders } from '../src/world/gpu/tileWonders';
+import { groundOptions, wondersOn } from '../src/world/open/foundAshore';
 import {
   alignedPoint,
   alignmentCorridors,
@@ -82,6 +88,7 @@ import { riverTerrain } from '../src/world/water/worldRivers';
 import { tileTuningFromEnv } from './tileTuning';
 import { keptGround } from './keptGround';
 import { raiseForms } from './previewForms';
+import { writeRecordFrom } from './recordFrom';
 
 const env = process.env;
 // WP-2.112's study (D-667): the roads' router ground.
@@ -152,26 +159,15 @@ it('aligns the network of a world', async () => {
   const align = async (): Promise<Alignments> => {
     if (!loaded) throw new Error('No world: LOAD names a saved record');
     const { world, global } = loaded;
+    // The ground the app's roads are laid over (`terrainOf`, src/world/open/openWorld.ts): with the
+    // valley floors' tree line and the wonders' ground.
+    const wonders = tileWonders(wondersOn(built.graph, global, R));
     const make = (index: RiverIndex, water: 'planned' | undefined) =>
       new TileSynthesizer(global.grid, {
+        ...groundOptions(global, world, params),
         water,
-        seed: params.seed,
-        reliefScale: params.reliefScale,
-        radius: R,
-        biome: global.finish.biome,
-        lakeDepth: global.finish.drainage.lakeDepth,
-        height: global.height,
-        forest: global.finish.forest,
-        treeline: global.finish.treeline,
-        // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
-        windEast: world.maps.windEast,
-        windNorth: world.maps.windNorth,
-        lithology: global.finish.lithology,
-        geology: global.geology,
-        province: global.finish.province,
-        basinCell: global.finish.drainage.basinCell,
-        basinLevel: global.finish.drainage.basinLevel,
         index,
+        wonders,
         settlements,
         // TILE_TUNING: an earlier generator's tiles or overrides (tools/tileTuning.ts).
         tuning: tileTuningFromEnv(),
@@ -664,6 +660,14 @@ it('aligns the network of a world', async () => {
     if (organic.wobble) al.wobble = true;
     if (waterVersion > 0) al.water = waterVersion;
     writeFileSync(env.SAVE, serialize(al));
+    // What it was made from, for a tool that needs the app's own record (tools/recordFrom.ts).
+    if (!env.LOAD)
+      writeRecordFrom(env.SAVE, {
+        seed: String(params.seed),
+        globalResolution: Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+        water: waterVersion,
+        links: al.count,
+      });
     console.log(`saved ${env.SAVE}`);
   }
 }, 7_200_000);

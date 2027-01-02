@@ -69,8 +69,6 @@ import {
   sin,
   sqrt,
   uint,
-  uniform,
-  uniformArray,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -117,6 +115,7 @@ import {
   BLOOM_PATTERN,
 } from '../ground/bloom';
 import { LOOK_SAND } from '../../../world/forms/formShape';
+import { sceneArray, sceneUniform } from '../../common/sceneUniforms';
 
 /** The most the snow line's shape can warm a place (°C): the vertex's early skip allows for it. */
 export const SNOW_LINE_REACH = SNOW_LINE.noiseC + SNOW_LINE.exposureC + 0.01;
@@ -631,17 +630,17 @@ export const PLANTED_SUMMER = 14;
 
 export class LandShading {
   /** 1 applies rock, snow, seasons and detail; 0 in debug color modes. */
-  readonly enabled = uniform(1);
+  readonly enabled = sceneUniform(1);
   /** World relief scale. */
-  readonly reliefScale = uniform(0.157);
+  readonly reliefScale = sceneUniform(0.157);
   /** Fraction of the year since the northern vernal equinox (calendar.seasonPhase). */
-  readonly seasonPhase = uniform(0.4);
+  readonly seasonPhase = sceneUniform(0.4);
   /** Shifts every surface temperature (°C), e.g. to preview a harsher winter. */
-  readonly temperatureOffset = uniform(0);
+  readonly temperatureOffset = sceneUniform(0);
   /** Albedo detail-noise strength (0 = flat colors). */
-  readonly detail = uniform(1);
+  readonly detail = sceneUniform(1);
   /** Rock without a record (the sea floor's domains, no geology): one gray. */
-  readonly rockColor = uniform(new Color(0.13, 0.12, 0.105));
+  readonly rockColor = sceneUniform(new Color(0.13, 0.12, 0.105));
   /** Rock by the geological record, banded along the beds (WP-2.74). */
   readonly rockPaint = new RockPaint();
   /** The flowering meadows (WP-2.160b, bloom.ts): their switch and the places that add to them. */
@@ -650,66 +649,66 @@ export class LandShading {
    * Per `RockKind` (WP-2.95b, D-591): the bare rock threshold (tan, 0.52 · √talus) and the slope
    * by which its face is whole (0.9 · tan faceDeg, at most 1.2); world/edits/exposure.ts.
    */
-  private readonly rockKinds = uniformArray(
+  private readonly rockKinds = sceneArray(
     ROCK_BARE_TABLE.map((b, k) => new Vector4(b, ROCK_FACE_TABLE[k]!, 0, 0)),
     'vec4',
   );
   /** 0 keeps the plain thresholds (0.52 and ROCK_FACE.steep) for every rock (`OFF=rockKinds`). */
-  readonly byRock = uniform(1);
-  readonly snowColor = uniform(new Color(0.82, 0.85, 0.9));
+  readonly byRock = sceneUniform(1);
+  readonly snowColor = sceneUniform(new Color(0.82, 0.85, 0.9));
   /** Bare glacier ice (WP-2.44, D-247): blue, plainly not snow. */
-  readonly iceColor = uniform(new Color(0.36, 0.55, 0.68));
+  readonly iceColor = sceneUniform(new Color(0.36, 0.55, 0.68));
   /** Drifts on snow and bare ice (WP-2.42b): 1 as `SNOW_DRIFTS`, 0 none (`OFF=drifts`). */
-  readonly drifts = uniform(1);
+  readonly drifts = sceneUniform(1);
   /**
    * The covers' edges (WP-2.42b): rock and snow edges through a ring, ragged near the camera,
    * and snow and ice toned; 0 plain soft edges without ring, rag or tone (`OFF=edges`).
    */
-  readonly softCover = uniform(1);
-  readonly autumnColor = uniform(new Color(0.24, 0.13, 0.04));
+  readonly softCover = sceneUniform(1);
+  readonly autumnColor = sceneUniform(new Color(0.24, 0.13, 0.04));
   /** Canopy shades from docs/visual-style.md: conifer, temperate broadleaf, rainforest. */
-  readonly coniferCanopy = uniform(linearHex(0x2c4434));
-  readonly broadleafCanopy = uniform(linearHex(0x3b5a33));
-  readonly rainforestCanopy = uniform(linearHex(0x2e5a2e));
+  readonly coniferCanopy = sceneUniform(linearHex(0x2c4434));
+  readonly broadleafCanopy = sceneUniform(linearHex(0x3b5a33));
+  readonly rainforestCanopy = sceneUniform(linearHex(0x2e5a2e));
   /** The forest floor (WP-2.54a, `FOREST_FLOOR`): 1 on, 0 the canopy's green as before (`OFF=floor`). */
-  readonly forestFloor = uniform(1);
+  readonly forestFloor = sceneUniform(1);
   /**
    * 1 while the objects' shadow map draws the trees' shadows (WP-2.78, D-363): within its reach
    * the floor's painted shade eases off (from `shade` to `lifted`) and its painted flecks out, so
    * the crowns' own shadows and the real gaps between them carry the shade; past it, the paint.
    */
-  readonly objectFloor = uniform(0);
+  readonly objectFloor = sceneUniform(0);
   /** The distances from the camera (m) over which the map's shadows fade out (`objectFloor`). */
-  readonly objectFloorRange = uniform(new Vector2(84, 114));
+  readonly objectFloorRange = sceneUniform(new Vector2(84, 114));
   /** The floor's leaf litter, needle litter and moss (sRGB in the palette's hex). */
-  readonly leafLitter = uniform(linearHex(0x5c4a34));
-  readonly needleLitter = uniform(linearHex(0x54452f));
-  readonly floorMoss = uniform(linearHex(0x4f5e2c));
+  readonly leafLitter = sceneUniform(linearHex(0x5c4a34));
+  readonly needleLitter = sceneUniform(linearHex(0x54452f));
+  readonly floorMoss = sceneUniform(linearHex(0x4f5e2c));
   /** Forest density at which the canopy closes; the edge is sharp around it. */
-  readonly forestThreshold = uniform(0.42);
+  readonly forestThreshold = sceneUniform(0.42);
   /** Farmland on (1) or off (0), and the crop colors of Part I's palette. */
-  readonly farmland = uniform(1);
-  readonly wheat = uniform(linearHex(0xc8a85a));
-  readonly greenCrop = uniform(linearHex(0x6e8b3d));
-  readonly fallow = uniform(linearHex(0x8a6a45));
-  readonly pasture = uniform(linearHex(0x7f944f));
+  readonly farmland = sceneUniform(1);
+  readonly wheat = sceneUniform(linearHex(0xc8a85a));
+  readonly greenCrop = sceneUniform(linearHex(0x6e8b3d));
+  readonly fallow = sceneUniform(linearHex(0x8a6a45));
+  readonly pasture = sceneUniform(linearHex(0x7f944f));
   /** Planet radius (m) and the world's canopy seed: fields on the sea-level sphere. */
-  readonly radius = uniform(1e6);
-  readonly fieldSeed = uniform(0, 'uint');
+  readonly radius = sceneUniform(1e6);
+  readonly fieldSeed = sceneUniform(0, 'uint');
   /** Ground wetness 0..1 (WeatherState.wetness; the scene copies it each frame). */
-  readonly wetness = uniform(0);
+  readonly wetness = sceneUniform(0);
   /** Snow sparkle strength (0 = off, 1 = default). */
-  readonly sparkle = uniform(1);
+  readonly sparkle = sceneUniform(1);
   /** Snow's finer patches near the camera (WP-2.45, `SNOW_FINE`): 1 on, 0 off (`OFF=snowPatches`). */
-  readonly fineSnow = uniform(1);
+  readonly fineSnow = sceneUniform(1);
   /**
    * Snow's depth (WP-2.45, `SNOW_DEPTH`, `SNOW_LIP`): the drawn surface raised where snow lies
    * and the lip's light and blue shadow; 1 on, 0 off (`OFF=snowDepth`).
    */
-  readonly snowDepthScale = uniform(1);
+  readonly snowDepthScale = sceneUniform(1);
   /** The settlements near the eye (unit direction, built-up radius in m; 0 none), for the depth. */
   readonly snowTowns = Array.from({ length: SNOW_DEPTH.towns }, () => new Vector4());
-  private readonly snowTownsNode = uniformArray(this.snowTowns, 'vec4');
+  private readonly snowTownsNode = sceneArray(this.snowTowns, 'vec4');
 
   /**
    * An albedo on wet ground: darker (water fills the pores, to about 60%) and

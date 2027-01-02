@@ -748,6 +748,9 @@
   type BenchPose
   DETAIL_PROBES
   type DetailProbe
+  type DrawCounters
+  DrawRun
+  type DrawWatch
   EDITS_VIEW
   EditsDebugView
   FEATURE_VIEW
@@ -758,6 +761,7 @@
   type FineScaleKind
   type FineScales
   FrameTimeOverlay
+  type FrameTimes
   GOVERNED_DENSITY
   GOVERNOR_STEPS
   GPU_SELF_TESTS
@@ -769,6 +773,7 @@
   type MemoryPart
   OBJECT_PAINT_PARTS
   PAINT_COVER_PARTS
+  PARTS
   PATH_KINDS
   PATH_LAYERS
   PLACE_FOV
@@ -776,6 +781,7 @@
   PLACE_LABELS
   PLACE_SOURCES
   PORTAL_VIEW
+  type PassDraws
   type Place
   type PlaceClock
   type PlaceKind
@@ -784,6 +790,8 @@
   type PlaceView
   type PlaceWorld
   QUALITY_ORDER
+  type QueueWrites
+  RENDERER_PARTS
   type ReviewEntry
   type ReviewEye
   type ReviewFile
@@ -791,6 +799,7 @@
   SAGA_TRIAL_NAMES
   SECTIONS
   SIGHT_KINDS
+  SPLIT_EVERY
   type SagaTrial
   type SoundSettings
   TOWN_VIEW
@@ -802,14 +811,17 @@
   adapterFacts
   adapterInfoFields
   adapterLine
+  addWriteSizes
   appendReviewPlace
   applyAtmosphere
   bearing
   bridgeView
   camOf
+  cameraLook
   classifyAdapter
   clockTime
   comparePackages
+  countQueueWrites
   enableSagaStudy
   eyeOf
   footBack
@@ -827,6 +839,7 @@
   parseForestPaint
   parseObjectPaint
   parseSoftForms
+  passLabel
   pathDuration
   placeRegistry
   placesOf
@@ -852,19 +865,25 @@
   runSelfTest
   sagaTrialNames
   sameSeed
+  sceneBusy
   sceneCounters
   sceneIdle
   stat
+  summarizeLayerDraws
   summarizeTerrain
+  summarizeUntimed
   switchOff
   switchOn
   timeMethod
+  timeParts
   timeSections
   townStop
   trailPlace
   typedArrayParts
   viewPose
+  watchDraws
   worldPlaces
+  writeSizes
 @nickelm/wanderglobe/dev/viewer
   type ViewerOptions
   startViewer

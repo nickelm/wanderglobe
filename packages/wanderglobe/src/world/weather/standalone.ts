@@ -44,6 +44,9 @@ export class StandaloneWeather {
   private readonly shown = new Map<number, WeatherFrame>();
   private readonly viewState: WeatherView;
   private viewHour = Number.NaN;
+  /** The model's own weather beside the preset's, for `liveView`. */
+  private readonly liveState: WeatherView;
+  private liveHour = Number.NaN;
   private currentPreset: WeatherPreset;
 
   constructor(
@@ -52,6 +55,7 @@ export class StandaloneWeather {
   ) {
     this.grid = new WeatherGrid(config.climate.n);
     this.viewState = new WeatherView(this.grid);
+    this.liveState = new WeatherView(this.grid);
     this.currentPreset = preset;
   }
 
@@ -108,6 +112,25 @@ export class StandaloneWeather {
       this.version++;
     }
     return this.viewState;
+  }
+
+  /**
+   * The model's own weather around game time t, whatever the preset shows: the frames `view`
+   * would hold under the live preset. It leaves the preset, the shown frames and `version` as
+   * they are, so asking what a preset changed costs no new frames and no upload (2027-01-01:
+   * the snow line's shift, asked five times a second, switched the preset to live and back,
+   * and each time the shown frames were made again and the clouds' shadows baked again).
+   */
+  liveView(t: WorldTime): WeatherView {
+    const h = hourOf(t);
+    this.work(h, () => false);
+    if (h !== this.liveHour) {
+      this.liveState.clear();
+      this.liveState.add(this.live.get(h)!);
+      this.liveState.add(this.live.get(h + 1)!);
+      this.liveHour = h;
+    }
+    return this.liveState;
   }
 
   /**

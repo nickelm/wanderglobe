@@ -15,7 +15,7 @@
  * The grass carpet's roots and the cover's roots share both.
  */
 import type { Node, StorageBufferNode } from 'three/webgpu';
-import { clamp, cross, float, length, max, mix, normalize, select, uniform, vec3 } from 'three/tsl';
+import { clamp, cross, float, length, max, mix, normalize, select, vec3 } from 'three/tsl';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFace } from '../../../core/coords';
 import { TILE_TEXELS, tileKeyString } from '../../../core/tiles';
@@ -42,6 +42,7 @@ import type { MeshOptions } from '../../common/terrain/tileMesh';
 import { TILE_SEGMENTS, vertexSpacing } from '../../common/terrain/quadtree';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
+import { sceneUniform } from '../../common/sceneUniforms';
 
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
@@ -57,7 +58,7 @@ export type RootInput = (typeof ROOT_INPUTS)[number];
  * the carpet and grow none; `version` counts the switches, so the carpet's field is built again.
  * Both off: the carpet as before WP-2.54b (the render preview's `water0`).
  */
-export const CARPET_WATER = { rivers: true, shore: uniform(1), version: 0 };
+export const CARPET_WATER = { rivers: true, shore: sceneUniform(1), version: 0 };
 
 /** Switches the carpet's water rules on or off (both). */
 export function setCarpetWater(on: boolean): void {

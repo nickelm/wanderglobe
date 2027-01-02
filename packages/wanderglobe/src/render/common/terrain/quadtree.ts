@@ -187,23 +187,30 @@ export function tileQuad(t: TileKey): TileQuad {
   return { corners, normals };
 }
 
-const arcScratch = new Vec3d();
-const crossScratch = new Vec3d();
-
 /** Angle between two unit vectors (radians), accurate near 0 and π. */
 function angleBetween(a: Readonly<Vec3d>, b: Readonly<Vec3d>): number {
-  return Math.atan2(crossScratch.copy(a).cross(b).length(), a.dot(b));
+  const x = a.y * b.z - a.z * b.y;
+  const y = a.z * b.x - a.x * b.z;
+  const z = a.x * b.y - a.y * b.x;
+  return Math.atan2(Math.sqrt(x * x + y * y + z * z), a.x * b.x + a.y * b.y + a.z * b.z);
 }
 
 /**
  * Angular distance (radians) from a unit direction to the nearest point of a
  * tile: 0 inside it, else the distance to the nearest edge arc.
+ *
+ * In plain numbers, without vectors between: it runs for every tile near a horizon in every
+ * frame's cut, and a vector method that is not inlined boxes each number it returns.
  */
 export function tileAngularDistance(q: TileQuad, d: Readonly<Vec3d>): number {
   const { corners, normals } = q;
+  const dx = d.x;
+  const dy = d.y;
+  const dz = d.z;
   let inside = true;
-  for (const n of normals) {
-    if (d.dot(n) < 0) {
+  for (let i = 0; i < 4; i++) {
+    const n = normals[i]!;
+    if (dx * n.x + dy * n.y + dz * n.z < 0) {
       inside = false;
       break;
     }
@@ -216,14 +223,18 @@ export function tileAngularDistance(q: TileQuad, d: Readonly<Vec3d>): number {
     const n = normals[i]!;
     // The foot of d on the edge's great circle lies on the arc if it is past a
     // toward b and short of b: both sides measured about the normal.
-    const s = d.dot(n);
-    const foot = arcScratch.copy(d).addScaled(n, -s);
+    const s = dx * n.x + dy * n.y + dz * n.z;
+    const fx = dx + n.x * -s;
+    const fy = dy + n.y * -s;
+    const fz = dz + n.z * -s;
+    const footSq = fx * fx + fy * fy + fz * fz;
     const onArc =
-      foot.lengthSq() > 1e-24 &&
-      crossScratch.copy(a).cross(foot).dot(n) >= 0 &&
-      crossScratch.copy(foot).cross(b).dot(n) >= 0;
+      footSq > 1e-24 &&
+      (a.y * fz - a.z * fy) * n.x + (a.z * fx - a.x * fz) * n.y + (a.x * fy - a.y * fx) * n.z >=
+        0 &&
+      (fy * b.z - fz * b.y) * n.x + (fz * b.x - fx * b.z) * n.y + (fx * b.y - fy * b.x) * n.z >= 0;
     const dist = onArc
-      ? Math.atan2(Math.abs(s), foot.length())
+      ? Math.atan2(Math.abs(s), Math.sqrt(footSq))
       : Math.min(angleBetween(d, a), angleBetween(d, b));
     best = Math.min(best, dist);
   }
@@ -283,7 +294,8 @@ const BOUND_SAMPLES: readonly [number, number][] = [
 /**
  * Displayed height range of a tile (m above the sphere, exaggerated), once
  * known from its mesh. Without it, a tile's bounds reach from the sphere to
- * the tallest terrain on the planet.
+ * the tallest terrain on the planet. The pair is read at once and never kept:
+ * an answerer may hand out the same pair each time, written anew.
  */
 export type HeightRange = (t: TileKey) => readonly [number, number] | null;
 
@@ -395,24 +407,27 @@ function frustumOf(view: CullView): Frustum {
   };
 }
 
-const relScratch = new Vec3d();
-
 function outsideFrustum(
   b: Pick<Bounds, 'center' | 'radius'>,
   view: CullView,
   f: Frustum = frustumOf(view),
 ): boolean {
   const { right, up, tanX, tanY, nx, ny } = f;
-  const rel = relScratch.copy(b.center).sub(view.eye);
-  const z = rel.dot(view.forward);
-  if (z < -b.radius) return true; // behind the camera
+  const { center, radius } = b;
+  const { eye, forward } = view;
+  // The center from the eye, in plain numbers (as `tileAngularDistance`).
+  const rx = center.x - eye.x;
+  const ry = center.y - eye.y;
+  const rz = center.z - eye.z;
+  const z = rx * forward.x + ry * forward.y + rz * forward.z;
+  if (z < -radius) return true; // behind the camera
   // Side planes through the eye; signed distance of the center, compared with the radius.
-  const x = rel.dot(right);
-  const y = rel.dot(up);
-  if ((x - z * tanX) * nx > b.radius) return true;
-  if ((-x - z * tanX) * nx > b.radius) return true;
-  if ((y - z * tanY) * ny > b.radius) return true;
-  if ((-y - z * tanY) * ny > b.radius) return true;
+  const x = rx * right.x + ry * right.y + rz * right.z;
+  const y = rx * up.x + ry * up.y + rz * up.z;
+  if ((x - z * tanX) * nx > radius) return true;
+  if ((-x - z * tanX) * nx > radius) return true;
+  if ((y - z * tanY) * ny > radius) return true;
+  if ((-y - z * tanY) * ny > radius) return true;
   return false;
 }
 
@@ -433,15 +448,45 @@ export function sphereOutsideView(
 export interface LodViewTests {
   /** A tile's bounds: its own height range when known, else the sphere to the tallest peak. */
   bounds(t: TileKey): TileBounds;
+  /**
+   * The bounds of a tile whose displayed heights lie in `lo`..`hi` (m above the sphere): what
+   * `bounds` gives for that range. For a caller that asks the range itself and holds the bounds
+   * while the range and the planet's radius stay.
+   */
+  boundsIn(t: TileKey, lo: number, hi: number): TileBounds;
   /** Screen-space error (px) of a tile with relief error `relief` (m, display units). */
   sse(t: TileKey, b: TileBounds, relief: number): number;
   /** In the frustum and not beyond the horizon (always, without culling). */
   visible(b: TileBounds): boolean;
   /** Wholly beyond the horizon plus `extra` radians (never, without culling). */
   beyondHorizon(b: TileBounds, extra: number): boolean;
+  /**
+   * How a tile stands to the horizon, from one measurement: `HORIZON_BEYOND` where
+   * `beyondHorizon(b, marginAngle)` holds, `HORIZON_MARGIN` where only `beyondHorizon(b, 0)`
+   * does, else `HORIZON_INSIDE` (always, without culling).
+   */
+  horizon(b: TileBounds): HorizonStanding;
+  /** Not wholly outside the frustum (always, without culling): `visible` without the horizon. */
+  inFrustum(b: TileBounds): boolean;
   /** The horizon margin as an angle (rad). */
   marginAngle: number;
 }
+
+/** Wholly beyond the horizon and its margin. */
+export const HORIZON_BEYOND = 0;
+/** Beyond the horizon, within its margin: made ready, not drawn. */
+export const HORIZON_MARGIN = 1;
+/** Not beyond the horizon. */
+export const HORIZON_INSIDE = 2;
+export type HorizonStanding = typeof HORIZON_BEYOND | typeof HORIZON_MARGIN | typeof HORIZON_INSIDE;
+
+/**
+ * A tile whose center lies this far (rad) inside a horizon is not beyond it, whatever the margin:
+ * the center is a point of the tile, so the tile's nearest point to the nadir is no farther. The
+ * guard covers what the arccosine of the center's angle loses near the nadir (at most √(2ε),
+ * 5e-8 rad), so the answer is the exact distance's, which is then not measured.
+ */
+const CENTER_GUARD = 1e-6;
 
 /** A tile's bounds for the selection (opaque outside this module). */
 export type TileBounds = Bounds;
@@ -460,11 +505,21 @@ export function lodViewTests(
       ? boundsCache.get(t, view.radius, range[0], range[1])
       : boundsCache.get(t, view.radius, 0, view.maxHeight);
   };
+  const boundsIn = (t: TileKey, lo: number, hi: number): Bounds =>
+    boundsCache.get(t, view.radius, lo, hi);
   const k = view.viewportHeight / (2 * Math.tan(view.fovY / 2));
+  const { eye } = view;
+  // Eight radii, for the sagitta of the sphere over one mesh segment: nothing is kept between
+  // calls, so tests made for two planets stand side by side.
+  const eightRadii = 8 * view.radius;
   const sse = (t: TileKey, b: Bounds, relief: number) => {
-    const dist = Math.max(1, view.eye.distanceTo(b.center) - b.radius);
+    const { center } = b;
+    const dx = eye.x - center.x;
+    const dy = eye.y - center.y;
+    const dz = eye.z - center.z;
+    const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius);
     const s = vertexSpacing(t.level, view.radius);
-    return (Math.max(relief, (s * s) / (8 * view.radius)) * k) / dist;
+    return (Math.max(relief, (s * s) / eightRadii) * k) / dist;
   };
   const frustum = frustumOf(view);
   const eyeLength = view.eye.length();
@@ -477,19 +532,43 @@ export function lodViewTests(
   // A tile wholly beyond the horizon of its own tallest terrain (capped at the
   // planet's tallest, so that nothing selected lies beyond horizonRange(view)),
   // plus `extra` radians.
+  const culls = opts.cull && eyeLength > sea;
+  // The horizon of a tile's own peaks, and its center's angle from the nadir.
+  const { maxHeight } = view;
+  const ownHorizon = (b: Bounds) =>
+    eyeAngle + Math.acos(sea / (sea + Math.max(0, Math.min(b.top, maxHeight) + sunk)));
+  const centerAngle = (b: Bounds) => {
+    const c = b.capCenter;
+    return Math.acos(
+      Math.min(1, Math.max(-1, (c.x * eye.x + c.y * eye.y + c.z * eye.z) / eyeLength)),
+    );
+  };
   const beyondHorizon = (b: Bounds, extra: number) => {
-    if (!opts.cull || eyeLength <= sea) return false;
-    const top = Math.min(b.top, view.maxHeight) + sunk;
-    const horizon = eyeAngle + peakHorizonAngle(top, sea) + extra;
+    if (!culls) return false;
+    const horizon = ownHorizon(b);
+    const angle = centerAngle(b);
     // The bounding cap is cheap and rejects most tiles; the exact distance settles the rest.
     // The margin widens the cap (it was subtracted, which culled tiles inside the horizon
     // wherever the horizon is shorter than the margin: low over the sea).
-    if (capBeyondHorizon(view.eye, b.capCenter, b.capAngle + extra, sea, top)) return true;
-    return tileAngularDistance(b.quad, nadir) > horizon;
+    if (angle - (b.capAngle + extra) > horizon) return true;
+    if (extra >= 0 && angle + CENTER_GUARD <= horizon) return false;
+    return tileAngularDistance(b.quad, nadir) > horizon + extra;
   };
+  // The same two answers, with the margin and without, from one cap angle and one distance.
+  const horizon = (b: Bounds): HorizonStanding => {
+    if (!culls) return HORIZON_INSIDE;
+    const own = ownHorizon(b);
+    const angle = centerAngle(b);
+    if (angle - (b.capAngle + marginAngle) > own) return HORIZON_BEYOND;
+    if (angle + CENTER_GUARD <= own) return HORIZON_INSIDE;
+    const dist = tileAngularDistance(b.quad, nadir);
+    if (dist > own + marginAngle) return HORIZON_BEYOND;
+    return angle - b.capAngle > own || dist > own ? HORIZON_MARGIN : HORIZON_INSIDE;
+  };
+  const inFrustum = (b: Bounds) => !opts.cull || !outsideFrustum(b, view, frustum);
   const visible = (b: Bounds) =>
     !opts.cull || !(beyondHorizon(b, 0) || outsideFrustum(b, view, frustum));
-  return { bounds, sse, visible, beyondHorizon, marginAngle };
+  return { bounds, boundsIn, sse, visible, beyondHorizon, horizon, inFrustum, marginAngle };
 }
 
 /**
@@ -507,8 +586,8 @@ export function selectTiles(
     bounds: tileBounds,
     sse,
     visible,
-    beyondHorizon,
-    marginAngle,
+    horizon,
+    inFrustum,
   } = lodViewTests(view, opts, heightRange);
   const out: LodSelection = { draw: [], wanted: [], keep: [], visited: 0 };
 
@@ -528,13 +607,16 @@ export function selectTiles(
       // out: no turn can show them, and the margin has them ready before the
       // camera moves close enough to see them.
       const kids = childTiles(t)
-        .map((c) => ({ c, b: tileBounds(c) }))
-        .filter((x) => !opts.cull || !beyondHorizon(x.b, marginAngle));
+        .map((c) => {
+          const b = tileBounds(c);
+          return { c, b, horizon: horizon(b) };
+        })
+        .filter((x) => x.horizon !== HORIZON_BEYOND);
       const missing = kids.filter((x) => !ready(x.c));
       if (missing.length === 0) {
         out.keep.push(t);
         for (const x of kids) {
-          if (visible(x.b)) visit(x.c, x.b, e, relief);
+          if (x.horizon === HORIZON_INSIDE && inFrustum(x.b)) visit(x.c, x.b, e, relief);
           else out.keep.push(x.c);
         }
         return;

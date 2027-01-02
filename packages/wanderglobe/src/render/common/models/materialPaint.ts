@@ -28,20 +28,7 @@ import {
   UnsignedByteType,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import {
-  abs,
-  float,
-  int,
-  log2,
-  max,
-  mix,
-  pow,
-  select,
-  texture,
-  uniform,
-  vec2,
-  vec3,
-} from 'three/tsl';
+import { abs, float, int, log2, max, mix, pow, select, texture, vec2, vec3 } from 'three/tsl';
 import {
   MATERIAL,
   MATERIAL_KIT,
@@ -50,6 +37,7 @@ import {
 } from '../../../workers/materialKit';
 import type { MaterialKit } from '../../../workers/materialKit';
 import { workerFromBase } from '../../../core/assets';
+import { sceneUniform } from '../sceneUniforms';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -59,7 +47,7 @@ type V4 = Node<'vec4'>;
 /** The objects' paint switch (WP-2.55a): 1 on (the default), 0 the look before. */
 export const OBJECT_PAINT = {
   /** Plaster, stone, timber, thatch and tile on houses, walls, the settlement kit and bridges. */
-  built: uniform(1),
+  built: sceneUniform(1),
 };
 
 export const OBJECT_PAINT_PARTS = ['built'] as const;
@@ -92,7 +80,7 @@ export function parseObjectPaint(value: string | null | undefined): boolean | Ob
  * preview draw it out, to tell the growth's shimmer under motion apart from the mouths' rim
  * in the inside flicker (WP-2.83's deferral).
  */
-export const TUNNEL_GROWTH = uniform(1);
+export const TUNNEL_GROWTH = sceneUniform(1);
 
 /** Sets the tunnels' growth for the app's `?growth=` and the render preview's `GROWTH=`. */
 export function setTunnelGrowth(on: boolean): void {
@@ -100,7 +88,7 @@ export function setTunnelGrowth(on: boolean): void {
 }
 
 /** 1 once the kit is on the GPU: until then every object keeps its own color. */
-export const MATERIAL_KIT_READY = uniform(0);
+export const MATERIAL_KIT_READY = sceneUniform(0);
 /** The kit's baking time (ms) on the CPU, once baked. */
 export let materialKitMs = 0;
 

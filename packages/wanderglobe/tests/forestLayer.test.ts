@@ -17,6 +17,7 @@ import {
   GALLERY_ROW_WIDTH,
   GALLERY_ROWS,
   CREST_PLACE,
+  crestTrees,
   INSTANCE_FLOATS,
   LANDMARK_SHARE,
   placeTrees,
@@ -26,6 +27,7 @@ import {
   treelineSize,
 } from '../src/render/world/forest/forestLayer';
 import type { TreeContext } from '../src/render/world/forest/forestLayer';
+import { FOREST_TIERS } from '../src/render/world/forest/impostorMaterial';
 import { palmShare } from '../src/world/placement/trees';
 import { waterDistance } from '../src/world/channels/naturalBanks';
 import { buildModel } from '../src/render/common/models/builder';
@@ -283,6 +285,17 @@ describe('tree placement', () => {
         expect(v[i + 12]).toBeGreaterThanOrEqual(CREST_PLACE);
       }
     }
+    // And the whole part's crests are the crest-only part: the layer keeps a whole part that
+    // passes into the outer ring (`wantedTreeParts`), where its compaction draws the trees that
+    // stand half the crests' rise and more over their surroundings, or cuts it down to them
+    // (`crestTrees`), and places no twin. (No hedge, river or landmark stands here: those a
+    // crest-only placement leaves out.)
+    expect(FOREST_TIERS.crestRise * 0.5).toBe(CREST_PLACE);
+    const cut = crestTrees(whole);
+    expect(cut.part).toEqual(crest.part);
+    expect(cut.origin).toEqual(crest.origin);
+    expect([...cut.lists.keys()].sort()).toEqual([...crest.lists.keys()].sort());
+    for (const [k, v] of crest.lists) expect(cut.lists.get(k)).toEqual(v);
     // On flat ground nothing stands proud.
     const flat = placeTrees(t, data(k7, 1), opts, 1983, climateOf(0), {
       i: 1,

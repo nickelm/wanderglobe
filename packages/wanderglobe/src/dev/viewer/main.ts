@@ -148,6 +148,7 @@ async function start(home: string): Promise<void> {
   const silhouette = uniform(0);
   const softOn = uniform(1);
   const material = new MeshBasicNodeMaterial();
+  material.name = 'viewer model';
   const soft = attribute('soft', 'vec4');
   const n = normalize(mix(attribute('normal', 'vec3'), soft.xyz, softOn));
   const albedo = mix(attribute('color', 'vec3'), attribute('tint', 'vec3'), softOn).mul(
@@ -185,6 +186,7 @@ async function start(home: string): Promise<void> {
     const dot = new OctahedronGeometry(Math.max(0.15, size * 0.008), 0);
     for (const e of model.emissives) {
       const m = new MeshBasicNodeMaterial();
+      m.name = 'viewer light';
       m.colorNode = vec3(...e.color).mul(3);
       const light = new Mesh(dot, m);
       light.position.set(...e.position);
