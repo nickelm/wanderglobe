@@ -5,6 +5,8 @@ import importlib.util
 import sys
 import traceback
 
+from ..lib import FAMILIES
+
 # Family modules by author group (README.md lists their parts).
 GROUPS = {
     "A": ["bases", "walls", "walls_bases", "walls_bays", "walls_drum", "thatch",
@@ -19,8 +21,8 @@ GROUPS = {
 KITS = {
     "medieval-north": [m for g in GROUPS.values() for m in g],
     "earthen-courts": ["earthen.walls", "earthen.openings", "earthen.roofs", "earthen.court", "earthen.trade",
-                       "earthen.yard", "earthen.defense", "earthen.market", "earthen.colors"],
-    "raised-timber": ["raised.walls", "raised.frame", "raised.roofs", "raised.openings", "raised.trade", "raised.goods", "raised.village"],
+                       "earthen.yard", "earthen.defense", "earthen.market", "earthen.colors", "temple_court", "temple_signs"],
+    "raised-timber": ["raised.walls", "raised.frame", "raised.roofs", "raised.openings", "raised.trade", "raised.goods", "raised.village", "temple_open", "temple_signs"],
 }
 
 # The parts that only one people uses, by the file they go to beside the kit's own, so that a
@@ -42,7 +44,9 @@ FILES = {
 def load(only=None, strict=True):
     """Import the families. Not strict, a module that fails is reported and left out, so that one
     author's half-written file does not stop another's build."""
-    for name in only or [m for g in GROUPS.values() for m in g]:
+    names = only or [m for g in GROUPS.values() for m in g]
+    FAMILIES.update(names)
+    for name in names:
         full = f"{__name__}.{name}"
         if importlib.util.find_spec(full) is None:
             continue

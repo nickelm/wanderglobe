@@ -38,7 +38,8 @@ const open = (id: string) => {
   return { b: kitBytes(id)!, kit: readKit(id)!.kit };
 };
 const glb = open('earthen-courts');
-const TYPES = Object.keys(earth.houses) as HouseType[];
+/** What the grammar lays bay by bay; a temple is whole (`temple.test.ts`). */
+const TYPES = (Object.keys(earth.houses) as HouseType[]).filter((t) => !earth.houses[t]!.whole);
 const geometry = (k: typeof glb.kit) => (part: string, lod: number) =>
   k.get(part)?.lods[lod] ?? null;
 
@@ -80,7 +81,7 @@ describe('the earthen-courts kit', () => {
       expect(b, id).toBeLessThan(a);
       expect(c, id).toBeLessThanOrEqual(b);
     }
-    expect(glb.b.length).toBeLessThan(300_000);
+    expect(glb.b.length).toBeLessThan(600_000);
   });
 
   it('is a whole pack that no style chooses yet', () => {

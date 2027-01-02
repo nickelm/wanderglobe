@@ -18,6 +18,7 @@ import type { MainHost } from './mainWindow';
 import { Messages, Quests } from './notes';
 import { Plates } from './plates';
 import { RoundMap } from './roundMap';
+import { SkyPanel } from './skyPanel';
 import { SKINS, skinVars } from './skin';
 import { slotsWindow } from './slots';
 import type { SkinId } from './skin';
@@ -69,6 +70,7 @@ export class Interface {
   );
   private readonly plates = new Plates();
   private readonly map: RoundMap;
+  private readonly sky = new SkyPanel();
   private readonly bank: Bank;
   private readonly slots: ReturnType<typeof slotsWindow>;
   private readonly main: MainWindow;
@@ -97,6 +99,7 @@ export class Interface {
     w.add('quests', this.quests.el);
     w.add('compass', this.compass.el);
     w.add('map', this.map.el);
+    w.add('sky', this.sky.el);
     w.add('group', this.group.el);
     this.slots = slotsWindow(host.rows);
     w.add('bars', this.slots.el);
@@ -233,6 +236,12 @@ export class Interface {
     this.main.show();
   }
 
+  /** Whether what an action switches is on; null for the others. */
+  isOn(a: Action): boolean | null {
+    if (a === 'sky') return this.layout.windows.sky.shown;
+    return a === 'fullScreen' ? document.fullscreenElement !== null : null;
+  }
+
   /** Shows or hides the second bar or the third. */
   toggleBar(bar: 'ctrl' | 'alt'): void {
     const { layout: l } = this;
@@ -254,6 +263,7 @@ export class Interface {
       this.look.open = false;
       this.talks.open = !this.talks.open;
     }
+    if (pressed.has('sky')) this.relayout(withShown(this.layout, 'sky', !l.windows.sky.shown));
     for (const t of TAB_ACTIONS) if (pressed.has(t)) this.tab = this.tab === t ? null : t;
     if (this.tab) {
       // Escape lets go of what is in the hand first, and then shuts the window.
@@ -310,6 +320,7 @@ export class Interface {
       this.map.show(view.map, layout.zoom, view.marks, now);
       this.map.turn(view.facing);
     }
+    if (layout.windows.sky.shown) this.sky.show(view.sky);
     this.quests.show(view);
     for (const [id, m] of this.messages)
       if (layout.windows[id].shown) m.show(view.messages, view.time, layout.talk);

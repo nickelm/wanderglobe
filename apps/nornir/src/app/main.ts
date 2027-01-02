@@ -42,7 +42,6 @@ import { defineProfile, DEVICE_PROFILE, GROUND_PROFILE } from '@nickelm/wandergl
 import {
   daysPerYear,
   defaultEpoch,
-  formatLocalDate,
   localDayOfYear,
   localSolarTime,
   seasonPhase,
@@ -252,6 +251,8 @@ import { WorldInterface } from './world/worldInterface';
 import type { KeyLine } from './interface/keyList';
 import { browserStorage } from './interface/stores';
 import { weatherLine } from './weatherLine';
+import { dateWords, skyAt } from './world/sky';
+import type { SkyView } from './interface/view';
 import { deviceBudget, drawsWaterSurface, showMemory, thisDevice } from './deviceBudget';
 import { showDeviceLost } from './deviceLost';
 import { followGraphics, showLastVisit, VisitLog, visitStorage } from './lastVisit';
@@ -1198,7 +1199,7 @@ async function main(): Promise<void> {
     return viewParams.mode !== 'map' ? walkerPlace() : lastPlace;
   };
   const defaultSaveName = (dir: Readonly<Vec3d>) =>
-    `World ${worldParams.seed}, ${formatLocalDate(gameTime, Math.atan2(dir.x, dir.z), orbitParams, calendar)}`;
+    `World ${worldParams.seed}, ${dateWords(gameTime, Math.atan2(dir.x, dir.z), orbitParams, calendar)}`;
   const updateSaveable = () => {
     const place = currentPlace();
     start.setSaveable(
@@ -1701,7 +1702,7 @@ async function main(): Promise<void> {
   };
   /** The clock line under the keys: local date and time, the rate, and the time keys. */
   const clockText = () =>
-    `${formatLocalDate(gameTime, cameraLon(), orbitParams, calendar)} · clock ×${timeParams.rate}`;
+    `${dateWords(gameTime, cameraLon(), orbitParams, calendar)} · clock ×${timeParams.rate}`;
   const showClock = () => {
     helpClock.innerHTML = `${clockText()} · <kbd>[ ]</kbd> an hour, with <kbd>Shift</kbd> a day, <kbd>Ctrl</kbd> a month · <kbd>, .</kbd> clock rate`;
   };
@@ -2859,7 +2860,7 @@ async function main(): Promise<void> {
       return {
         view: hudCopyBlock(hudState(true)),
         where: [levels.area?.name, near && placeWords({ near })].filter(Boolean).join(', '),
-        hour: formatLocalDate(gameTime, cameraLon(), orbitParams, calendar),
+        hour: dateWords(gameTime, cameraLon(), orbitParams, calendar),
         hero: hero ? `${heroWords(hero).who}${heroes.keeper.onJourney ? '' : ' (on a visit)'}` : '',
       };
     },
@@ -2887,6 +2888,7 @@ async function main(): Promise<void> {
   // ---- The frame loop
   let last = performance.now();
   let lastClockText = 0;
+  let sky: SkyView | null = null;
   const here = new Vec3d();
   // What holds the page's thread for longer than 50 ms, where the browser tells (Chrome).
   let heldMs = 0;
@@ -3174,6 +3176,7 @@ async function main(): Promise<void> {
           wet: walker.body.swimming,
           area: levels.area,
           goal: challenge.goal,
+          sky,
         },
         globe.chase.forward,
         now,
@@ -3200,7 +3203,7 @@ async function main(): Promise<void> {
       timeParams.day = localDayOfYear(gameTime, lon, orbitParams, calendar);
       timeParams.hours = localSolarTime(gameTime, lon, orbitParams, calendar) / HOUR;
     }
-    timeParams.date = formatLocalDate(gameTime, lon, orbitParams, calendar);
+    timeParams.date = dateWords(gameTime, lon, orbitParams, calendar);
     if (now - lastClockText > 200) {
       lastClockText = now;
       if (!help.hidden) showClock();
@@ -3208,6 +3211,17 @@ async function main(): Promise<void> {
       else if (viewParams.mode === 'fly') here.copy(globe.observer.spot);
       else latLonToDirection(map.orbit.lat, map.orbit.lon, here);
       timeParams.weather = weatherLine(weather?.ready ? weather : null, here, gameTime);
+      sky =
+        weather?.ready && viewParams.mode === 'walk'
+          ? skyAt(
+              here,
+              weather.report(here, gameTime),
+              weather.wind(here, 10, gameTime),
+              gameTime,
+              orbitParams,
+              calendar,
+            )
+          : null;
       // Snow lies where the preset makes it snow: the land takes the preset's temperature shift.
       globe.terrain.land.temperatureOffset.value =
         lightParams.temperatureShift +

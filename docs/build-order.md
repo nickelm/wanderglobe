@@ -5348,7 +5348,7 @@ _Done when_: healing and striking by turns changes no target; keys are given and
   - _Landmarks_ on the compass with small labels: a town's middle, its inn, guild hall and temple, and a ruin (`world/landmarks.ts`).
   - _A hollow diamond_ on the plate of an animal that is not hostile (the history track's WP-3.22c gives the fact).
   - _Done when_ a fight leaves the first tab readable, and the choice survives a reload.
-- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`).
+- **WP-2.291c The hour and the weather.** A small window with time, date, weather, temperature and wind, off at first. _Done when_ its facts are the ones the engine gives (`/weather`, `/query`). **Status 2027-01-02: signed off** (D-1641 to D-1643, hold; D-1671, Quick Cast's 5 s). `interface/skyPanel.ts` draws it, `world/sky.ts` names what the engine's calendar, weather report and wind say; Alt with H or the Game tab turns it on and off.
 
 ### WP-2.307 After the first hero's play
 
@@ -5665,6 +5665,8 @@ Built (2027-01-01) and signed off by Niklas the same day. The northern kit was o
 ### WP-2.239 Temples: earthen courts and raised timber
 
 World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.
+
+**Built** (2027-01-01) and signed off by Niklas on 2027-01-02, with the thin lines of firelight that show between the layers of the thatch at night. Each of the two kits gains its temple, outside and room, and the signs of the faiths; its file grows by 0.32 MB, which only a settlement of that kit fetches. Both stand in every town of a thousand people and more: of ten towns of seeds 3 and 1983 all ten have one, with two healers whom a body reaches from the street. Five of the eight earthen towns had no lot deep enough; there the temple now takes the ground behind it from the next row (`deepenLot`), at a cost of at most two houses. A man and a troll of 3.2 m walk both temples in `tests/temple.test.ts`. Left out: a burnt or ruined temple keeps its whole shell, as in the north. Not measured: frame time on a real GPU.
 
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 

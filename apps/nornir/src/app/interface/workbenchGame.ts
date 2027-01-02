@@ -48,7 +48,7 @@ export function workbenchGame(
   keysOf: (deed: Deed) => string,
   tell: { act(deed: string): void; say(text: string): void } & Pick<
     PagesOf,
-    'ask' | 'keyOf' | 'keys'
+    'ask' | 'isOn' | 'keyOf' | 'keys'
   >,
 ) {
   const combat = new Combat({ seed: 1983, attempt: 1, styles: 'lines' });
@@ -107,6 +107,7 @@ export function workbenchGame(
     script: () => undefined,
     ask: tell.ask,
     keyOf: tell.keyOf,
+    isOn: tell.isOn,
     keys: tell.keys,
   });
   return { bars, deeds, pages, combat };

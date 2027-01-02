@@ -42,6 +42,7 @@ export class ProvingInterface extends GameInterface {
       marks: [],
       quests: SAMPLE_QUESTS,
       sample: true,
+      sky: null,
       map: { ...this.map, x: (x + half) / (2 * half), y: (half - y) / (2 * half) },
     };
   }

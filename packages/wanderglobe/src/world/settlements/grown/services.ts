@@ -7,7 +7,7 @@
 import * as exact from '../../../core/exact';
 import { Land } from './net';
 import { arcs, nearestOn, onLine, resample, sq } from './lines';
-import { mergeLots } from './lots';
+import { deepenLot, mergeLots } from './lots';
 import { leastWay, worn } from './paths';
 import { pointInPoly, segDist } from '../geom';
 import { depthOfWidth, flowSpeed } from '../../water/hydraulics';
@@ -199,13 +199,27 @@ export function claimServices(t: Town, past: SettlementPast): void {
         return { l, v, x, y };
       })
       .sort((a, b) => b.v - a.v || a.l.index - b.l.index);
-    for (const c of ranked.slice(0, must(s.type) ? undefined : 24)) {
-      const lot = mergeLots(t, c.l, need.front, need.depth, must(s.type) ? 6 : 4);
-      if (!lot) continue;
+    let found = false;
+    const take = (c: { l: Lot; x: number; y: number }, lot: Lot | null): boolean => {
+      if (!lot) return false;
       lot.claim = { type: s.type, trade: s.trade };
       placed.set(key, [...others, { x: c.x, y: c.y }]);
-      break;
-    }
+      return (found = true);
+    };
+    for (const c of ranked.slice(0, must(s.type) ? undefined : 24))
+      if (take(c, mergeLots(t, c.l, need.front, need.depth, must(s.type) ? 6 : 4))) break;
+    // In rows no lot is as deep as a temple with a court before it: it takes the ground behind.
+    if (!found && s.type === 'temple')
+      for (const cost of [2, 5])
+        for (const l of found
+          ? []
+          : t.lots
+              .filter((q) => !q.gone && !q.claim && q.use === 'house' && !factsOf(q).out)
+              .sort(
+                (p, q) => suits(t, q, s.type, far) - suits(t, p, s.type, far) || p.index - q.index,
+              ))
+          if (!l.gone && take({ l, ...factsOf(l) }, deepenLot(t, l, need.front, need.depth, cost)))
+            break;
   }
 }
 
