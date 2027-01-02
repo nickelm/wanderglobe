@@ -87,7 +87,7 @@ function proposalTable(): Map<string, { plural: string; lands: string[]; role: s
 }
 
 describe('foe kinds: names, lands and roles', () => {
-  it('has the nine kinds of the first zone, their ids plain letters and unique', () => {
+  it('has the nine kinds of the first zone and the three of the lairs, their ids plain letters and unique', () => {
     expect(FOE_KINDS.map((k) => k.id)).toEqual([...FOE_KIND_IDS]);
     expect([...FOE_KIND_IDS].sort()).toEqual(
       [
@@ -100,6 +100,9 @@ describe('foe kinds: names, lands and roles', () => {
         'rovare',
         'ulvhedin',
         'varg',
+        'gast',
+        'vildtroll',
+        'vildvatte',
       ].sort(),
     );
     expect(new Set(FOE_KIND_IDS).size).toBe(FOE_KIND_IDS.length);
@@ -129,6 +132,9 @@ describe('foe kinds: names, lands and roles', () => {
       draug: ['utrum', 'draug', 'draugar', 'draugen', 'draugarna'],
       bjara: ['utrum', 'bjära', 'bjäror', 'bjäran', 'bjärorna'],
       rovare: ['utrum', 'rövare', 'rövare', 'rövaren', 'rövarna'],
+      vildtroll: ['neutrum', 'vildtroll', 'vildtroll', 'vildtrollet', 'vildtrollen'],
+      vildvatte: ['utrum', 'vildvätte', 'vildvättar', 'vildvätten', 'vildvättarna'],
+      gast: ['utrum', 'gast', 'gastar', 'gasten', 'gastarna'],
     });
     for (const k of FOE_KINDS) {
       for (const form of [k.name.singular, k.name.plural, k.name.definite, k.name.definitePlural]) {
@@ -149,14 +155,16 @@ describe('foe kinds: names, lands and roles', () => {
       'Draug',
       'Bjära',
       'Rövare',
+      'Vildtroll',
+      'Vildvätte',
+      'Gast',
     ]);
   });
 
-  it('calls no kind a troll: a troll that robs is a rövare of its people (P-054)', () => {
-    for (const k of FOE_KINDS) {
-      expect(k.name.singular).not.toMatch(/troll/);
-      expect(k.id).not.toMatch(/troll/);
-    }
+  it('calls no monster a troll: one that robs is a rövare, one that lives wild is of its people (P-054, P-101)', () => {
+    for (const k of FOE_KINDS)
+      if (k.being !== 'people') expect(k.name.singular).not.toMatch(/troll/);
+    expect(foeKind('vildtroll').peoples).toEqual(['troll']);
     const rovare = foeKind('rovare');
     expect(rovare.being).toBe('people');
     // Every people has members who rob, and none is hostile by birth (D-1013): the usual first.
@@ -197,6 +205,9 @@ describe('foe kinds: names, lands and roles', () => {
       draug: ['monster', 'humanoid'],
       bjara: ['monster', 'bjara'],
       rovare: ['people', 'humanoid'],
+      vildtroll: ['people', 'humanoid'],
+      vildvatte: ['people', 'humanoid'],
+      gast: ['monster', 'humanoid'],
     });
     for (const k of FOE_KINDS) {
       if (k.body !== 'humanoid') {
@@ -242,7 +253,7 @@ describe('foe numbers: one table', () => {
   it('has a row for every kind on two legs and each of its peoples, and for the bjära', () => {
     const want: string[] = [];
     for (const k of FOE_KINDS) {
-      if (k.body === 'wolf') continue;
+      if (k.body === 'wolf' || k.like) continue;
       if (!k.peoples) want.push(foeVariant(k.id));
       else for (const p of k.peoples) want.push(foeVariant(k.id, p, k.peoples[0]));
     }
@@ -250,6 +261,10 @@ describe('foe numbers: one table', () => {
     expect(foeVariant('rovare')).toBe('rovare');
     expect(foeVariant('rovare', 'human', 'human')).toBe('rovare');
     expect(foeVariant('rovare', 'troll', 'human')).toBe('rovare.troll');
+    // Who lives at a landmark fights as the rövare of its people.
+    expect(foeVariant('vildtroll', 'troll', 'troll')).toBe('rovare.troll');
+    expect(foeVariant('vildvatte', 'vatte', 'vatte')).toBe('rovare.vatte');
+    expect(foeVariant('gast', 'human', 'human')).toBe('rovare');
     expect(() => foeVariant('draug', 'alv', 'human')).toThrow(/no numbers/);
     expect(() => foeVariant('varg')).toThrow(/no numbers/);
   });

@@ -3,6 +3,86 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-3.43",
+      "date": "2027-01-02",
+      "name": "a wild troll at its boulder",
+      "look": "The great mossy boulder ahead has a wild troll of level 5: it attacks who comes near, is slow to turn and hits hard. Four in ten of the great boulders have one from level 4 of the land on.",
+      "eye": {
+        "lat": 51.504842,
+        "lon": 113.431387,
+        "height": 1.8,
+        "heading": 236,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 46,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.43",
+      "date": "2027-01-02",
+      "name": "vildvättar under a fallen giant",
+      "look": "Five kobolds gone bad live at the torn-up roots, each a fight of its own. Fell one, step back some twenty meters, and another is there within a minute and a half.",
+      "eye": {
+        "lat": 51.51103,
+        "lon": 113.488097,
+        "height": 1.8,
+        "heading": 114,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 46,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.43",
+      "date": "2027-01-02",
+      "name": "ghosts on their ruin, after dark",
+      "look": "Two gastar, a frostalv and a kobold, on the remains they lived in: pale, and one sees the land through them. After dark they attack unasked; come back by day and they walk past you.",
+      "eye": {
+        "lat": 51.539,
+        "lon": 113.633,
+        "height": 1.8,
+        "heading": 10,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 46,
+        "hour": 23
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.43",
+      "date": "2027-01-02",
+      "name": "a run through the wood",
+      "look": "Run on into the wood for a minute or two in any direction. Something alive should come into sight about every ten seconds: is that too much, too little, or right?",
+      "eye": {
+        "lat": 51.48,
+        "lon": 113.7,
+        "height": 1.8,
+        "heading": 315,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 46,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
       "package": "WP-3.38",
       "date": "2027-01-01",
       "name": "Freksolm: the well, where a fallen hero wakes",

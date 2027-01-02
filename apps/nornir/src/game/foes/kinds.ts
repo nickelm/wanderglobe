@@ -49,6 +49,9 @@ export const FOE_KIND_IDS = [
   'draug',
   'bjara',
   'rovare',
+  'vildtroll',
+  'vildvatte',
+  'gast',
 ] as const;
 export type FoeKindId = (typeof FOE_KIND_IDS)[number];
 /** And the members of a group, by their classes (`members.ts`, WP-2.220). */
@@ -76,6 +79,12 @@ export interface FoeKind {
   /** What it is in a zone (P-054's table): ordinary, first, elite, … */
   role: readonly string[];
   learn: readonly KindLore[];
+  /** The kind whose body, blows and ways it has, where it has none of its own. */
+  like?: FoeKindId;
+  /** Attacks unasked only after dark; by day only who strikes it. */
+  nightly?: true;
+  /** Drawn nearly white and half transparent (D-1694). */
+  ghost?: true;
 }
 
 const utrum = (
@@ -311,6 +320,74 @@ export const FOE_KINDS: readonly FoeKind[] = [
         text: 'A troll never flees. It is slow to turn, and strikes once it has come round to you.',
       },
     ],
+  },
+  {
+    id: 'vildtroll',
+    name: {
+      gender: 'neutrum',
+      singular: 'vildtroll',
+      plural: 'vildtroll',
+      definite: 'vildtrollet',
+      definitePlural: 'vildtrollen',
+    },
+    being: 'people',
+    peoples: ['troll'],
+    body: 'humanoid',
+    lands: ['great boulders in the forest'],
+    role: ['elite'],
+    learn: [
+      {
+        id: 'boulder',
+        text: 'Some trolls live wild, each at a great mossy boulder, and want nobody near it.',
+      },
+      { id: 'some', text: 'Not every boulder has its troll: one never knows.' },
+      {
+        id: 'slow',
+        text: 'It never flees and is slow to turn: bring a friend, or keep behind it.',
+      },
+    ],
+    like: 'rovare',
+  },
+  {
+    id: 'vildvatte',
+    name: utrum('vildvätte', 'vildvättar', 'vildvätten', 'vildvättarna'),
+    being: 'people',
+    peoples: ['vatte'],
+    body: 'humanoid',
+    lands: ['under fallen giants of the forest'],
+    role: ['ordinary'],
+    learn: [
+      {
+        id: 'root',
+        text: 'Vättar gone bad live under the roots of a fallen giant, more of them than one would think.',
+      },
+      { id: 'weak', text: 'One alone is weak. Keep out of the middle of them.' },
+      { id: 'more', text: 'Fell one, and another climbs out within a minute or two.' },
+    ],
+    like: 'rovare',
+  },
+  {
+    id: 'gast',
+    name: utrum('gast', 'gastar', 'gasten', 'gastarna'),
+    being: 'monster',
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'firbolg', 'troll'],
+    body: 'humanoid',
+    lands: ['ruins', 'deserted farms'],
+    role: ['ordinary'],
+    learn: [
+      {
+        id: 'home',
+        text: 'A gast is the ghost of somebody who lived where its ruin stands, of the people who built it.',
+      },
+      {
+        id: 'pale',
+        text: 'It is white and one sees through it, but its blows are as hard as ever.',
+      },
+      { id: 'dusk', text: 'By day it walks its walls and minds nobody. After dark it does.' },
+    ],
+    like: 'rovare',
+    nightly: true,
+    ghost: true,
   },
 ];
 

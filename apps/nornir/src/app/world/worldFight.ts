@@ -22,7 +22,7 @@ import { LEVELS } from '../../game/classes';
 import type { CharacterController } from '../../game/character/controller';
 import { querySight } from '../../game/combat';
 import { groundsNear, Wake } from '../../game/director';
-import type { GroundNear, Haunt, Haunts, SheetHaunts, SheetPlace } from '../../game/director';
+import type { GroundNear, Haunt, Haunts, Land, SheetPlace } from '../../game/director';
 import { Learning, LogBook } from '../../game/hero';
 import type { HeroRecord, Lesson } from '../../game/hero';
 import { peopleById } from '../../game/character/peoples';
@@ -107,7 +107,7 @@ export interface FightPage {
 
 /** Who lives round here: the sheet's, which knows its places, or any other haunts. */
 type Lives = Pick<Haunts, 'near'> &
-  Partial<Pick<SheetHaunts, 'fires' | 'foundAt' | 'grounds' | 'placeOf'>>;
+  Partial<Pick<Land, 'fires' | 'foundAt' | 'grounds' | 'placeOf'>>;
 
 export class WorldFight extends Fight implements PlayBody {
   readonly wolves: WolfHost;
@@ -331,11 +331,10 @@ export class WorldFight extends Fight implements PlayBody {
   /** Whether who is there attacks unasked now; null for who is not. */
   temperOf(id: string): 'hostile' | 'neutral' | null {
     if (!this.combat.fighters.has(id) || id === PLAYER) return null;
+    const foe = this.foes.entries.get(id)?.foe;
     // A bjära runs from everybody and bites only when it is cornered.
-    return (
-      this.wolves.temperOf(id) ??
-      (this.foes.entries.get(id)?.foe.kind.id === 'bjara' ? 'neutral' : 'hostile')
-    );
+    const calm = foe && (foe.kind.id === 'bjara' || !this.foes.rules.hunts(foe));
+    return this.wolves.temperOf(id) ?? (calm ? 'neutral' : 'hostile');
   }
 
   override train(of: Trained): void {

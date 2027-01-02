@@ -19,8 +19,12 @@ export const WAKE = {
   wait: 2,
   /** And about a stretch of its round on which one that roams finds no ground. */
   round: 20,
-  /** The most fighters alive at once: each costs its rules and its figure. */
-  most: 20,
+  /**
+   * The most fighters alive at once: each costs its rules and its figure. Who is so much (m) nearer than
+   * another has its place. A first value, until the animal test (WP-3.42) has run on a player's machine.
+   */
+  most: 40,
+  nearer: 60,
 };
 
 /** Why a host made no group: the ground is not known yet, or nobody can stand there. */
@@ -84,7 +88,8 @@ export class Wake<G extends object> {
       .sort((a, b) => away(a) - away(b));
     for (const haunt of next) {
       const size = haunt.count + (haunt.kind === 'jattevarg' ? 1 : 0);
-      if (alive + size > WAKE.most) continue;
+      if (alive + size > WAKE.most && !this.room(alive + size - WAKE.most, away(haunt), away))
+        continue;
       const group = host.spawn(haunt.beat ? { ...haunt, dir: at(haunt) } : haunt);
       if (group === 'never') this.rests.set(haunt.id, haunt.beat ? time + WAKE.round : Infinity);
       else if (group === 'wait') this.rests.set(haunt.id, time + WAKE.wait);
@@ -93,6 +98,26 @@ export class Wake<G extends object> {
         return;
       }
     }
+  }
+
+  /** Puts away the farthest until there is room for so many at a distance (m); nobody where that is not enough. */
+  private room(need: number, at: number, away: (h: Haunt) => number): boolean {
+    const { host, awake } = this;
+    const go: string[] = [];
+    const far = [...awake]
+      .filter(([, a]) => away(a.haunt) > at + WAKE.nearer && !host.fighting(a.group))
+      .sort(([, a], [, b]) => away(b.haunt) - away(a.haunt));
+    for (const [id, { group }] of far) {
+      if (need <= 0) break;
+      need -= host.living(group);
+      go.push(id);
+    }
+    if (need > 0) return false;
+    for (const id of go) {
+      host.dismiss(awake.get(id)!.group);
+      awake.delete(id);
+    }
+    return true;
   }
 
   private back(h: Haunt, time: number, distance: number): boolean {

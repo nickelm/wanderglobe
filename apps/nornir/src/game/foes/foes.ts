@@ -1212,6 +1212,7 @@ export class Foes {
    * whoever it is gray to (D-1581).
    */
   spot(f: Foe, range: number): string | null {
+    if (!this.hunts(f)) return null;
     let best: string | null = null;
     let bestDist = Infinity;
     for (const o of this.combat.fighters.values()) {
@@ -1223,6 +1224,11 @@ export class Foes {
       bestDist = dist;
     }
     return best;
+  }
+
+  /** Whether it attacks unasked now. */
+  hunts(f: Foe): boolean {
+    return this.night || !f.kind.nightly;
   }
 
   /** Whether the foe's blow is on its way: from its wind-up's announcement until it lands. */
