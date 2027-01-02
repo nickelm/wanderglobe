@@ -141,6 +141,7 @@ import type { FactsTile, RootInput } from './groundRoots';
 import { castShadows } from '../lighting/objectShadow';
 import type { GrownTree } from '../../common/models/treeKit';
 import { treeWind } from '../forest/grownTree';
+import { bentNode } from './passerBend';
 import { GROWN_UNDER, grownKinds, paintSprays, Undergrowth } from './undergrowth';
 import type { PlantRange, PlantStand } from './undergrowth';
 
@@ -182,6 +183,8 @@ const MEAN_T = 11;
 /** Tip lean (fraction of the plant's height) per m/s of wind across it, and its most. */
 const LEAN_PER_SPEED = 0.05;
 const MAX_LEAN = 0.85;
+/** How readily a plant gives way to who passes, over how it bends in the wind (at most 1). */
+const GIVE = 1.5;
 /** Length (m) of the waves a wind drives across a meadow. */
 const WIND_WAVE = 9;
 
@@ -861,7 +864,19 @@ export class GroundCoverLayer {
         .sub(up.mul(lean.mul(lean).mul(0.5).mul(tall).mul(w)));
       const p = foot
         .add(mx.mul(local.x).add(my.mul(local.y)).add(mz.mul(local.z)).mul(s))
-        .add(sway);
+        .add(sway)
+        .toVar();
+      // Plants give way to who passes (WP-2.228b).
+      If(stiffness.greaterThan(0), () => {
+        p.addAssign(
+          bentNode(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, {
+            foot: rel as V3,
+            up: up as V3,
+            height: tall as F,
+            flex: min(stiffness.mul(GIVE), 1) as F,
+          }),
+        );
+      });
       const ap = lighting.atmosphere.aerialPerspective(
         modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
         3,

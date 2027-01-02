@@ -111,7 +111,18 @@ view.beforeDraw = () => {
 - **`entity.visible` and `entity.distance`** are the last frame's, for the game's own level of detail in animation. An entity out of the frustum counts as visible while its shadow may fall in it. `view.entities.stats` counts the drawn and the culled.
 - **`entityMaterial`** lights the albedo by the painted ramp (`RAMP.figure`, or the class in `ramp`) and, with `indoor`, by a tunnel's light under the rock: `'entity'` takes the light of whichever entity draws, so many share one material. `normal` (world) or `normalLocal` replaces the mesh's normal; `opacity` dissolves the mesh by dithering, which its shadow does not follow (set `entity.castShadows`).
 - **`EntitySkeleton`** has no `Bone` objects. A pose not committed is not uploaded; a committed one is uploaded once, however many meshes and passes draw it.
+- **Plants give way** to the shown entities near the camera (`view.passers`, WP-2.228b): ferns, sprays of bushes and saplings, tall grass and flowers bend away from a figure that passes and come back behind it in about a second. `passes: { radius, height }` in the entity's options says how large its body is, where the sphere's guess does not do, and `passes: false` leaves the plants alone.
 - **`entity.refresh()`** after meshes are added to the object; **`entity.remove()`** takes it out and disposes nothing of the game's.
+
+Without a call, `view.passers` takes the entities and, in the chase camera, what it follows on foot. A game whose figures are drawn another way, or that wants to choose, names them itself; the list is read each frame, so it may be kept and its feet moved:
+
+```ts
+view.passers.set([{ id: 'hero', feet, radius: 0.35, height: 1.8 }]); // planet-centered feet; strength 0..1
+view.passers.set(null); // the default again
+view.passers.enabled = false; // nothing bends; the bench's OFF=passers, ?benchOff=passers
+```
+
+The nearest eight within 40 m of the camera count; `id` is who a figure is from one frame to the next. It is drawing alone: nothing that the world places moves, and no rule can ask it.
 
 ### The kinematic body
 

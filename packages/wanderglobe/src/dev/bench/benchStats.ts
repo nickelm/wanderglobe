@@ -969,6 +969,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: layerOff('grass'),
   flowers: layerOff('flowers'),
+  // WP-2.228b: plants that give way to who passes.
+  passers: (s) => (s.passers.enabled = false),
   buildings: layerOff('buildings'),
   bridges: layerOff('bridges'),
   sites: layerOff('sites'),

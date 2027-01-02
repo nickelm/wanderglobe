@@ -1699,6 +1699,63 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.228b",
+      "date": "2027-01-02",
+      "name": "a walk through tall ferns",
+      "look": "Walk on through the ferns in front, then turn and come back. The fronds part round the figure and lie down under it, and rise behind it in about a second. Stop among them: they rest, but for the wind. In the chase camera no frond should stand through the body.",
+      "eye": {
+        "lat": 48.008385,
+        "lon": 110.537791,
+        "height": 1.7,
+        "heading": 290,
+        "pitch": -10
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.228b",
+      "date": "2027-01-02",
+      "name": "a walk through foxgloves and tussocks",
+      "look": "Walk and then run up the slope. Tussocks, foxgloves and daisies lean away to both sides, with a wake behind a runner; short grass stays as it is.",
+      "eye": {
+        "lat": 52.881238,
+        "lon": -135.421075,
+        "height": 1.7,
+        "heading": 225,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 186,
+        "hour": 12
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.228b",
+      "date": "2027-01-02",
+      "name": "a walk through bluebells",
+      "look": "Walk in among the bluebells and the bushes under the oaks. The flowers lean aside in a lane as wide as the figure and a step more, and the sprays of a bush bend where you brush past, while its stem stands.",
+      "eye": {
+        "lat": 44.289734,
+        "lon": 84.14008,
+        "height": 1.7,
+        "heading": 135,
+        "pitch": -7
+      },
+      "clock": {
+        "day": 68,
+        "hour": 12
+      },
+      "settled": "any"
     }
   ]
 }

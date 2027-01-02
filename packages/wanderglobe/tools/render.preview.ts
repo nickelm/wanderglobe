@@ -114,7 +114,8 @@
  *          (-7,3,15,40,100,200; negative in the cutting) facing in, and at 60 m facing back out
  *          (render-<seed>-walkin*.png); SUN_EL and WEATHER set the hour and the weather,
  *        VIEWS=biomeshots the biome reference shots of docs/art-references/biome-shots.json
- *          (BIOME_SHOTS, BIOME_SHOTS_ONLY; tools/biomeShots.capture.mjs renders them at 2560 × 1080),
+ *          (BIOME_SHOTS, BIOME_SHOTS_ONLY; a shot's `walkers` stand or walk among its plants,
+ *          which OFF=passers leaves upright; tools/biomeShots.capture.mjs renders them at 2560 × 1080),
  *        VIEWS=finerelief frames each kind of the fine relief at walking height under a low sun,
  *          with the readability figures 10, 30 and 60 m ahead (WP-2.145; FINE_VIEWS, default
  *          tools/out/wp2145/views-<seed>.json, laid out by tools/fineRelief.preview.ts with
@@ -604,6 +605,8 @@ export interface PreviewView {
    * with the ground behind them is measured and logged.
    */
   figures?: boolean;
+  /** Who passes among the plants (WP-2.228b, a biome shot's `walkers`). */
+  walkers?: readonly ShotWalker[];
   /** With figures: no campfire beside them. */
   noFire?: boolean;
   /**
@@ -1253,6 +1256,18 @@ function riparianViews(seed: string): PreviewView[] {
 }
 
 /**
+ * A figure on the ground of a biome shot, `ahead` and to the `right` of the eye's foot (m), facing
+ * `turn` (rad) clockwise of the eye; `speed` (m/s) has it come from behind itself so fast, so that
+ * the plants bend as they do then.
+ */
+interface ShotWalker {
+  ahead: number;
+  right: number;
+  turn?: number;
+  speed?: number;
+}
+
+/**
  * The biome reference shots (docs/art-references/biome-shots.json, BIOME_SHOTS; laid out by
  * tools/biomeShots.preview.ts): each shot's eye at its height over the drawn ground, its time
  * local to the shot (the view's `at` puts the clock's longitude there), its weather, cirrus
@@ -1273,6 +1288,8 @@ function biomeShotViews(seed: string): PreviewView[] {
       weather: WeatherPreset;
       /** °C warmer or colder than the day: a winter where none comes. */
       tempOffset?: number;
+      /** Figures among the plants, which give way to them (WP-2.228b). */
+      walkers?: ShotWalker[];
       pose: {
         lat: number;
         lon: number;
@@ -1301,6 +1318,7 @@ function biomeShotViews(seed: string): PreviewView[] {
       localTime: s.localHours,
       weather: s.weather,
       cirrus: 0.3,
+      walkers: s.walkers,
       pose: s.pose,
     }));
 }
@@ -4102,6 +4120,8 @@ it('renders preview views', { timeout }, async () => {
     right: number;
     label: string;
   }[] = [];
+  /** The figures of the biome shots' `walkers`. */
+  const passersBy: { walker: Walker; figure: WalkerFigure }[] = [];
   // Hedgerow country: the settled, farmable open cell anywhere whose
   // climate and region hedge the largest share of field boundaries.
   {
@@ -5724,6 +5744,58 @@ it('renders preview views', { timeout }, async () => {
       if (!v.noFire)
         scene.effects.spawnPreset('campfire', fire.scale(params.radius + Math.max(0, fireGround)));
     }
+    for (const p of passersBy) p.figure.group.visible = false;
+    if (v.walkers) {
+      while (passersBy.length < v.walkers.length) {
+        const walker = new Walker(params.radius);
+        walker.groundAt = (d) => scene.terrain.displaySurfaceAt(d);
+        const figure = new WalkerFigure(scene.lighting, scene.actorLight);
+        scene.actors.add(figure.group);
+        passersBy.push({ walker, figure });
+      }
+      const spot = scene.observer.spot.clone();
+      const { heading } = scene.observer;
+      const list = v.walkers;
+      const walked: ChaseTarget = {
+        pos: new Vec3d(),
+        forward: new Vec3d(),
+        up: new Vec3d(),
+        velocity: new Vec3d(),
+        onGround: true,
+      };
+      // Each where it is `s` seconds before the picture, on the ground drawn by then.
+      const stand = (s: number) =>
+        list.map(({ ahead, right, turn = 0, speed = 0 }, k) => {
+          const back = s * speed;
+          const at = offsetPoint(
+            spot,
+            heading,
+            ahead - back * Math.cos(turn),
+            right - back * Math.sin(turn),
+            params.radius,
+          ).normalize();
+          const { walker } = passersBy[k]!;
+          walker.setPlace(at, heading + turn);
+          walker.update(0, walked);
+          return { id: k, feet: walker.feet(), radius: 0.35, height: 1.8 };
+        });
+      const on = scene.passers.enabled;
+      scene.beforeDraw = (eye) => {
+        // The steps that led there, which their wakes come from.
+        scene.passers.enabled = false;
+        scene.passers.update(eye, 0);
+        scene.passers.enabled = on;
+        for (let k = 180; k >= 0; k--) {
+          scene.passers.set(stand(k / 60));
+          scene.passers.update(eye, 1 / 60);
+        }
+        list.forEach((_, k) => {
+          const { walker, figure } = passersBy[k]!;
+          figure.place(walker, eye);
+          figure.group.visible = true;
+        });
+      };
+    } else scene.passers.set(null);
     scene.terrain.land.seasonPhase.value = seasonPhase(t, params, calendar);
     // HOURS shifts only the clouds' clock (to see them move with the sun held fixed).
     const cloudTime = t + Number(process.env.HOURS ?? 0) * HOUR;
