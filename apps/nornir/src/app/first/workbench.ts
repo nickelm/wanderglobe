@@ -90,6 +90,7 @@ let heroes: ListedHero[] = query.has('empty')
       hero('Brokk', 'dvarg', 'priest', 7, '1983', DAY),
       hero('Skimra', 'alv', 'archer', 3, '1983', 40 * DAY),
       hero('Tove', 'vatte', 'assassin', 21, 'Aarhus', 2 * DAY),
+      hero('Gorm', 'troll', 'shaman', 9, 'Aarhus', 5 * DAY),
     ];
 
 const asked: string[] = ((window as unknown as { asked: string[] }).asked = []);

@@ -209,12 +209,9 @@
 
 .first-portrait {
   flex: none;
-  align-self: stretch;
-  width: 200px;
-  max-height: 266px;
-  margin: -12px -6px -22px 0;
-  object-fit: contain;
-  object-position: center bottom;
+  align-self: flex-end;
+  width: 220px;
+  margin: -22px -22px -22px 0;
 }
 
 .first-portrait[hidden] {

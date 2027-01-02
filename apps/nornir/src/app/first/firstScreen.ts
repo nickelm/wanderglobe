@@ -517,7 +517,7 @@ export class FirstScreen {
     const left = hero.training ? pointsLeft(hero.points?.given ?? {}) : 0;
     if (left > 0)
       text.append(
-        el('first-note', 'p', `${left} points for its attributes are free: see “Class and looks”.`),
+        el('first-note', 'p', `${left} attribute points to spend, under “Class and looks”.`),
       );
     acts.append(
       this.button(

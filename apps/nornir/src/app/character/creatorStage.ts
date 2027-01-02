@@ -16,6 +16,8 @@ import {
   Mesh,
   MeshLambertNodeMaterial,
   PerspectiveCamera,
+  RenderTarget,
+  UnsignedByteType,
   Scene,
   Sprite,
   SpriteNodeMaterial,
@@ -272,13 +274,13 @@ export class CreatorStage {
 
   /**
    * The character as a picture of `w` × `h` pixels with nothing behind it, as the address of its data. Only
-   * for a stage that is on no page and was never started.
+   * for a stage that is on no page and was never started. `w` is a multiple of 64: a row read back is one of
+   * 256 bytes.
    */
   async portrait(assets: CharacterAssets, c: PlayerCharacter, w: number, h: number) {
     const { renderer, scene, camera } = this;
     this.sits = true;
     scene.backgroundNode = null;
-    renderer.setClearColor(0, 0);
     this.floor.visible = this.post.visible = false;
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
@@ -289,20 +291,40 @@ export class CreatorStage {
     await this.figure!.setAppearance(c.appearance);
     await this.figure!.setEquipment(this.worn(c.equipment));
     this.shown = c;
+    const target = new RenderTarget(w, h, { type: UnsignedByteType, samples: 4 });
+    const over = async (backdrop: number) => {
+      renderer.setClearColor(backdrop, 1);
+      this.draw(0);
+      const px = await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h);
+      return new Uint8Array(px.buffer, px.byteOffset, 4 * w * h);
+    };
     const until = performance.now() + PATIENCE;
-    // A few frames for the pose to settle, and as many as its pieces take to come.
-    for (let i = 0; i < 6 || !this.ready || this.figure!.waits; i++) {
-      if (performance.now() > until) throw new Error('The character did not come.');
-      this.draw(0.1);
-      await new Promise((resolve) => setTimeout(resolve, 30));
+    try {
+      // Both: the picture comes as the page would show it, tones and all.
+      renderer.setOutputRenderTarget(target);
+      renderer.setRenderTarget(target);
+      // A few frames for the pose to settle, as many as its pieces take to come, and as many as what draws
+      // them takes to be compiled: until then the picture is empty.
+      for (let i = 0, full = 0; ; i++) {
+        if (performance.now() > until) throw new Error('The character did not come.');
+        this.draw(0.1);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        if (i < 6 || i % 3 > 0 || !this.ready || this.figure!.waits) continue;
+        const image = new ImageData(w, h);
+        cutOut(await over(0x000000), await over(0xffffff), image.data);
+        // The second one, for the first may have had the figure without all that is on it.
+        if (image.data[4 * (w * (h / 2) + w / 2) + 3] === 0 || ++full < 2) continue;
+        const flat = document.createElement('canvas');
+        flat.width = w;
+        flat.height = h;
+        flat.getContext('2d')!.putImageData(image, 0, 0);
+        return flat.toDataURL('image/webp', 0.9);
+      }
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.setOutputRenderTarget(null);
+      target.dispose();
     }
-    const flat = document.createElement('canvas');
-    flat.width = w;
-    flat.height = h;
-    // At once after the frame: a canvas of WebGPU is empty again later.
-    this.draw(0);
-    flat.getContext('2d')!.drawImage(this.canvas, 0, 0, w, h);
-    return flat.toDataURL('image/webp', 0.9);
   }
 
   // ---- Turning and nearness
@@ -583,6 +605,23 @@ function measuringPost(): Group {
     post.add(label);
   }
   return post;
+}
+
+/**
+ * What stands before a black and before a white backdrop, cut out of both: where the two agree it hides the
+ * backdrop whole. The figure's own alpha says nothing of that, for its material uses it otherwise.
+ */
+function cutOut(black: Uint8Array, white: Uint8Array, out: Uint8ClampedArray): void {
+  const apart = (i: number) =>
+    white[i] + white[i + 1] + white[i + 2] - black[i] - black[i + 1] - black[i + 2];
+  // White is no full white once its tones are mapped: what nothing stands before says how white it is.
+  let most = 1;
+  for (let i = 0; i < out.length; i += 4) most = Math.max(most, apart(i));
+  for (let i = 0; i < out.length; i += 4) {
+    const a = Math.min(1, Math.max(0, 1 - apart(i) / most));
+    for (let k = 0; k < 3; k++) out[i + k] = a > 0 ? black[i + k] / a : 0;
+    out[i + 3] = 255 * a;
+  }
 }
 
 /** How long a portrait waits for the figure's pieces (ms). */

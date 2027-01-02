@@ -6,7 +6,7 @@ import { loadCharacterAssets } from './assets';
 import { CreatorStage } from './creatorStage';
 
 /** Twice as many pixels as it is shown with. */
-const SIZE = { w: 360, h: 480 };
+const SIZE = { w: 384, h: 512 };
 
 export async function portraitPainter(device?: GPUDevice): Promise<Painter> {
   const assets = await loadCharacterAssets();
