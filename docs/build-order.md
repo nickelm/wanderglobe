@@ -4355,7 +4355,7 @@ World track, in work since 2027-01-02, after WP-2.295 (Niklas, 2027-01-01: "The 
 
 **WP-2.228a, the shiver.** D-574 names the cause: as one walks or turns, the ground's tiles slide from a coarser shape to a finer one, and that slide is timed for natural ground. Road cuts, banks, pads and walls slide 5 to 20 times as far in the same time, so the eye sees them rise and sink. Files: `src/render/common/terrain/` (`lodCut.ts`, `quadtree.ts`, `detailKernel.ts`, the page summary), `src/render/world/terrain/`, `tools/editsMorph.preview.ts`. _Done when_ a walk along the reported road (seed 1983, 51.377386, 113.883107) and past a village pad moves no edited ground by more than about a pixel a frame, and by no more in all than natural ground beside it moves today; turning on the spot moves none of it; the bench paths draw at most 10% more triangles, and a walk asks for no more than 10% more tiles; no crack opens.
 
-**Handover of WP-2.228a** (2027-01-02, awaiting sign-off; nothing stored changes, no new decision ids). **The cause is another than D-574's.** The level of detail hardly moves this ground. The vertex shader did.
+**Handover of WP-2.228a** (2027-01-02, on `main` for the test on the G14; nothing stored changes, no new decision ids). **The cause is another than D-574's.** The level of detail hardly moves this ground. The vertex shader did.
 
 - **What shivered.** The shader places every vertex of the ground by the sine of its angle from the point nearest the eye. A graphics card's sine of a small angle is right to an absolute error only. D-432 measured 1.5e-7 on Niklas's laptop, which is some 8 cm on a globe of 500 km. The error is another at every step of the eye, so each vertex jumped sideways by centimeters. Level ground looks the same when it slides sideways; a cut, a bank or the edge of a pad goes up and down. D-432 cured the same error in the kernel that computes the heights and left it in the vertex shader as too small to see.
 - **Built.** `cutLocal` (`cutGrid.ts`, the WGSL and its twin) takes the sine as a series and the angle in whole grid steps. A vertex within 130 m now keeps its place to 0.03 mm. The ground, its depth pass, the tunnel mouths and the canopy shell share the function.
@@ -4410,6 +4410,10 @@ Through the village itself (the bench path `village`, seed 1983) edited ground g
 - Crops (`fields/`), the plants of settlements and young trees of the forest proper do not bend. Recommendation: the crops in a later package, as they are the tallest plants a player walks through; not the trees.
 - The far grass shells show the bend coarsely, since they have a corner each meter. Recommendation: leave it.
 - A fixed entity, such as Nornir's cairn, parts the grass round it too. Recommendation: leave it, or `passes: false` there.
+
+**Signed off** 2027-01-02: WP-2.228b (Niklas: "And then [the] bending; it looks good. Can we also consider it for branches too? Please merge all on main and proceed!"). The branches are WP-2.228c (D-1690). WP-2.228a went to `main` with it and waits for his look at the ground on the G14.
+
+**WP-2.228c, the trees' low branches.** The branches of grown trees that hang within a body's reach give way as the bushes' sprays do. Files: `src/render/world/forest/grownTree.ts`, `src/render/world/ground/passerBend.ts`. _Done when_ a walk under low boughs moves them aside with their leaves still on the wood; trunks and limbs too thick for a body to push stay as they are; a tree with nobody near is drawn as before, to the bit; it switches off with the rest.
 
 ### WP-2.309 Roads that keep out of lakes and ponds
 
