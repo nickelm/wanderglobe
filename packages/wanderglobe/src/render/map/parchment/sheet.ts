@@ -51,6 +51,23 @@ export type HouseSign = (typeof HouseSign)[keyof typeof HouseSign];
 export const MarkSign = { Well: 0, Fire: 1, Market: 2, Tower: 3, Tree: 4, Practice: 5 } as const;
 export type MarkSign = (typeof MarkSign)[keyof typeof MarkSign];
 
+/**
+ * What a place is, as a sign drawn at it (`signs.ts`): houses of a settlement, and the marks that a
+ * game sets; `sought` is a star, `place` a plain point.
+ */
+export type PlaceSign =
+  | 'inn'
+  | 'smithy'
+  | 'mill'
+  | 'hall'
+  | 'temple'
+  | 'shrine'
+  | 'camp'
+  | 'animals'
+  | 'monsters'
+  | 'sought'
+  | 'place';
+
 /** Values per roof: x, y, the ridge's cosine and sine, half its length, half its width, `HouseSign`. */
 export const HOUSE_FIELDS = 7;
 /** Values per fence: x0, y0, x1, y1, kind (0 a fence, 1 a hedge, 2 a stone wall). */
@@ -84,7 +101,7 @@ export interface SheetPlace {
   /** x, y, `MarkSign`. */
   marks: Float32Array;
   /** Houses and places with a word beside them where the sheet is large enough. */
-  words: { x: number; y: number; text: string; weight: number }[];
+  words: { x: number; y: number; text: string; weight: number; sign: PlaceSign | null }[];
 }
 
 /**
@@ -141,6 +158,8 @@ export interface ParchmentSheet {
   /** Old stones: x, y, and the height (m) of each. */
   stones: Float32Array;
   names: SheetName[];
+  /** The caller's own marks, with how far the ground reaches that each means (m; 0: a point). */
+  marks: { x: number; y: number; reach: number; text: string; sign: PlaceSign }[];
 }
 
 /** Collects polylines. */

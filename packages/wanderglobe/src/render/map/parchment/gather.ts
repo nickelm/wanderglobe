@@ -51,7 +51,7 @@ import type { PackedPlan } from '../../../world/settlements/pack';
 import { dataHeight } from '../../../world/tileSurface';
 import { EX, EX_FLAGS, EXTRA_FIELDS } from '../../../world/water/types';
 import { HouseSign, LineList, MarkSign, OpenSign, TreeSign, WayForm, WaySign } from './sheet';
-import type { ParchmentLack, ParchmentSheet, SheetName, SheetPlace } from './sheet';
+import type { ParchmentLack, ParchmentSheet, PlaceSign, SheetName, SheetPlace } from './sheet';
 
 /** What the map reads of a world. Everything answers at once with what there is. */
 export interface ParchmentSources {
@@ -122,15 +122,15 @@ const HOUSE_SIGN: Record<string, HouseSign> = {
   temple: HouseSign.Temple,
   shrine: HouseSign.Temple,
 };
-/** What is written beside a house without a name of its own, and how much it matters. */
-const HOUSE_WORD: Record<string, [string, number]> = {
-  smithy: ['Smithy', 0.8],
-  inn: ['Inn', 0.85],
-  guildhall: ['Guild House', 1],
-  hall: ['Hall', 0.9],
-  temple: ['Temple', 0.95],
-  shrine: ['Shrine', 0.75],
-  mill: ['Mill', 0.7],
+/** What is written beside a house without a name of its own, how much it matters, and its sign. */
+const HOUSE_WORD: Record<string, [string, number, PlaceSign]> = {
+  smithy: ['Smithy', 0.8, 'smithy'],
+  inn: ['Inn', 0.85, 'inn'],
+  guildhall: ['Guild House', 1, 'hall'],
+  hall: ['Hall', 0.9, 'hall'],
+  temple: ['Temple', 0.95, 'temple'],
+  shrine: ['Shrine', 0.75, 'shrine'],
+  mill: ['Mill', 0.7, 'mill'],
 };
 const MARK_OF: [RegExp, MarkSign][] = [
   [/^well/, MarkSign.Well],
@@ -592,6 +592,8 @@ export function* gatherSheet(
     places,
     stones: Float32Array.from(stones),
     names,
+    // The caller's; `parchmentMap` sets them.
+    marks: [],
   };
 }
 
@@ -736,7 +738,7 @@ function placeOf(
         if (word) {
           const [x, y] = to(h.x, h.y);
           const text = h.name ? h.name.replace(/^the /, 'The ') : word[0];
-          words.push({ x, y, text, weight: word[1] });
+          words.push({ x, y, text, weight: word[1], sign: word[2] });
         }
       });
       g.plots.forEach((q) => {
@@ -797,7 +799,7 @@ function placeOf(
       if (!g && l.kind === 7) marks.push(...to(l.x, l.y), MarkSign.Well);
       if (!g && l.name) {
         const [x, y] = to(l.x, l.y);
-        words.push({ x, y, text: l.name.replace(/^the /, ''), weight: 0.6 });
+        words.push({ x, y, text: l.name.replace(/^the /, ''), weight: 0.6, sign: null });
       }
     }
     for (let i = 0; i < houses.length; i += 7)
