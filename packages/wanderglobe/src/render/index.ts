@@ -4,7 +4,7 @@
  * (WP-2.136) and `WorldMapScene`, a world opened shown in both (`showWorld`) and the renderer's
  * settle kernel for it (`settleBanks`); the drawn ground for the world queries (`drawnGround`,
  * WP-2.118, `/query`); WebGPU's checks (Rule 7); the cameras (observer, chase,
- * orbit) and the map's inset; camera-relative placement (Rule 4); the model library and builder,
+ * orbit) and the map's inset; a square of the world drawn on parchment (`parchmentMap`, WP-2.295); camera-relative placement (Rule 4); the model library and builder,
  * the lit and indoor model materials, the objects' shadows, the sun and sky; the render scale and
  * the quality governor; the weather feed; the starting budgets (`worldSceneDefaults`) and the
  * types the view's and the map's settings are written in (the view and grass modes, the map's
@@ -60,6 +60,15 @@ export type { ObserverPose } from './world/camera/observerCamera';
 export type { ObserverStation } from './world/camera/observerStations';
 export { BOOST, OrbitCamera } from './common/orbitCamera';
 export { MapInset } from './map/mapInset';
+export { parchmentMap, PARCHMENT_MOST } from './map/parchment/parchmentMap';
+export type {
+  ParchmentLack,
+  ParchmentMap,
+  ParchmentMark,
+  ParchmentOptions,
+  ParchmentStep,
+  PlaceSign,
+} from './map/parchment/parchmentMap';
 export { MAP_FLOOR } from './map/mapCamera';
 export { loadLabelFonts } from './map/labels/loadLabelFonts';
 export type { InfraLayer } from './map/infra/infraModel';
