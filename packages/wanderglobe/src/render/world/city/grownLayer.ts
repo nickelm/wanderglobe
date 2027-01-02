@@ -110,6 +110,9 @@ import type { KitMeshState, KitWeather } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
 import { PILE_RANGES, PileWorks } from './pileWorks';
 import { crownLights, FESTOON, houseLights, lampLights } from './festoon';
+import { grownCrownPoints, massesOf, plantedPlan } from './planted';
+import type { LeafMass } from '../../../world/placement/crowns';
+import type { SettlementTrees } from '../forest/settlementTrees';
 import { LANTERN_LOOK } from './lanternLights';
 import type { LanternLights } from './lanternLights';
 import { nightShare, solarHour, windowsAwake } from './nightHours';
@@ -186,7 +189,9 @@ interface PlanState {
   /** The pack as it was given, and the color of its banners. */
   pack: StylePack | null;
   flag: string;
+  /** The plan as it is drawn (`plantedPlan`), and as it was given. */
   plan: GrownPlan;
+  given: GrownPlan;
   /** The kit of its pack, and the files of it that its houses are built of (`packFiles`). */
   kit: KitSet;
   files: readonly string[];
@@ -376,6 +381,11 @@ export class GrownLayer {
   tide = 0;
   /** The light the lanterns throw round them, where the scene's lighting takes it. */
   lanternLights: LanternLights | null = null;
+  /** Draws the trees as the forest's grown ones, where it has them (WP-2.294); null: the older ones. */
+  trees: SettlementTrees | null = null;
+  private treesReady = false;
+  /** Leaves given beside a plan (`setMasses`), by settlement. */
+  private readonly masses = new Map<number, readonly LeafMass[]>();
   /** The light in the enterable room nearest the eye. */
   private readonly room = new RoomLight();
   /** Where the eye was when the smoking hearths were last looked over. */
@@ -564,13 +574,14 @@ export class GrownLayer {
   setPlan(
     index: number,
     frame: SettlementFrame,
-    plan: GrownPlan,
+    given: GrownPlan,
     groundAt: GroundHeight = () => null,
-    pack: StylePack | null = PACKS[plan.grown.pack] ?? null,
+    pack: StylePack | null = PACKS[given.grown.pack] ?? null,
     /** The color of its flags (sRGB). */
     flag: string = BANNERS.red,
   ): void {
     this.removePlan(index);
+    const plan = this.plant(index, frame, given, pack);
     const g = plan.grown;
     const box = [Infinity, Infinity, -Infinity, -Infinity];
     let z = 0;
@@ -613,6 +624,7 @@ export class GrownLayer {
     const state: PlanState = {
       index,
       plan,
+      given,
       pack,
       flag,
       kit,
@@ -737,9 +749,61 @@ export class GrownLayer {
     }
   }
 
+  /** Hands a plan's trees and masses of leaves to the forest's; what is left of it is drawn here. */
+  private plant(
+    index: number,
+    frame: SettlementFrame,
+    given: GrownPlan,
+    pack: StylePack | null,
+  ): GrownPlan {
+    const { trees } = this;
+    if (!trees) return given;
+    const { plan, trees: grown } = plantedPlan(given, pack, (part) => trees.draws(part));
+    trees.setPlan(index, frame, grown, [...massesOf(given), ...(this.masses.get(index) ?? [])]);
+    return plan;
+  }
+
+  /** Leaves that a settlement has beside its plan's, in the plan's frame, from now on. */
+  setMasses(index: number, masses: readonly LeafMass[]): void {
+    this.masses.set(index, masses);
+    const s = this.plans.get(index);
+    if (s) this.plant(index, s.frame, s.given, s.pack);
+  }
+
+  /**
+   * The forest's grown trees are there, or gone: every plan gives or takes its trees. What is built
+   * stays until it is built again.
+   */
+  private replant(): void {
+    for (const s of this.plans.values()) {
+      const plan = this.plant(s.index, s.frame, s.given, s.pack);
+      if (plan === s.plan) continue;
+      this.dropLanterns(s);
+      s.lights = lampLights(s.pack, plan.grown.props, plan.grown.lanterns);
+      for (const t of s.guests ? [s, s.guests] : [s]) {
+        t.plan = t.source.plan = plan;
+        for (const [level, was] of t.contents) {
+          const contents = sortCells(plan, level, !!t.source.guests);
+          t.contents.set(level, contents);
+          for (const key of was.keys()) {
+            const c = t.cells.get(level)!.get(key);
+            const content = contents.get(key);
+            if (!c || !content) continue;
+            c.content = content;
+            c.job = null;
+            if (level !== Level.Far && level !== Level.Paving) stale(c);
+          }
+        }
+      }
+      const { index, frame, origin, reach, kit } = s;
+      this.impostors?.setPlan(index, { plan, frame, origin, reach, kit: kit.library });
+    }
+  }
+
   removePlan(index: number): void {
     const s = this.plans.get(index);
     if (!s) return;
+    this.trees?.removePlan(index);
     this.release(s);
     if (s.guests) this.release(s.guests);
     for (const w of s.piles) w.dispose();
@@ -750,6 +814,7 @@ export class GrownLayer {
 
   clear(): void {
     for (const i of [...this.plans.keys()]) this.removePlan(i);
+    this.masses.clear();
   }
 
   /** Lit from 0 (blacked out) to 1: the share of its panes and lanterns that light after dark. */
@@ -778,7 +843,7 @@ export class GrownLayer {
     const s = this.plans.get(index);
     if (!s) return;
     const { level, ruins, dust } = s;
-    this.setPlan(index, s.frame, s.plan, s.source.ground, s.pack, flag);
+    this.setPlan(index, s.frame, s.given, s.source.ground, s.pack, flag);
     this.setLighting(index, level);
     for (const [building, state] of ruins) this.setRuin(index, building, state);
     this.setDust(index, [dust.x, dust.y, dust.z]);
@@ -904,6 +969,11 @@ export class GrownLayer {
     stats.byLevel.fill(0);
     stats.drawsBy.fill(0);
     stats.plans = this.plans.size;
+    this.trees?.update(eye, this.group.visible && (this.group.parent?.visible ?? true));
+    if (this.trees && this.trees.ready !== this.treesReady) {
+      this.treesReady = this.trees.ready;
+      this.replant();
+    }
     if (!this.group.visible) {
       this.updateSmoke(null);
       this.effects?.openFires.setFlames([]);
@@ -1233,7 +1303,9 @@ export class GrownLayer {
     // The small lights in the crowns glow in the same draw.
     if (s.level > 0)
       for (const l of [
-        ...crownLights(s.pack, s.plan.grown.props),
+        ...crownLights(s.pack, s.given.grown.props, (p) =>
+          this.trees?.draws(p.part) ? grownCrownPoints(p) : null,
+        ),
         ...houseLights(s.pack, s.plan.grown.houses),
       ]) {
         const p = planPoint(s.frame, l.x, l.y, 0);
@@ -1384,6 +1456,13 @@ export class GrownLayer {
       stats.drawsBy[7] = far.draws;
       stats.triangles += far.triangles;
     }
+    // The near ones are the forest's draws.
+    const planted = this.trees?.stats;
+    if (!planted) return;
+    stats.draws += planted.draws;
+    stats.triangles += planted.triangles;
+    stats.shadowDraws += planted.shadowDraws;
+    stats.shadowTriangles += planted.shadowTriangles;
   }
 
   dispose(): void {
@@ -1393,6 +1472,7 @@ export class GrownLayer {
     this.wheels.clear();
     this.plants.clear();
     this.impostors?.dispose();
+    this.trees?.dispose();
     this.shell.dispose();
     for (const k of this.skins.values()) {
       k.parts.clear();

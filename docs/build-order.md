@@ -4217,6 +4217,49 @@ World track (Niklas, 2027-01-01: a road under the river at 51.377386, 113.883107
 
 **Done when:** on seeds 1983 and 4 no road runs in a channel but on a bridge or a ford, or each one left is named with its reason; the road at the reported place is dry and looks laid along the bank; generation takes no more than a tenth longer; `ALIGNMENT_VERSION` is raised.
 
+**Built** (2027-01-02, signed off below): `networks/banks.ts` (new), with `pieces.ts`, `link.ts`, `riverCrossings.ts`, `profile.ts` and `fineGround.ts`; `ALIGNMENT_VERSION` 13. `GENERATOR_VERSION` and the contract's digests stand.
+
+- **No chord through a river.** `simplify` keeps a corner where the chord that would replace it runs more than 5 m farther through water than the path did (`dryChords`).
+- **Off the bank.** `keepOffBanks` moves a road straight away from the water until its bed is past the bank where no fill may be built: a quarter of the river's width off the edge, 10 to 25 m, and 10 m more on ground so low that the road takes a fill. The shift comes in and out by two running means, over 60 m at the least, and the moved line's corners are rounded, so the road takes the river's curve. It leaves the ends and the crossings where they are. The wander stops where it would carry a road onto a bank.
+- **Decks that reach.** A bridge's deck runs on, by up to 220 m each way, until the bed is on the bank. 72 decks on seed 1983 grew, and their records with them.
+- **Over the water.** Within 40 m of a river the road's design stands at least 0.8 m over its level, on up to 3 m of fill. Deeper than that the fill fades to none at 6 m, since the river index's surface can stand far over the drawn valley (D-660).
+
+**Figures.** On the plans, without a GPU, stretches of over 10 m in a channel and off a bridge:
+
+| Seed                                        | Roads | Before                    | After      | Crossings |
+| ------------------------------------------- | ----- | ------------------------- | ---------- | --------- |
+| 1983 (history `nornir-17`)                  | 674   | 129 on 65 roads, 12.61 km | 5, 0.18 km | 248 → 240 |
+| 4 (the older settled world of `given-4.v8`) | 809   | 130 on 64 roads, 16.67 km | 1, 13 m    | 271 → 270 |
+
+On the drawn ground of seed 1983 (`tools/roadsInRivers.preview.ts`): in the channel 129 stretches (12.72 km) → 5 (0.19 km); the bed in the channel 218 (23.13 km) → 6 (0.24 km); under water 247 on 80 links (18.78 km) → 45 on 26 links (1.56 km). On seed 4: in the channel 132 (16.82 km) → 1 (16 m); the bed in it 237 (28.80 km) → 3 (0.12 km); under water 240 on 72 links (23.15 km) → 24 on 16 links (0.68 km).
+
+**Left in a channel, each with its reason.**
+
+- Road 308 at 27.62029, −59.41000 (73 m), at Lierag Gonon: the link begins at a node 32 m inside a river 134 m wide.
+- Roads 273, 280, 282 and 283 at 23.035, −70.663 (17 to 43 m): they meet at one node that stands some 20 m inside a braided river 229 m wide.
+- On seed 4, road 269 at −0.31392, −111.46812 (13 m): it rounds the end of an oxbow 18 m wide, and the move off one side takes it over the tip.
+- Road 328's bed, not its middle, lies in a cascade for 24 m beside a bridge, at 28.94475, −45.31247. On seed 4 so do the beds of road 175 (77 m, beside a bridge, where the move off the bank is held back) at −41.94682, −70.83746, and of road 516 (15 m) at 41.26596, −140.02492.
+
+**Left under water but in no channel:** 40 stretches on 22 roads of seed 1983, 1.4 km, 28 of them (1.05 km) beside cascades; 38 were there before. At 32 the design stands over the water, and the drawn ground lies 1 to 16 m below the design, 14 to 56 m off the water's edge: the road's bed is not built there. Why is not found. At the other 8 (roads 88, 123, 132, 274, 336 three times, 645) the design itself is under the index's level, by 0.3 to 1.3 m at six of them; 336 and 645 also have places where that level stands 6 to 17 m over the valley. Seed 4 has 23 such stretches on 15 roads, 16 of them with the design over the water; road 391 has five of the other seven.
+
+**The bridges that went.** Ten of seed 1983's crossings went and two came. Roads 274 and 336 had pairs, out and back to the same bank within 14 m and 175 m, made by a chord. Roads 140, 488, 496 and 582 cut across the upper end of a channel and now go round it, as road 616 of seed 4 does. Road 65 takes another route, with two lost and two gained. No road crosses a river's middle off a bridge.
+
+**Cost.** CPU time of the alignment: +3.6% on a whole world run side by side (plan 494.7 → 509.9 s, profile 35.4 → 39.2 s); on 35 links run in turns, between −2% and +8% on a shared machine.
+
+**What to look at:** three review places, all in the settled world of seed 1983: the reported road, a paved road round a bend, a cart road from above. The line should curve with the bank and leave it without a kink. One thing at the reported place is weak: a brook meets the road on both sides with no culvert or ford drawn. The road's low bank had a gray, jagged hem of stone from above; a fill shows broken rock only from 1.5 m high now (`EXPOSURE.rubbleFrom`).
+
+**Not verified:** no run in a browser; nobody has walked the roads; the count on seed 4 was made with the history of `nornir-16`.
+
+**Open questions.**
+
+1. Lakes and ponds have no such rules, and the planner does not know the ponds: among the first 480 links of seed 1983, 90 stretches (8.3 km, 44 links) have their design below a lake's or pond's level, 77 of them where the planner's water map shows nothing. Recommendation: a package of its own that gives the planner the ponds.
+2. Nodes that stand in a river (the two above). Recommendation: move such a node to the bank in the graph, with the next change of `GENERATOR_VERSION`.
+3. The beds that are not built beside cascades. Recommendation: look at road 262 first, which has six of them.
+4. Where rivers meet, one bridge can have several crossing records, as before. Recommendation: merge them when the bridges are next worked on.
+5. Spikes in the routed line that are older than this package: road 496 of seed 1983 at −50.6159, 159.8007, and roads 50 and 52 of seed 4. Road 50's ran into the river and is now a dry spur on the bank. Recommendation: cut such spurs out of the routed path.
+
+**Signed off** 2027-01-02, from pictures (Niklas: "Agree with your recommendations. … Please merge to main."). Questions 1 to 3 hold as D-1624, D-1684 and D-1685. Questions 4 and 5 stay open.
+
 ### WP-2.294 The grown trees in the villages
 
 World track, with the settlements session (Niklas, 2027-01-01: "The norse village kit still does not appear to have the new trees inside the village"). The trees that a settlement's plan places are drawn by the grown trees of the forest in place of the older kit's, and crowns that are no whole tree (the living temple, WP-2.280; the guardian tree; the green's great tree) can have the same leaves.
@@ -4228,6 +4271,38 @@ World track, with the settlements session (Niklas, 2027-01-01: "The norse villag
 
 **Done when:** no older tree of a species that has a grown form stands in a village, near or far; nothing pops or stands twice where the forest meets the houses; a village's frame costs no more than a tenth above today's; `?trees=simple` and the phones keep the older ones; lanterns hang on the crowns.
 
+**Built** (2027-01-01).
+
+- **Which trees.** A Norse village of 212 people (Freksolm) places 58 broadleaves, 17 birches and 3 oaks; English and Celtic ones place the same three species. All three have grown forms, and so have `poplar`, `fir` and `pine`. `palm`, `acacia` and `palm-green` have none and keep the older models.
+- **The shape** (`src/world/placement/crowns.ts`, pure). `plantedTree(kind, seed, scale)` gives the shape and size: a crown of the 5 m reach times the scale that the plan keeps free, a top at most a fifth over the older model's, and a shape near the size it was grown at. `src/data/treeCrowns.json` holds the 24 crowns' leaf masses and is written by `tools/treeKit/crowns.mjs`: run it again after the trees are built anew. The plan is byte for byte the same.
+- **The drawing** (`src/render/world/forest/settlementTrees.ts`). Near and middle, the trees join the forest's own lists (`GrownForest.planted`), so a shape the wood shows anyway costs no draw more. Far, all settlements' trees are one draw of the forest's impostors, filled again after 120 m, a day, or a new plan. Nothing runs over trees each frame.
+- **Leaf masses** (`leafMass.ts`, `LeafMass` in `crowns.ts`). `GrownLayer.setMasses(index, masses)`, or an optional `leafMasses` in a plan's `grown` detail. Masses of one kind within 14 m are one crown, with a near form to 40 m, a middle one to 130 m and a far one beyond. They are drawn also with `?trees=simple`, since they have no older form.
+- **Places for lights.** `crownPlaces(species, seed, scale)` and `massPlaces(masses, ground)` give places outside a crown and under it, the latter with the height of free air. The green oak's hung lamps move to places under the new crown (`src/render/world/city/planted.ts`), and the festoon's small lights to its outside.
+- **The year.** Fall and snow are the forest's by the same temperatures. Where midsummer is under 14 °C a planted tree follows a warmer summer of its own, as the older ones did.
+
+**What a frame costs** (1280 × 704, whole frames by `COUNTS=1`; triangles in thousands).
+
+| View                                     | Draws     | Shadow draws | Triangles     | Shadow triangles |
+| ---------------------------------------- | --------- | ------------ | ------------- | ---------------- |
+| Freksolm's green                         | 205 → 210 | 29 → 31      | 3,064 → 3,080 | 80 → 87          |
+| Freksolm's street                        | 179 → 185 | 27 → 29      | 2,932 → 2,931 | 125 → 123        |
+| Freksolm from 60 m up                    | 150 → 150 | 29 → 27      | 2,753 → 2,740 | 131 → 119        |
+| Freksolm from 400 m                      | 167 → 164 | 30 → 28      | 3,570 → 3,556 | 116 → 109        |
+| Carthe Narrol's great oak (Celtic green) | 196 → 207 | 28 → 33      | 3,640 → 3,642 | 126 → 126        |
+
+The most is 5.6 percent more draws. The page's thread could not be timed: the software GPU shares the cores, and the same view varied twofold between runs. A temple's 48 masses are one crown of 1,093, 493 and 243 triangles near, middle and far, one draw each; no leaf comes nearer its axis than 2.6 m, and it has 272 places outside and 37 under it.
+
+**What to look at.** The three review places of WP-2.294. `tools/settlementTrees.preview.ts` draws a green, a street and crowns of masses on a stage (`MASSES=` a temple's list), and `COUNTS=1` in the render preview counts a frame's draws by pass.
+
+**Weak or open.**
+
+- A grown oak is lower than the older model for the same crown (at Freksolm's green some 8 m against 10), so a green's tree stands out less. Recommendation: keep it; to have it back, the plan would have to keep more room free.
+- In land with a midsummer under 14 °C the planted trees' snow follows their warmer summer too, as the older impostors' did. Recommendation: leave it.
+- A crown of masses turns as one tree in the fall, in one color. Recommendation: give each tree of the temple its own list, or its masses more than 14 m apart, only if one color looks wrong there.
+- Masses are not drawn from any plan yet: the temple's list is to come from its part's manifest. Recommendation: that session writes `leafMasses` in the plan's frame and hangs its lights by `massPlaces`.
+
+**Signed off** 2027-01-02 (Niklas: "Love the new trees in Freksolm! And the colored ones."). D-1621 to D-1623.
+
 ### WP-2.295 A parchment map round the hero
 
 World track draws it, the class and interface session shows it while the ground settles (WP-2.292). Niklas, 2027-01-01: "make it look like parchment? If not too costly. And maybe 5 km square or so, so fairly detailed."
@@ -4236,6 +4311,18 @@ World track draws it, the class and interface session shows it while the ground 
 - Drawn once, from what an opened world has at hand; in two steps with a callback each if the second takes long.
 
 **Done when:** it reads as a drawn map at a village, in the hills and at a coast; it holds the page for no more than 50 ms at a time and adds nothing to a frame once drawn.
+
+### WP-2.300 to WP-2.303 Living heights
+
+World track, after WP-2.231b (P-100, D-1645 to D-1647). Scopes and each package's _done when_ stand in the proposal's table: WP-2.300 sorted ground, WP-2.301 stone, WP-2.302 the forest's torn edge, WP-2.303 snow and meltwater. Each is a layer that can be switched off (D-814), costs at most 0.5 ms a frame on the G14, and leaves the large relief as it is.
+
+### WP-2.309 Roads that keep out of lakes and ponds
+
+World track (D-1624), not placed yet; best with the next `GENERATOR_VERSION` change, together with D-1684's junctions.
+
+- The planner learns where lakes and ponds stand, and a road keeps off their banks by WP-2.296's rules.
+
+**Done when:** on seeds 1983 and 4 no road's bed lies below the level of a lake or pond it passes, or each one left is named with its reason.
 
 ### WP-2.192 The path cell
 

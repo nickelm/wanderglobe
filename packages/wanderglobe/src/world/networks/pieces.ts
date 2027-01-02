@@ -114,7 +114,8 @@ export interface RoutedPiece {
  * Routes one piece from `a` to `b` (unit directions) over ground `height` (m at
  * a unit direction) in its gnomonic plane, and simplifies the lattice path to
  * within ¾ of a lattice spacing, so its small wiggles merge into the bends they
- * make; null if no route meets the class's grade within the band.
+ * make; null if no route meets the class's grade within the band. Where `water` tells open water
+ * and river channels, no bend is cut straight through them (`dryChords`).
  */
 export function routePiece(
   a: Readonly<Vec3d>,
@@ -127,6 +128,7 @@ export function routePiece(
     anyGrade?: boolean;
     factor?: (x: number, y: number) => number;
     extra?: (x0: number, y0: number, x1: number, y1: number) => number;
+    water?: (x: number, y: number) => boolean;
   },
 ): RoutedPiece | null {
   const mid = new Vec3d(a.x + b.x, a.y + b.y, a.z + b.z).normalize();
@@ -168,11 +170,42 @@ export function routePiece(
   const path = r.path.slice();
   path[0] = [pa[0], pa[1]];
   path[path.length - 1] = [pb[0], pb[1]];
-  const plane = simplify(path, 0.75 * o.spacing);
+  const plane = simplify(path, 0.75 * o.spacing, o.water && dryChords(path, o.water));
   const vertices = plane.map(([x, y]) => frame.toSphere(x, y));
   vertices[0] = new Vec3d(a.x, a.y, a.z);
   vertices[vertices.length - 1] = new Vec3d(b.x, b.y, b.z);
   return { vertices, plane, frame, expansions: r.expansions, over: r.over };
+}
+
+/** How finely a chord's way through water is read, and how much more of it than its path's it may have (m). */
+const CHORD_WATER = { step: 5, more: 5 };
+
+/**
+ * Whether the chord between two points of `path` runs no farther through `water` than the path
+ * between them (WP-2.296): the router keeps out of a river, and a chord across its bend would not.
+ */
+function dryChords(
+  path: readonly (readonly [number, number])[],
+  water: (x: number, y: number) => boolean,
+): (a: number, b: number) => boolean {
+  const wet = (a: number, b: number): number => {
+    const [ax, ay] = path[a]!;
+    const [bx, by] = path[b]!;
+    const length = exact.hypot(bx - ax, by - ay);
+    const n = Math.max(1, Math.ceil(length / CHORD_WATER.step));
+    let count = 0;
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      if (water(ax + (bx - ax) * t, ay + (by - ay) * t)) count++;
+    }
+    return (count / n) * length;
+  };
+  return (a, b) => {
+    // Most chords are dry, and their paths need no reading.
+    let over = wet(a, b) - CHORD_WATER.more;
+    for (let i = a; i < b && over > 0; i++) over -= wet(i, i + 1);
+    return over <= 0;
+  };
 }
 
 /**
