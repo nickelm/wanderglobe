@@ -42,7 +42,7 @@ export function worldSurface(
   });
   material.positionNode = n.position;
   material.castShadowPositionNode = n.cast;
-  cutOut(material, n.cover, renderer);
+  cutOut(material, n.cover, renderer, n.there);
   // None of it under the rock, where the entity's own light takes over.
   const open = uniform(1).onObjectUpdate((f, u) => {
     const own = f.object?.userData.entityLight as { shelter: { value: number } } | undefined;

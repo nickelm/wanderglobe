@@ -163,8 +163,11 @@ export const SURFACE_TUNING = {
    * without it the back of a figure in the sun is black.
    */
   bounce: { sky: 1.1, sun: 0.2, tint: [1.1, 1, 0.74] },
-  /** How much of a ghost is not there, and how white the rest is. */
-  ghost: [0.5, 0.85],
+  /**
+   * A ghost: how white it is, how much of it there is where it is seen head on and at its rim, and
+   * up to which height (m, in the bind pose) its feet fade.
+   */
+  ghost: { white: 0.85, there: [0.42, 0.95], feet: [-0.15, 0.55] },
   /** The widest edge on metal and round a wrist or an ankle, where no figures go (m). */
   gilt: 0.012,
   /** What a metal sees of the sky, of the ground, and its highlight. */
@@ -203,16 +206,22 @@ export function sceneSurface(
   // The normal is turned to the eye already, and three turns a back face's once more.
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(n.normal, 0)).xyz).mul(faceDirection);
   material.maskNode = n.opacity.greaterThan(interleavedGradientNoise(screenCoordinate.xy));
-  cutOut(material, n.cover, renderer);
+  cutOut(material, n.cover, renderer, n.there);
   return surfaceOf(material, dyes, textures);
 }
 
 /**
  * Leaves out what a mask's alpha cuts out of a card (a beast's fur). Its edge takes as many of a
  * pixel's samples as it covers, so that hairs are as smooth as a mesh's outline; with one sample a
- * pixel is there or not. Everything else has all of its samples.
+ * pixel is there or not. Everything else has all of its samples, but for a ghost: of it only a share
+ * is `there`, by the samples too, and by dots where a pixel has one.
  */
-export function cutOut(material: NodeMaterial, cover: F, renderer: WebGPURenderer | null): void {
+export function cutOut(
+  material: NodeMaterial,
+  cover: F,
+  renderer: WebGPURenderer | null,
+  there: F = float(1) as F,
+): void {
   const smooth = (renderer?.samples ?? 0) > 1;
   material.alphaToCoverage = smooth;
   if (smooth) {
@@ -223,10 +232,11 @@ export function cutOut(material: NodeMaterial, cover: F, renderer: WebGPURendere
     material.blendSrcAlpha = ZeroFactor;
     material.blendDstAlpha = OneFactor;
   }
-  material.opacityNode = cover;
-  material.maskNode = (material.maskNode as Node<'bool'>).and(
-    cover.greaterThan(smooth ? 0.06 : 0.5),
-  );
+  material.opacityNode = smooth ? cover.mul(there) : cover;
+  const mask = (material.maskNode as Node<'bool'>).and(cover.greaterThan(smooth ? 0.06 : 0.5));
+  material.maskNode = smooth
+    ? mask
+    : mask.and(there.greaterThan(interleavedGradientNoise(screenCoordinate.xy)));
 }
 
 /** A surface of a host's material: named, and given back with its dyes and textures. */
@@ -261,6 +271,8 @@ interface SurfaceNodes {
   opacity: F;
   /** How much of the pixel there is, where the mask cuts something out of its card. */
   cover: F;
+  /** How much of it there is: 1, and less on a ghost. */
+  there: F;
   /** 1 on a beast's coat, 0 elsewhere. */
   fur: F;
 }
@@ -278,12 +290,11 @@ export function surfaceNodes(
   const who = uniform(new Vector4()).onObjectUpdate((f, u) => {
     const c = (f.object?.userData.character as DrawnCharacter | undefined) ?? NOBODY;
     // A ghost's flash is told from another's by being over 2.
-    const [thin, more] = c.ghost ? [T.ghost[0], 2] : [0, 0];
-    u.value.set(c.row, Math.max(c.dissolve, thin), c.flash + more, c.hold);
+    u.value.set(c.row, c.dissolve, c.flash + (c.ghost ? 2 : 0), c.hold);
   }) as unknown as V4;
   const heldGone = uniform(0).onObjectUpdate((f, u) => {
     const c = (f.object?.userData.character as DrawnCharacter | undefined) ?? NOBODY;
-    u.value = Math.max(c.held ?? c.dissolve, c.ghost ? T.ghost[0] : 0);
+    u.value = c.held ?? c.dissolve;
   }) as unknown as F;
 
   // The row and the layer are the same at a triangle's three corners; the edge's distance is not.
@@ -295,6 +306,7 @@ export function surfaceNodes(
   const bindNormal = varying(normalGeometry, 'vBindNormal') as unknown as V3;
   const at = int(piece.x.add(0.5)).mul(TEXELS).toVar();
   const row = int(who.x.add(0.5));
+  const ghost = step(1.5, who.z) as unknown as F;
   const texel = (k: number) => textureLoad(dyes.texture, ivec2(at.add(k), row)) as unknown as V4;
   const rest = texel(6).toVar();
   const layer = int(rest.y.div(KIND_STEP));
@@ -576,8 +588,7 @@ export function surfaceNodes(
         .pow(1 / 3),
     );
     const out = lit.mul(eased.div(most.max(1e-4)));
-    const ghost = step(1.5, who.z);
-    const white = mix(out, GHOST, ghost.mul(T.ghost[1]));
+    const white = mix(out, GHOST, ghost.mul(T.ghost.white));
     return vec4(mix(white, FLASH, who.z.sub(ghost.mul(2)).mul(0.75)), metalness);
   })().toVar() as unknown as V4;
 
@@ -625,6 +636,13 @@ export function surfaceNodes(
     step((KINDS.hair + KINDS.fur) / 2, kindHere).mul(step(kindHere, (KINDS.fur + KINDS.gear) / 2)),
   );
   const place = vec3(positionLocal.x, select(low, lies, positionLocal.y), positionLocal.z);
+  const rim = normal
+    .dot(normalize(cameraPosition.sub(positionWorld)))
+    .abs()
+    .oneMinus();
+  const sheer = mix(float(T.ghost.there[0]), float(T.ghost.there[1]), rim.mul(rim)).mul(
+    smoothstep(T.ghost.feet[0], T.ghost.feet[1], bind.y),
+  );
   return {
     position: place.add(nearer) as unknown as V3,
     cast: place.sub(furry.mul(T.fur)) as unknown as V3,
@@ -635,6 +653,7 @@ export function surfaceNodes(
     soft: mix(select(isGear, float(0.14), float(0.22)), float(0.08), shaded.w) as F,
     opacity: float(1).sub(select(isHeld, heldGone, who.y)) as F,
     cover,
+    there: mix(float(1), sheer, ghost) as F,
     fur: select(isFur, float(1), float(0)) as unknown as F,
   };
 }
