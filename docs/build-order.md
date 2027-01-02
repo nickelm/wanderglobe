@@ -5767,6 +5767,12 @@ World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `
 
 **Built** (2027-01-01) and signed off by Niklas on 2027-01-02, with the thin lines of firelight that show between the layers of the thatch at night. Each of the two kits gains its temple, outside and room, and the signs of the faiths; its file grows by 0.32 MB, which only a settlement of that kit fetches. Both stand in every town of a thousand people and more: of ten towns of seeds 3 and 1983 all ten have one, with two healers whom a body reaches from the street. Five of the eight earthen towns had no lot deep enough; there the temple now takes the ground behind it from the next row (`deepenLot`), at a cost of at most two houses. A man and a troll of 3.2 m walk both temples in `tests/temple.test.ts`. Left out: a burnt or ruined temple keeps its whole shell, as in the north. Not measured: frame time on a real GPU.
 
+### WP-2.311 The forest's leaves on the Celtic temple
+
+World track (D-1623), after WP-2.294 (Niklas: "maybe the Celtic temple should take a leaf out of that book"). The crowns over the temple's roof are drawn with the leaves of the grown trees. _Done when_ they match the street's trees in summer, fall and winter, near and far, and the small lights hang on them.
+
+**Built** and **signed off** by Niklas 2027-01-02, from pictures. The part `temple-grove` keeps its boughs and loses its leaves; its manifest says where 48 masses of them are (`masses`), `leavesOf` (`src/world/settlements/grown/leaves.ts`) stands them in the plan, and `GrownLayer` hands them to `SettlementTrees`. No plan changes and nothing is stored: the masses follow from the house. The lights, 130 in place of 96, hang on the places that `massPlaces` gives. The leaves cost one draw of 1,022, 506 or 260 triangles near, middle and far; the temple itself falls from 9,571 triangles to 6,715, and the Celtic file from 0.77 to 0.68 MB. A temple that burnt has no leaves and no lights. Left out: the guardian tree keeps its own leaves, since it is to walk one day (D-1531) and the masses stand still. Not measured: frame time on a real GPU.
+
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
 World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.

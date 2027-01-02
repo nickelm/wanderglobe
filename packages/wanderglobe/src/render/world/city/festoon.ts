@@ -7,7 +7,7 @@
 import { buildModel } from '../../common/models/builder';
 import { MODEL_SPECS } from '../../common/models/library';
 import { hash01 } from '../../common/kit/cellMesh';
-import { kitOf } from '../../../world/settlements/grown/packs';
+import { leafPlaces } from '../../../world/settlements/grown/leaves';
 import type { House, Prop } from '../../../world/settlements/grown/types';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import { isColored, plantModel } from './kitProps';
@@ -25,6 +25,8 @@ export const FESTOON = {
   gap: 0.38,
   /** The most lights in one settlement: where they would be more, each tree carries fewer. */
   most: 14000,
+  /** The lights in the leaves over one house. */
+  house: 130,
 } as const;
 
 /** The light of a freestanding lamp (linear rgb), or null where it burns as the pack's others. */
@@ -111,29 +113,21 @@ export interface CrownLight {
   color: Rgb;
 }
 
-/** The lights in the trees that bear a house, where its part says they hang (`spark-0` and on). */
+/** The lights in the trees that bear a house (`leaves.ts`), a share of the places on their leaves. */
 export function houseLights(pack: StylePack | null, houses: readonly House[]): CrownLight[] {
   const f = pack?.festoon;
   if (!f) return [];
-  const out: CrownLight[] = [];
-  for (const h of houses) {
-    const rule = pack.houses[h.type];
-    if (!rule?.whole || h.state === 'burnt' || h.state === 'ruined' || h.state === 'abandoned')
-      continue;
-    const anchors = kitOf(pack)?.parts[rule.whole.part]?.anchors ?? {};
-    const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
-    for (let k = 0; anchors[`spark-${k}`]; k++) {
-      const [u, up, w] = anchors[`spark-${k}`]!;
-      const color = f.colors[Math.floor(hash01(h.seed + k, 59) * f.colors.length)]!;
-      out.push({
-        x: h.x + c * u + s * w,
-        y: h.y + s * u - c * w,
-        z: h.floorZ + up - rule.plinth,
-        color,
-      });
-    }
-  }
-  return out;
+  return houses.flatMap((h) => {
+    if (h.state === 'abandoned') return [];
+    return leafPlaces(pack, h)
+      .slice(0, FESTOON.house)
+      .map((p, k) => ({
+        x: p.x + FESTOON.off * p.nx,
+        y: p.y + FESTOON.off * p.ny,
+        z: p.z + FESTOON.off * p.nz,
+        color: f.colors[Math.floor(hash01(h.seed + k, 59) * f.colors.length)]!,
+      }));
+  });
 }
 
 /**

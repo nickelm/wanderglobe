@@ -6,10 +6,11 @@ winds up a post, as on everything these villages build.
 As each temple it is two parts in one frame, the house and its room (see `temples.py`)."""
 
 import math
+import random
 
-from ..lib import Builder, basket_arch, mix, part, roof, solid, span
+from ..lib import basket_arch, mix, part, roof, solid, span
 from .greens import fitted, ivy_wall, turned, winding
-from .guardians import limb, tuft
+from .guardians import limb
 from .props_common import circle, hewn, stick
 from .temples import DEEP, SIGN, TAU, bed, courses, dark, floor_ring, pairs, sheet, turned_to
 
@@ -138,34 +139,31 @@ def porch(b):
     b.poly(plan(0.0, BASE), "stone", lambda p: (p[0] + 9, p[2] + 9), 1.05, center=(0, BASE, z + 0.8))
 
 
-def leaves(b, k):
-    """A tree over the roof: it parts into boughs that lean away from the sky, each with its leaves."""
-    a = TREES[k]
-    fork = trunk(k)[-1]
-    r = b.rng(f"crown{k}")
-    spots = [(-0.5, 4.9, 11.3, 1.15), (0.42, 5.1, 11.5, 1.2), (-0.12, 5.9, 12.2, 1.35), (-0.4, 4.2, 12.9, 1.3), (0.3, 4.3, 13.2, 1.35), (0.0, 5.0, 13.8, 1.2), (0.52, 4.1, 12.2, 1.15), (-0.02, 4.3, 11.9, 1.3)]
-    for i, (q, far, y, size) in enumerate(spots[: b.pick(8, 6, 3)]):
-        c = a + q + r.uniform(-0.06, 0.06)
-        at = (far * math.sin(c), y + r.uniform(-0.2, 0.2) + 0.25 * (k % 2), far * math.cos(c))
-        if b.lod == 0 and i < 6 or b.lod == 1 and i < 2:
-            limb(b, [tuple(0.9 * f + 0.1 * p for f, p in zip(trunk(k)[-2], fork)), fork, tuple(mix(f, p, 0.55) + (0.3 if j == 1 else 0) for j, (f, p) in enumerate(zip(fork, at))), at], [0.2, 0.19, 0.12, 0.05], f"bough{k}{i}", n=3, k=1, ridge=0.08, cap=False)
-        tuft(b, at, size * b.pick(1, 1.12, 1.5), f"tuft{k}{i}", mix(0.82, 1.08, (y - 11) / 2.7), 0.8)
+# Where a tree's leaves are, from the bough's end: along the ring, how far out, how high, how large. The
+# highest comes first: every LOD has it, so a far one is not drawn out (`fitted`).
+CROWN = [(0.0, 5.0, 13.7, 1.35), (-0.5, 5.0, 11.4, 1.3), (0.42, 5.3, 11.5, 1.5), (-0.14, 6.1, 12.1, 1.75), (-0.4, 4.1, 13.0, 1.1), (0.28, 4.5, 13.0, 1.5), (0.54, 4.0, 12.3, 0.95), (-0.04, 4.5, 12.1, 1.6)]
 
 
-def sparks():
-    """Where small lights hang in the leaves: two corners of every clump, a hand's breadth off it."""
-    b = Builder("temple-grove", 0, (1, 1, 1))
+def crown(k):
+    """A tree's masses of leaves over the roof, leaning away from the sky: the middle and the radius of each."""
+    r = random.Random(f"temple-grove crown {k}")
     out = []
-    for k in range(6):
-        leaves(b, k)
-    for i, clump in enumerate(q for q in b.islands if q.slot == "leaf"):
-        mid = clump.verts.mean(axis=0)
-        low, high = clump.verts[:, 1].min(), clump.verts[:, 1].max()
-        side = [v for v in clump.verts if low + 0.1 < v[1] < high - 0.1]
-        r = b.rng(f"spark{i}")
-        for v in r.sample(side, 2):
-            out.append(tuple(round(float(m + 1.1 * (c - m)), 2) for m, c in zip(mid, v)))
-    return {f"spark-{k}": p for k, p in enumerate(out)}
+    for q, far, y, size in CROWN:
+        c = TREES[k] + q + r.uniform(-0.06, 0.06)
+        out.append(((far * math.sin(c), y + r.uniform(-0.2, 0.2) + 0.25 * (k % 2), far * math.cos(c)), size))
+    return out
+
+
+def masses():
+    return [(*at, size, 0.78 * size) for k in range(6) for at, size in crown(k)]
+
+
+def boughs(b, k):
+    """A tree over the roof: it parts into boughs, each to the middle of a mass of leaves. The leaves are
+    the forest's, drawn by the game (`masses`); in winter the boughs stand bare."""
+    fork = trunk(k)[-1]
+    for i, (at, _) in enumerate(crown(k)[: b.pick(8, 5, 2)]):
+        limb(b, [tuple(0.9 * f + 0.1 * p for f, p in zip(trunk(k)[-2], fork)), fork, tuple(mix(f, p, 0.55) + (0.3 if j == 1 else 0) for j, (f, p) in enumerate(zip(fork, at))), at], [0.2, 0.19, 0.12, 0.05], f"bough{k}{i}", n=3, k=1, ridge=0.08, cap=False)
 
 
 def grove_roofs():
@@ -209,7 +207,7 @@ def grove_room():
 
 
 @part("temple-grove", "prop", (19.0, 17.5, 20.5), (7200, 2700, 440), ground=0.0, pose="ground",
-      anchors={"door": (0, BASE, OUT), **{f"lamp-{k}": (s * 2.05, 2.05, OUT + STOOP - 0.19) for k, s in enumerate((-1, 1))}, **sparks()}, opening=(2 * DOOR[0], DOOR[1]), solids=grove_outside(), roofs=grove_roofs())
+      anchors={"door": (0, BASE, OUT), **{f"lamp-{k}": (s * 2.05, 2.05, OUT + STOOP - 0.19) for k, s in enumerate((-1, 1))}}, opening=(2 * DOOR[0], DOOR[1]), solids=grove_outside(), roofs=grove_roofs(), masses=masses())
 @fitted
 def temple_grove(b):
     """A round house under deep thatch, and six trees that grow out of its roof round the sky."""
@@ -250,7 +248,7 @@ def temple_grove(b):
     dark(b, [(x, yy, OUT - 0.1) for x, yy in [(-half, BASE), (half, BASE)] + basket_arch(half, high - 1.15, high, b.pick(10, 6, 2))[::-1]])
     for k in range(6):
         limb(b, trunk(k)[4:], THICK[4:], f"tree{k}", 4 if b.lod < 2 else 0, n=3, k=b.pick(2, 1, 1), ridge=0.15, cap=False)
-        leaves(b, k)
+        boughs(b, k)
 
 
 @part("temple-grove-room", "prop", (15.4, 9.6, 15.9), (5600, 2000, 440), ground=0.0, pose="ground",
