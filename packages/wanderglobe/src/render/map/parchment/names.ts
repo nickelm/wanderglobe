@@ -335,7 +335,7 @@ export function drawNames(
   l: ParchmentLayout,
   s: ParchmentSheet,
   paper: readonly number[],
-  title?: string,
+  { title, words = 'all' }: { title?: string; words?: 'all' | 'places' | 'none' } = {},
 ): void {
   const { ctx, u } = pen;
   // A little lighter than the paper itself, so that the words lie in a light of their own.
@@ -349,7 +349,7 @@ export function drawNames(
   const inFrame = (x: number, y: number) =>
     x > l.x0 && y > l.y0 && x < l.x0 + l.field && y < l.y0 + l.field;
   // The rose takes the corner with the least to lose, before any name does.
-  {
+  if (!l.bare) {
     const r = 33 * u;
     const m = 16 * u;
     let best: [number, number, number] | null = null;
@@ -407,12 +407,13 @@ export function drawNames(
     }
     put(m.text, m.sign, x, y);
   }
-  if (close)
+  if (close || (l.bare && l.metersPerPixel < 5 / u))
     for (const p of s.places)
       for (const q of [...p.words].sort((a, b) => b.weight - a.weight)) {
         const [x, y] = toPixel(l, q.x, q.y);
         if (q.sign && inFrame(x, y)) put(q.text, q.sign, x, y);
       }
+  if (words === 'none') return;
   for (const p of [...s.places].sort((a, b) => a.tier - b.tier)) {
     let [x, y] = toPixel(l, p.x, p.y);
     // The middle of its roofs, not its first well.
@@ -431,7 +432,7 @@ export function drawNames(
     if (!inFrame(x, y)) continue;
     const r = Math.max(11 * u, (p.radius * 0.8) / l.metersPerPixel);
     const px = SIZE[p.tier]! * u;
-    if (close) {
+    if (close && !l.bare) {
       // On a near sheet the village is the sheet: its name stands over it, near the frame.
       const text = p.name;
       ctx.font = font(px * 1.15);
@@ -452,6 +453,7 @@ export function drawNames(
       }
     } else w.beside(p.name, x, y, r, r * 0.8, px, INK.name, 2);
   }
+  if (words === 'places') return;
   for (const q of signs) w.beside(q.text, q.x, q.y, 15 * u, 14 * u, 16.5 * u, INK.name, 2);
   if (close)
     for (const p of s.places)
@@ -489,7 +491,7 @@ export function drawNames(
         0.6,
       );
   }
-  scale(pen, l);
+  if (!l.bare) scale(pen, l);
   if (title) {
     ctx.font = font(25 * u);
     ctx.textAlign = 'center';

@@ -49,6 +49,18 @@ export interface ParchmentOptions {
   plain?: boolean;
   /** Written over the frame. */
   title?: string;
+  /** What is written on it: all (the default), the settlements' names alone, or nothing. */
+  words?: 'all' | 'places' | 'none';
+  /**
+   * The ground alone, to the picture's edge, without margin, frame, rose or scale: a piece for a round
+   * map, which slides over it and has the next one drawn before its edge comes.
+   */
+  bare?: boolean;
+  /**
+   * How large the pens, the signs and the words are: 1 by default, for a sheet of any size what they are
+   * on one of 1024 pixels; on a bare one in the picture's own pixels.
+   */
+  ink?: number;
   /** Places of the caller's own, each a sign in ink with a word beside it: a camp, a hunting ground. */
   marks?: readonly ParchmentMark[];
   /**
@@ -189,7 +201,8 @@ export async function parchmentMap(
   const side = Math.min(20_000, Math.max(100, options.side ?? 5000));
   const size = Math.round(Math.min(PARCHMENT_MOST, Math.max(256, options.size ?? 1024)));
   const { signal } = options;
-  const layout = parchmentLayout(size, side);
+  const cut = { ink: options.ink, bare: options.bare };
+  const layout = parchmentLayout(size, side, cut);
   const frame = new SettlementFrame([center.x, center.y, center.z], R);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -258,6 +271,8 @@ export async function parchmentMap(
           size,
           look: { paper: options.paper, behind: options.behind, plain: options.plain },
           title: options.title,
+          words: options.words,
+          cut,
         };
         const send = (m: ToParchmentWorker, buffers: ArrayBuffer[]) =>
           worker.postMessage(m, buffers);

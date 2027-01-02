@@ -4,7 +4,7 @@ import { Pen, SoftNoise } from './ink';
 import type { Ctx } from './ink';
 import { drawLand } from './land';
 import { parchmentLayout } from './layout';
-import type { ParchmentLayout } from './layout';
+import type { ParchmentLayout, SheetCut } from './layout';
 import { drawMade } from './made';
 import { drawNames } from './names';
 import { drawFrame, drawPaper, paperColor } from './paper';
@@ -17,6 +17,9 @@ export interface SheetPicture {
   look: PaperLook;
   /** Written over the frame. */
   title?: string;
+  /** What is written: all, the settlements' names alone, or nothing. */
+  words?: 'all' | 'places' | 'none';
+  cut?: SheetCut;
 }
 
 /** The pens over one canvas, and the two steps in their order. */
@@ -29,7 +32,7 @@ export class SheetDrawing {
     readonly sheet: ParchmentSheet,
     readonly picture: SheetPicture,
   ) {
-    this.layout = parchmentLayout(picture.size, sheet.side);
+    this.layout = parchmentLayout(picture.size, sheet.side, picture.cut);
     this.hand = rng(sheet.seed, 'parchment');
     this.pen = new Pen(ctx, new SoftNoise(this.hand.fork('quiver')), this.layout.u);
   }
@@ -43,7 +46,7 @@ export class SheetDrawing {
   made(): void {
     drawMade(this.pen, this.layout, this.sheet, this.hand.fork('made'));
     drawFrame(this.pen, this.layout);
-    const { look, title } = this.picture;
-    drawNames(this.pen, this.layout, this.sheet, paperColor(look), title);
+    const { look, title, words } = this.picture;
+    drawNames(this.pen, this.layout, this.sheet, paperColor(look), { title, words });
   }
 }

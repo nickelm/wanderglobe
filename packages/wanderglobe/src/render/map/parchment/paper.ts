@@ -81,7 +81,7 @@ export function drawPaper(ctx: Ctx, l: ParchmentLayout, r: Rng, look: PaperLook)
         0.3 * noise.value(x * 7.3 + 20, y * 7.3) +
         0.15 * noise.value(x * 16 + 50, y * 14 + 9);
       const edge = Math.min(x, y, 1 - x, 1 - y);
-      const old = Math.exp(-edge / 0.055) + 0.35 * Math.exp(-edge / 0.2);
+      const old = l.bare ? 0 : Math.exp(-edge / 0.055) + 0.35 * Math.exp(-edge / 0.2);
       const t = -0.05 * stain - 0.13 * old;
       const o = (j * N + i) * 4;
       img.data[o] = rgb[0] * (1 + t * 0.85);
@@ -91,7 +91,7 @@ export function drawPaper(ctx: Ctx, l: ParchmentLayout, r: Rng, look: PaperLook)
     }
   sc.putImageData(img, 0, 0);
   ctx.save();
-  const edge = look.plain ? null : outline(l, new SoftNoise(r.fork('edge')));
+  const edge = look.plain || l.bare ? null : outline(l, new SoftNoise(r.fork('edge')));
   if (edge) ctx.clip(edge);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -113,6 +113,7 @@ export function drawPaper(ctx: Ctx, l: ParchmentLayout, r: Rng, look: PaperLook)
 
 /** The frame: a strong line outside and a thin one within, drawn by hand. */
 export function drawFrame(pen: Pen, l: ParchmentLayout): void {
+  if (l.bare) return;
   const { u } = l;
   const box = (d: number, w: number) => {
     const a = l.x0 - d;

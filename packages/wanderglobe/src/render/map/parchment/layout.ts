@@ -12,12 +12,23 @@ export interface ParchmentLayout {
   y0: number;
   field: number;
   metersPerPixel: number;
+  /** The ground alone, to the picture's edge: a piece that a round map slides over. */
+  bare: boolean;
 }
 
-export function parchmentLayout(size: number, side: number): ParchmentLayout {
-  const field = size * (1 - 2 * PARCHMENT_MARGIN);
-  const x0 = size * PARCHMENT_MARGIN;
-  return { size, u: size / 1024, x0, y0: x0, field, metersPerPixel: side / field };
+/** How a picture is laid out: the pens' size against a sheet's, and whether it is the ground alone. */
+export interface SheetCut {
+  ink?: number;
+  bare?: boolean;
+}
+
+export function parchmentLayout(size: number, side: number, cut: SheetCut = {}): ParchmentLayout {
+  const { ink = 1, bare = false } = cut;
+  const x0 = bare ? 0 : size * PARCHMENT_MARGIN;
+  const field = size - 2 * x0;
+  // A bare piece has pixels for its scale, and its pens the size they are asked for.
+  const u = bare ? ink : (ink * size) / 1024;
+  return { size, u, x0, y0: x0, field, metersPerPixel: side / field, bare };
 }
 
 /** Pixels right and down of a place `x` m east and `y` m north of the middle. */

@@ -93,6 +93,15 @@ describe('the sheet on the picture', () => {
   });
 });
 
+describe('a bare piece for a round map', () => {
+  it('has its ground to the edge, and pens of its own size', () => {
+    const l = parchmentLayout(504, 2250, { bare: true, ink: 1.3 });
+    expect([l.x0, l.field, l.u]).toEqual([0, 504, 1.3]);
+    expect(toPixel(l, -1125, 1125)).toEqual([0, 0]);
+    expect(parchmentLayout(2048, 5000, { ink: 1.5 }).u).toBe(3);
+  });
+});
+
 describe("a caller's marks", () => {
   it('lie where they are on the ground, and never from the far side of the globe', () => {
     const center = new Vec3d(0, 0, 1);

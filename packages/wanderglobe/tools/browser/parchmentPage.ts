@@ -1,7 +1,7 @@
 /** The parchment map's pens on a page of headless Chromium (`tools/parchment.preview.ts`). */
 import { SheetDrawing } from '../../src/render/map/parchment/drawSheet';
+import type { SheetPicture } from '../../src/render/map/parchment/drawSheet';
 import { NAME_FONT } from '../../src/render/map/parchment/names';
-import type { PaperLook } from '../../src/render/map/parchment/paper';
 import type { ParchmentSheet } from '../../src/render/map/parchment/sheet';
 
 const bytes = (b: string): Uint8Array<ArrayBuffer> =>
@@ -32,7 +32,7 @@ export const revive = (json: string): unknown =>
 
 export async function draw(json: string, font: string, options: string) {
   const sheet = revive(json) as ParchmentSheet;
-  const o = JSON.parse(options) as { size: number; look: PaperLook; title?: string };
+  const o = JSON.parse(options) as SheetPicture;
   const face = new FontFace(NAME_FONT, bytes(font).buffer, { style: 'italic', weight: '500' });
   document.fonts.add(await face.load());
   const c = new OffscreenCanvas(o.size, o.size);
@@ -40,6 +40,8 @@ export async function draw(json: string, font: string, options: string) {
     size: o.size,
     look: o.look,
     title: o.title,
+    words: o.words,
+    cut: o.cut,
   });
   const flush = () => d.ctx.getImageData(0, 0, 1, 1);
   const t0 = performance.now();
