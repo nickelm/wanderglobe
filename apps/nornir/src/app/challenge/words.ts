@@ -6,7 +6,7 @@ import { CHALLENGE } from '../../game/challenge';
 import type { Attempt, Challenge, ChallengeRecord, ToGoal } from '../../game/challenge';
 import type { Card } from './play';
 
-const WINDS = [
+export const WINDS = [
   'north',
   'northeast',
   'east',
@@ -17,7 +17,7 @@ const WINDS = [
   'northwest',
 ];
 const WINDS_SHORT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const windOf = (bearing: number) => ((Math.round(bearing / (Math.PI / 4)) % 8) + 8) % 8;
+export const windOf = (bearing: number) => ((Math.round(bearing / (Math.PI / 4)) % 8) + 8) % 8;
 
 /** A distance: whole meters under a kilometer (in tens over a hundred), else kilometers. */
 export function distanceText(m: number): string {

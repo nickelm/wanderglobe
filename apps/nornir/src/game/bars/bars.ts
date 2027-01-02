@@ -40,7 +40,7 @@ export type Deed =
 
 /**
  * Quick Cast, the other weapon, all strengthenings, the group's chant, Charge, breaking free, the next
- * foe; and how one moves by oneself (D-1512): `face`, `stick`, `follow`, and `engage`, which is the
+ * foe, the attack on and off (D-1665); and how one moves by oneself (D-1512): `face`, `stick`, `follow`, and `engage`, which is the
  * first or the second by what one fights with.
  */
 const PLAIN_DEEDS = [
@@ -52,6 +52,7 @@ const PLAIN_DEEDS = [
   'sprint',
   'free',
   'target',
+  'attack',
   'face',
   'stick',
   'follow',

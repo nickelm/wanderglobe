@@ -849,6 +849,86 @@
     },
     {
       "seed": "1983",
+      "package": "WP-3.41",
+      "date": "2027-01-01",
+      "name": "Freksolm: where to hunt",
+      "look": "The village's middle. A visit has the level of whatever you played last. The messages name up to three grounds for it, with way and distance; the compass marks them. Alt+M opens the round map, Alt+= three times brings it close enough to show every ground with its lowest level.",
+      "eye": {
+        "lat": 51.3231,
+        "lon": 113.8415,
+        "height": 1.8,
+        "heading": 310,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.41",
+      "date": "2027-01-01",
+      "name": "Freksolm: the stags' glade",
+      "look": "Four stags of level 4, about a kilometer north of the village, between the hinds (level 2) and the old stags (level 5) farther up. Is the way from one to the next clear?",
+      "eye": {
+        "lat": 51.418784,
+        "lon": 113.909346,
+        "height": 1.8,
+        "heading": 30,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.41",
+      "date": "2027-01-01",
+      "name": "Freksolm: the bulls on the moor",
+      "look": "Four bulls of levels 4 and 5 in the open by the stream, nearly two kilometers northeast. Is that too far to be worth it?",
+      "eye": {
+        "lat": 51.460037,
+        "lon": 114.116551,
+        "height": 1.8,
+        "heading": 0,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.41",
+      "date": "2027-01-01",
+      "name": "Freksolm: the robbers' lookout",
+      "look": "Two robbers of level 5 by the east road, before their camp. They attack on sight: are they seen in time?",
+      "eye": {
+        "lat": 51.396439,
+        "lon": 114.096381,
+        "height": 1.8,
+        "heading": 104,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
       "package": "WP-3.22c",
       "date": "2027-01-01",
       "name": "Freksolm: the foxes by the road",
@@ -1437,6 +1517,26 @@
       "clock": {
         "day": 200,
         "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.307",
+      "date": "2027-01-01",
+      "name": "Freksolm: foxes, to attack or leave alone",
+      "look": "A fox you click on has a level ring round its feet and an arrow over its head, and you do not strike it. F6 or a style begins the attack, and crossed swords show in your frame. A click on the ground lets it go.",
+      "eye": {
+        "lat": 51.340289,
+        "lon": 113.802993,
+        "height": 1.7,
+        "heading": 308.2,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
       },
       "settled": "given",
       "history": "nornir-17"

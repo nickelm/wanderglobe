@@ -3,7 +3,7 @@
  * first fall of whoever leads one. Headless: it is told what happened and answers with what that taught.
  * While the hero is not on its own journey (a visit, a test, a challenge) nothing teaches anything.
  */
-import { CLIMB, killWorth, learn, UNLEARNED, wayOn } from './climb';
+import { CLIMB, killWorth, learn, needAt, UNLEARNED, wayOn } from './climb';
 import type { Learned } from './climb';
 
 export interface Lesson {
@@ -46,6 +46,13 @@ export class Learning {
     return wayOn(this.host.level(), this.into);
   }
 
+  /** The level, the points since it and the points to the next (0: none yet); null off the journey. */
+  get view(): { level: number; into: number; need: number } | null {
+    if (!this.host.on()) return null;
+    const level = this.host.level();
+    return { level, into: this.into, need: needAt(level) };
+  }
+
   /** A foe fell, of so high a level, and the hero had `share` of it; `leads` where it leads a place. */
   felled(name: string, level: number, share: number, leads?: string): Lesson[] {
     const out: Lesson[] = [];
@@ -55,6 +62,11 @@ export class Learning {
     if (leads !== undefined && this.first(`leader ${leads}`))
       this.take(out, `The first fall of ${name}`, CLIMB.leader);
     return out;
+  }
+
+  /** Whether the hero has been at a place of this world. */
+  knows(id: string): boolean {
+    return this.done.has(`${this.seed}/place ${id}`);
   }
 
   /** The hero is at a place. */

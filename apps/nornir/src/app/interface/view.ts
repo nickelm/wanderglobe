@@ -35,12 +35,23 @@ export interface CastView {
   readonly color: string;
 }
 
+/** What the player has learned toward its next level, in points; `need` is 0 where there is none yet. */
+export interface LearnedView {
+  readonly level: number;
+  readonly into: number;
+  readonly need: number;
+}
+
 export interface SelfView extends UnitView {
+  /** Null where nothing is learned: on a visit, on the proving ground. */
+  readonly learned: LearnedView | null;
   /** In points. */
   readonly points: number;
   readonly full: number;
   readonly endurance: number;
   readonly fighting: boolean;
+  /** It swings at its target by itself (D-1665). */
+  readonly attacking: boolean;
   readonly cast: CastView | null;
   /** How far it is to the next blow (0 to 1), and whether that blow will go. */
   readonly swing: { readonly done: number; readonly goes: boolean; readonly color: string | null };
@@ -93,15 +104,26 @@ export type SightId = 'center' | 'inn' | 'guild' | 'temple' | 'ruin';
 
 /** Something on the ribbon or the round map: where it lies, clockwise from north (rad), and how far (m). */
 export interface MarkView {
-  readonly kind: 'goal' | 'place' | 'enemy' | 'friend' | SightId;
+  readonly kind: 'goal' | 'place' | 'enemy' | 'friend' | 'ground' | SightId;
   readonly bearing: number;
   readonly away: number;
-  /** One of the two targets: on the ribbon too, where the others are on the map alone. */
+  /** One of the two targets, or a ground to go to: on the ribbon too, where the others are on the map alone. */
   readonly target?: boolean;
   /** Its words under the ribbon while one looks its way. */
   readonly label?: string;
   /** A word or two that stand under it all the time, where there is room. */
   readonly tag?: string;
+  /** A ground on which somebody lives, as the round map draws it. */
+  readonly ground?: GroundMark;
+}
+
+export interface GroundMark {
+  /** Its radius (m), the lowest level there, and how that compares with one's own. */
+  readonly over: number;
+  readonly level: number;
+  readonly con: ConId;
+  /** One has been there; of the others one has heard. */
+  readonly found: boolean;
 }
 
 export interface MapView {

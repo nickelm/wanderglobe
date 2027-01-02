@@ -20,7 +20,7 @@ export const WAKE = {
   /** And about a stretch of its round on which one that roams finds no ground. */
   round: 20,
   /** The most fighters alive at once: each costs its rules and its figure. */
-  most: 14,
+  most: 20,
 };
 
 /** Why a host made no group: the ground is not known yet, or nobody can stand there. */

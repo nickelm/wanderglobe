@@ -16,6 +16,7 @@
  * and 0 for none; the timed frames are slower by their timers, and the summary's `untimed` is
  * over the others), ?msaa=0 (one sample a pixel in place of four, to measure what the samples
  * cost; WebGPU has no count between),
+ * ?crowd=test (how many animals the machine carries, WP-3.42: a table after some two minutes),
  * ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
  * (WP-2.11b's terrain changes, each switchable), ?grass=off|g1|g1d|g2|mix (the grass carpet, the mix by default since
  * D-332; ?grassTips= its tip contrast, 0 the study's), ?saga=air,glow (the painted saga's
@@ -237,6 +238,7 @@ import type { HeroRecord, Realm } from '../game/hero';
 import { classOf, levelOf } from './proving/classRow';
 import { ClassStore } from './proving/classStore';
 import { foesOf } from './proving/provingFoes';
+import { CrowdCard, CrowdTest } from './world/crowdTest';
 import { ProvingTouch } from './proving/touch';
 import { hasTouch, TouchControls } from './touchControls';
 import { PlayerLight } from './playerLight';
@@ -422,7 +424,8 @@ async function main(): Promise<void> {
       stopDrawing();
       showDeviceLost(`${info.reason}: ${info.message || 'no message'}`);
     },
-    trackTimestamp: benchModule !== null && query.get('timestamps') !== '0',
+    trackTimestamp:
+      (benchModule !== null || query.get('crowd') === 'test') && query.get('timestamps') !== '0',
     // `?uniforms=split` sends each changed uniform in a write of its own, as three does, to
     // measure what one write an object saves (2027-01-01).
     splitUniformWrites: query.get('uniforms') === 'split',
@@ -781,7 +784,6 @@ async function main(): Promise<void> {
     window,
     element: renderer.domElement,
     document,
-    screen: window.screen,
   });
   input.enabled = false;
   /** The free camera (WP-2.22) on the observer; bookmarks live in the browser, per world. */
@@ -1501,8 +1503,58 @@ async function main(): Promise<void> {
       };
       void withCharacter(() => void enter());
     },
-    populate: (haunts) => fight?.populate(haunts),
+    // The crowd test has the land to itself.
+    populate: (haunts) => fight?.populate(crowdTest ? null : haunts),
   });
+  /** `?crowd=test`: how many animals this machine carries (WP-3.42), measured where the walk begins. */
+  const crowdTest =
+    fight && query.get('crowd') === 'test'
+      ? new CrowdTest({
+          gather: (n) => fight!.crowd.gather(n, walker.spot, walker.heading),
+          get standing() {
+            return fight!.crowd.standing;
+          },
+          get complete() {
+            return fight!.crowd.complete;
+          },
+        })
+      : null;
+  const crowdCard = crowdTest && new CrowdCard();
+  let cardMs: number | null = null;
+  let asksCard = false;
+  /** One frame of it: `pageMs` is what the page's own thread took. */
+  const testCrowd = (now: number, frameMs: number, pageMs: number) => {
+    if (!crowdTest || !crowdCard || crowdTest.done || viewParams.mode !== 'walk') return;
+    if (!globe.terrainReady) return;
+    if (!asksCard) {
+      asksCard = true;
+      void renderer
+        .resolveTimestampsAsync('render')
+        .then((ms) => (cardMs = ms || null))
+        .catch(() => undefined)
+        .finally(() => (asksCard = false));
+    }
+    crowdTest.frame({
+      now: now / 1000,
+      frameMs,
+      pageMs,
+      rulesMs: fight!.wolves.ms,
+      cardMs,
+      still: globe.terrain.stats.pending === 0,
+    });
+    // From its first part on every frame has the same size: it is the frame's time that is measured.
+    if (crowdTest.running) pinnedScale ??= renderScale.scale;
+    crowdCard.say(crowdTest.says);
+    if (!crowdTest.done) return;
+    const size = renderer.getDrawingBufferSize(new Vector2());
+    const on = [
+      new Date().toISOString().slice(0, 10),
+      `${size.x} × ${size.y} (${Math.round(renderScale.scale * 100)}%)`,
+      describeAdapter(probe.adapter),
+    ];
+    pinnedScale = null;
+    crowdCard.show(crowdTest.table(on));
+  };
   /** The time each world has come to (WP-3.38). */
   const clocks = new WorldClocks();
   /** The player's heroes (P-097): the one that walks is kept as it goes, apart from any world. */
@@ -2860,11 +2912,16 @@ async function main(): Promise<void> {
       return;
     }
     overlay.record(frameMs, now);
-    if (viewParams.renderScale === 'auto') {
+    if (viewParams.renderScale === 'auto' && pinnedScale === null) {
       const scale = renderScale.record(frameMs, now);
       if (scale !== null) applyRenderScale(scale, now);
     }
-    if (atmosphere.autoQuality && viewParams.mode !== 'map' && globe.terrainReady) {
+    if (
+      atmosphere.autoQuality &&
+      viewParams.mode !== 'map' &&
+      globe.terrainReady &&
+      !crowdTest?.running
+    ) {
       const warming = governor.warming;
       const level = governor.record({
         frameMs,
@@ -3172,6 +3229,7 @@ async function main(): Promise<void> {
       : viewParams.mode === 'map'
         ? `map: ${map.relief.stats.drawn} drawn, L${map.relief.stats.deepest} deepest, ${map.relief.stats.pending} loading`
         : `${ts.drawn} drawn, L${ts.deepest} deepest, ${ts.meshes} meshes, ${ts.pending} loading`;
+    testCrowd(now, frameMs, performance.now() - began);
   });
 }
 

@@ -100,6 +100,7 @@ const AVOIDED: Readonly<Record<Undone, string>> = {
 const SWING_WORDS: Record<SwingState, string> = {
   swinging: 'attacking',
   none: '',
+  idle: '',
   targetDead: 'down',
   notHostile: 'not an enemy',
   sight: 'out of sight',

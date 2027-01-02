@@ -5690,7 +5690,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
 
-### D-831 · 2026-12-21 · holds · The auto-attack without a toggle
+### D-831 · 2026-12-21 · superseded by D-1665 · The auto-attack without a toggle
 
 **Question** (WP-2.126, (d). The auto-attack runs whenever a hostile target is selected, alive, ahead and in reach; its holds show in the target frame rather than as refusals. **Recommendation.** Keep; add a toggle when ranged attacks or social targets arrive.
 
@@ -9857,7 +9857,7 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 
 **Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
 
-### D-1634 · 2027-01-01 · holds · A drag hides the cursor, and locks it at the screen's edge alone
+### D-1634 · 2027-01-01 · superseded by D-1666 · A drag hides the cursor, and locks it at the screen's edge alone
 
 **Question.** Each time the camera turns, the browser says over the picture that Esc gives the cursor back. A page cannot turn these words off; they come with the pointer lock (P-019). **Recommended**, and so in the code (WP-2.299): a drag hides the cursor and does without the lock, and takes it only within 48 px of the screen's edge, where the drag would end. The cursor then reappears where the drag ended, not where it began. The lock no longer asks for raw movement, so that the speed of turning does not change in the middle of a drag; the system's pointer acceleration applies throughout. Turning far to one side still brings the words.
 
@@ -9955,6 +9955,71 @@ One's own blows, misses, parries and the group's blows were not told in words be
 
 **Recommendation:** yes, as a second scale of the same drawing: a sheet of the settlement, its houses, streets, walls and named places, with a strip of the land round it. The map of one's first village is in one's pack from the start, since it is there to help. Elsewhere a mapmaker or the village's head has it, for coins or an errand; a ruin's map, with its old name and its lost quarters, is a find for those who seek the past (P-082). A map once owned belongs to the hero's record. The drawing is the world track's with WP-2.295, who sells it comes with the villagers (WP-3.28), and it should be settled together with the fog of war, which is still to be discussed.
 
+### D-1665 · 2027-01-01 · holds · One attacks when one says so
+
+**Question** (WP-2.307). Whoever was one's target and in reach was struck, unasked (D-831). Niklas: "It should not be enough to target a mob to attack it when you are in range. Hitting a style should get you into combat, or hitting F6. F6 will enable and disable auto-swing." **Recommended**, and so in the code, after the original's rules:
+
+- F6 begins the attack and ends it (an action, `attack`, so its key can be changed; also a button, on Alt+6 where that is free). A style begins it too, even one refused at that moment.
+- It goes on with the next target. A cast with a casting time ends it, and so does one's fall. Who is stunned or asleep, or has a bow in hand, cannot begin it.
+- **Ours:** it ends with the fight, 6 s after the last blow, unless one asked for it after that blow. In the original it goes on until one ends it; then the next stag one clicks on beside oneself is struck, which is what Niklas did not want.
+- Crossed swords in one's own frame say that one attacks, and a single sword that one is in a fight.
+
+Foes and companions swing as before: they choose a target only to strike it. This replaces D-831.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1666 · 2027-01-01 · holds · A drag takes the pointer lock as it begins
+
+**Question** (WP-2.307). With D-1634 the lock came only at the screen's edge. Niklas: "Something we did with the panning seems to have broken the control (mouse capture). It seems to stick." Chromium refuses a page's first lock that comes more than about 5 s after the press, so a long drag could stop at the edge; the hidden cursor also made the page style all its elements anew at the start and the end of each drag. **Recommended**, and so in the code: the lock is taken with the first movement of a drag, with raw movement where the browser has it, as before WP-2.299; a click takes none. The browser's words about Esc are back with it. By Chromium's source they stay away for the rest of the visit once one drag has lasted long enough for them to fade, about 5 s. This replaces D-1634.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1667 · 2027-01-01 · holds · A click beside everybody, a click on oneself, and the target's mark
+
+**Question** (WP-2.307). Niklas: "Clicking on the ground away from a target should unselect it."; "Clicking on yourself should select yourself (friendly target)."; "The selection circle is not strong and visible enough. Maybe also add a 3D arrow hovering over the target to see it?" **Recommended**, and so in the code: a click that meets nobody lets the enemy go, and with no enemy the friend, as Escape does. A click on one's own figure makes one one's own friendly target, whoever stands hidden behind it; who stands before it comes first. The ring is broader, has a dark edge, is as large as the body needs, lies as the ground does and shows faintly through grass and bodies. An arrow turns over the head.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1668 · 2027-01-01 · holds · A hit tells its parts
+
+**Question** (WP-2.307). Niklas: "I need to see a message in the combat window for when I swing and the dmg (and style bonus) and crit (if there is one). Also for left axe (off hand when it swings/hits)." **Recommended**, and so in the code: the parts stand in brackets after the amount, _You hit Räv for 62 (style 20, left hand 18, critical 12)_. Each is a part of the 62. They can overlap: the critical hit raises the style's and the left hand's parts with the rest.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1669 · 2027-01-01 · holds · The experience bar
+
+**Question** (WP-2.307). Niklas: "I don't understand how the XP bar works. And I should be able to hover over it to see like a percentage maybe?" No experience bar was drawn: the lines in one's own frame are health, endurance and mana, and the one under it the time to the next blow. **Recommended**, and so in the code: a violet bar in ten parts, the lowest in one's own frame, shown on a hero's journey alone. Pointing at it says _Experience: 37% of the way to level 4 (1,110 of 3,000)_. The line of the next blow shows only while one attacks.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1670 · 2027-01-01 · holds · Each hand its own blow
+
+**Question** (WP-2.307). Our blow of two weapons is one blow with the damage of both hands at their mean speed. In the original (OpenDAoC) each swing with Left Axe strikes with both hands: each blow does 0.625 + 0.0034 × the points in Left Axe of its damage, a style goes with the main hand alone, and each has its own chance to be evaded, parried or blocked. At 50 points the two together do some 1.59 times one plain blow. **Recommended:** take the original's rule, in a package of its own before the Berserker and the Shadowblade are tuned further, and measure both against the other classes. Until then the one blow stays, and D-1668 names the left hand's part of it.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1673 · 2027-01-01 · holds · Sixteen grounds round Freksolm
+
+**Question** (Niklas, 2027-01-01: "We are going to need lots of mob camps. Now I am unsure where to go here"; then "More camps sounds good"). Where do they lie, and what lives on them? **Decision.** Nine more on Freksolm's sheet, beside the seven that were there: foxes at the wood's edge (levels 1 to 2) and in a glade (2), deer by the west road (2 to 3), bjäror in the wood (3), young wolves (3), stags (4), old stags (5), bulls on the moor (4 to 5), and two robbers on the lookout by the east road (5). Every level has at least two grounds with a foe of its own color, so that one comes back while the other is hunted, and from a ground of each level it is at most 1,100 m to one of the next. Nobody but robbers attacks unasked by day, and none below level 5 (P-093). The far bank stays empty.
+
+**What it asks of the machine.** Up to 19 may now be awake round one spot, so `WAKE.most` rises from 14 to 20. Six more idle animals cost about 0.02 ms of rules a frame on the server; their drawing is not measured on a graphics card.
+
+### D-1674 · 2027-01-01 · holds · Level 5 in about an hour
+
+**Decision** (Niklas, 2027-01-01: "it is probably too long for 90 minutes to L5"). The levels take 8, 13, 18 and 22 fights with an equal, in place of 10, 20, 30 and 40 (`CLIMB.needs`). On the new sheet a simulated viking at ease reaches level 5 after 43 to 47 minutes (before: 92 to 99), a hurried one after about 30, neither with a fall. It misses no blow and knows every way, so a person should need about an hour; that hour is a guess until Niklas has walked it. Its levels come after about 6, 14, 25 and 46 minutes. The first sight of a place counts 100 points, one fight, in place of 200: with sixteen grounds a hero who only walked from one to the next would else have reached level 3. This replaces the 90 to 150 minutes of WP-3.38 and WP-3.41. A hero under way keeps the points it has and needs fewer for the next level.
+
+### D-1675 · 2027-01-01 · holds · One knows the grounds of one's level, and is told of them
+
+**Question.** Which grounds does a hero see before it has been there? **Decision.** Those it has found, and those whose easiest foe is at most one level above it: the village speaks of them. Once there are villagers (WP-3.28) they shall tell it instead. Up to three are the ones to go to, those of one's own color first and then the nearest. They stand on the compass with animal and level, and a line in the messages names them, with way and distance, as one sets out and at each new level.
+
+### D-1676 · 2027-01-01 · holds · The round map has the grounds, the world map has not
+
+**Question** (WP-3.41: "drawn on the map with its animal and level"). **What stands in the way.** The world map's camera stays 100 km up, where a ground of 120 m is about a pixel. **Decision.** The round map draws them, once it is two steps or more closer than at first: a circle as wide as the ground, its lowest level in it, in the color of how that compares; dashed where one has only heard of it. It goes one step closer than before, to 3 km across. Its picture is the world map's and is blurred so near; the parchment map (WP-2.295, world track) is to replace it, and these marks can lie on that one as they are.
+
+### D-1677 · 2027-01-02 · holds · Much life, and no timetable
+
+**Decision** (Niklas, 2027-01-02: "carefully orchestrating the number of foxes and when the player reaches the bandits is folly imo. We just create lots of life and things to explore and quests to do"; "Players may get to 5 in 30 mins or less if they are optimal, but then they will need to proceed ... because the mobs will eventually be gray"). The game is a sandbox that poses as a theme park. The level of the land and the worth of a foe by its color lead a hero onward; how long a level takes is no target any more. This takes the lower bound off D-1674: the simulated climb is checked only for being possible, not too slow (an hour at ease) and not deadly. How full the land becomes, and by which rules, is P-101, which is open; until it is decided D-1576 stands, and nobody lives outside Freksolm's sheet.
+
 ### D-1621 · 2027-01-02 · holds · The green's oaks keep the height that their room allows
 
 **Question** (WP-2.294). A grown oak whose crown fits the room a plan keeps is some 8 m tall where the older model stood 10 m, so a green's great tree stands out less. **Recommendation.** Keep it: a taller oak needs a wider crown, and the plan would have to keep houses farther off.
@@ -10008,6 +10073,18 @@ One's own blows, misses, parries and the group's blows were not told in words be
 **Question** (P-100 (c)). **Recommendation.** Drifts and cushions brighter and broader than in nature in the hollows and on the lee, by D-959; the ridges stay bare.
 
 **Decided** 2027-01-02 (Niklas: "Sounds like a good plan."). Holds as recommended.
+
+### D-1693 · 2027-01-02 · holds · A world that teems, from Freksolm outward, with monsters at its landmarks
+
+**Decision** (P-101; Niklas, 2027-01-02: "We have decided to work from Freksolm; that's fine. I will level up from 1 ... the goal is that I live it from the start"; "monsters are a common thing in this magical world. There will be random trolls around the big mossy boulder. Maybe dirges stalking the ruins. Evil gnome camp that gets refilled quickly by the huge tree stump"). Life comes by rule and far more of it, first round Freksolm and then everywhere. Great boulders, giant stumps, ruins and still waters are lairs. Trolls who live wild may be foes, as P-054 allows; the gnomes are vättar and the dirge is a _gast_, by the Norse rule of D-916. Only what is near the hero exists, as WP-3.22a already has it: a group wakes within 320 m and goes beyond 480 m. The packages are WP-3.42 to WP-3.45, before WP-3.35.
+
+### D-1694 · 2027-01-02 · holds · A ghost is an ordinary figure, pale and half transparent
+
+**Decision** (Niklas, 2027-01-02: "a tried and true way to create ghosts and undead in DAoC is to draw normal mobs with a lot of white and transparency"). Ghosts are the figures the game has, of any people or animal, drawn nearly white and half transparent. No ghost gets a model of its own. Whom a ruin's ghosts were follows from the history: the people who lived there. Those with a body, the draugar, stay solid and are paler at most. It comes with the lairs of WP-3.43.
+
+### D-1695 · 2027-01-02 · holds · An animal is one draw, its poses are worked out once, and far off it costs less
+
+**Question** (WP-3.42). What does an animal cost, and what must go before there can be five times as many? **Found.** The rules are cheap: 80 idle animals take 0.2 ms a frame. The figures were not. Each was four meshes on four skeletons of 51 bones, moved by a mixer of its own at every frame however far away, and drawn whether in the picture or not. Eighty took 4.1 ms of the page's thread a frame (measured in Node on the build machine, without the drawing), and the page's thread is what has just been cleared at some cost (D-1679). **Decision.** The parts are one mesh with the colors in it (`animalBody.ts`). Every clip is played through once, at 30 moments a second, and its bones' matrices kept; a figure looks up two moments and blends them into the engine's `EntitySkeleton` (`bakedClips.ts`). Beyond 35 m an animal has the file's own 1,962 triangles in place of 7,848; beyond 25 m it poses itself at every second frame, beyond 70 m at every fourth; beyond 60 m it casts no shadow; out of the picture it is not drawn. Eighty now take 0.44 ms near by and 0.15 ms far off. No corner of the wolf lies more than 9 mm off the source's pose. **Left out:** cheaper rules for those far off, since they cost next to nothing already.
 
 ### D-1679 · 2027-01-02 · holds · The frame's cost on the page's own thread
 

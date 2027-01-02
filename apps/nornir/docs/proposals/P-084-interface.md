@@ -123,6 +123,13 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 - **Landmarks** (`world/landmarks.ts`; D-1639): pins on the ribbon for a town's middle, its inn, guild hall and temple, and two broken walls for a ruin, with a word under each that has room. Which words have room goes by the bearings alone, so none comes and goes as one turns.
 - **A hollow diamond** before the name of an animal that does not attack unasked (D-1640).
 
+### 13. After the first hero's play (WP-2.307)
+
+- **The attack** is one's own to begin and end: F6, its button, or a style (D-1665). Crossed swords in one's frame say that it is on.
+- **Targets.** A click on the ground lets the target go; a click on oneself makes one one's own friendly target. The mark is a ring on the ground and an arrow over the head (D-1667).
+- **Hits** tell their parts in brackets (D-1668).
+- **Experience** is the lowest bar of one's own frame (D-1669).
+
 ## Stages
 
 | Stage | Package  | Scope                                                                                                                                                               |

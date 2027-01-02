@@ -21,8 +21,8 @@ import type { Walker } from '@nickelm/wanderglobe/reference';
 import { LEVELS } from '../../game/classes';
 import type { CharacterController } from '../../game/character/controller';
 import { querySight } from '../../game/combat';
-import { Wake } from '../../game/director';
-import type { Haunt, Haunts, SheetHaunts, SheetPlace } from '../../game/director';
+import { groundsNear, Wake } from '../../game/director';
+import type { GroundNear, Haunt, Haunts, SheetHaunts, SheetPlace } from '../../game/director';
 import { Learning, LogBook } from '../../game/hero';
 import type { HeroRecord, Lesson } from '../../game/hero';
 import { peopleById } from '../../game/character/peoples';
@@ -53,11 +53,12 @@ import type { FoesGround } from '../proving/foeHost';
 import type { Company } from '../proving/gameInterface';
 import { Pursuing } from '../proving/pursuing';
 import type { Led } from '../proving/pursuing';
-import { TargetRing } from '../proving/targetRing';
+import { TargetMark } from '../proving/targetMark';
 import { WolfHost } from '../proving/wolfHost';
 import type { WalkGround } from '../walkGround';
 import { Bundles } from './bundles';
 import { CampFires } from './campFires';
+import { Crowd } from './crowd';
 import { HeroFinds } from './heroFinds';
 import { holds, WorldGroups } from './worldGroups';
 import type { WorldGroup } from './worldGroups';
@@ -105,13 +106,16 @@ export interface FightPage {
 }
 
 /** Who lives round here: the sheet's, which knows its places, or any other haunts. */
-type Lives = Pick<Haunts, 'near'> & Partial<Pick<SheetHaunts, 'fires' | 'foundAt' | 'placeOf'>>;
+type Lives = Pick<Haunts, 'near'> &
+  Partial<Pick<SheetHaunts, 'fires' | 'foundAt' | 'grounds' | 'placeOf'>>;
 
 export class WorldFight extends Fight implements PlayBody {
   readonly wolves: WolfHost;
   readonly foes: FoeHost;
   /** Who comes and goes. */
   readonly groups: WorldGroups;
+  /** Many animals at once, where they are to be measured (WP-3.42). */
+  readonly crowd: Crowd;
   readonly bag = new Bag({
     character: currentCharacter,
     // What one tries on a visit is not the hero's.
@@ -122,7 +126,7 @@ export class WorldFight extends Fight implements PlayBody {
   readonly pursuing: Pursuing;
   private readonly hero: FightingHero;
   private readonly traces: FightTraces;
-  private readonly ring = new TargetRing();
+  private readonly mark = new TargetMark();
   private readonly turned = new Quaternion();
   private readonly body: Led;
   private pressed: ReadonlySet<Action> = new Set();
@@ -210,6 +214,7 @@ export class WorldFight extends Fight implements PlayBody {
       ready: (d) => walk.laid(d),
       first: (animal) => void figures.load(animal),
     });
+    this.crowd = new Crowd(this.groups, radius);
     this.bundles = new Bundles(relight);
     this.finds = new HeroFinds(
       {
@@ -240,7 +245,13 @@ export class WorldFight extends Fight implements PlayBody {
     this.hud.tallOf = drawnTall;
     this.hunters.push(traces, wolves, foes);
     this.hud.moodOf = (id) => foes.moodOf(id);
-    globe.actors.add(wolves.group, foes.group, traces.traces.group, this.bundles.group);
+    globe.actors.add(
+      this.mark.group,
+      wolves.group,
+      foes.group,
+      traces.traces.group,
+      this.bundles.group,
+    );
     this.company = {
       feetOf: drawnFeet,
       tallOf: drawnTall,
@@ -336,6 +347,7 @@ export class WorldFight extends Fight implements PlayBody {
   empty(): void {
     this.combat.clear(PLAYER);
     this.pursuing.end();
+    this.crowd.clear();
     this.wolves.clear();
     this.foes.clear();
     this.traces.clear();
@@ -371,6 +383,7 @@ export class WorldFight extends Fight implements PlayBody {
     if (this.paused) return;
     const { spot } = this.page.walker;
     this.groups.step();
+    this.crowd.step();
     this.foes.night = this.wolves.rules.night = spot.dot(this.page.globe.sun) < DARK;
     this.wake?.step(this.combat.time, spot.x, spot.y, spot.z);
     const { query } = this.page.walk;
@@ -392,6 +405,13 @@ export class WorldFight extends Fight implements PlayBody {
     const before = this.learning.learned.done.length;
     this.tell(teach());
     return this.learning.learned.done.length > before;
+  }
+
+  /** The grounds the hero knows of round here, the nearest first (WP-3.41). */
+  groundsNear(spot: Readonly<Vec3d>): readonly GroundNear[] {
+    const known = (id: string) => this.learning.knows(id);
+    const { radius } = this.page;
+    return groundsNear(this.lives?.grounds ?? [], spot, this.playerClass.level, known, radius);
   }
 
   /** Learns of the place one comes to, the first time. */
@@ -459,10 +479,6 @@ export class WorldFight extends Fight implements PlayBody {
         }
       }
     this.hero.frame(this.page.walker.body, dt);
-    const { target } = this.combat.get(PLAYER);
-    this.ring.show(
-      target === null ? null : (this.foes.rootOf(target) ?? this.wolves.rootOf(target)),
-    );
   }
 
   /** The player's figure acts what happened. */
@@ -484,9 +500,18 @@ export class WorldFight extends Fight implements PlayBody {
     for (const o of [this.wolves, this.foes, this.traces]) o.place(eye);
     this.bundles.place(eye, this.combat.time);
     const { target } = this.combat.get(PLAYER);
-    const on = target === null ? undefined : this.company.feetOf(target);
-    const lies = on && this.page.walk.query?.slope(on.clone().normalize(), { footprint: RING });
-    if (lies) this.ring.lie(lies.normal);
+    const feet = target === null ? undefined : this.company.feetOf(target);
+    if (target === null || !feet) return this.mark.place(null, eye, 0);
+    const lies = this.page.walk.query?.slope(feet.clone().normalize(), { footprint: RING });
+    const { spec, dead: fallen } = this.combat.get(target);
+    const marked = {
+      feet,
+      radius: spec.radius,
+      tall: spec.height,
+      fallen,
+      normal: lies?.normal ?? null,
+    };
+    this.mark.place(marked, eye, this.combat.time);
   }
 
   /** The numbers over the frame just drawn; none while the walk is not shown. */
