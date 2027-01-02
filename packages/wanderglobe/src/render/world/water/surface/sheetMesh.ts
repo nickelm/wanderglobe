@@ -28,7 +28,7 @@ export const SHEET = {
   /** Rounds in which water's kind and level spread over the dry ground beside it (cells). */
   spread: 3,
   /** Half-width of a channel in cells from which the cells show it, and all of it. */
-  resolved: [1.1, 2.6] as const,
+  resolved: [0.5, 1.2] as const,
   /** Cells to each side that a channel's half-width is taken over. */
   widthReach: 3,
   /** A river's water takes on the sea's look over its last this much of fall (m). */

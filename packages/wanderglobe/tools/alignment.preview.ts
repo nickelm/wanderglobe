@@ -17,6 +17,7 @@
  * (measures a saved record instead of aligning: no GPU, no tiles),
  * PATHS=1 (aligns the footpaths and game trails with the roads, WP-2.6 part C:
  * they ride the record, D-582, and edit no ground — the corridors stay the roads'),
+ * TRACKS=1 (the tracks too, each to its graph's end and not to a laid road),
  * ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}', PLANS=path (also writes every link's plan,
  * the routed line and the ground along it, for tools/profile.preview.ts), ROUTER_GROUND=1 (the
  * profile reads the router's level-5 ground, as generator 27 did, not the drawn ground at the
@@ -117,7 +118,10 @@ it('aligns the network of a world', async () => {
     return previewWorld(gpu, params, COARSE_RESOLUTION, n, built.graph);
   };
   const loaded = env.LOAD ? null : await load();
-  let tasks = linkTasks(built.graph, R, { paths: env.PATHS === '1' });
+  let tasks = linkTasks(built.graph, R, {
+    paths: env.PATHS === '1',
+    ...(env.TRACKS === '1' && { tracks: null }),
+  });
   if (env.NEAR) {
     const near = env.NEAR.split(';').map((q) => {
       const [lat, lon, km] = q.split(',').map(Number) as [number, number, number];

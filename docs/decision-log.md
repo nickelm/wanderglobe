@@ -9955,6 +9955,60 @@ One's own blows, misses, parries and the group's blows were not told in words be
 
 **Recommendation:** yes, as a second scale of the same drawing: a sheet of the settlement, its houses, streets, walls and named places, with a strip of the land round it. The map of one's first village is in one's pack from the start, since it is there to help. Elsewhere a mapmaker or the village's head has it, for coins or an errand; a ruin's map, with its old name and its lost quarters, is a find for those who seek the past (P-082). A map once owned belongs to the hero's record. The drawing is the world track's with WP-2.295, who sells it comes with the villagers (WP-3.28), and it should be settled together with the fog of war, which is still to be discussed.
 
+### D-1621 · 2027-01-02 · holds · The green's oaks keep the height that their room allows
+
+**Question** (WP-2.294). A grown oak whose crown fits the room a plan keeps is some 8 m tall where the older model stood 10 m, so a green's great tree stands out less. **Recommendation.** Keep it: a taller oak needs a wider crown, and the plan would have to keep houses farther off.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."; on the pictures: "Love the new trees in Freksolm! And the colored ones."). Holds as recommended.
+
+### D-1622 · 2027-01-02 · holds · Palms and acacias keep their older models until the rain forest's package
+
+**Question** (WP-2.294). The tree kit has no grown palm or acacia. **Recommendation.** They wait for the package that builds a real rain forest, with vines, creepers and undergrowth, which needs them anyway.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1623 · 2027-01-02 · holds · A temple of trees hands over the places of its leaves
+
+**Question** (WP-2.294). The engine draws leaf masses wherever a plan names them (`leafMasses`), and no plan does yet. **Recommendation.** The settlements session writes the living temple's list and hangs its lights by `massPlaces`.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1624 · 2027-01-02 · holds · Roads keep out of lakes and ponds too, in a package of its own
+
+**Question** (WP-2.296 (1)). The planner does not know the ponds, and a lake has none of the rules that now hold beside a river: in the first 480 links of seed 1983, 90 stretches (8.3 km) have their design below a lake's or a pond's level. **Recommendation.** A package that gives the planner the ponds: WP-2.309.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1684 · 2027-01-02 · holds · Junctions that stand in a river move to the bank with the next generator
+
+**Question** (WP-2.296 (2)). The stretches of road still in a channel of seed 1983 begin at two nodes of the graph that stand 20 and 32 m inside a river. **Recommendation.** Move such a node to the bank in the graph when `GENERATOR_VERSION` next changes.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1685 · 2027-01-02 · holds · The sunken roads beside cascades are looked at with the river banks
+
+**Question** (WP-2.296 (3)). Of 40 short stretches still under water outside any channel (1.4 km on seed 1983), 32 have a design over the water and no bed built up to it; why is not known. **Recommendation.** Find out in WP-2.231b, beginning with road 262, which has six of them.
+
+**Decided** 2027-01-02 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-1645 · 2027-01-02 · holds · The mountains come right after the river banks
+
+**Question** (P-100 (a)). High country is a third of the land and its weakest part. **Recommendation.** WP-2.300 to WP-2.303 after WP-2.231b, ahead of the night light and the rolling fields.
+
+**Decided** 2027-01-02 (Niklas: "Sounds like a good plan."). Holds as recommended.
+
+### D-1646 · 2027-01-02 · holds · The mountains do not wait for paint-overs
+
+**Question** (P-100 (b)). **Recommendation.** Use pictures from Gemini if they come before WP-2.300 starts, and do not wait for them.
+
+**Decided** 2027-01-02 (Niklas: "I'm holding off on the Gemini work so far; seems like you have a good plan."). Holds as recommended; no pictures are expected.
+
+### D-1647 · 2027-01-02 · holds · Flowers and cushions larger than life in the hollows, sober ridges
+
+**Question** (P-100 (c)). **Recommendation.** Drifts and cushions brighter and broader than in nature in the hollows and on the lee, by D-959; the ridges stay bare.
+
+**Decided** 2027-01-02 (Niklas: "Sounds like a good plan."). Holds as recommended.
+
 ### D-1679 · 2027-01-02 · holds · The frame's cost on the page's own thread
 
 **Decision** (WP-2.308; Niklas, 2027-01-01: "Yes, go ahead with the page thread's cost"; his runs of `?bench=village` on an NVIDIA desktop, 2878 × 1546, Chrome). The frame rate there was set by the page's own thread, 39 ms a frame at first, and not by the GPU. What was found by measuring and taken away, with the picture unchanged: the look-ahead asked for data of tiles that were already built (5,129 tiles generated in a run, now 1); the forest placed its parts again at every step (D-1590's kin; parts are kept and cut in place); three wrote every changed uniform of an object as a write of its own (4,928 writes a frame, now some 360: `writeUniformsOnce`), and every scene-wide value sat in each object's own block (`sceneUniform`, `sceneArray`: the render group); the terrain's cut walked from the six roots at 8 µs a node (4.3 ms a frame, now 1.0); the grass sent its whole field at every upload, copied it at every 4 m and looked at all of it every 6 s (3.4 ms, now 1.7, and at rest where nothing changes). His run of 2027-01-02: 36.1 frames a second against 20.4 at the start and 28.7 before this round, the page thread at 19.7 ms, 19 frames over 50 ms against 285. The GPU's scene pass, 23 ms at full resolution, is what limits now.
@@ -9963,9 +10017,9 @@ One's own blows, misses, parries and the group's blows were not told in words be
 
 **Decision.** The adaptive render scale stood at its floor of 35 % in play on that machine (Niklas read 1007 × 541 in a window of 2878 × 1546, and had not noticed why the picture was soft): its frames were slow by the page thread, and a step down was never checked against the frame time it bought. Every step down is now a trial, kept only if the ordinary frame gets shorter by a share (`SHARE` 0.35) of what the pixels alone would give, and taken back otherwise (`renderScale.ts`'s header has the rule). Replayed on his four recorded runs the scale stays at full for 98 % of the time. **Known and accepted for now:** the controller is some 870 lines with many states and was judged by simulated machines, not in a browser; a page-bound machine capped at 30 frames a second changes scale some 79 times an hour; a blunter rule (a floor of 70 %) would be a few lines, if this one misbehaves in play.
 
-### D-1681 · 2027-01-02 · open · The quality governor on a machine the page thread limits
+### D-1681 · 2027-01-02 · holds · The quality governor stays as it is on a machine the page thread limits
 
-**Question.** The governor lowered the volumetrics and the particles only once the render scale had reached its floor. With D-1680 the scale stays up on a page-bound machine, so the governor no longer steps there. **Today** that stands. **Recommendation:** leave it, until a level is known to relieve the page thread (the grass's range would; the volumetrics do not); a signal of its own from the controller would change the public surface.
+**Decision** (Niklas, 2027-01-02: "Leave the governor as it is"). The governor lowered the volumetrics and the particles only once the render scale had reached its floor. With D-1680 the scale stays up on a page-bound machine, so the governor no longer steps there, and that stands: none of its levels is known to relieve the page thread, and a signal of its own from the controller would change the public surface.
 
 ### D-1682 · 2027-01-02 · holds · The village path lies on the plan the app grows
 

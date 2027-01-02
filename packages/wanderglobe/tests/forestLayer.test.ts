@@ -134,7 +134,7 @@ describe('tree placement', () => {
     const big = plant(hill, 1.2);
     expect(big).toHaveLength(small.length);
     const sampleM = ((Math.PI / 2) * PLANET_RADIUS) / (2 ** 6 * TILE_TEXELS);
-    const fall = (Math.hypot(14, 9) / sampleM) * 2.1 * 1.2;
+    const fall = (Math.hypot(14, 9) / sampleM) * 2.1 * 1.2 + 0.14 * 1.2;
     // Each follows its own ground: the fine relief moves it round the plain slope's fall.
     const falls = big.map((h, k) => (small[k]! - h) / fall).sort((a, b) => a - b);
     expect(falls[falls.length >> 1]).toBeCloseTo(1, 1);

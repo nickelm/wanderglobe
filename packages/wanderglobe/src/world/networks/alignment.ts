@@ -234,10 +234,14 @@ export function roundCorner(
   return { points, tangent, violation };
 }
 
-/** Douglas–Peucker simplification to within `tol` m, keeping both ends; collinear points go at 0. */
+/**
+ * Douglas–Peucker simplification to within `tol` m, keeping both ends; collinear points go at 0.
+ * A chord from point `a` to point `b` that `clear` refuses is split as if it strayed too far.
+ */
 export function simplify(
   path: readonly (readonly [number, number])[],
   tol: number,
+  clear?: (a: number, b: number) => boolean,
 ): [number, number][] {
   const n = path.length;
   if (n <= 2) return path.map((p) => [p[0], p[1]]);
@@ -263,7 +267,7 @@ export function simplify(
         at = i;
       }
     }
-    if (at >= 0 && worst > Math.max(tol, 1e-6)) {
+    if (at >= 0 && worst > 1e-6 && (worst > tol || (clear && !clear(a, b)))) {
       keep[at] = 1;
       stack.push([a, at], [at, b]);
     }

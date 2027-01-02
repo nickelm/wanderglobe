@@ -279,6 +279,9 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
   const wavesAt = attribute('waves', 'vec4') as V4;
 
   const m = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: true });
+  // Three draws a clear two-sided material twice, its backs first. The sheet reads what lies under
+  // it from a copy and writes its depth, so that one draw gives the same picture.
+  m.forceSinglePass = true;
   m.name = 'water surface';
   const apIn = varyingProperty('vec3', 'vWaterInscatter');
   const apTr = varyingProperty('vec3', 'vWaterTransmittance');
