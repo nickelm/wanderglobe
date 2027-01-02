@@ -41,6 +41,7 @@ const COLORS = [
   'endurance',
   'mana',
   'thinMana',
+  'learned',
   'enemy',
   'friend',
   'tileInk',

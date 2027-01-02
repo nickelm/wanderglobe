@@ -476,12 +476,63 @@
   outline: 2px solid var(--chosen);
 }
 
-.ni-fighting {
-  visibility: hidden;
+.ni-fighting,
+.ni-attacking {
+  display: none;
 }
 
-.ni-in-combat .ni-fighting {
-  visibility: visible;
+/* One sword in a fight, two crossed while one strikes. */
+.ni-in-combat:not(.ni-at-it) .ni-fighting,
+.ni-at-it .ni-attacking {
+  display: block;
+}
+
+/* What one has learned toward the next level, in ten parts. */
+.ni-learned {
+  position: relative;
+  margin: 2px -4px -5px;
+  padding: 3px 4px;
+}
+
+.ni-learned-way {
+  position: relative;
+  height: 5px;
+  --fill: var(--learned);
+  background: var(--trough);
+  outline: 1px solid color-mix(in srgb, var(--edge) 80%, var(--ink));
+}
+
+.ni-learned-way::after {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(10% - 1px),
+    var(--ink) calc(10% - 1px) 10%
+  );
+  opacity: 0.55;
+  content: '';
+}
+
+.ni-learned-text {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  z-index: 2;
+  display: none;
+  padding: 3px 8px;
+  color: #ffffff;
+  font-size: 13px;
+  text-shadow: none;
+  white-space: nowrap;
+  background: #221b15;
+  border-radius: 7px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.ni-learned:hover .ni-learned-text {
+  display: block;
 }
 
 .ni-self > .ni-effects {
@@ -1119,17 +1170,6 @@
 /* Of one whose name is off, only what holds it. */
 .ni-plate.ni-bare > :not(.ni-effects) {
   display: none;
-}
-
-/* ---- A drag turns the view: no cursor, and nothing under it lights up (`inputManager.ts`) ---- */
-
-.turning,
-.turning * {
-  cursor: none !important;
-}
-
-.turning .ni * {
-  pointer-events: none !important;
 }
 
 /* ---- The round map ---- */

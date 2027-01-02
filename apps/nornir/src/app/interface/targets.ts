@@ -9,7 +9,7 @@ import { ConSign } from './conSign';
 import { button, el, fillOf, flagOf, shownOf, Slot, textOf, titleOf } from './dom';
 import { Effects } from './effects';
 import { iconPicture } from './icons';
-import type { CastView, SelfView, TargetView } from './view';
+import type { CastView, LearnedView, SelfView, TargetView } from './view';
 
 type Ask = (a: Action) => void;
 
@@ -85,7 +85,20 @@ class TargetPanel {
   }
 }
 
+const grouped = new Intl.NumberFormat('en-US');
+
+/** What the experience bar says of itself (D-1669). */
+export function learnedWords({ level, into, need }: LearnedView): string {
+  if (need <= 0) return `Experience: level ${level} is the last there is for now`;
+  const share = Math.floor((100 * into) / need);
+  return `Experience: ${share}% of the way to level ${level + 1} (${grouped.format(into)} of ${grouped.format(need)})`;
+}
+
 class SelfPanel {
+  private readonly learned = el('ni-learned');
+  private readonly learns = shownOf(this.learned);
+  private readonly learnedDone: (share: number) => void;
+  private readonly learnedText: Slot<string>;
   readonly el = el('ni-self');
   private readonly name: Slot<string>;
   private readonly points: Slot<string>;
@@ -95,6 +108,8 @@ class SelfPanel {
   private readonly hasMana = shownOf(this.mana.el);
   private readonly effects = new Effects(10);
   private readonly fighting: Slot<boolean>;
+  private readonly attacking: Slot<boolean>;
+  private readonly swings: Slot<boolean>;
   private readonly chosen: Slot<boolean>;
   private readonly cast = el('ni-cast');
   private readonly casting = shownOf(this.cast);
@@ -125,10 +140,12 @@ class SelfPanel {
     this.swingDone = fillOf(swingFill);
     const sword = el('ni-fighting', 'span', iconPicture('sword', { size: 14 }));
     sword.title = 'In combat';
+    const swords = el('ni-attacking', 'span', iconPicture('swords', { size: 15 }));
+    swords.title = 'You are attacking';
     const panel = el(
       'ni-back ni-unit',
       'div',
-      el('ni-head', 'div', name, sword, points),
+      el('ni-head', 'div', name, sword, swords, points),
       this.health.el,
       el('ni-two', 'div', this.endurance.el, this.mana.el),
     );
@@ -138,8 +155,19 @@ class SelfPanel {
       ask('friendSelf');
     });
     this.fighting = flagOf(panel, 'ni-in-combat');
+    this.attacking = flagOf(panel, 'ni-at-it');
+    this.swings = shownOf(this.swing);
     this.chosen = flagOf(panel, 'ni-picked');
     this.tip = titleOf(panel);
+    const learnedFill = el('ni-fill');
+    const learnedText = el('ni-learned-text');
+    const way = el('ni-learned-way', 'div', learnedFill);
+    this.learned.append(way, learnedText);
+    this.learnedDone = fillOf(learnedFill);
+    this.learnedText = textOf(learnedText);
+    // Its words come over it at once; the frame's own title stays away meanwhile.
+    this.learned.title = '';
+    panel.append(this.learned);
     this.el.append(this.cast, this.effects.el, panel, this.swing);
   }
 
@@ -156,11 +184,19 @@ class SelfPanel {
       }. Click: you are your own friendly target`,
     );
     this.fighting.set(s.fighting);
+    this.attacking.set(s.attacking);
+    this.swings.set(s.attacking);
     this.chosen.set(chosen);
     this.effects.show(s.effects);
     this.move(s.cast, s.swing.done);
     this.swingGoes.set(s.swing.goes);
     this.swingColor.set(s.swing.color);
+    this.learns.set(s.learned !== null);
+    if (s.learned) {
+      const { into, need } = s.learned;
+      this.learnedDone(need > 0 ? into / need : 1);
+      this.learnedText.set(learnedWords(s.learned));
+    }
   }
 
   move(cast: CastView | null, swing: number): void {

@@ -28,6 +28,8 @@ export interface WolfPose {
   walked: number;
   /** Slowed by _Hamstring cut_. */
   slowed: boolean;
+  /** How far it is from the eye (m), as of the last frame: what is far off is drawn for less. */
+  away?: number;
 }
 
 /** A moment the rules announce. */

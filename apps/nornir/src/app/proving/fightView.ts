@@ -9,8 +9,8 @@
  *   blow, on a spring. **A wind-up** leans the striker back over the wind-up and throws it forward
  *   when the blow lands. **A fall** tips the dummy onto its back; it stands again
  *   when the rules revive it. No gore, nothing left lying (Tone Rules).
- * - **The target** wears an amber ring at its foot, a dummy's or a wolf's (whose figures
- *   `ProvingWolves` draws). **The player**, fallen, lies face down ahead of the camera until it
+ * - **The target** has a ring round its feet and an arrow over its head (`targetMark.ts`), whoever
+ *   draws it. **The player**, fallen, lies face down ahead of the camera until it
  *   rises.
  */
 import {
@@ -29,9 +29,9 @@ import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import type { Combat, CombatEvent, Fighter } from '../../game/combat';
-import type { ProvingDummy } from '../../game/proving';
+import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { SceneExtra } from './scene';
-import { TargetRing } from './targetRing';
+import { TargetMark } from './targetMark';
 
 /** The dummies' colors (sRGB): straw, timber, leather; the post and the foot are timber. */
 const LOOKS = [
@@ -134,14 +134,18 @@ export class FightView implements SceneExtra {
   /** The player's fall onto its back (0 standing, 1 down). */
   playerFall = 0;
   private playerWindup: Windup | null = null;
-  private readonly ring = new TargetRing();
-  /** The root of a fighter drawn elsewhere (a wolf, WP-2.127), for the target's ring. */
-  rootOf: ((id: string) => Group | undefined) | null = null;
+  private readonly mark = new TargetMark();
+  private marked: string | null = null;
+  /** Where the feet of a fighter drawn elsewhere (a wolf, WP-2.127) are, for the target's mark. */
+  feetOf: ((id: string) => Readonly<Vec3d> | undefined) | null = null;
+  private readonly normal = new Vec3d();
 
   constructor(
     readonly combat: Combat,
     dummies: readonly ProvingDummy[],
+    private readonly ground: ProvingGround,
   ) {
+    this.group.add(this.mark.group);
     dummies.forEach((d, i) => {
       const v = new DummyView(d, LOOKS[i % LOOKS.length]);
       this.dummies.set(d.spec.id, v);
@@ -233,11 +237,7 @@ export class FightView implements SceneExtra {
       v.flash = Math.max(0, v.flash - dt / 0.18);
       for (const m of v.materials) m.emissive.setScalar(0.55 * v.flash);
     }
-    // The ring at the target's foot: a dummy's, or another figure's (a wolf's, `rootOf`).
-    const { target } = player;
-    this.ring.show(
-      target === null ? null : (this.dummies.get(target)?.root ?? this.rootOf?.(target)),
-    );
+    this.marked = player.target;
   }
 
   /** The player's lean for the scene's figure (rad, forward positive): fallen, face down ahead. */
@@ -247,6 +247,21 @@ export class FightView implements SceneExtra {
 
   /** Places every dummy relative to the eye (Rule 4). */
   place(eye: Readonly<Vec3d>): void {
+    const target = this.marked === null ? undefined : this.combat.fighters.get(this.marked);
+    const feet = target && (this.dummies.get(target.id)?.feet ?? this.feetOf?.(target.id));
+    this.mark.place(
+      target && feet
+        ? {
+            feet,
+            radius: target.spec.radius,
+            tall: target.spec.height,
+            fallen: target.dead,
+            normal: normalAt(this.ground, feet, this.normal),
+          }
+        : null,
+      eye,
+      this.combat.time,
+    );
     for (const v of this.dummies.values()) {
       placeCameraRelative(v.root, v.feet, eye);
       const u = v.feet.clone().normalize();
@@ -280,6 +295,18 @@ export class FightView implements SceneExtra {
     v.tiltX.v += ROCK * strength * along;
     v.tiltZ.v += ROCK * strength * across;
   }
+}
+
+/** How the ground lies at a point, from its heights round it. */
+function normalAt(ground: ProvingGround, at: Readonly<Vec3d>, out: Vec3d): Vec3d {
+  const { x, y } = ground.local(out.copy(at).normalize());
+  const { east, north } = localFrame(out);
+  const over = (dx: number, dy: number) => ground.groundAt(x + dx, y + dy) ?? 0;
+  const s = 0.6;
+  return out
+    .addScaled(east, (over(-s, 0) - over(s, 0)) / (2 * s))
+    .addScaled(north, (over(0, -s) - over(0, s)) / (2 * s))
+    .normalize();
 }
 
 function approach(x: number, to: number, step: number): number {

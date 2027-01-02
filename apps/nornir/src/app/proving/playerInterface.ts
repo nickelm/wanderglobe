@@ -195,7 +195,7 @@ export abstract class PlayerInterface implements BarsHost {
           },
           () => (this.drawn = -Infinity),
         ),
-        shut: () => (this.me.inCombat ? 'Not in a fight' : null),
+        shut: () => (this.me.inCombat ? 'You are in a fight' : null),
       },
       this.skins,
       this.layouts,
