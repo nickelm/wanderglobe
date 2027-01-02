@@ -47,6 +47,7 @@
  *   gusts roll over the meadow as waves along the wind at about half its speed (WIND_WAVE and
  *   a longer swell), each clump stirring slowly at its own phase. The phases advance on the
  *   CPU, so a change of wind changes the speed, never the place, of a wave.
+ * - **Who passes** parts the tall grass, clumps and heads (`passerBend.ts`).
  */
 import {
   BufferAttribute,
@@ -108,6 +109,7 @@ import { LAPSE_RATE } from '../../../world/climate';
 import { NO_LAKE } from '../../../world/gpu/tileSynth';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import { airVelocity } from '../../../world/weather/wind';
+import { bentNode } from './passerBend';
 import { habitabilityAt } from '../../common/habitabilityTexture';
 import { latticeHashNode } from '../../common/latticeHash';
 import { earthElevationNode } from '../../common/seasons';
@@ -234,6 +236,8 @@ const WIND_WAVE = 14;
 const WIND_SWELL = 3 * WIND_WAVE;
 const WAVE_SPEED = [0.45, 0.4] as const;
 const STIR = 1.7;
+/** Grass gives way to who passes (`passerBend.ts`) from the first height (m) on, wholly at the second. */
+const TALL_GRASS = [0.14, 0.34] as const;
 
 /**
  * The blades' shade at the base and at the tip round the ground's albedo (D-304: the carpet
@@ -1381,7 +1385,18 @@ export class GrassLayer {
             .add(up.mul(local.y.mul(tall)))
             .add(az.mul(local.z.mul(wide))),
         )
-        .add(bend);
+        .add(bend)
+        .toVar();
+      // Tall grass parts for who passes (WP-2.228b), short grass stays.
+      const rel = (v: Node) => modelWorldMatrix.mul(vec4(v as V3, 1)).xyz as V3;
+      p.addAssign(
+        bentNode(rel(p), {
+          foot: rel(base),
+          up: up as V3,
+          height: height as F,
+          flex: smoothstep(...TALL_GRASS, height) as F,
+        }),
+      );
       const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 3);
       apIn.assign(ap.inscatter);
       apTr.assign(ap.transmittance);
@@ -1479,7 +1494,21 @@ export class GrassLayer {
       normalV.assign(normalize(up.sub(S.xyz)));
       const { along, lean } = this.sway(p0 as V3, up as V3, float(0) as F);
       const w = layer.mul(layer);
-      const p = p0.add(up.mul(lift)).add(along.mul(lean.mul(SHELL_HEIGHT).mul(w).mul(fade)));
+      const p = p0
+        .add(up.mul(lift))
+        .add(along.mul(lean.mul(SHELL_HEIGHT).mul(w).mul(fade)))
+        .toVar();
+      // The layers lie down under who passes, as far as a node a meter can show it.
+      const rel = (v: Node) => modelWorldMatrix.mul(vec4(v as V3, 1)).xyz as V3;
+      const grown = K.x.mul(SHELL_HEIGHT);
+      p.addAssign(
+        bentNode(rel(p), {
+          foot: rel(p0),
+          up: up as V3,
+          height: grown as F,
+          flex: smoothstep(...TALL_GRASS, grown) as F,
+        }),
+      );
       const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 3);
       apIn.assign(ap.inscatter);
       apTr.assign(ap.transmittance);

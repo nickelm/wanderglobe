@@ -11,7 +11,7 @@
  * layers, the paint's parts). The debug panel's lists of those modes and its parsers of the URL
  * switches are on `/dev` (WP-2.137, D-810). A game's figures, rigid or skinned, draw through the
  * `EntityLayer` (`WorldScene.entities`) in an `entityMaterial`, posed by an `EntitySkeleton`
- * (WP-2.120, P-051); the ramp's classes (`RAMP`) and a tunnel's light at a figure (`IndoorLight`)
+ * (WP-2.120, P-051), and the plants near the camera give way to them (`WorldScene.passers`); the ramp's classes (`RAMP`) and a tunnel's light at a figure (`IndoorLight`)
  * are here for its materials. The water's own surface over the terrain's painted water, behind the
  * caller's flag, is `attachWaterSurface` (docs/water/water-surface.md), and the mist, spray and
  * rainbows at the waterfalls, behind a flag of their own, `attachWaterfallMist`
@@ -53,6 +53,7 @@ export { EntityLayer, EntitySkeleton, entityMaterial } from './world/entities';
 export type { Entity, EntityMaterialOptions, EntityOptions } from './world/entities';
 export { castShadows, SHADOW_CASTERS } from './world/lighting/objectShadow';
 export type { ShadowCaster } from './world/lighting/objectShadow';
+export type { Passer, Passers } from './world/ground/passers';
 export { ChaseCamera, DEFAULT_RIG } from './world/camera/chaseCamera';
 export type { ChaseRig, ChaseTarget } from './world/camera/chaseCamera';
 export { ObserverCamera, OBSERVER_MIN_HEIGHT } from './world/camera/observerCamera';

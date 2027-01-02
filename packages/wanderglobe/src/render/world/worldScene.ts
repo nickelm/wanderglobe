@@ -54,6 +54,9 @@ import { ForestLayer } from './forest/forestLayer';
 import { GrassLayer } from './ground/grassLayer';
 import { FLOOR_KIT } from './ground/coverKit';
 import { GroundCoverLayer } from './ground/groundCoverLayer';
+import { showPassers } from './ground/passerBend';
+import { PASSERS, Passers } from './ground/passers';
+import type { Passer } from './ground/passers';
 import { FieldBoundaryLayer } from './fields/boundaryLayer';
 import { GlobeMesh } from '../common/globeMesh';
 import { PlanetLighting } from './lighting/planetLighting';
@@ -141,6 +144,8 @@ const PICTURE = /^(ground|ground depth|Background.*|post .*|bloom .*|Character)$
 /** How long a cover stays for the pipelines of the rest, once those are there (ms). */
 const REST_PATIENCE = 4000;
 
+/** The chase camera's reference point over the feet of what it follows (m), a figure's eye. */
+const FOLLOWED_EYE = 1.62;
 /** The grass and its roots stand this near the eye at most (m). */
 const GRASS_NEAR = 100;
 /** How far beside a cleared line a tree's crown may stand in it (m). */
@@ -164,6 +169,14 @@ export class WorldScene {
    * once, posed and placed by their owners in `beforeDraw`, culled and placed camera-relative here.
    */
   readonly entities = new EntityLayer();
+  /**
+   * Who passes among the plants near the camera (WP-2.228b): ferns, bushes, saplings, tall grass and
+   * flowers bend away from them. By default the shown figures of `entities` and what the chase camera
+   * follows on foot; a game names its own by `passers.set(figures)`; `passers.enabled` switches it.
+   */
+  readonly passers = new Passers(() => this.figures());
+  private readonly passing: Passer[] = [];
+  private readonly followed = { id: 'followed', feet: new Vec3d(), radius: 0.35, height: 1.8 };
   /**
    * Called each frame once the camera has moved, before drawing, with the eye:
    * where actor owners place their objects camera-relative.
@@ -903,6 +916,19 @@ export class WorldScene {
     this.camera.updateProjectionMatrix();
   }
 
+  /** The passers while the host has named none. */
+  private figures(): readonly Passer[] {
+    const out = this.passing;
+    out.length = 0;
+    this.entities.passers(this.lastEye, PASSERS.range, out);
+    const { pos, up, onGround } = this.chase.target;
+    if (this.mode !== 'chase' || !onGround) return out;
+    // Its figure may be one of the entities already.
+    const feet = this.followed.feet.copy(pos).addScaled(up, -FOLLOWED_EYE);
+    if (!out.some((p) => p.feet.distanceTo(feet) < 1)) out.push(this.followed);
+    return out;
+  }
+
   /** Advances camera easing and renders one frame. `dt` is real seconds since the last frame. */
   render(dt: number): void {
     const tiles = this.useTiles && this.terrainReady;
@@ -1047,6 +1073,8 @@ export class WorldScene {
       { eye: o.eye, forward: o.forward, up: o.up, fovY, aspect: this.camera.aspect },
       entityShadows ? this.sun : null,
     );
+    this.passers.update(o.eye, effectDt);
+    showPassers(this.passers);
     // After the owners have moved their sources and fired their events this frame. No wind
     // in a tunnel (as of the last frame's place).
     const w = this.weatherState.wind.value;
