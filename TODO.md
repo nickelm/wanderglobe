@@ -492,7 +492,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
   - [ ] _The name over the hero_ a little larger, with a last name, a title and room for a guild; and _a list of the keys_ in the interface (to the class and interface session).
   - [ ] _A mill some 5 m from its stream_; the mill itself is "really cool!" at 35.958268, -74.849534 on seed 1983 (to the settlements session).
   - [ ] _The ford beside that mill_: a street through the water where a bridge might stand, and grass grows in the water on the road's verges (world track).
-  - [ ] _The stream at that ford_: no bridge is fine, the water is not: "a little ugly here. I wish it was more translucent so you could see the shallow bottom" (world track, with the grass in it).
+  - [x] _The stream at that ford_: no bridge is fine, the water is not: "a little ugly here. I wish it was more translucent so you could see the shallow bottom" (world track, with the grass in it). The painted water near the eye goes by its true depth now (`RIVER_NEAR`), and the clear surface lies on narrower streams (`SHEET.resolved`).
+  - [ ] _The clear surface is missing where the street crosses that ford_: the painted water shows there, pale and without the bed's stones, and bulges a little (with WP-2.231b).
   - [x] _The lights in the crowns of a Celtic village_, too large and bright from afar at night: small lights are held at 2.4 pixels in place of 6 and dim with their area (`lightPoints.ts`); single lamps as before. To be seen on a frame.
   - [ ] _Full screen by itself, and Chrome's word on Esc at every turn of the camera_ (to the class and interface session, which has the input).
 - **Niklas's review places, G14, 2027-01-01, night.** Good: the stone circles of Luanenaeth, the desert's sagebrush, one speed on every slope, Satholow (30 fps), the hound of Platholt, and the highlands at 27.702675, -54.545431 ("Look at all the fine detail in this area: awesome").
