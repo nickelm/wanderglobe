@@ -103,7 +103,7 @@ describe('waking and putting away', () => {
   });
 
   it('never has more alive than the frame can carry', () => {
-    const many = Array.from({ length: 12 }, (_, i) => haunt(`h${i}`, 20 * i));
+    const many = Array.from({ length: WAKE.most }, (_, i) => haunt(`h${i}`, 5 * i));
     const { groups, stay } = land(many);
     stay(0, 20);
     const alive = [...groups.values()].reduce((n, g) => n + g.living, 0);
@@ -142,5 +142,20 @@ describe('the ground of a camp', () => {
     expect(campOn(ground(-10, Infinity, 5), far, here, R)).toBe('wait');
     expect(campOn(ground(1_000), far, here, R)).toBe('never');
     expect(campOn(ground(-10), { outside: () => 20 }, here, R)).toBe('never');
+  });
+});
+
+describe('when the land is full', () => {
+  it('keeps the nearest: who is far gives its place, but nobody who fights', () => {
+    const crowd = Array.from({ length: WAKE.most / 2 }, (_, k) => haunt(`f${k}`, 200 + k));
+    const { groups, stay } = land([...crowd, haunt('a', 420), haunt('b', 425)]);
+    stay(0, 30);
+    expect(groups.size).toBe(WAKE.most / 2);
+    groups.get('f0')!.fighting = true;
+    // From here the two on the other side are near, and the crowd is far but not yet left behind.
+    stay(460, 3);
+    expect(groups.has('a') && groups.has('b')).toBe(true);
+    expect(groups.size).toBe(WAKE.most / 2);
+    expect(groups.has('f0')).toBe(true);
   });
 });

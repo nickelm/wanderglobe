@@ -11,6 +11,7 @@
  * - `many`: eight draws in a row, 10 m from the eye, of the kobolds who rob, the draugar by day, the
  *   bärsärkar, the ulvhednar, the galtbärsärkar, the huskarlar, the människor who rob and, 20 m off, the trolls:
  *   what a kind has in common shows.
+ * - `lairs`: who lives at the landmarks (WP-3.43): a gast of each people, a vildtroll, vildvättar.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
  *   at its spots of the patch, a tile a spot; `rageddozen`: the dozen on the människa, its two
  *   bärsärkar in their shape.
@@ -39,7 +40,7 @@
  *   and fades; `troll`: the troll that robs winds up; `bjara`: the hare, the ball, the watch,
  *   cornered, and the unraveling; `night`: the ruin by day and under the page's Night.
  *
- * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
+ * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,lairs,dozen,rageddozen,spots,rage,shape,
  * shapefall,hamnfight,charge,stagfight,brandish,blows,beside,fight,runner,draug,night,fall,troll,bjara for
  * some (all by default); PEOPLE= whose; KIND=ulvhedin or galtbarsark the shots of a rage of
  * one that goes into the wolf or the boar, and any kind on two legs for `fight` (a bärsärk);
@@ -90,7 +91,7 @@ import { Combat, playerSwing } from '../../src/game/combat';
 import type { CombatEvent, StyleId } from '../../src/game/combat';
 import { heldColor } from '../../src/app/proving/styleText';
 import { foeKind, FOES, isFoeKind } from '../../src/game/foes';
-import type { Foe } from '../../src/game/foes';
+import type { Foe, FoeKindId } from '../../src/game/foes';
 import { heldWeapons, setDrawn } from '../../src/game/items';
 import {
   PROVING_FOE_SPOTS,
@@ -646,6 +647,32 @@ it('draws the first foes', async () => {
         await write(`many-${name}`, [await p.shoot(view)], [`eight: ${p.foes.summary ?? ''}`]);
         p.close();
       }
+    },
+
+    async lairs() {
+      // Who lives at the landmarks (WP-3.43): a gast of each people, a vildtroll and two vildvättar.
+      const [x0, y0] = [-70, -66];
+      const row: readonly [FoeKindId, string][] = [
+        ...foeKind('gast').peoples!.map((id) => ['gast', id] as [FoeKindId, string]),
+        ['vildtroll', 'troll'],
+        ['vildvatte', 'vatte'],
+        ['vildvatte', 'vatte'],
+      ];
+      const p = await open(x0 - 7.4, y0, 180);
+      p.foes.rules.quiet(1e6);
+      const at = (i: number): number => x0 + (i - (row.length - 1) / 2) * 1.5;
+      row.forEach(([kind, people], i) => p.foes.spawnAt(kind, at(i), y0, { count: 1, people }));
+      await p.dressed();
+      p.run(1);
+      p.foes.rules.all.forEach((f, i) => {
+        f.controller.place(ground.direction(at(i), y0), 180 * DEG);
+        f.controller.body.settle();
+      });
+      p.run(0.1);
+      const fov = 2 * Math.atan((8.2 / 13) * (H / W)) * (180 / Math.PI);
+      const view: View = { eye: [x0, y0 - 13, 1.9], at: [x0, y0, 1.1], shadow: 12, fov };
+      await write('lairs', [await p.shoot(view)], [p.foes.summary ?? '']);
+      p.close();
     },
 
     async bands() {

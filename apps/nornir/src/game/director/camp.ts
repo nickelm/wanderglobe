@@ -11,6 +11,8 @@ export type CampGround = Pick<WorldQuery, 'walkable' | 'surface' | 'slope' | 're
 const CAMP = {
   /** Where it is looked for: rings this far (m) round the wanted place, in eight directions. */
   rings: [0, 20, 45, 80],
+  /** And for one that lives at something that stands there, on ground that slopes more, over less of it. */
+  close: { rings: [0, 4, 8, 13], slope: 0.6, footprint: 5 },
   /** The mean slope (rise over run) over this footprint (m) a resting group wants. */
   slope: 0.35,
   footprint: 12,
@@ -23,11 +25,12 @@ const CAMP = {
 export function campOn(
   ground: CampGround,
   haunts: Pick<Haunts, 'outside'>,
-  haunt: Pick<Haunt, 'dir'>,
+  haunt: Pick<Haunt, 'dir' | 'close'>,
   radius: number,
 ): Vec3d | Unmade {
   const middle = new Vec3d(...haunt.dir);
-  for (const ring of CAMP.rings)
+  const { rings, slope: most, footprint } = haunt.close ? CAMP.close : CAMP;
+  for (const ring of rings)
     for (let k = 0; k < (ring ? 8 : 1); k++) {
       const d = ring ? offsetPoint(middle, (k * Math.PI) / 4, ring, 0, radius) : middle;
       const on = ground.surface(d);
@@ -37,8 +40,8 @@ export function campOn(
       }
       if (on.water || on.road) continue;
       if (haunts.outside(d.x, d.y, d.z) < HAUNTS.clear) continue;
-      const slope = ground.slope(d, { footprint: CAMP.footprint });
-      if (!slope || slope.slope > CAMP.slope) continue;
+      const slope = ground.slope(d, { footprint });
+      if (!slope || slope.slope > most) continue;
       if (ground.walkable(d, CAMP.body)?.ok) return d;
     }
   return 'never';

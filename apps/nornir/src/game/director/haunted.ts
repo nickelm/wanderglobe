@@ -1,5 +1,5 @@
 /** What the groups of the land must keep (WP-3.22's done-when), for the test and the tool. */
-import { housesReach } from './haunts';
+import { housesReach } from './country';
 import type { Haunt, Haunts } from './haunts';
 import { span } from './near';
 import { HAUNTS, RUN } from './numbers';

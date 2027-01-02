@@ -54,8 +54,9 @@ export function leaves(kind: string, level: number, stream: Rng): Left {
     const r = stream.fork(good);
     if (r.chance(chance)) left.goods[good] = least + r.int(most - least + 1);
   }
-  const people = !isBeast(kind) && (!isFoeKind(kind) || foeKind(kind).being === 'people');
-  if (people) {
+  // Who walks as people do carries something, the dead what they were buried with.
+  const carries = !isBeast(kind) && (!isFoeKind(kind) || foeKind(kind).body === 'humanoid');
+  if (carries) {
     const [least, most] = PEOPLE_LEAVE.coins;
     const r = stream.fork('coins');
     for (let l = 0; l < level; l++) left.coins += least + r.int(most - least + 1);

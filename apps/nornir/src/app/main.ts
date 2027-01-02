@@ -251,6 +251,7 @@ import { WalkGround } from './walkGround';
 import { RoundMapView } from './world/roundMapView';
 import { WorldFight } from './world/worldFight';
 import { Landmarks } from './world/landmarks';
+import { Standing } from './world/standing';
 import { WorldInterface } from './world/worldInterface';
 import type { KeyLine } from './interface/keyList';
 import { browserStorage } from './interface/stores';
@@ -856,6 +857,8 @@ async function main(): Promise<void> {
   /** The free camera's stick and height slider on a touch screen. */
   const flyStick = { forward: 0, right: 0, climb: 0, boost: 0 };
   const flyTouch = touch ? new TouchControls(flyStick) : null;
+  /** The boulders, fallen giants and ruins somebody may live at (WP-3.43). */
+  const standing = new Standing(globe.forestFloor, globe.sites, radius);
   /** The world's ruins, each with where it may have been laid: the site's seat and reach (m). */
   let ruins: readonly { key: string; name: string; seat: Vec3d; reach: number }[] = [];
   /**
@@ -1529,6 +1532,7 @@ async function main(): Promise<void> {
       void withCharacter(() => void enter());
     },
     // The crowd test has the land to itself.
+    marks: (at, reach) => standing.near(at, reach),
     populate: (haunts) => fight?.populate(crowdTest ? null : haunts),
   });
   /** `?crowd=test`: how many animals this machine carries (WP-3.42), measured where the walk begins. */
@@ -2252,6 +2256,7 @@ async function main(): Promise<void> {
         `World ${worldParams.seed} is ready${mark}. Choose a realm, or click the map and Walk here.`,
       );
       ruins = [];
+      standing.clear();
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       building = null;
       laying = w.paths ?? null;
@@ -2293,8 +2298,17 @@ async function main(): Promise<void> {
               ),
             );
             // The farms and shrines of the past, only near the player (WP-3.12).
-            globe.sites.setField(
-              remainsOn(land, told, params.radius, sites, (key) => globe.sites.answer(key)),
+            const field = remainsOn(land, told, params.radius, sites, (key) =>
+              globe.sites.answer(key),
+            );
+            globe.sites.setField(field);
+            standing.set(
+              field,
+              found.flatMap(({ kind, base }, i) =>
+                RUINS.has(kind)
+                  ? [{ key: sites[i].key, kind: 'ruin', base, seat: new Vec3d(...sites[i].at) }]
+                  : [],
+              ),
             );
             // The roads nobody keeps up, from ruin to ruin and to the towns of today (WP-3.8b).
             return engine.setOldWays(

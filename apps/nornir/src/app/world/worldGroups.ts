@@ -22,7 +22,7 @@ export const holds = (g: WorldGroup, id: string): boolean => bodies(g).some((f) 
 /** What a group is made of. */
 type Lodging = Pick<
   Haunt,
-  'id' | 'dir' | 'kind' | 'people' | 'count' | 'level' | 'temper' | 'range'
+  'id' | 'dir' | 'kind' | 'people' | 'count' | 'level' | 'temper' | 'range' | 'close'
 >;
 /** One to try a fight with. */
 export type Asked = Pick<Haunt, 'kind' | 'people'> & { count?: number };

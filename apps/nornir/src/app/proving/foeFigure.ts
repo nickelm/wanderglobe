@@ -245,6 +245,7 @@ export class FoeFigure implements FoeView {
         // The weapon is in the hand at once where the fight began before the figure came.
         figure.drive.drawn ||= drawn;
         figure.drive.events.push(...this.waiting.events.splice(0));
+        if (foe.kind.ghost) figure.ghost = true;
         this.figure = figure;
         this.follow.reset();
         this.probe.reset();
