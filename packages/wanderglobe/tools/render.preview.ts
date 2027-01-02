@@ -5799,7 +5799,11 @@ it('renders preview views', { timeout }, async () => {
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
         scene.sites.stats.pending +
         (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0) +
-        (waterSurface?.stats.pending ?? 0);
+        (waterSurface?.stats.pending ?? 0) +
+        // A software driver bakes past the woods' patience; the towns' trees wait for the last of them.
+        (scene.forest.grown && !scene.forest.grown.baker.failed
+          ? scene.forest.grown.baker.left
+          : 0);
       const idle = s.pending === 0 && treesPending === 0;
       if (idle && s.settling > 0) held++;
       stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
