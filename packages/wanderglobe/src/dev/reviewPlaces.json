@@ -3,6 +3,45 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.228a",
+      "date": "2027-01-02",
+      "name": "the road that shivered",
+      "look": "Walk along the road in both directions and watch the cuts and the river bank within 50 m; then stand and turn the camera round the figure. They should hold still. Before, every step moved them by some centimeters, up and down where they are steep.",
+      "eye": {
+        "lat": 51.378931,
+        "lon": 113.875794,
+        "height": 2.7,
+        "heading": 62,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.228a",
+      "date": "2027-01-02",
+      "name": "Freksolm's pads",
+      "look": "Walk about the village and watch the banks of its pads and terraces. They should stand as still as the houses on them. Farther off, over some hundred meters, natural ground may still settle slowly into its finer shape.",
+      "eye": {
+        "lat": 51.3231,
+        "lon": 113.8414,
+        "height": 2.7,
+        "heading": 120,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
       "package": "WP-3.38",
       "date": "2027-01-01",
       "name": "Freksolm: the well, where a fallen hero wakes",

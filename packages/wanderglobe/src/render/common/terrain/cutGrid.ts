@@ -508,9 +508,16 @@ export function faceFrames(eye: Readonly<Vec3d>, radius: number, period: number)
 }
 
 /**
+ * The sine's series, 1 − y/3! + y²/5! − … in y = x², as `cutLocal` takes it: exact to 4e-8 of itself
+ * up to a right angle, the widest angle between two points of a face.
+ */
+const SINE_SERIES = [1, -1 / 6, 1 / 120, -1 / 5040, 1 / 362880, -1 / 39916800] as const;
+
+/**
  * The shader's offset of face point (u, v) from anchor (ua, va) on the sphere of `radius`, in
  * float64 (for tests: the shader computes the same in float32): R · (dir − dir(anchor)), from
- * the angle differences, as `cutLocalWgsl`'s cutLocal (the vertex shader's form).
+ * the angle differences, as `cutLocalWgsl`'s cutLocal (the vertex shader's form). Each rounding
+ * is a share of the offset, so a vertex near the eye keeps its place as the anchor follows the eye.
  */
 export function cutLocal(
   face: number,
@@ -531,8 +538,12 @@ export function cutLocal(
   const tv = tan(v);
   const tua = tan(ua);
   const tva = tan(va);
-  const dtu = f(f(Math.sin(f(2 * q * f(u - ua)))) / f(f(Math.cos(au)) * f(Math.cos(aua))));
-  const dtv = f(f(Math.sin(f(2 * q * f(v - va)))) / f(f(Math.cos(av)) * f(Math.cos(ava))));
+  const sine = (x: number) => {
+    const y = f(x * x);
+    return f(x * SINE_SERIES.reduceRight((sum, k) => f(f(sum * y) + f(k)), 0));
+  };
+  const dtu = f(sine(f(2 * q * f(u - ua))) / f(f(Math.cos(au)) * f(Math.cos(aua))));
+  const dtv = f(sine(f(2 * q * f(v - va))) / f(f(Math.cos(av)) * f(Math.cos(ava))));
   const c = CUBE_FACES[face]!;
   const n2 = f(1 + f(f(tu * tu) + f(tv * tv)));
   const na2 = f(1 + f(f(tua * tua) + f(tva * tva)));
@@ -653,11 +664,18 @@ const cutLocalTailWgsl = (radius: number) => `
   return ${f(radius)} * (dF / len + fa * dInv);
 `;
 
+/** `SINE_SERIES` at the angle named `x`, for WGSL. */
+const sineWgsl = (x: string) =>
+  `${x} * ${SINE_SERIES.reduceRight((sum, k) => (sum ? `(${k} + ${x} * ${x} * ${sum})` : `(${k})`), '')}`;
+
 /**
  * R · (dir − dir(anchor)) on a face, precise near the anchor (cutGrid.ts, `cutLocal`): the
- * vertex shader's form (terrainInputs.ts), whose anchor is a face's and can lie half a face
- * away, where the angle difference leaves the small range the kernel's form below needs; at
- * that scale the builtins' absolute error is centimeters of position, below the visible.
+ * vertex shader's form (terrainInputs.ts), whose anchor is a face's, the point nearest the eye,
+ * and can lie half a face away, where the kernel's form below does not hold. The sine of the angle
+ * difference is a series, never the builtin: a card's sine of a small angle is right to an absolute
+ * error only (1.5e-7 on the one D-432 measured, 8 cm here), and as the anchor follows the eye, that
+ * error was another for every vertex in every frame, so cuts, banks and pads trembled (WP-2.228a).
+ * The difference itself is taken in grid steps, where both terms are exact, for the same reason.
  */
 export const cutLocalWgsl = (radius: number) => `
 fn cutLocal(face: i32, gx: i32, gy: i32, n: i32, a: vec2f) -> vec3f {
@@ -673,8 +691,10 @@ fn cutLocal(face: i32, gx: i32, gy: i32, n: i32, a: vec2f) -> vec3f {
   let tv = tan(av);
   let tua = tan(aua);
   let tva = tan(ava);
-  let dtu = sin(2.0 * q * (u - a.x)) / (cos(au) * cos(aua));
-  let dtv = sin(2.0 * q * (v - a.y)) / (cos(av) * cos(ava));
+  let du = 2.0 * q * ((f32(gx) - a.x * f32(n)) / f32(n));
+  let dv = 2.0 * q * ((f32(gy) - a.y * f32(n)) / f32(n));
+  let dtu = ${sineWgsl('du')} / (cos(au) * cos(aua));
+  let dtv = ${sineWgsl('dv')} / (cos(av) * cos(ava));
   ${cutLocalTailWgsl(radius)}
 }`;
 

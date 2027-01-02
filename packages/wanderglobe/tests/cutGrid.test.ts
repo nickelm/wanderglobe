@@ -8,6 +8,7 @@ import {
   CUT_VERTICES,
   cutIndex,
   cutLocal,
+  cutLocalWgsl,
   cutLocalNear,
   faceFrames,
   octDecode12,
@@ -63,6 +64,14 @@ describe('the shared grid', () => {
       expect(single.distanceTo(exact)).toBeLessThan(2e-6 * exact.length() + 1e-6);
       expect(cutLocal(2, gx / n, gy / n, ua, va, R).distanceTo(exact)).toBeLessThan(1e-7);
     }
+  });
+
+  it("takes no builtin sine for that offset, whose error at small angles is a card's own", () => {
+    // 1.5e-7 on the card of D-432: 8 cm of every vertex, another 8 cm at each step of the eye.
+    expect(cutLocalWgsl(R)).not.toMatch(/\bsin\(/);
+    // The series in its place holds over a whole face.
+    const exact = cubeFaceUvToDirection(2, 1, 0.02).sub(cubeFaceUvToDirection(2, 0, 0.9));
+    expect(cutLocal(2, 1, 0.02, 0, 0.9, 1).distanceTo(exact)).toBeLessThan(2e-7);
   });
 
   it('offsets a vertex from a lattice anchor to a micrometer in float32 through the tangent addition', () => {
