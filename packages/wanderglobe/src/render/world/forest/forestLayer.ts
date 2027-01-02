@@ -125,6 +125,8 @@ import { buildImpostorAtlas } from './impostors';
 import type { ImpostorAtlas } from './impostors';
 import { forestTierShare, ImpostorStyle, impostorMaterial, screenDither } from './impostorMaterial';
 import type { ImpostorLayer } from './impostorMaterial';
+import { ImpostorPages } from './impostorPages';
+import type { ImpostorRows, ImpostorSlot } from './impostorPages';
 import { LUMA } from '../atmosphere/model';
 import { PAINT_COVER, SHRUB_CELL } from '../ground/coverPaint';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
@@ -452,13 +454,15 @@ const NO_TREES: PlacedTrees = { origin: new Vec3d(), lists: [] };
 interface TreeTile {
   /** Its instances as the obstacle records read them, made when first asked for. */
   placed?: PlacedTrees;
-  /** The mesh trees' meshes (when built), then the impostors'. */
+  /** The mesh trees' meshes (when built). */
   meshes: Mesh[];
   lists: TreeList[];
   /** Its grown trees near enough for a mesh (WP-2.248c). */
   close: CloseTrees[];
-  /** The part's impostors (all its trees, compacted by range). */
-  impostors: Mesh | null;
+  /** The part's impostors: its run of the shared pages (`impostorPages.ts`), while it draws any. */
+  slot: ImpostorSlot | null;
+  /** All its trees. */
+  total: number;
   origin: Vec3d;
   /** The frame it was last wanted in, and when that was (`performance.now`, ms). */
   lastUsed: number;
@@ -469,6 +473,8 @@ interface TreeTile {
   compactedAt: Vec3d | null;
   /** In view and in range this frame. */
   seen: boolean;
+  /** Wanted and in range this frame, in view or not: its impostors draw. */
+  shown: boolean;
   /** Its nearest tree's distance this frame (m), bounds included. */
   nearest: number;
   /** A crest-only part (the outer ring). */
@@ -563,6 +569,16 @@ export class ForestLayer {
   private asked = false;
   private fallen: { world: object; giants: FallenGiants } | null = null;
   private readonly quad: { position: BufferAttribute; index: BufferAttribute };
+  /** The parts' impostors, in a few draws (WP-2.310). */
+  readonly pages: ImpostorPages;
+  /** A part's impostors as a compaction counts them, before they go to its slot. */
+  private rows: ImpostorRows & { size: number } = {
+    size: 0,
+    iBase: new Float32Array(0),
+    iUp: new Float32Array(0),
+    iParams: new Float32Array(0),
+    iImpostor: new Float32Array(0),
+  };
   private readonly geometries = new Map<string, ReturnType<typeof treeGeometry>>();
   private frame = 0;
   private readonly scratch = new Vec3d();
@@ -624,6 +640,7 @@ export class ForestLayer {
       position: new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
       index: new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1),
     };
+    this.pages = new ImpostorPages(this.group, this.quad, this.impostorMaterial);
   }
 
   private readonly impostorLayers: ImpostorLayer[];
@@ -704,6 +721,7 @@ export class ForestLayer {
       exaggeration: this.terrain.exaggerationUniform as unknown as F,
       grown: GROWN_IMPOSTORS,
     });
+    this.pages.setMaterial(this.impostorMaterial);
     this.grown = grown;
     this.group.add(grown.group);
   }
@@ -1142,6 +1160,7 @@ export class ForestLayer {
     const kept: { s: string; tile: TreeTile; usedAt: number; beyond: number }[] = [];
     for (const [s, tile] of this.tiles) {
       tile.seen = false;
+      tile.shown = false;
       let used = wanted.has(s);
       let beyond = Infinity;
       if (!used) {
@@ -1158,7 +1177,8 @@ export class ForestLayer {
         const inView = !view || !sphereOutsideView(this.center, radius, view);
         const nearest = this.center.distanceTo(eye) - radius;
         tile.nearest = nearest;
-        tile.seen = inView && nearest < shownReach;
+        tile.shown = nearest < shownReach;
+        tile.seen = inView && tile.shown;
         const moved = Math.max(COMPACT_STEP, nearest * 0.1);
         if (tile.seen && (!tile.compactedAt || tile.compactedAt.distanceTo(eye) > moved))
           stale.push({ tile, nearest });
@@ -1189,11 +1209,19 @@ export class ForestLayer {
         m.visible = tile.seen && g.instanceCount > 0;
         if (!m.visible) continue;
         instances += g.instanceCount;
-        if (m === tile.impostors) impostorCount += g.instanceCount;
-        else triangles += g.instanceCount * (m.userData.triangles as number);
+        triangles += g.instanceCount * (m.userData.triangles as number);
         placeCameraRelative(m, tile.origin, eye);
       }
+      // Its impostors draw from the shared pages while it is wanted and in range, behind the eye
+      // too; the counts are of the parts in view, as they were.
+      if (!tile.slot) continue;
+      this.pages.hide(tile.slot, !tile.shown);
+      if (tile.seen) {
+        instances += tile.slot.count;
+        impostorCount += tile.slot.count;
+      }
     }
+    this.pages.place(eye);
     if (this.grown) {
       const { grown } = this;
       if (grown.stale(eye, view)) {
@@ -1227,7 +1255,7 @@ export class ForestLayer {
     const seasonal = Math.cos((this.land.seasonPhase.value - WARMEST_PHASE) * 2 * Math.PI);
     const offset = this.land.temperatureOffset.value;
     const tiers = this.tiers;
-    const impostorsOn = tiers.enabled.value > 0.5 && tile.impostors !== null;
+    const impostorsOn = tiers.enabled.value > 0.5 && tile.total > 0;
     // Trees a step beyond a range stay, so the shaders' fades never run out of them before
     // the next compaction.
     const margin = Math.max(COMPACT_STEP, tile.nearest * 0.1) + 5;
@@ -1237,11 +1265,18 @@ export class ForestLayer {
     const crestOut = (tiers.crestRange.value + margin) ** 2;
     const crestMin = tiers.crestRise.value * 0.5;
     let imp = 0;
-    const ig = tile.impostors?.geometry as InstancedBufferGeometry | undefined;
-    const iBase = ig ? (ig.getAttribute('iBase').array as Float32Array) : null;
-    const iUp = ig ? (ig.getAttribute('iUp').array as Float32Array) : null;
-    const iParams = ig ? (ig.getAttribute('iParams').array as Float32Array) : null;
-    const iImp = ig ? (ig.getAttribute('iImpostor').array as Float32Array) : null;
+    // Counted into rows of the layer's own, then written to the part's slot of the pages.
+    if (this.rows.size < tile.total) {
+      const size = Math.ceil(tile.total * 1.25);
+      this.rows = {
+        size,
+        iBase: new Float32Array(size * 3),
+        iUp: new Float32Array(size * 3),
+        iParams: new Float32Array(size * 4),
+        iImpostor: new Float32Array(size * 2),
+      };
+    }
+    const { iBase, iUp, iParams, iImpostor: iImp } = this.rows;
     tile.close.length = 0;
     const { grown } = this;
     grown?.changed();
@@ -1289,16 +1324,16 @@ export class ForestLayer {
           dist2 >= impIn &&
           (dist2 < impOut || (dist2 < crestOut && d[o + 12]! >= crestMin))
         ) {
-          iBase!.set(d.subarray(o, o + 3), imp * 3);
-          iUp!.set(d.subarray(o + 3, o + 6), imp * 3);
-          iParams!.set(d.subarray(o + 6, o + GPU_FLOATS), imp * 4);
-          iImp![imp * 2] = leafless ? bareLayer : kindLayer;
+          iBase.set(d.subarray(o, o + 3), imp * 3);
+          iUp.set(d.subarray(o + 3, o + 6), imp * 3);
+          iParams.set(d.subarray(o + 6, o + GPU_FLOATS), imp * 4);
+          iImp[imp * 2] = leafless ? bareLayer : kindLayer;
           if (own) {
             const as = grown!.impostorOf(list.kind, own[i]!, d[o + 7]!, leafless);
-            iImp![imp * 2] = as.layer;
-            iParams![imp * 4 + 1] = as.scale;
+            iImp[imp * 2] = as.layer;
+            iParams[imp * 4 + 1] = as.scale;
           }
-          iImp![imp * 2 + 1] = d[o + 12]!;
+          iImp[imp * 2 + 1] = d[o + 12]!;
           imp++;
         }
       }
@@ -1324,13 +1359,8 @@ export class ForestLayer {
         for (const mesh of list.meshes)
           if (mesh) (mesh.geometry as InstancedBufferGeometry).instanceCount = 0;
     }
-    if (ig)
-      setCount(ig, imp, [
-        ['iBase', 3],
-        ['iUp', 3],
-        ['iParams', 4],
-        ['iImpostor', 2],
-      ]);
+    tile.slot = this.pages.write(tile.slot, tile.origin, this.rows, imp);
+    if (tile.slot) this.pages.hide(tile.slot, !tile.shown);
   }
 
   /**
@@ -1450,7 +1480,7 @@ export class ForestLayer {
     const list = tile.lists[0]!;
     list.meshes = this.listMeshes(tile, list);
     for (const m of tile.meshes) m.removeFromParent();
-    return [...tile.meshes, ...(this.grown?.sample() ?? [])];
+    return [...tile.meshes, this.pages.sample(), ...(this.grown?.sample() ?? [])];
   }
 
   /** Drops a part's mesh trees (far behind the mesh band); its impostors stay. */
@@ -1465,7 +1495,7 @@ export class ForestLayer {
       }
       list.meshes = null;
     }
-    if (any) tile.meshes = tile.impostors ? [tile.impostors] : [];
+    if (any) tile.meshes = [];
   }
 
   private build(inst: TreeInstances): TreeTile {
@@ -1479,34 +1509,19 @@ export class ForestLayer {
       lists.push({ key, kind, data, own, meshes: null });
       total += count;
     }
-    // The impostors: one quad per tree, all kinds in one draw.
-    let impostors: Mesh | null = null;
-    if (total > 0) {
-      const g = new InstancedBufferGeometry();
-      g.setAttribute('position', this.quad.position);
-      g.setIndex(this.quad.index);
-      g.setAttribute('iBase', new InstancedBufferAttribute(new Float32Array(total * 3), 3));
-      g.setAttribute('iUp', new InstancedBufferAttribute(new Float32Array(total * 3), 3));
-      g.setAttribute('iParams', new InstancedBufferAttribute(new Float32Array(total * 4), 4));
-      g.setAttribute('iImpostor', new InstancedBufferAttribute(new Float32Array(total * 2), 2));
-      g.instanceCount = 0;
-      impostors = new Mesh(g, this.impostorMaterial);
-      impostors.userData.triangles = 2;
-      impostors.frustumCulled = false;
-      impostors.visible = false;
-      this.group.add(impostors);
-    }
     return {
-      meshes: impostors ? [impostors] : [],
+      meshes: [],
       lists,
       close: [],
-      impostors,
+      slot: null,
+      total,
       origin: inst.origin,
       lastUsed: this.frame,
       usedAt: performance.now(),
       extent: instanceExtent([...inst.lists.values()], INSTANCE_FLOATS),
       compactedAt: null,
       seen: false,
+      shown: false,
       nearest: Infinity,
       crestOnly: inst.part.crestOnly === true,
     };
@@ -1580,6 +1595,7 @@ export class ForestLayer {
   dispose(tile?: TreeTile): void {
     if (!tile) {
       this.clear();
+      this.pages.clear();
       this.material.dispose();
       this.impostorMaterial.dispose();
       this.atlas.color.dispose();
@@ -1588,6 +1604,8 @@ export class ForestLayer {
       return;
     }
     for (const m of tile.meshes) dropMesh(m);
+    if (tile.slot) this.pages.release(tile.slot);
+    tile.slot = null;
   }
 }
 

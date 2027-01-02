@@ -247,7 +247,8 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     const right = normalize(select(dot(side, side).greaterThan(1e-6), side, ax));
     const upright = cross(view, right);
     const corner = attribute('position', 'vec3');
-    const size = radius.mul(step(1e-3, keep));
+    // A scale below zero is a part's trees that are not to draw for now (`impostorPages.ts`).
+    const size = radius.mul(step(1e-3, keep)).mul(step(0, s));
     const p = center.add(right.mul(corner.x).add(upright.mul(corner.y)).mul(size));
     // The frame's size on screen picks the texture level.
     const pixels = radius

@@ -111,8 +111,10 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
   }
   stage.layer.group.add(layer.group);
   const inner = layer as unknown as {
-    build(inst: object): { impostors: Mesh; nearest: number; meshes: Mesh[] };
+    build(inst: object): { shown: boolean; nearest: number; meshes: Mesh[] };
     compact(tile: object, eye: Vec3d, ex: number, near: boolean): void;
+    dispose(tile: object): void;
+    pages: { show(on: boolean): void; place(eye: Vec3d): void };
   };
   const relative = (o: Object3D, at: Readonly<Vec3d>) =>
     o.position.set(at.x - stage.eye.x, at.y - stage.eye.y, at.z - stage.eye.z);
@@ -162,6 +164,7 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
         part: {},
       });
       tile.nearest = 0;
+      tile.shown = true;
       const frames: Record<string, Uint8Array[]> = { handed: [], one: [] };
       for (let d = from; d >= to; d -= step)
         for (const how of ['handed', 'one'] as const) {
@@ -172,8 +175,8 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
           inner.compact(tile, stage.eye, 1, true);
           grown.gather((tile as unknown as { close: never[] }).close, stage.eye, 1, 1e3);
           grown.place(stage.eye);
-          tile.impostors.visible = how === 'handed';
-          relative(tile.impostors, origin);
+          inner.pages.show(how === 'handed');
+          inner.pages.place(stage.eye);
           frames[how]!.push(await draw());
         }
       const change = (list: Uint8Array[]) =>
@@ -189,7 +192,7 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
       );
       writeFileSync(join(OUT, `walk-${name}.png`), sheet(frames.handed!));
       for (const m of tile.meshes) m.removeFromParent();
-      tile.impostors.removeFromParent();
+      inner.dispose(tile);
     }
   }
 
@@ -247,6 +250,7 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
         part: {},
       });
       tile.nearest = 0;
+      tile.shown = true;
       its.compact(tile, stage.eye, 1, true);
       const close = (tile as unknown as { close: never[] }).close;
       grown.gather(which === 'grown' ? close : [], stage.eye, 1, 200);
@@ -306,6 +310,8 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
             part: {},
           });
           tile.nearest = 0;
+          tile.shown = true;
+          tile.shown = true;
           const show = async (form: 'none' | 'near' | 'middle' | 'impostor') => {
             tiers.meshRange.value = form === 'impostor' ? 0 : 1e4;
             grown.near.value = form === 'near' ? 1e4 : 0;
@@ -313,8 +319,8 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
             const close = (tile as unknown as { close: never[] }).close;
             grown.gather(form === 'none' || form === 'impostor' ? [] : close, stage.eye, 1, 1e3);
             grown.place(stage.eye);
-            tile.impostors.visible = form === 'impostor';
-            relative(tile.impostors, origin);
+            inner.pages.show(form === 'impostor');
+            inner.pages.place(stage.eye);
             return draw();
           };
           const none = await show('none');
