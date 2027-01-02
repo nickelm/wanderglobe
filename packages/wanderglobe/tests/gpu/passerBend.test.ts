@@ -19,13 +19,18 @@ type V4 = Node<'vec4'>;
 
 describe.skipIf(!gpu)('the bend (GPU)', () => {
   it('is its twin', async () => {
-    const head = await headlessRenderer(gpu!.device, 16, 16);
+    const head = await headlessRenderer(gpu!.device, 64, 64);
     const r = rng(7, 'bend');
     const at = new StorageBufferAttribute(new Float32Array(N * 4), 4);
     const foot = new StorageBufferAttribute(new Float32Array(N * 4), 4);
     const out = new StorageBufferAttribute(new Float32Array(N * 4), 4);
     for (let i = 0; i < N; i++) {
-      const f = [r.nextFloat() * 8 - 4, r.nextFloat() * 0.4 - 0.2, r.nextFloat() * 8 - 4, 0.2 + r.nextFloat()];
+      const f = [
+        r.nextFloat() * 8 - 4,
+        r.nextFloat() * 0.4 - 0.2,
+        r.nextFloat() * 8 - 4,
+        0.2 + r.nextFloat(),
+      ];
       (foot.array as Float32Array).set(f, i * 4);
       const [a, b] = [r.nextFloat() * 2 * Math.PI, 0.6 * r.nextFloat()];
       const p = [f[0]! + Math.cos(a) * b, f[1]! + f[3]! * r.nextFloat(), f[2]! + Math.sin(a) * b];

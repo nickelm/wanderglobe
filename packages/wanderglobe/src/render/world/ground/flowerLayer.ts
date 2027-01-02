@@ -76,6 +76,7 @@ import { kernelReady } from '../../common/drawingPipelines';
 import { dropMesh } from '../../common/dropMesh';
 import { latticeHashNode } from '../../common/latticeHash';
 import { bentNode } from './passerBend';
+import { TALL_GRASS } from './passers';
 import type { CullView } from '../../common/terrain/quadtree';
 import { GROUND_PROFILE } from '../../../profiles/ground';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -477,9 +478,10 @@ export class FlowerLayer {
         .sub(up.mul(lean.mul(lean).mul(0.5).mul(height)))
         .toVar();
       const top = foot.add(up.mul(height)).add(bend).toVar();
-      // And gives way with the grass to who passes (WP-2.228b).
+      // And gives way to who passes, as the grass it stands in does (WP-2.228b).
       const rel = (v: Node) => modelWorldMatrix.mul(vec4(v as V3, 1)).xyz as V3;
-      top.addAssign(bentNode(rel(top), { foot: rel(foot), up, height, flex: float(1) }));
+      const flex = smoothstep(...TALL_GRASS, height) as F;
+      top.addAssign(bentNode(rel(top), { foot: rel(foot), up, height, flex }));
       // A flat head looks up and toward the eye; a spike stands, its picture turned to the eye.
       const spike = step(0.001, sort.y).toVar();
       const jitter = t0.mul(hash(5).sub(0.5)).add(t1.mul(hash(6).sub(0.5)));

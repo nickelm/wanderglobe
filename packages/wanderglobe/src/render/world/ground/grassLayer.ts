@@ -110,6 +110,7 @@ import { NO_LAKE } from '../../../world/gpu/tileSynth';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import { airVelocity } from '../../../world/weather/wind';
 import { bentNode } from './passerBend';
+import { TALL_GRASS } from './passers';
 import { habitabilityAt } from '../../common/habitabilityTexture';
 import { latticeHashNode } from '../../common/latticeHash';
 import { earthElevationNode } from '../../common/seasons';
@@ -236,8 +237,6 @@ const WIND_WAVE = 14;
 const WIND_SWELL = 3 * WIND_WAVE;
 const WAVE_SPEED = [0.45, 0.4] as const;
 const STIR = 1.7;
-/** Grass gives way to who passes (`passerBend.ts`) from the first height (m) on, wholly at the second. */
-const TALL_GRASS = [0.14, 0.34] as const;
 
 /**
  * The blades' shade at the base and at the tip round the ground's albedo (D-304: the carpet

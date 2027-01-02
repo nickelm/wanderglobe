@@ -67,6 +67,9 @@ export interface Passer {
   strength?: number;
 }
 
+/** Grass, and the flowers in it, give way from the first height (m) on, and wholly at the second. */
+export const TALL_GRASS = [0.14, 0.34] as const;
+
 /** How far from its axis a figure moves plants (m). */
 export const reachOf = (radius: number): number => radius * PASSERS.reach[0] + PASSERS.reach[1];
 
