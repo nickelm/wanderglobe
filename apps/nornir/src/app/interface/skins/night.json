@@ -21,6 +21,7 @@
   "endurance": "#c98f2b",
   "mana": "#4287c4",
   "thinMana": "#6bb2ea",
+  "learned": "#a985cf",
   "enemy": "#f0705a",
   "friend": "#7fd07f",
   "names": { "enemy": "#ffe08a", "chief": "#ffb877", "friend": "#b9edab", "taken": "#ffb0a0" },

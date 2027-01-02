@@ -59,7 +59,7 @@ A and D always sidestep, as in most modern third-person games; Q, E and the arro
 Both drags use the browser's Pointer Lock API, so the cursor disappears and the mouse never reaches the screen edge.
 
 - Lock on a left or right press over the canvas, and release when no button remains held. The cursor reappears where the press began, as in the reference game.
-- Request `unadjustedMovement: true` for raw input without the OS's acceleration where the browser supports it, and fall back otherwise. (Since WP-2.299 a drag takes the lock only at the screen's edge, and not raw, D-1634.)
+- Request `unadjustedMovement: true` for raw input without the OS's acceleration where the browser supports it, and fall back otherwise. (WP-2.307: a click takes no lock; a drag takes it with its first movement, D-1666.)
 - Clamp outlier `movementX` and `movementY` values, since some browsers report a large spike on the first event after locking.
 - Suppress the context menu, and call `preventDefault` on mouse buttons 4 and 5 so they do not trigger the browser's back and forward.
 - On window blur or a lost lock, release every held key and button. This prevents the stuck-key bug common in browser games.

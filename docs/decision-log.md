@@ -5690,7 +5690,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
 
-### D-831 · 2026-12-21 · holds · The auto-attack without a toggle
+### D-831 · 2026-12-21 · superseded by D-1665 · The auto-attack without a toggle
 
 **Question** (WP-2.126, (d). The auto-attack runs whenever a hostile target is selected, alive, ahead and in reach; its holds show in the target frame rather than as refusals. **Recommendation.** Keep; add a toggle when ranged attacks or social targets arrive.
 
@@ -9857,7 +9857,7 @@ Running downhill costs nothing and is no slower, as before. Every figure is in `
 
 **Decided** 2027-01-01 (Niklas: "Accept as recommended, sign off on WP-2.299"). Holds as recommended.
 
-### D-1634 · 2027-01-01 · holds · A drag hides the cursor, and locks it at the screen's edge alone
+### D-1634 · 2027-01-01 · superseded by D-1666 · A drag hides the cursor, and locks it at the screen's edge alone
 
 **Question.** Each time the camera turns, the browser says over the picture that Esc gives the cursor back. A page cannot turn these words off; they come with the pointer lock (P-019). **Recommended**, and so in the code (WP-2.299): a drag hides the cursor and does without the lock, and takes it only within 48 px of the screen's edge, where the drag would end. The cursor then reappears where the drag ended, not where it began. The lock no longer asks for raw movement, so that the speed of turning does not change in the middle of a drag; the system's pointer acceleration applies throughout. Turning far to one side still brings the words.
 
@@ -9954,6 +9954,49 @@ One's own blows, misses, parries and the group's blows were not told in words be
 **Question** (Niklas, 2027-01-01: the parchment map "should also be available in a settlement or other point of interest ... zoomed in enough to show the smithy and guild house and maybe the nearby environs. Perhaps you can later acquire this parchment from a local mapmaker or mayor or something (explorer/historian route)"). **Today** WP-2.295 plans one picture, about 5 km square round the hero, for the time in which the ground settles. Nothing draws a settlement close up; its plan names its smithy, guild house, temple, well and the rest.
 
 **Recommendation:** yes, as a second scale of the same drawing: a sheet of the settlement, its houses, streets, walls and named places, with a strip of the land round it. The map of one's first village is in one's pack from the start, since it is there to help. Elsewhere a mapmaker or the village's head has it, for coins or an errand; a ruin's map, with its old name and its lost quarters, is a find for those who seek the past (P-082). A map once owned belongs to the hero's record. The drawing is the world track's with WP-2.295, who sells it comes with the villagers (WP-3.28), and it should be settled together with the fog of war, which is still to be discussed.
+
+### D-1665 · 2027-01-01 · holds · One attacks when one says so
+
+**Question** (WP-2.307). Whoever was one's target and in reach was struck, unasked (D-831). Niklas: "It should not be enough to target a mob to attack it when you are in range. Hitting a style should get you into combat, or hitting F6. F6 will enable and disable auto-swing." **Recommended**, and so in the code, after the original's rules:
+
+- F6 begins the attack and ends it (an action, `attack`, so its key can be changed; also a button, on Alt+6 where that is free). A style begins it too, even one refused at that moment.
+- It goes on with the next target. A cast with a casting time ends it, and so does one's fall. Who is stunned or asleep, or has a bow in hand, cannot begin it.
+- **Ours:** it ends with the fight, 6 s after the last blow, unless one asked for it after that blow. In the original it goes on until one ends it; then the next stag one clicks on beside oneself is struck, which is what Niklas did not want.
+- Crossed swords in one's own frame say that one attacks, and a single sword that one is in a fight.
+
+Foes and companions swing as before: they choose a target only to strike it. This replaces D-831.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1666 · 2027-01-01 · holds · A drag takes the pointer lock as it begins
+
+**Question** (WP-2.307). With D-1634 the lock came only at the screen's edge. Niklas: "Something we did with the panning seems to have broken the control (mouse capture). It seems to stick." Chromium refuses a page's first lock that comes more than about 5 s after the press, so a long drag could stop at the edge; the hidden cursor also made the page style all its elements anew at the start and the end of each drag. **Recommended**, and so in the code: the lock is taken with the first movement of a drag, with raw movement where the browser has it, as before WP-2.299; a click takes none. The browser's words about Esc are back with it. By Chromium's source they stay away for the rest of the visit once one drag has lasted long enough for them to fade, about 5 s. This replaces D-1634.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1667 · 2027-01-01 · holds · A click beside everybody, a click on oneself, and the target's mark
+
+**Question** (WP-2.307). Niklas: "Clicking on the ground away from a target should unselect it."; "Clicking on yourself should select yourself (friendly target)."; "The selection circle is not strong and visible enough. Maybe also add a 3D arrow hovering over the target to see it?" **Recommended**, and so in the code: a click that meets nobody lets the enemy go, and with no enemy the friend, as Escape does. A click on one's own figure makes one one's own friendly target, whoever stands hidden behind it; who stands before it comes first. The ring is broader, has a dark edge, is as large as the body needs, lies as the ground does and shows faintly through grass and bodies. An arrow turns over the head.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1668 · 2027-01-01 · holds · A hit tells its parts
+
+**Question** (WP-2.307). Niklas: "I need to see a message in the combat window for when I swing and the dmg (and style bonus) and crit (if there is one). Also for left axe (off hand when it swings/hits)." **Recommended**, and so in the code: the parts stand in brackets after the amount, _You hit Räv for 62 (style 20, left hand 18, critical 12)_. Each is a part of the 62. They can overlap: the critical hit raises the style's and the left hand's parts with the rest.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1669 · 2027-01-01 · holds · The experience bar
+
+**Question** (WP-2.307). Niklas: "I don't understand how the XP bar works. And I should be able to hover over it to see like a percentage maybe?" No experience bar was drawn: the lines in one's own frame are health, endurance and mana, and the one under it the time to the next blow. **Recommended**, and so in the code: a violet bar in ten parts, the lowest in one's own frame, shown on a hero's journey alone. Pointing at it says _Experience: 37% of the way to level 4 (1,110 of 3,000)_. The line of the next blow shows only while one attacks.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
+
+### D-1670 · 2027-01-01 · holds · Each hand its own blow
+
+**Question** (WP-2.307). Our blow of two weapons is one blow with the damage of both hands at their mean speed. In the original (OpenDAoC) each swing with Left Axe strikes with both hands: each blow does 0.625 + 0.0034 × the points in Left Axe of its damage, a style goes with the main hand alone, and each has its own chance to be evaded, parried or blocked. At 50 points the two together do some 1.59 times one plain blow. **Recommended:** take the original's rule, in a package of its own before the Berserker and the Shadowblade are tuned further, and measure both against the other classes. Until then the one blow stays, and D-1668 names the left hand's part of it.
+
+**Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
 
 ### D-1673 · 2027-01-01 · holds · Sixteen grounds round Freksolm
 

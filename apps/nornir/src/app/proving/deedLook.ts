@@ -95,6 +95,7 @@ const LOOKS: Readonly<Record<string, Row>> = {
   sprint: ['sprint', 'gold', S],
   free: ['brokenChain', 'gold', S],
   target: ['aim', 'plain', N],
+  attack: ['swords', 'red', E],
   face: ['eye', 'plain', E],
   stick: ['chain', 'plain', E],
   follow: ['boot', 'plain', N],
