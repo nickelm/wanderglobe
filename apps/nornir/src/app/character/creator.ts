@@ -10,11 +10,22 @@ import '../app.css';
 import './creator.css';
 import { DEFAULT_NAME, FACE_SLIDERS, NAME_LENGTH } from '../../game/character/appearance';
 import { FACE_SHAPES } from '../../game/character/face';
-import { PEOPLES, SLIDERS } from '../../game/character/peoples';
+import { peopleById, SLIDERS } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
-import { BASE_IDS, BASES, CLASSES, classesOf, LEVELS } from '../../game/classes';
+import {
+  BASE_IDS,
+  BASES,
+  callingsOf,
+  CLASS_PEOPLES,
+  CLASSES,
+  classesOf,
+  LEVELS,
+  mayBe,
+} from '../../game/classes';
 import type { ClassId } from '../../game/classes';
+import { ATTRIBUTE_IDS, attributesOf, pointsLeft, priceAfter } from '../../game/rules';
+import type { Given } from '../../game/rules';
 import { DYE_MATERIALS, NOTHING, startingMaterials } from '../../game/items';
 import type { StartingDye } from '../../game/items';
 import type { SaveStore } from '../saves';
@@ -25,6 +36,7 @@ import type { Control } from './creatorControls';
 import { CreatorStage } from './creatorStage';
 import { CreatorState } from './creatorState';
 import {
+  ATTRIBUTE_WORDS,
   colorWord,
   FACE_WORDS,
   FRAME_WORDS,
@@ -52,14 +64,19 @@ export interface CreatorOptions {
   character: PlayerCharacter;
   /** What the button that takes the character says. */
   accept: string;
-  /** Its class where the player may still choose one; without it the creator does not ask. */
+  /** Its class, which says of which peoples it may be; without it the creator asks for neither. */
   class?: ClassId;
-  /** Its level: before `LEVELS.classAt` the page asks for a base, at it for one of its classes. */
+  /**
+   * Its level: before `LEVELS.classAt` the page asks for a base, at it for one of its classes, and after
+   * it for no class any more.
+   */
   level?: number;
   /** A new character: it gets its class's arms. */
   fresh?: boolean;
-  /** Told the class once the character is taken. */
-  chose?(id: ClassId): void;
+  /** Its points so far, where it may still give them out. */
+  given?: Given;
+  /** Told the class and the points once the character is taken. */
+  chose?(id: ClassId, given: Given | null): void;
   /** Of the random draws; another one at every opening by default. */
   seed?: string;
   /** The page's GPU device, if it has one. */
@@ -69,6 +86,7 @@ export interface CreatorOptions {
 const PAGES = [
   { id: 'class', name: 'Class' },
   { id: 'people', name: 'People' },
+  { id: 'points', name: 'Points' },
   { id: 'body', name: 'Body' },
   { id: 'face', name: 'Face' },
   { id: 'hair', name: 'Hair' },
@@ -93,6 +111,9 @@ class Creator {
   private controls: Partial<Record<PageId, Control[]>> = {};
   /** What the pages were built for: another people or other lists need other controls. */
   private builtFor = '';
+  /** And which peoples and classes stood open. */
+  private peoplesFor = '';
+  private classesFor = '';
   private page: PageId = 'people';
   private readonly canvas = element('canvas');
   private readonly status = element('div', 'nc-status');
@@ -186,6 +207,7 @@ class Creator {
     this.pages = {
       class: page(),
       people: page(),
+      points: page(),
       body: page(),
       face: page(),
       hair: page(),
@@ -242,13 +264,17 @@ class Creator {
       this.assets?.catalog,
       o.class,
       o.fresh,
+      { level: o.level ?? 1, given: o.given },
     );
     this.accept.textContent = o.accept;
     this.chose = o.chose;
     this.level = o.level ?? 1;
-    this.bar.offer('class', this.state.class !== null);
+    const asks = this.state.class !== null && this.level <= LEVELS.classAt;
+    this.bar.offer('class', asks);
+    this.bar.offer('points', this.state.given !== null);
     this.builtFor = '';
-    delete this.controls.class;
+    this.controls = {};
+    this.peoplesFor = this.classesFor = '';
     this.weaponOut = false;
     this.stage?.setWeaponOut(false);
     for (const c of document.body.children)
@@ -260,7 +286,7 @@ class Creator {
     window.addEventListener('keydown', this.stray, true);
     document.body.append(this.el);
     this.changed();
-    this.bar.select(this.state.class ? 'class' : 'people');
+    this.bar.select(asks ? 'class' : 'people');
     this.stage?.resetView();
     this.stage?.start();
     this.accept.focus();
@@ -310,7 +336,7 @@ class Creator {
   };
 
   private take(): void {
-    if (this.state.class) this.chose?.(this.state.class);
+    if (this.state.class) this.chose?.(this.state.class, this.state.given);
     this.close(this.state.character);
   }
 
@@ -418,14 +444,34 @@ class Creator {
       this.builtFor = lists;
       this.build();
     }
+    this.reopen();
     for (const page of Object.values(this.controls)) for (const c of page) c.sync();
+  }
+
+  /**
+   * The class and the people open and close each other's choices. Either page is made anew only when its own
+   * list changes, for one's choice on it may hold the focus.
+   */
+  private reopen(): void {
+    const { state } = this;
+    const remake = (id: 'class' | 'people', controls: Control[]) => {
+      this.controls[id] = controls;
+      this.pages[id].replaceChildren(...controls.map((c) => c.el));
+    };
+    const base = state.class && CLASSES[state.class].base;
+    const peoples = `${base} ${state.peoples.map((p) => p.id).join()}`;
+    if (peoples !== this.peoplesFor) remake('people', this.peoplePage());
+    this.peoplesFor = peoples;
+    const classes = this.level < LEVELS.classAt ? 'base' : state.people.id;
+    if (classes !== this.classesFor) remake('class', this.classPage());
+    this.classesFor = classes;
   }
 
   private build(): void {
     const made: Record<PageId, Control[]> = {
-      class: this.controls.class ?? this.classPage(),
-      // Kept as it is: the people's own choice may hold the focus.
-      people: this.controls.people ?? this.peoplePage(),
+      class: this.controls.class ?? [],
+      people: this.controls.people ?? [],
+      points: this.controls.points ?? this.pointsPage(),
       body: this.bodyPage(),
       face: this.facePage(),
       hair: this.hairPage(),
@@ -438,7 +484,6 @@ class Creator {
   }
 
   private classPage(): Control[] {
-    const big = (word: string) => word[0].toUpperCase() + word.slice(1);
     const { base } = CLASSES[this.state.class ?? 'tank'];
     const first = this.level < LEVELS.classAt;
     return [
@@ -458,7 +503,10 @@ class Creator {
               value: id,
               label: big(CLASSES[id].name.one),
               aside: ROLE_WORDS[CLASSES[id].role],
-              note: `${CLASSES[id].thing}.`,
+              off: !mayBe(this.state.appearance.people, id),
+              note: mayBe(this.state.appearance.people, id)
+                ? `${CLASSES[id].thing}.`
+                : `Only for ${CLASS_PEOPLES[id].map((p) => peopleById(p)!.name).join(', ')}.`,
             })),
         get: () => this.state.class ?? '',
         set: (id) => this.act(() => this.state.setClass(id as ClassId)),
@@ -471,16 +519,79 @@ class Creator {
       choice({
         label: 'People',
         kind: 'list',
-        options: PEOPLES.map((p) => ({
+        options: this.state.peoples.map((p) => ({
           value: p.id,
           label: p.name,
           aside: `${p.height.min.toFixed(2)} to ${meters(p.height.max)}`,
-          note: PEOPLE_WORDS[p.id],
+          note: [PEOPLE_WORDS[p.id], this.becomes(p.id)].filter(Boolean).join(' '),
         })),
         get: () => this.state.appearance.people,
         set: (id) => this.act(() => this.state.setPeople(id)),
         near: (id) => this.near(() => this.state.setPeople(id)),
       }),
+    ];
+  }
+
+  /** What a people may become of the chosen base. */
+  private becomes(people: string): string {
+    const { class: id } = this.state;
+    if (!id || this.level > LEVELS.classAt) return '';
+    const may = callingsOf(people, CLASSES[id].base).map((c) => big(CLASSES[c].name.one));
+    return may.length ? `May become a ${may.join(' or a ')}.` : '';
+  }
+
+  private pointsPage(): Control[] {
+    const { state } = this;
+    const given = () => state.given ?? {};
+    const left = element('p', 'nc-left');
+    left.setAttribute('role', 'status');
+    const table = element('div', 'nc-points');
+    const rows = ATTRIBUTE_IDS.map((id) => {
+      const name = element('span', 'nc-attribute', big(id));
+      name.append(element('span', 'nc-note', ATTRIBUTE_WORDS[id]));
+      const has = element('output', 'nc-has');
+      const less = button('−', () => this.act(() => state.give(id, -1)), `Less ${id}`);
+      const more = button('+', () => this.act(() => state.give(id, 1)));
+      table.append(name, less, has, more);
+      return () => {
+        const n = given()[id] ?? 0;
+        const price = priceAfter(n);
+        const start = attributesOf(state.appearance.people)[id];
+        has.textContent = String(start + n);
+        has.classList.toggle('nc-given', n > 0);
+        has.title = `${state.people.name}: ${start}${n ? `, your points: ${n}` : ''}`;
+        // Not `disabled`, which would throw the focus off the button that has just been pressed.
+        less.setAttribute('aria-disabled', String(n === 0));
+        more.setAttribute('aria-disabled', String(price > pointsLeft(given())));
+        more.title = `More ${id}, for ${price} ${price === 1 ? 'point' : 'points'}`;
+        more.setAttribute('aria-label', more.title);
+      };
+    });
+    const row = element('div', 'wg-row');
+    row.append(
+      button(
+        'Suggested',
+        () => this.act(() => state.setGiven('suggested')),
+        'As your class uses them',
+      ),
+      button('Take all back', () => this.act(() => state.setGiven('none'))),
+    );
+    const prices = element(
+      'p',
+      'nc-note',
+      'The first 10 on an attribute cost 1 each, the next 5 cost 2, every one after that 3.',
+    );
+    return [
+      {
+        el: left,
+        sync: () => {
+          const n = pointsLeft(given());
+          left.textContent = `${n} ${n === 1 ? 'point' : 'points'} left`;
+        },
+      },
+      { el: table, sync: () => rows.forEach((f) => f()) },
+      { el: prices, sync: () => {} },
+      { el: row, sync: () => {} },
     ];
   }
 
@@ -722,6 +833,7 @@ class Creator {
   }
 }
 
+const big = (word: string): string => word[0].toUpperCase() + word.slice(1);
 const meters = (h: number): string => `${h.toFixed(2)} m`;
 
 let creator: Creator | null = null;

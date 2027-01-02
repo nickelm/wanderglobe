@@ -5,6 +5,7 @@ export {
   LEARNED_VERSION,
   NAMES_VERSION,
   PLACE_VERSION,
+  POINTS_VERSION,
   readHero,
   REALMS,
   TRAINING_VERSION,
@@ -19,6 +20,7 @@ export type {
   NamesPart,
   Near,
   PlacePart,
+  PointsPart,
   Realm,
   TrainingPart,
 } from './record';

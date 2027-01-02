@@ -8,6 +8,8 @@ import './first.css';
 import { callingOf, CLASSES, LEVELS } from '../../game/classes';
 import type { BaseId, ClassId } from '../../game/classes';
 import { peopleById } from '../../game/character/peoples';
+import { pointsLeft } from '../../game/rules';
+import { worldName } from '../../naming/worldName';
 import { placeWords } from '../../game/hero';
 import type { HeroRecord } from '../../game/hero';
 import { copyWords, logPages, playedWords } from '../hero/heroBox';
@@ -32,6 +34,8 @@ export interface FirstHost {
   beginNew(way: number): Promise<void>;
   /** Begins with the hero that was taken. */
   begin(way: number): void;
+  /** A hero's portrait, as the address of a picture's data; null while there is none. */
+  portrait(id: string): string | null;
 }
 
 const SIGNS: Readonly<Record<ClassId, IconId>> = {
@@ -92,6 +96,12 @@ export function whatWords(h: HeroRecord): string {
     .join(' · ');
 }
 
+const big = (word: string): string => word[0].toUpperCase() + word.slice(1);
+
+/** What a hero is, in two words: `Level 7 Healer`. */
+export const levelWords = ({ training: t }: HeroRecord): string =>
+  t ? `Level ${t.level} ${big(callingOf(t.class, t.level))}` : 'New';
+
 /** A button that waits for the whole click, so that it also hears the keyboard. */
 function press(cls: string, act: () => void, ...children: (Node | string)[]): HTMLButtonElement {
   const b = el(cls, 'button', ...children);
@@ -100,7 +110,7 @@ function press(cls: string, act: () => void, ...children: (Node | string)[]): HT
   return b;
 }
 
-/** Until a hero has a portrait: the sign of its class, in its kind's tint. */
+/** The sign of a hero's class, in its kind's tint. */
 function face(h: ListedHero, size: number): HTMLElement {
   const t = h.ok ? h.hero.training : undefined;
   const base = t ? CLASSES[t.class].base : 'fighter';
@@ -120,6 +130,7 @@ export class FirstScreen {
   private readonly mainEl = el('first-main', 'main');
   private readonly newsEl = el('first-news');
   private readonly file = el('', 'input');
+  private readonly portrait = el('first-portrait', 'img');
   private kept: readonly WorldRecord[] = [];
   private all: readonly ListedHero[] = [];
   private worlds: WorldEntry[] = [];
@@ -144,6 +155,7 @@ export class FirstScreen {
     private readonly host: FirstHost,
     private readonly now: () => number = () => Date.now() / 1000,
   ) {
+    this.portrait.alt = '';
     this.file.type = 'file';
     this.file.accept = '.json,application/json';
     this.file.hidden = true;
@@ -211,6 +223,14 @@ export class FirstScreen {
     this.realms = realms;
     this.realmLine = line;
     if (this.beginner) this.draw();
+  }
+
+  /** A portrait has come: into its place, for somebody may be writing in a field meanwhile. */
+  repaint(): void {
+    const picture = this.hero && this.host.portrait(this.hero);
+    if (!picture) return;
+    this.portrait.src = picture;
+    this.portrait.hidden = false;
   }
 
   say(text: string): void {
@@ -324,8 +344,9 @@ export class FirstScreen {
         'first-world',
         () => this.choose(w.seed),
         globe,
-        el('first-world-text', 'span', el('first-name', 'b', `World ${w.seed}`), faces),
+        el('first-world-text', 'span', el('first-name', 'b', worldName(w.seed)), faces),
       );
+      card.title = `Seed ${w.seed}`;
       card.dataset.key = `world ${w.seed}`;
       card.setAttribute('aria-pressed', String(w.seed === this.seed));
       return card;
@@ -409,8 +430,9 @@ export class FirstScreen {
 
   private heroPage(w: WorldEntry): HTMLElement[] {
     const chosen = this.heroes.find((h) => h.id === this.hero);
-    const head = el('first-row first-head', 'div', el('first-heading', 'h2', `World ${w.seed}`));
+    const head = el('first-row first-head', 'div', el('first-heading', 'h2', worldName(w.seed)));
     head.append(
+      el('first-note first-seed-of', 'span', `Seed ${w.seed}`),
       ...this.fileButtons(),
       this.button('Delete world', () => {
         this.going = !this.going;
@@ -428,7 +450,6 @@ export class FirstScreen {
       'first-heroes',
       'div',
       ...this.heroes.map((h) => {
-        const level = h.ok ? h.hero.training?.level : undefined;
         const card = press(
           'first-hero',
           () => {
@@ -438,7 +459,7 @@ export class FirstScreen {
           },
           face(h, 56),
           el('first-name', 'b', nameOf(h)),
-          el('first-note', 'span', level ? `Level ${level}` : h.ok ? 'New' : 'Not readable'),
+          el('first-note', 'span', h.ok ? levelWords(h.hero) : 'Not readable'),
         );
         card.dataset.key = `hero ${h.id}`;
         card.setAttribute('aria-pressed', String(h.id === this.hero));
@@ -493,9 +514,14 @@ export class FirstScreen {
     );
     play.dataset.key = 'play';
     const level = hero.training?.level ?? 1;
+    const left = hero.training ? pointsLeft(hero.points?.given ?? {}) : 0;
+    if (left > 0)
+      text.append(
+        el('first-note', 'p', `${left} points for its attributes are free: see “Class and looks”.`),
+      );
     acts.append(
       this.button(
-        level <= LEVELS.classAt ? 'Class and looks' : 'Looks',
+        level <= LEVELS.classAt || left > 0 ? 'Class and looks' : 'Looks',
         () => void this.host.take(h.id).then((ok) => ok && this.host.heroes.looks()),
       ),
       ...(hero.log?.evenings.length
@@ -510,6 +536,9 @@ export class FirstScreen {
       remove,
     );
     text.append(play, acts);
+    this.portrait.hidden = true;
+    this.repaint();
+    card.append(this.portrait);
     return card;
   }
 
@@ -530,7 +559,7 @@ export class FirstScreen {
         'first-note',
         'p',
         this.realms.length
-          ? `The realms of world ${w.seed}, each at war with the others.`
+          ? `The realms of ${worldName(w.seed)}, each at war with the others.`
           : this.realmLine,
       ),
       el(
@@ -551,16 +580,20 @@ export class FirstScreen {
     ];
   }
 
-  /** Whether a world is to go: with heroes in it, only for who writes its seed. */
+  /** Whether a world is to go: with heroes in it, only for who writes its name. */
   private goingForm(w: WorldEntry): HTMLElement {
     const n = w.heroes.length;
     const go = el('ni-button ni-main', 'button', 'Delete');
     go.type = 'submit';
+    const name = worldName(w.seed);
     const seed = el('ni-field', 'input');
     seed.type = 'text';
     seed.autocomplete = 'off';
     go.disabled = n > 0;
-    seed.addEventListener('input', () => (go.disabled = seed.value.trim() !== w.seed));
+    seed.addEventListener(
+      'input',
+      () => (go.disabled = seed.value.trim().toLowerCase() !== name.toLowerCase()),
+    );
     const form = el(
       'first-going',
       'form',
@@ -568,7 +601,7 @@ export class FirstScreen {
         '',
         'p',
         n
-          ? `${n === 1 ? 'Its hero goes' : `Its ${n} heroes go`} with it, and can be restored from “Deleted heroes”. Write ${w.seed} to delete it.`
+          ? `${n === 1 ? 'Its hero goes' : `Its ${n} heroes go`} with it, and can be restored from “Deleted heroes”. Write ${name} to delete it.`
           : 'Delete this world? The same seed makes it again.',
       ),
       el(

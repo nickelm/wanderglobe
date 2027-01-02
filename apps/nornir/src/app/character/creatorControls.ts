@@ -87,6 +87,8 @@ export interface Option {
   /** At the right of the label, and under it. */
   aside?: string;
   note?: string;
+  /** It is shown but cannot be chosen. */
+  off?: boolean;
 }
 
 /** One of several: a row of swatches or of words, or a list with a note under each. */
@@ -108,13 +110,14 @@ export function choice(o: {
   const inputs = o.options.map((x) => {
     const label = element('label', 'nc-option');
     const input = element('input');
-    Object.assign(input, { type: 'radio', name, value: x.value });
+    Object.assign(input, { type: 'radio', name, value: x.value, disabled: x.off ?? false });
+    label.classList.toggle('nc-off', x.off ?? false);
     input.addEventListener('change', () => {
       if (!input.checked) return;
       o.set(x.value);
       say();
     });
-    if (o.near) {
+    if (o.near && !x.off) {
       const near = () => {
         if (!input.checked) o.near!(x.value);
       };

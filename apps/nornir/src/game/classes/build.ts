@@ -3,8 +3,8 @@
  * health and how hard its weapons strike. The player and the foes go by the same rule, and nothing
  * else about a people counts.
  */
-import { attributesOf } from '../rules';
-import type { Attributes, WeaponTypeId } from '../rules';
+import { attributesOf, withGiven } from '../rules';
+import type { Attributes, Given, WeaponTypeId } from '../rules';
 import { checkLevel, grown, healthAt, LEVELS, weaponPerSecond } from './levels';
 import type { LineId } from './lines';
 import { CLASSES } from './sheets';
@@ -25,6 +25,8 @@ export interface Build {
    * constitution, dexterity and quickness, and to its health. Without it, items that give nothing.
    */
   readonly geared?: boolean;
+  /** The points its player gave out at the beginning (D-1704); none for a foe. */
+  readonly given?: Given;
 }
 
 const FOR_ALL = ['constitution', 'dexterity', 'quickness'] as const;
@@ -34,10 +36,10 @@ export interface Built {
   readonly health: number;
 }
 
-export function build({ class: id, level, people, geared }: Build): Built {
+export function build({ class: id, level, people, geared, given }: Build): Built {
   checkLevel(level);
   const sheet = CLASSES[id];
-  const attributes = grown(attributesOf(people), sheet.grows, level);
+  const attributes = grown(withGiven(attributesOf(people), given), sheet.grows, level);
   const { heavy } = sheet;
   if (!geared)
     return {

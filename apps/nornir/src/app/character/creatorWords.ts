@@ -1,6 +1,19 @@
 /** The character creator's words (P-051): what the controls and their values are called. Headless. */
 import type { FaceSlider } from '../../game/character/appearance';
 import type { Slider } from '../../game/character/peoples';
+import type { AttributeId } from '../../game/rules';
+
+/** What an attribute does, in a few words. */
+export const ATTRIBUTE_WORDS: Readonly<Record<AttributeId, string>> = {
+  strength: 'Harder blows',
+  constitution: 'More health',
+  dexterity: 'Faster spells; parry and block',
+  quickness: 'Faster blows; evade',
+  intelligence: 'Spells of the Runemaster and Spiritmaster',
+  piety: 'Spells of the Healer and Shaman',
+  empathy: 'Nothing for these classes yet',
+  charisma: 'Nothing for these classes yet',
+};
 
 /** What a class is for in a group. */
 export const ROLE_WORDS = { tank: 'Tank', damage: 'Damage', healer: 'Healer' } as const;

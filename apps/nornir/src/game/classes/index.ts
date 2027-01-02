@@ -37,6 +37,7 @@ export type {
   DamageTable,
   Part,
 } from './sheets';
+export { allCallings, callingsOf, CLASS_PEOPLES, mayBe, peoplesFor } from './callings';
 export { patternProblems, STYLE_LINES, STYLE_RANKS } from './pattern';
 export type { Effect, Opening, StyleLine, StylePlace } from './pattern';
 export { build, buildPerSecond, classFactor, PLAIN, shareAt } from './build';

@@ -51,6 +51,8 @@ export const STAGE_TUNING = {
   post: { height: 3, x: 1.5, z: -0.35, edge: 0.84 },
   /** The same in heights of the face, from the chin to the brow's top. */
   face: { span: 2.7, at: 0.62 },
+  /** A portrait: what it frames and the height it looks at, in statures, and how far the figure is turned. */
+  portrait: { span: 0.86, at: 0.63, turn: -0.4 },
   /** How far the camera stands over what it looks at, a share of its distance: 0 for a face. */
   over: 0.07,
   /** How fast the camera follows a change (1/s). */
@@ -111,6 +113,8 @@ export class CreatorStage {
   private failed = false;
   /** Told once the GPU has finished the first frame with the figure in it (`seen`). */
   private onSeen: (() => void) | null = null;
+  /** It draws portraits, and no page: the figure alone, from the knees up. */
+  private sits = false;
 
   /** A stage on `canvas`; on `device` where the page has one already. */
   static async create(canvas: HTMLCanvasElement, device?: GPUDevice): Promise<CreatorStage> {
@@ -262,6 +266,43 @@ export class CreatorStage {
       e = this.hatless.gear;
     }
     return setDrawn(e, this.drawn);
+  }
+
+  // ---- Portraits
+
+  /**
+   * The character as a picture of `w` × `h` pixels with nothing behind it, as the address of its data. Only
+   * for a stage that is on no page and was never started.
+   */
+  async portrait(assets: CharacterAssets, c: PlayerCharacter, w: number, h: number) {
+    const { renderer, scene, camera } = this;
+    this.sits = true;
+    scene.backgroundNode = null;
+    renderer.setClearColor(0, 0);
+    this.floor.visible = this.post.visible = false;
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    this.angle = STAGE_TUNING.portrait.turn;
+    await this.setAssets(assets, c);
+    await this.figure!.setAppearance(c.appearance);
+    await this.figure!.setEquipment(this.worn(c.equipment));
+    this.shown = c;
+    const until = performance.now() + PATIENCE;
+    // A few frames for the pose to settle, and as many as its pieces take to come.
+    for (let i = 0; i < 6 || !this.ready || this.figure!.waits; i++) {
+      if (performance.now() > until) throw new Error('The character did not come.');
+      this.draw(0.1);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    const flat = document.createElement('canvas');
+    flat.width = w;
+    flat.height = h;
+    // At once after the frame: a canvas of WebGPU is empty again later.
+    this.draw(0);
+    flat.getContext('2d')!.drawImage(this.canvas, 0, 0, w, h);
+    return flat.toDataURL('image/webp', 0.9);
   }
 
   // ---- Turning and nearness
@@ -460,7 +501,8 @@ export class CreatorStage {
   }
 
   private gesture(dt: number): void {
-    if (this.calm || this.drawn || this.focus === 'face' || this.held || !this.ready) return;
+    if (this.sits || this.calm || this.drawn || this.focus === 'face' || this.held || !this.ready)
+      return;
     this.gestureIn -= dt;
     if (this.gestureIn > 0) return;
     this.gestureIn = STAGE_TUNING.gestures.every;
@@ -476,7 +518,10 @@ export class CreatorStage {
     let { span } = T.body;
     let at = Math.max(T.body.low * span * this.zoom, T.body.at * height);
     let ahead = 0;
-    if (this.focus === 'face') {
+    if (this.sits) {
+      span = T.portrait.span * height;
+      at = T.portrait.at * height;
+    } else if (this.focus === 'face') {
       // The middle of the face as the head carries it now: a troll's lies under its brow.
       const { rig, palette } = figure!.animator;
       const { frame } = figure!.appearance.body;
@@ -490,10 +535,10 @@ export class CreatorStage {
       for (let i = 0; i < 12; i++) if (i % 4 !== 3) size += palette[m + i] ** 2;
       span = T.face.span * tall * Math.sqrt(size / 3);
     }
-    const k = this.settled && !this.calm ? 1 - Math.exp(-T.follow * dt) : 1;
+    const k = this.settled && !this.calm && !this.sits ? 1 - Math.exp(-T.follow * dt) : 1;
     this.at += (at - this.at) * k;
     this.span += (span * this.zoom - this.span) * k;
-    this.post.visible = this.focus !== 'face';
+    this.post.visible = this.focus !== 'face' && !this.sits;
     this.settled = true;
     // A tall narrow view must hold the shoulders too.
     const wide = Math.max(1, 0.62 / camera.aspect);
@@ -540,5 +585,7 @@ function measuringPost(): Group {
   return post;
 }
 
+/** How long a portrait waits for the figure's pieces (ms). */
+const PATIENCE = 30_000;
 const FINEST = { distance: 0, visible: true };
 const look = new Vector3();

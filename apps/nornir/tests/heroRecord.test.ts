@@ -41,6 +41,15 @@ describe('a hero of any version', () => {
     expect(h.names).toEqual({ v: 1, last: 'Laeknir', title: 'Battle Enforcer' });
   });
 
+  it('has the points it was given, and none where they are more than there are', () => {
+    expect(hero(raw('2027-01c-v1.json')).points).toBeUndefined();
+    const now = raw('2027-01d-v1.json');
+    expect(hero(now).points?.given).toEqual({ strength: 10, constitution: 12, dexterity: 6 });
+    const much = hero({ ...now, points: { v: 1, given: { strength: 40 } } });
+    expect(much.points).toBeUndefined();
+    expect(much.unread).toHaveProperty('points');
+  });
+
   it('comes back from the newest as it was, to the letter', () => {
     const h = hero(raw(NEWEST));
     expect(writeHero(h)).toEqual(raw(NEWEST));

@@ -19,8 +19,11 @@ import {
 import type { Appearance, AvailableParts } from '../../game/character/appearance';
 import { defaultPlayer } from '../../game/character/player';
 import type { PlayerCharacter } from '../../game/character/player';
+import { callingsOf, CLASSES, LEVELS, mayBe, peoplesFor } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
-import { peopleById } from '../../game/character/peoples';
+import { evenly, give } from '../../game/rules';
+import type { AttributeId, Given } from '../../game/rules';
+import { peopleById, PEOPLES } from '../../game/character/peoples';
 import type { BodyFrame, People } from '../../game/character/peoples';
 import {
   defaultStart,
@@ -44,9 +47,21 @@ interface Snapshot {
   /** The starting clothes, or null for gear that came from elsewhere. */
   start: StartingChoice | null;
   gear: Equipment;
-  /** The class, null where it is settled. */
+  /** The class, null where nobody asks for one. */
   of: ClassId | null;
+  /** The points given to the attributes, null where there are none to give. */
+  given: Given | null;
 }
+
+/** What is known of the hero beside its character. */
+export interface Hero {
+  level: number;
+  /** Its points so far; none where they are not to be changed. */
+  given?: Given;
+}
+
+/** The points a class is given unless the player gives them otherwise: on what it grows by. */
+export const suggested = (id: ClassId): Given => evenly(CLASSES[id].grows);
 
 /** What a new hero of a class carries (`STARTING_ARMS`), unless the player picks something else. */
 export const CLASS_ARMS: Readonly<Record<ClassId, string>> = {
@@ -59,6 +74,12 @@ export const CLASS_ARMS: Readonly<Record<ClassId, string>> = {
   archer: 'bow',
   assassin: 'sword',
 };
+
+/** Whether the class itself is being chosen, and not only its base. */
+const choosing = (h: Hero): boolean => h.level === LEVELS.classAt;
+/** The class of the same base that a people may take up in place of `of`. */
+const callingFor = (people: string, of: ClassId): ClassId | null =>
+  callingsOf(people, CLASSES[of].base)[0] ?? null;
 
 /** The most steps back. */
 const UNDO_STEPS = 100;
@@ -116,6 +137,7 @@ export class CreatorState {
     private catalog?: PartCatalog,
     of: ClassId | null = null,
     fresh = false,
+    private readonly hero: Hero = { level: 1 },
   ) {
     const people =
       peopleById(from.appearance.people) ?? peopleById(defaultPlayer().appearance.people)!;
@@ -124,8 +146,11 @@ export class CreatorState {
       start: startingChoiceOf(from.equipment, people),
       gear: from.equipment,
       of,
+      given: (of && fresh ? suggested(of) : hero.given) ?? null,
     };
     if (of && fresh) this.now = this.armed(of, null);
+    const own = of && choosing(hero) && !mayBe(people.id, of) ? callingFor(people.id, of) : null;
+    if (own) this.now = this.armed(own, of);
     this.first = this.now;
     const { look } = this.now;
     for (const key of TYPICAL)
@@ -155,6 +180,18 @@ export class CreatorState {
 
   get class(): ClassId | null {
     return this.now.of;
+  }
+
+  get given(): Given | null {
+    return this.now.given;
+  }
+
+  /** The peoples one may be of: those of the class, and whatever one is already. */
+  get peoples(): readonly People[] {
+    const { of } = this.now;
+    if (!of) return PEOPLES;
+    const may = peoplesFor(of, this.hero.level);
+    return PEOPLES.filter((p) => may.includes(p.id) || p.id === this.first.look.people);
   }
 
   get start(): StartingChoice | null {
@@ -274,7 +311,24 @@ export class CreatorState {
     );
     const set = this.pickedSet;
     const again = start && set && start.set !== NOTHING ? { ...start, set } : start;
-    this.take({ ...this.now, look: next, ...this.dress(again, gear, to) }, null);
+    const was = this.now;
+    let now = { ...was, look: next, ...this.dress(again, gear, to) };
+    // Where the class is being chosen, it gives way to one that the people may take up.
+    const { of } = was;
+    const other = of && choosing(this.hero) && !mayBe(id, of) ? callingFor(id, of) : null;
+    if (other) now = this.armed(other, of, now, to);
+    this.take(now, null);
+  }
+
+  /** One point more or less on an attribute. */
+  give(id: AttributeId, by: 1 | -1): void {
+    if (this.now.given) this.take({ ...this.now, given: give(this.now.given, id, by) }, null);
+  }
+
+  /** The points as the class would have them, or all free again. */
+  setGiven(how: 'suggested' | 'none'): void {
+    const { given, of } = this.now;
+    if (given && of) this.take({ ...this.now, given: how === 'none' ? {} : suggested(of) }, null);
   }
 
   /** Changes the starting clothes; over gear from elsewhere it starts from the default ones. */
@@ -286,17 +340,34 @@ export class CreatorState {
     this.take({ ...this.now, ...this.dress(start, this.now.gear, this.people) }, null);
   }
 
-  /** Another class: its arms in hand, if what is there was the last one's or the plain start's. */
+  /**
+   * Another class: its arms in hand, if what is there was the last one's or the plain start's. Who is of a
+   * people that cannot be of it becomes one of the first that can.
+   */
   setClass(id: ClassId): void {
-    this.take(this.armed(id, this.now.of), null);
+    const may = peoplesFor(id, this.hero.level);
+    const now = this.armed(id, this.now.of);
+    if (may.includes(now.look.people)) return this.take(now, null);
+    const before = this.now;
+    this.now = now;
+    this.setPeople(may[0]);
+    // One step back leads to how it was before both.
+    this.back[this.back.length - 1] = before;
   }
 
-  private armed(id: ClassId, was: ClassId | null): Snapshot {
-    const now = { ...this.now, of: id };
+  /** `now` of a class: its arms and its points, where the player left those of the last one. */
+  private armed(
+    id: ClassId,
+    was: ClassId | null,
+    from: Snapshot = this.now,
+    people: People = peopleById(from.look.people)!,
+  ): Snapshot {
+    const left = was !== null && same(from.given, suggested(was));
+    const now = { ...from, of: id, ...(left ? { given: suggested(id) } : {}) };
     const plain = [defaultStart().arms, ...(was ? [CLASS_ARMS[was]] : [])];
     if (!now.start || !plain.includes(now.start.arms)) return now;
     const start = { ...now.start, arms: CLASS_ARMS[id] };
-    return { ...now, ...this.dress(start, now.gear, this.people) };
+    return { ...now, ...this.dress(start, now.gear, people) };
   }
 
   /** Somebody else of the same people, with other clothes. A name typed by hand stays. */

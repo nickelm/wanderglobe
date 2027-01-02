@@ -10,7 +10,14 @@ import { newSaveId } from '../saves';
 import { putBy } from '../../game/finds';
 import type { Pack } from '../../game/finds';
 import type { CharacterRecord } from '../../game/character/record';
-import type { HeroRead, HeroRecord, PlacePart, Realm, TrainingPart } from '../../game/hero';
+import type {
+  HeroRead,
+  HeroRecord,
+  PlacePart,
+  PointsPart,
+  Realm,
+  TrainingPart,
+} from '../../game/hero';
 import type { HeroStore } from './store';
 
 /** What the page knows of the hero now; null while there is nothing worth keeping (a fight, a fall). */
@@ -62,7 +69,7 @@ export class HeroKeeper {
   /** Makes one of a character, and keeps it. */
   async make(
     character: CharacterRecord,
-    more: Partial<Pick<HeroRecord, 'training' | 'bars'>> = {},
+    more: Partial<Pick<HeroRecord, 'training' | 'points' | 'bars'>> = {},
   ): Promise<HeroRecord> {
     const at = this.clock();
     const id = `hero-${newSaveId(at)}`;
@@ -133,10 +140,10 @@ export class HeroKeeper {
     };
   }
 
-  /** The hero is of another class from here on. */
-  async become(training: TrainingPart): Promise<void> {
+  /** The hero is of another class, or has given its points otherwise, from here on. */
+  async become(training: TrainingPart, points?: PointsPart): Promise<void> {
     if (!this.now) return;
-    this.now = { ...this.now, training };
+    this.now = { ...this.now, training, ...(points ? { points } : {}) };
     await this.write();
   }
 

@@ -207,6 +207,28 @@
   min-width: 0;
 }
 
+.first-portrait {
+  flex: none;
+  align-self: stretch;
+  width: 200px;
+  max-height: 266px;
+  margin: -12px -6px -22px 0;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.first-portrait[hidden] {
+  display: none;
+}
+
+.first-head > .first-heading:has(+ .first-seed-of) {
+  flex: none;
+}
+
+.first-seed-of {
+  flex: 1;
+}
+
 .first-hero-name {
   font: 700 38px/1.05 var(--font-title);
   overflow-wrap: anywhere;

@@ -10,11 +10,14 @@ import type { PlayerCharacter } from '../../game/character/player';
 import type { Pack } from '../../game/finds';
 import { LEVELS } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
-import { trainingOf, wakesAt } from '../../game/hero';
+import { pointsLeft } from '../../game/rules';
+import type { Given } from '../../game/rules';
+import { POINTS_VERSION, trainingOf, wakesAt } from '../../game/hero';
 import type {
   BarsPart,
   HeroRead,
   HeroRecord,
+  PointsPart,
   Realm,
   Start,
   Towns,
@@ -36,14 +39,16 @@ import { LastWords } from './lastWord';
 import type { HeroStore } from './store';
 import type { WorldClocks } from './worldClock';
 
-/** The class the creator begins with, and who hears which it became. */
+/** The class the creator begins with, and who hears which it became and how its points were given. */
 export interface ClassAsked {
   class: ClassId;
-  /** Before the class is chosen it is asked for a base alone. */
+  /** Before the class is chosen it is asked for a base alone, and afterwards for none. */
   level: number;
   /** A hero that is being made. */
   fresh?: boolean;
-  chose(id: ClassId): void;
+  /** The points it has given out, where it may still give them otherwise. */
+  given?: Given;
+  chose?(id: ClassId, given: Given | null): void;
 }
 /** What the creator offers first: dependable, and the first to be played (P-097). */
 const FIRST_CLASS: ClassId = 'tank';
@@ -58,7 +63,7 @@ export interface HeroesHost {
   /** The walk is a visit from here on. */
   visits(): void;
   /** Gives the page's fighter a hero's class, level and bars. */
-  train(training: TrainingPart | null, bars: BarsPart | null): void;
+  train(training: TrainingPart | null, points: PointsPart | null, bars: BarsPart | null): void;
   /** What the browser had of a class and bars before there were heroes. */
   before(): { training?: TrainingPart; bars?: BarsPart };
   /** Opens the creator on the current character; asks for a class only where one may be chosen. */
@@ -203,14 +208,21 @@ export class Heroes {
     this.guest = true;
     if (was) setCurrentCharacter(defaultPlayer());
     let id = FIRST_CLASS;
+    let given: Given = {};
     const r = await this.host.creator(accept, {
       class: id,
       level: 1,
       fresh: true,
-      chose: (c) => (id = c),
+      chose: (c, points) => {
+        id = c;
+        given = points ?? {};
+      },
     });
     if (r === 'taken') {
-      await this.keeper.make(recordOf(currentCharacter()), { training: this.trained(id, 1) });
+      await this.keeper.make(recordOf(currentCharacter()), {
+        training: this.trained(id, 1),
+        points: { v: POINTS_VERSION, given },
+      });
       this.guest = false;
       await this.list();
     } else {
@@ -224,11 +236,20 @@ export class Heroes {
     if (!(await this.walks())) return;
     const { hero } = this;
     const { class: was, level } = hero?.training ?? { class: FIRST_CLASS, level: 1 };
+    const had = hero?.points?.given ?? {};
     let id = was;
-    const may =
-      level <= LEVELS.classAt ? { class: was, level, chose: (c: ClassId) => (id = c) } : undefined;
-    if ((await this.host.creator('Save', may)) !== 'taken' || id === was) return;
-    await this.keeper.become(this.trained(id, level));
+    let given: Given = had;
+    const chose = (c: ClassId, points: Given | null) => {
+      id = c;
+      given = points ?? had;
+    };
+    // Until the class is chosen the points may be given anew, and later as long as some are left.
+    const may = level <= LEVELS.classAt || pointsLeft(had) > 0;
+    const asked = { class: was, level, chose, ...(may ? { given: had } : {}) };
+    if ((await this.host.creator('Save', asked)) !== 'taken') return;
+    if (id === was && clone(given) === clone(had)) return;
+    const training = id === was && hero?.training ? hero.training : this.trained(id, level);
+    await this.keeper.become(training, { v: POINTS_VERSION, given });
     // Who stands in the world already is of it at once.
     if (this.keeper.onJourney) this.arm();
     await this.list();
@@ -304,7 +325,7 @@ export class Heroes {
   /** The class and bars the hero's walk begins with. */
   arm(): void {
     const { hero } = this;
-    if (hero) this.host.train(hero.training ?? null, hero.bars ?? null);
+    if (hero) this.host.train(hero.training ?? null, hero.points ?? null, hero.bars ?? null);
   }
 
   /** The page is hidden or closes: the hero as it is, at once, and into the database if there is time. */
@@ -313,6 +334,12 @@ export class Heroes {
     if (!last) return;
     this.words.set(last.hero, last.known);
     void this.keeper.keep();
+  }
+
+  /** For the creator over the walk, which changes looks alone: the class that says of which peoples. */
+  get calling(): ClassAsked | undefined {
+    const t = this.guest ? undefined : this.hero?.training;
+    return t && { class: t.class, level: Math.max(t.level, LEVELS.classAt + 1) };
   }
 
   /** Keeps the hero now, and says so. */

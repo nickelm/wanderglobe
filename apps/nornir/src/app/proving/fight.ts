@@ -41,7 +41,7 @@ import type { Moving } from './deedView';
 export const PLAYER = 'player';
 
 /** What the page chooses of the player's build; its people come with the character. */
-export type Trained = Pick<Build, 'class' | 'level' | 'trains'>;
+export type Trained = Pick<Build, 'class' | 'level' | 'trains' | 'given'>;
 /** Who one is here without asking: of the last level, where the original is played (D-1441). */
 export const PLAIN_CLASS: Trained = { ...PLAIN, level: LEVELS.most };
 

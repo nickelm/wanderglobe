@@ -177,7 +177,7 @@ import type { PlayerBody } from './character/playerBody';
 import { changed, wardrobeOf } from './character/wardrobe';
 import { worldSurface } from './character/worldSurface';
 import { BuildScreen } from './buildScreen';
-import { explores, First, WORLD_LIST } from './first';
+import { explores, First, PORTRAITS, WORLD_LIST } from './first';
 import { globePicture } from './first/globePicture';
 import { BuildStamp } from './buildStamp';
 import { DebugGui, DEFAULT_GLOBAL_RESOLUTION, GLOBAL_RESOLUTIONS, TIME_RATES } from './debugGui';
@@ -206,6 +206,7 @@ import { sitesOf } from '../history/writer/sites';
 import { WorldLevels } from './levels';
 import { MapPace } from './mapPace';
 import { MARK_STORE, WorldMarks } from './worldMarks';
+import { worldName } from '../naming/worldName';
 import { historyKey } from '../history/version';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -1626,11 +1627,11 @@ async function main(): Promise<void> {
       },
       pack: () => fight?.finds.carried,
       visits: () => fight?.sets(null, ''),
-      train: (training, bars) => {
+      train: (training, points, bars) => {
         if (!fight) return;
         fight.hud.bars.store.all = bars ?? { sets: {}, hidden: [] };
         const { class: id, level, trains } = training ?? fight.playerClass;
-        fight.train({ class: id, level, trains });
+        fight.train({ class: id, level, trains, given: points?.given });
       },
       before: () =>
         fight
@@ -1691,6 +1692,8 @@ async function main(): Promise<void> {
           mainland && globe.terrainReady
             ? globePicture(renderer, map, mainland, radius)
             : Promise.resolve(null),
+        painter: async () => (await import('./character/portrait')).portraitPainter(gpu.device),
+        busy: () => creatorOpen || buildScreen.active,
         walk: () => setMode('walk'),
         settings: () => input.ask('tabGame'),
         leave: () => {
@@ -1820,7 +1823,7 @@ async function main(): Promise<void> {
       return;
     }
     if (!typing(e) && e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.repeat) {
-      void changeCharacter('Keep');
+      void changeCharacter('Keep', heroes.calling);
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
@@ -2015,6 +2018,7 @@ async function main(): Promise<void> {
     NOTE_STORE,
     CLOCK_STORE,
     WORLD_LIST,
+    PORTRAITS,
   ]);
   /** The ruins and mounds of the worlds' histories (P-079). */
   const marks = new WorldMarks();
@@ -2339,7 +2343,7 @@ async function main(): Promise<void> {
         store,
         worldgen,
         switches,
-        label: `World ${worldParams.seed}`,
+        label: worldName(worldParams.seed),
         history: history
           ? {
               key: history,

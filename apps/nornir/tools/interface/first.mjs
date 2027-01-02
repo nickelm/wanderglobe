@@ -79,7 +79,7 @@ try {
   await page.click('.first-hero:has-text("Brokk")');
   await page.click('.first-play');
   check('and then the one that was chosen', (await asked(page)).endsWith('play Brokk'));
-  await page.click('.first-world:has-text("Aarhus")');
+  await page.click('.first-world[title="Seed Aarhus"]');
   check(
     'a world shows its own heroes',
     (await page.textContent('.first-heroes')).replace(/\s+/g, ' ').startsWith('Tove'),
@@ -90,11 +90,11 @@ try {
   await page.click('button:text-is("Back")');
   await page.click('button:text-is("Delete world")');
   check('a world with heroes does not go at once', await page.isDisabled('.first-going .ni-main'));
-  await page.fill('.first-going input', 'Aarhus');
+  await page.fill('.first-going input', await page.textContent('.first-main h2'));
   await page.click('.first-going .ni-main');
   await page.waitForTimeout(100);
-  check('but with its seed', (await asked(page)).endsWith('remove Tove, forget Aarhus'));
-  check('and another is turned to', (await page.textContent('.first-main h2')) === 'World 1983');
+  check('but with its name', (await asked(page)).endsWith('remove Tove, forget Aarhus'));
+  check('and another is turned to', (await page.textContent('.first-seed-of')) === 'Seed 1983');
   await page.keyboard.press('Tab');
   await page.click('button:text-is("New world")');
   await page.keyboard.type('Ribe');

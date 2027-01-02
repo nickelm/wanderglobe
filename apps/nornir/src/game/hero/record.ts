@@ -19,6 +19,8 @@ import { BASES, CLASSES, classFor, classNamed, LEVELS, trainable } from '../clas
 import type { BaseId, ClassId, LineId } from '../classes';
 import { readCharacter } from '../character/record';
 import type { CharacterReadOptions, CharacterRecord } from '../character/record';
+import { readGiven } from '../rules';
+import type { Given } from '../rules';
 import { readPack } from '../finds/pack';
 import type { Pack } from '../finds/pack';
 import type { Learned } from './climb';
@@ -33,6 +35,7 @@ export const BARS_VERSION = 1;
 export const PLACE_VERSION = 1;
 export const LEARNED_VERSION = 1;
 export const NAMES_VERSION = 1;
+export const POINTS_VERSION = 1;
 
 /** The realms one may begin in, by what they are like; their names are each world's own. */
 export const REALMS = ['norse', 'celtic', 'english'] as const;
@@ -102,6 +105,12 @@ export interface NamesPart {
   title?: string;
 }
 
+/** The points the player gave out at the beginning (D-1704); without the part all are still free. */
+export interface PointsPart {
+  v: 1;
+  given: Given;
+}
+
 export interface HeroRecord {
   v: 1;
   id: string;
@@ -114,6 +123,7 @@ export interface HeroRecord {
   realm?: Realm;
   character: CharacterRecord;
   training?: TrainingPart;
+  points?: PointsPart;
   learned?: LearnedPart;
   pack?: Pack;
   log?: LogPart;
@@ -185,6 +195,11 @@ const readNames: Reader<NamesPart> = ({ v, last, title }) =>
         ...(typeof title === 'string' && title ? { title } : {}),
       }
     : null;
+
+const readPoints: Reader<PointsPart> = (raw) => {
+  const given = raw.v === 1 ? readGiven(raw.given) : null;
+  return given && { v: POINTS_VERSION, given };
+};
 
 const readBarsPart: Reader<BarsPart> = (raw) => {
   if (raw.v !== 1 || !isObject(raw.sets)) return null;
@@ -260,13 +275,24 @@ export function readHero(raw: unknown, character?: CharacterReadOptions): HeroRe
     return undefined;
   };
   const training = part('training', readTraining, 'the hero’s class and level');
+  const points = part('points', readPoints, 'the points the hero was given');
   const learned = part('learned', readLearned, 'what the hero had learned');
   const pack = part('pack', readPack, 'what the hero carried');
   const log = part('log', readLog, 'the hero’s log book');
   const names = part('names', readNames, 'the hero’s last name and title');
   const bars = part('bars', readBarsPart, 'what stood on the bars');
   const place = part('place', readPlace, 'the hero’s place');
-  const known = new Set([...OWN, 'training', 'learned', 'pack', 'log', 'names', 'bars', 'place']);
+  const known = new Set([
+    ...OWN,
+    'training',
+    'points',
+    'learned',
+    'pack',
+    'log',
+    'names',
+    'bars',
+    'place',
+  ]);
   for (const [key, kept] of Object.entries(parts)) if (!known.has(key)) unread[key] = kept;
   const realm = REALMS.find((r) => r === raw.realm);
   return {
@@ -281,6 +307,7 @@ export function readHero(raw: unknown, character?: CharacterReadOptions): HeroRe
       ...(realm ? { realm } : {}),
       character: looks,
       ...(training ? { training } : {}),
+      ...(points ? { points } : {}),
       ...(learned ? { learned } : {}),
       ...(pack ? { pack } : {}),
       ...(log ? { log } : {}),

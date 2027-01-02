@@ -12,7 +12,7 @@ import type { Held } from './strengths';
 
 /** Where a part comes from; a `spell` says which. */
 export type PartFrom =
-  'people' | 'level' | 'gear' | 'spell' | 'curse' | 'disease' | 'shape' | 'least';
+  'people' | 'given' | 'level' | 'gear' | 'spell' | 'curse' | 'disease' | 'shape' | 'least';
 
 export interface Part {
   from: PartFrom;
@@ -42,11 +42,13 @@ export const castsBy = (of: Build): AttributeId | null =>
 /** The points a fighter has of an attribute at `now`. */
 export function explainAttribute(f: Fighter, of: Build, id: AttributeId, now: number): Account {
   const start = attributesOf(of.people)[id];
+  const given = of.given?.[id] ?? 0;
   const own = build(bare(of)).attributes[id];
   const geared = build(of).attributes[id];
   const parts: Part[] = [
     { from: 'people', adds: start },
-    { from: 'level', adds: own - start },
+    { from: 'given', adds: given },
+    { from: 'level', adds: own - start - given },
     { from: 'gear', adds: geared - own },
   ];
   if (id === 'strength' || id === 'dexterity') {

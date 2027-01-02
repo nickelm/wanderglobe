@@ -14,8 +14,11 @@ import { Arrival } from './arrival';
 import { EscapeMenu } from './escapeMenu';
 import type { EscapeHost } from './escapeMenu';
 import { FirstScreen } from './firstScreen';
+import { Portraits } from './portraits';
+import type { Painter } from './portraits';
 import { WorldList } from './worldList';
 
+export { PORTRAITS } from './portraits';
 export { WORLD_LIST } from './worldList';
 
 /** An address that asks for a place, a test or the explorer's tools opens on the explorer's panel. */
@@ -45,6 +48,10 @@ export interface FirstShell extends EscapeHost {
   drop(seed: string): Promise<void>;
   /** The globe's picture, null while there is none to have yet. */
   picture(): Promise<string | null>;
+  /** What draws the heroes' portraits. */
+  painter(): Promise<Painter>;
+  /** Whether the page is at work that the portraits are to wait for. */
+  busy(): boolean;
   /** Back from the map to the walk. */
   walk(): void;
   say(text: string): void;
@@ -60,11 +67,14 @@ export class First {
   readonly arrival = new Arrival();
   private readonly screen: FirstScreen;
   private readonly list = new WorldList();
+  private readonly portraits: Portraits;
   /** Over the map in the walk: the way back. */
   private readonly mapBar = el('ni first-map-bar');
   /** The open world while it has no picture. */
   private bare: string | null = null;
   private asked = -Infinity;
+  /** When it was last seen to that the portraits are there. */
+  private looked = -Infinity;
   private tries = 0;
   private asking = false;
 
@@ -75,7 +85,13 @@ export class First {
     seed: string | null,
   ) {
     const { heroes, levels } = shell;
+    this.portraits = new Portraits(
+      () => shell.painter(),
+      () => this.screen.repaint(),
+      () => this.screen.visible && !shell.busy(),
+    );
     this.screen = new FirstScreen({
+      portrait: (id) => this.portraits.of(id),
       heroes: {
         ...heroes.does,
         goOn: (id) => {
@@ -107,7 +123,10 @@ export class First {
     this.mapBar.append(back);
     this.mapBar.hidden = true;
     levels.screen.onChange = (realms, line) => this.screen.setRealms(realms, line);
-    heroes.onList = (all) => this.screen.set({ heroes: all });
+    heroes.onList = (all) => {
+      this.screen.set({ heroes: all });
+      void this.portraits.want(all).catch((e: unknown) => console.warn('The portraits', e));
+    };
     document.body.append(this.screen.el, this.mapBar, this.arrival.el, this.menu.el);
     this.dress();
     void loadFonts();
@@ -179,6 +198,10 @@ export class First {
 
   /** Before each frame is drawn. */
   frame(now: number): void {
+    if (now - this.looked > EVERY) {
+      this.looked = now;
+      void this.portraits.go().catch((e: unknown) => console.warn('The portraits', e));
+    }
     const { bare } = this;
     if (bare === null || this.asking || now - this.asked < EVERY) return;
     if (++this.tries > TRIES) {

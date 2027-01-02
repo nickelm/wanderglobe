@@ -1,6 +1,6 @@
 /**
  * The first screen's workbench (P-094), `/first.html`: the screen over made-up worlds and heroes, with
- * nothing of the engine behind it. `?skin=`, `?empty` begins without any world, `?arrival` has the cover
+ * nothing of the engine behind it. `?skin=`, `?portraits` draws the heroes' portraits (it takes a GPU), `?empty` begins without any world, `?arrival` has the cover
  * over a world whose ground settles, until `window.asked` has a word in it. What is asked for stands in
  * `window.asked`, which the pictures' tool (`tools/interface/first.mjs`) reads.
  */
@@ -13,6 +13,7 @@ import { loadFonts } from '../interface/fonts';
 import { isSkin, SKINS, skinVars } from '../interface/skin';
 import { Arrival } from './arrival';
 import { FirstScreen } from './firstScreen';
+import { Portraits } from './portraits';
 import type { ListedHero, WorldRecord } from './worldList';
 
 const query = new URLSearchParams(location.search);
@@ -93,8 +94,14 @@ let heroes: ListedHero[] = query.has('empty')
 
 const asked: string[] = ((window as unknown as { asked: string[] }).asked = []);
 const ask = (...words: unknown[]) => void asked.push(words.join(' '));
-const screen = new FirstScreen(
+const portraits = new Portraits(
+  async () => (await import('../character/portrait')).portraitPainter(),
+  () => screen.repaint(),
+  () => query.has('portraits'),
+);
+const screen: FirstScreen = new FirstScreen(
   {
+    portrait: (id) => portraits.of(id),
     heroes: {
       goOn: (id) => ask('play', id),
       make: () => ask('make'),
@@ -163,4 +170,5 @@ if (query.has('arrival')) {
   requestAnimationFrame(step);
 }
 screen.set({ worlds, heroes });
+void portraits.want(heroes);
 void loadFonts();

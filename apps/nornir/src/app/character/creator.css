@@ -407,3 +407,36 @@
     min-height: 36px;
   }
 }
+
+/* The points: a row for each attribute, its name with what it does and the two buttons round its value. */
+.nc-left {
+  margin: 0;
+  font-weight: 700;
+  color: #ffb347;
+}
+
+.nc-points {
+  display: grid;
+  grid-template-columns: 1fr 2.4em 3.2em 2.4em;
+  gap: 8px 6px;
+  align-items: center;
+}
+
+.nc-attribute .nc-note {
+  display: block;
+}
+
+.nc-has {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.nc-has.nc-given {
+  font-weight: 700;
+  color: #ffb347;
+}
+
+.nc-points button[aria-disabled='true'],
+.nc-off {
+  opacity: 0.45;
+}

@@ -40,4 +40,15 @@ export { conOf, CONS } from './conOf';
 export type { Con } from './conOf';
 export { explainSwing } from './explain';
 export type { SwingAccount, SwingMood } from './explain';
+export {
+  evenly,
+  give,
+  POINTS,
+  pointsLeft,
+  priceAfter,
+  priceOf,
+  readGiven,
+  withGiven,
+} from './points';
+export type { Given } from './points';
 export { along, SPREAD, trainedRange } from './training';

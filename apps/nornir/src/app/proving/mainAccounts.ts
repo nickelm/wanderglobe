@@ -36,6 +36,7 @@ const seconds = (x: number): string => signed(x, (y) => `${y.toFixed(2)} s`);
 
 const FROM: Readonly<Record<Exclude<Part['from'], 'spell'>, string>> = {
   people: 'Your people',
+  given: 'Your own points',
   level: 'Your level',
   gear: 'Your gear',
   curse: 'A curse',
