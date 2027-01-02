@@ -4355,6 +4355,35 @@ World track, in work since 2027-01-02, after WP-2.295 (Niklas, 2027-01-01: "The 
 
 **WP-2.228a, the shiver.** D-574 names the cause: as one walks or turns, the ground's tiles slide from a coarser shape to a finer one, and that slide is timed for natural ground. Road cuts, banks, pads and walls slide 5 to 20 times as far in the same time, so the eye sees them rise and sink. Files: `src/render/common/terrain/` (`lodCut.ts`, `quadtree.ts`, `detailKernel.ts`, the page summary), `src/render/world/terrain/`, `tools/editsMorph.preview.ts`. _Done when_ a walk along the reported road (seed 1983, 51.377386, 113.883107) and past a village pad moves no edited ground by more than about a pixel a frame, and by no more in all than natural ground beside it moves today; turning on the spot moves none of it; the bench paths draw at most 10% more triangles, and a walk asks for no more than 10% more tiles; no crack opens.
 
+**Handover of WP-2.228a** (2027-01-02, branch `local/still`; nothing stored changes, no new decision ids). **The cause is another than D-574's.** The level of detail hardly moves this ground. The vertex shader did.
+
+- **What shivered.** The shader places every vertex of the ground by the sine of its angle from the point nearest the eye. A graphics card's sine of a small angle is right to an absolute error only. D-432 measured 1.5e-7 on Niklas's laptop, which is some 8 cm on a globe of 500 km. The error is another at every step of the eye, so each vertex jumped sideways by centimeters. Level ground looks the same when it slides sideways; a cut, a bank or the edge of a pad goes up and down. D-432 cured the same error in the kernel that computes the heights and left it in the vertex shader as too small to see.
+- **Built.** `cutLocal` (`cutGrid.ts`, the WGSL and its twin) takes the sine as a series and the angle in whole grid steps. A vertex within 130 m now keeps its place to 0.03 mm. The ground, its depth pass, the tunnel mouths and the canopy shell share the function.
+- **The measure** (`tools/stillGround.preview.ts`, `tools/stillWorld.ts`): a body walks 360 m at 6 m/s and turns with the eye 6 m behind it; fixed points of the ground are followed on the screen (1440 lines, 50°). `SINE=2.384e-7` gives the sine the error D-432 saw, slightly less. The road is the reported one, the village Freksolm's surroundings.
+
+Pixels a point moves, 95% / 99% / most of the points. Before is with the modeled sine, after with an exact one:
+
+| place, ground    | a frame, walking: before | after          | in all, walking: before | after           | a frame, turning: before | after            |
+| ---------------- | ------------------------ | -------------- | ----------------------- | --------------- | ------------------------ | ---------------- |
+| road, edited     | 2.7 / 5.3 / 14           | 0 / 0 / 0.4    | 191 / 306 / 948         | 0.2 / 0.7 / 3.8 | 0.7 / 1.5 / 6.1          | 0 / 0.03 / 0.4   |
+| road, natural    | 0.6 / 1.2 / 5.2          | 0 / 0.03 / 1.8 | 103 / 174 / 429         | 1.1 / 2.1 / 8.6 | 0.3 / 0.7 / 2.0          | 0.03 / 0.1 / 1.9 |
+| village, edited  | 4.5 / 11 / 23            | 0 / 0 / 0      | 283 / 622 / 1146        | 0 / 0 / 0       | 0.4 / 2.4 / 12           | 0 / 0.01 / 0.4   |
+| village, natural | 0.8 / 1.8 / 4.6          | 0 / 0 / 0      | 108 / 177 / 410         | 0 / 0 / 0.05    | 0.3 / 0.7 / 2.5          | 0.07 / 0.2 / 0.9 |
+
+Through the village itself (the bench path `village`, seed 1983) edited ground goes from 0.2 / 0.9 / 1.9 px a frame to 0.
+
+- **Cost.** None in tiles or triangles: the cut is untouched (road 81 leaves, 0.66 M triangles, 8 tiles built on the way; village 116 leaves, 0.95 M, none). In the shader a polynomial takes the place of two sines.
+- **Why the morph is left alone.** What it moves is what the "after" columns show. Edited ground is at its finest level out to several hundred meters already, and the budget's coarsening (`fitSelection`) stays at 1 on the road, in the village and on all seven bench paths tried. D-574's options would cost tiles and cure nothing seen here.
+
+**What to look at.** The two review places of WP-2.228a. Walk along the cuts and the river bank, then turn round the figure.
+
+**Not verified.** The cure on Niklas's laptop. This machine's sine is a good one, so it never showed the shiver; the link from D-432's figure to what he sees is calculated, not watched. `tests/gpu/cutShader.test.ts` holds the vertices to a millimeter on whatever card runs it. Turning still moves a few points by up to 0.4 px in a frame, through the morph, where the _done when_ asks for none.
+
+**Open.**
+
+- D-574 names the morph as the cause and holds; D-432 calls the vertex shader's error invisible. Recommendation: one entry that corrects both, once Niklas has seen the ground stand still.
+- If something still creeps, it is the morph, slow and without trembling. Recommendation: only then D-574's option of keeping leaves in view free of the off-screen factor, measured with this tool.
+
 **WP-2.228b, plants that give way.** Fronds, branches of bushes, saplings, grass and tall flowers bend away from one who passes and come back behind (Niklas at Pael Kych, 2026-12-30). Files: `src/render/world/ground/`, `src/render/world/forest/undergrowth*`, the wind's shader part. _Done when_ a walk through ferns parts them without a plant standing through the walker; several figures may pass at once; the cost is a few instructions in the vertex stage of the near plants, none where nobody is; and it switches off.
 
 ### WP-2.309 Roads that keep out of lakes and ponds
