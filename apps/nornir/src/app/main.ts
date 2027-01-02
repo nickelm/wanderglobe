@@ -8,7 +8,7 @@
  * ?weather=<preset>, ?history=0 (the engine's own towns, roads and names in place of those the
  * world's history left, P-059), ?hud=off|data|on (the orientation HUD, WP-2.100: on by default, `data`
  * without the moving map inset, `off` — and off under ?bench unless it says otherwise), ?ui=interim (that HUD in
- * place of the game's interface over the walk, P-084), ?skin=, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
+ * place of the game's interface over the walk, P-084), ?skin=, ?first (the first screen, whatever else is asked, P-094), ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
  * timestamp queries, ?renderScale=0.35..1 pins its render scale there in place of 100 %,
@@ -64,6 +64,7 @@ import {
   describeAdapter,
   isSoftwareAdapter,
   loadLabelFonts,
+  parchmentMap,
   QualityGovernor,
   RenderScaleController,
   showFatalError,
@@ -176,6 +177,8 @@ import type { PlayerBody } from './character/playerBody';
 import { changed, wardrobeOf } from './character/wardrobe';
 import { worldSurface } from './character/worldSurface';
 import { BuildScreen } from './buildScreen';
+import { explores, First, WORLD_LIST } from './first';
+import { globePicture } from './first/globePicture';
 import { BuildStamp } from './buildStamp';
 import { DebugGui, DEFAULT_GLOBAL_RESOLUTION, GLOBAL_RESOLUTIONS, TIME_RATES } from './debugGui';
 import type {
@@ -229,6 +232,7 @@ import {
   nearest,
   pagesOf,
   townsNear,
+  placeTitle,
   placeWords,
   townNear,
   trainingOf,
@@ -255,7 +259,7 @@ import { dateWords, skyAt } from './world/sky';
 import type { SkyView } from './interface/view';
 import { deviceBudget, drawsWaterSurface, showMemory, thisDevice } from './deviceBudget';
 import { showDeviceLost } from './deviceLost';
-import { followGraphics, showLastVisit, VisitLog, visitStorage } from './lastVisit';
+import { followGraphics, showLastVisit, VisitLog, visitSentence, visitStorage } from './lastVisit';
 import { onPageClose } from './pageClose';
 
 declare global {
@@ -936,6 +940,8 @@ async function main(): Promise<void> {
   let picked: Vec3d | null = null;
 
   const narrowWindow = () => window.matchMedia('(max-width: 640px)').matches;
+  /** The player's first screen (P-094); null where the explorer's panel stands in its place. */
+  let first: First | null = null;
   const setMode = (mode: AppMode) => {
     trip.cancel();
     const was = viewParams.mode;
@@ -966,7 +972,8 @@ async function main(): Promise<void> {
       map.orbit.targetAltitude = Math.max(map.orbit.targetAltitude, MAP_ALTITUDE);
       globe.inputEnabled = false;
       map.inputEnabled = true;
-      start.visible = true;
+      start.visible = first === null;
+      first?.show('heroes');
       help.hidden = true;
       // On a narrow window the start screen sits under the debug panel's title bar.
       if (dev && narrowWindow()) gui.gui.close();
@@ -980,6 +987,7 @@ async function main(): Promise<void> {
       }
       map.inputEnabled = false;
       start.visible = false;
+      first?.show('walk');
       help.hidden = touch !== null || (ui !== null && mode === 'walk');
       if (mode === 'walk') {
         // Back from the free camera the character has not moved, and its camera is where it
@@ -1060,7 +1068,7 @@ async function main(): Promise<void> {
     const { hero, keeper } = heroes;
     if (keeper.onJourney) url.searchParams.set('hero', hero!.id);
     else if (shown) url.searchParams.delete('hero');
-    if (viewParams.mode !== 'map' && !challenge.playing && !keeper.onJourney) {
+    if (viewParams.mode !== 'map' && !challenge.playing && !keeper.onJourney && !first) {
       url.searchParams.set('lat', (walker.place.lat / DEG).toFixed(4));
       url.searchParams.set('lon', (walker.place.lon / DEG).toFixed(4));
       url.searchParams.set('tod', String(start.options.timeOfDay));
@@ -1089,7 +1097,8 @@ async function main(): Promise<void> {
     weatherFeed.preset = start.options.weather;
     atmosphere.weather = start.options.weather;
     weatherFeed.finish(gameTime);
-    putWalker(dir, at?.heading ?? heading ?? 0, at?.feet ?? feet, at?.clear);
+    const faces = at?.heading ?? heading ?? 0;
+    putWalker(dir, faces, at?.feet ?? feet, at?.clear);
     walk.events?.jump(gameTime, eventPlace());
     walked = true;
     if (viewParams.mode === 'walk') {
@@ -1100,6 +1109,17 @@ async function main(): Promise<void> {
       walkSteps.reset();
     } else setMode('walk');
     globe.resetAtmosphere();
+    const there = opened;
+    if (!first || !there || walk.ready(dir)) return;
+    const near = nearest(there.graphWorld.graph.settlements, dir, radius) ?? undefined;
+    first.arrival.begin(placeTitle(near), faces, (asked) =>
+      parchmentMap(globe, there, {
+        center: dir,
+        size: asked.size,
+        signal: asked.signal,
+        onStep: (_, picture) => asked.onStep(picture),
+      }),
+    );
   };
   /** `?foes=rovare:2,varg:3` and `?foeLevel=`: groups ahead of where a walk begins, to try a fight with. */
   const askedFoes = foesOf(query.get('foes'));
@@ -1142,6 +1162,8 @@ async function main(): Promise<void> {
   /** The world on screen: its key and what built it, once its terrain is ready. */
   /** What lays the open world's footpaths, game trails and tracks. */
   let laying: OpenedWorld['paths'] = null;
+  /** The open world itself, for the map of the land round a hero who enters it. */
+  let opened: OpenedWorld | null = null;
   let shown: {
     key: string;
     params: PlanetParams;
@@ -1236,6 +1258,7 @@ async function main(): Promise<void> {
   document.body.appendChild(toast);
   let toastTimer = 0;
   const notify = (text: string) => {
+    if (first?.visible) return first.say(text);
     toast.textContent = text;
     toast.hidden = false;
     clearTimeout(toastTimer);
@@ -1646,6 +1669,51 @@ async function main(): Promise<void> {
     },
     recalled,
   );
+  /** Where the picture of the open world's globe is taken from: over its largest continent. */
+  let mainland: Vec3d | null = null;
+  if (!explores(query) && !touch) {
+    first = new First(
+      {
+        heroes,
+        levels,
+        open: async (seed) => {
+          const open = () => shown !== null && String(shown.params.seed) === seed;
+          if (!open() || !globe.terrainReady) {
+            pendingWalk = null;
+            worldParams.seed = start.seed = seed;
+            gui.refresh();
+            await regenerate();
+          }
+          return open() && globe.terrainReady;
+        },
+        drop: async (seed) => {
+          // A key is the seed and a hash of sixteen digits.
+          for (const key of await store.keys())
+            if (key.slice(0, -17) === seed) await store.delete(key);
+        },
+        picture: () =>
+          mainland && globe.terrainReady
+            ? globePicture(renderer, map, mainland, radius)
+            : Promise.resolve(null),
+        walk: () => setMode('walk'),
+        settings: () => input.ask('tabGame'),
+        leave: () => {
+          setMode('map');
+          void heroes.keeper.leave().then(() => {
+            writeUrl();
+            return heroes.list();
+          });
+        },
+        held: () => (challenge.play.player.inCombat ? 'You are in a fight.' : null),
+        say: notify,
+      },
+      query.get('skin'),
+      query.get('seed'),
+    );
+    start.visible = false;
+    const { arrival } = first;
+    engine.onCover = (line) => arrival.say(line);
+  }
   start.options.weather = weatherPreset;
   // The world's history settles it unless the address says no (`?history=0`, the engine's own towns);
   // a benchmark path says which of the two it was laid out on.
@@ -1950,6 +2018,7 @@ async function main(): Promise<void> {
     COPY_STORE,
     NOTE_STORE,
     CLOCK_STORE,
+    WORLD_LIST,
   ]);
   /** The ruins and mounds of the worlds' histories (P-079). */
   const marks = new WorldMarks();
@@ -1988,6 +2057,8 @@ async function main(): Promise<void> {
     save: { id: string; name: string } | null;
   }) => {
     heroes.worldGoes(from !== undefined);
+    first?.worldGoes();
+    opened = null;
     const token = ++generation;
     lastVisit?.remove();
     pendingWalk = from ? from.walk : pendingWalk?.at ? null : pendingWalk;
@@ -2041,6 +2112,7 @@ async function main(): Promise<void> {
       globe.resetAtmosphere();
       // The map opens over the main continent.
       const c = world.info.mainContinent;
+      mainland = new Vec3d(...c);
       map.orbit.lat = Math.asin(Math.max(-1, Math.min(1, c[1])));
       map.orbit.lon = Math.atan2(c[0], c[2]);
       map.orbit.targetAltitude = MAP_ALTITUDE * 3;
@@ -2184,11 +2256,15 @@ async function main(): Promise<void> {
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       building = null;
       laying = w.paths ?? null;
+      opened = w;
       challenge.open(w, params.seed);
       // The history's ruins, mounds and old roads, laid as the player comes near (P-079).
       const left = history ? marks.of(w, () => shown?.key !== w.key) : null;
       const { settlements } = w.graphWorld.graph;
       heroes.wake(settlements, null);
+      void first
+        ?.opened(String(params.seed))
+        .catch((e: unknown) => console.warn('The list of worlds', e));
       void levels.open(w, left).then(() => {
         if (shown?.key === w.key) heroes.wake(settlements, levels.starts);
       });
@@ -2327,6 +2403,7 @@ async function main(): Promise<void> {
         start.setStatus('Generation cancelled.');
       } else {
         gui.status.generation = 'error (see console)';
+        first?.say('The world could not be made (see the console).');
         start.setStatus(
           told
             ? 'Generation failed (see the console). Without its own history the world may still open: untick the box and generate again.'
@@ -2726,7 +2803,16 @@ async function main(): Promise<void> {
   void refreshSaves();
   // A visit that ended without closing is told on the start screen, and its world waits for a
   // click: a page that resets as it loads must not load itself into the same reset (WP-2.153).
-  if (visit.last && !benchPaths) {
+  if (first) {
+    // A hero's way goes on after a reload; else nothing is opened before the player says what.
+    const on = query.get('hero');
+    await heroes.ready;
+    if (visit.last) first.say(visitSentence(visit.last, Date.now()));
+    else if (on !== null && heroes.hero) {
+      first.fillLater();
+      await heroes.goOn(on);
+    }
+  } else if (visit.last && !benchPaths) {
     const last = visit.last;
     const held = last.seed === worldParams.seed;
     const cached =
@@ -2923,10 +3009,11 @@ async function main(): Promise<void> {
     const frameMs = now - last;
     last = now;
     // Nothing to draw before the first world: the map without one loses the device on lavapipe.
-    if (creatorOpen || buildScreen.active || !worldShown) {
+    if (creatorOpen || buildScreen.active || !worldShown || first?.covers) {
       if (ui) ui.shown = false;
       return;
     }
+    first?.frame(now);
     overlay.record(frameMs, now);
     if (viewParams.renderScale === 'auto' && pinnedScale === null) {
       const scale = renderScale.record(frameMs, now);
@@ -2984,6 +3071,8 @@ async function main(): Promise<void> {
           ? 'freeCamera'
           : 'ui',
     );
+    // Under the first screen the map is drawn for the globe's picture alone.
+    if (first?.visible) intent.pressed.clear();
     if (viewParams.mode !== 'map') walk.events?.update(gameTime, eventPlace());
     // The touch controls' (WP-2.125a); their first button opens the map.
     const fingers = touch?.take() ?? null;
@@ -2996,11 +3085,25 @@ async function main(): Promise<void> {
       if (viewParams.mode === 'walk') {
         if (!fair()) setMode('fly');
       } else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
-    } else if (intent.pressed.has('map')) setMode('map');
+    } else if (first && viewParams.mode === 'map') {
+      if (intent.pressed.has('map') || intent.pressed.has('clearTarget')) {
+        setMode('walk');
+        intent.pressed.clear();
+      }
+    } else if (intent.pressed.has('map')) {
+      setMode('map');
+      first?.show('map');
+    }
     if (intent.pressed.has('places') && !fair()) panel.toggle();
-    if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding;
-    if (viewParams.mode === 'walk') ui?.act(intent.pressed);
-    reads = ui?.reading === true || notes.open;
+    const arriving = first?.arrival.covers ?? false;
+    if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding && !arriving;
+    if (first?.menu.open) {
+      if (intent.pressed.has('clearTarget')) first.menu.open = false;
+    } else if (viewParams.mode === 'walk') {
+      if (first && ui?.idle && intent.pressed.has('clearTarget')) first.menu.open = true;
+      ui?.act(intent.pressed);
+    }
+    reads = ui?.reading === true || notes.open || first?.menu.open === true;
     if (reads) input.halt();
     if (viewParams.mode !== 'walk' || reads) actionMenu.open = false;
     else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
@@ -3069,6 +3172,8 @@ async function main(): Promise<void> {
       // Under the cover, while the paths of the place are laid, the character stands (WP-2.174b).
       const covered = engine.trailFollower?.covered ?? false;
       standing = walk.waiting(walker, now / 1000, covered) || covered;
+      first?.arrival.frame(now, { standing, pending: globe.terrain.stats.pending });
+      standing ||= first?.arrival.covers ?? false;
       if (standing) {
         walkSteps.reset();
         walkedTime = 0;
@@ -3082,7 +3187,7 @@ async function main(): Promise<void> {
       walker.pose(walkSteps.alpha, globe.chase.target);
       raiseTarget();
     }
-    if (fight) fight.paused = viewParams.mode === 'map' || reads;
+    if (fight) fight.paused = viewParams.mode === 'map' || reads || arriving;
     if (shown && walked)
       challenge.frame(
         dt,

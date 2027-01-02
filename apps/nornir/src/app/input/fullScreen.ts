@@ -25,12 +25,19 @@ export const canLockKeys = (): boolean => typeof keyboard()?.lock === 'function'
 
 /** Into the full screen or out of it; has to come of a key or a click. */
 export async function toggleFullScreen(): Promise<void> {
+  if (!document.fullscreenElement) return enterFullScreen();
   try {
-    if (document.fullscreenElement) {
-      keyboard()?.unlock?.();
-      await document.exitFullscreen();
-      return;
-    }
+    keyboard()?.unlock?.();
+    await document.exitFullscreen();
+  } catch {
+    // Left already.
+  }
+}
+
+/** Into the full screen, soon after a key or a click. */
+export async function enterFullScreen(): Promise<void> {
+  if (document.fullscreenElement) return;
+  try {
     await document.documentElement.requestFullscreen();
     await keyboard()?.lock?.(LOCKED);
   } catch {

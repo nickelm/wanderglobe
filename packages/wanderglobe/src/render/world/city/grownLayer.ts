@@ -759,7 +759,7 @@ export class GrownLayer {
     const { trees } = this;
     if (!trees) return given;
     const { plan, trees: grown } = plantedPlan(given, pack, (part) => trees.draws(part));
-    trees.setPlan(index, frame, grown, [...massesOf(given), ...(this.masses.get(index) ?? [])]);
+    trees.setPlan(index, frame, grown, [...massesOf(given, pack), ...(this.masses.get(index) ?? [])]);
     return plan;
   }
 

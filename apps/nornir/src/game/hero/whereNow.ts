@@ -105,6 +105,16 @@ export function wakesAt(
       };
 }
 
+/** Nearer than this one stands in the village (m). */
+const IN = 500;
+
+/** A heading for a place: the village's name where one is in it, else how it lies to the nearest. */
+export function placeTitle(near: Near | undefined): string {
+  if (near && near.off < IN) return near.name;
+  const words = near && near.off < AT ? `near ${near.name}` : placeWords({ near });
+  return words[0].toUpperCase() + words.slice(1);
+}
+
 /** The hero's place in words, for the list. */
 export const placeWords = ({ near }: Pick<PlacePart, 'near'>): string =>
   !near

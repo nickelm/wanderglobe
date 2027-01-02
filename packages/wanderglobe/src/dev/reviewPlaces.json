@@ -1740,6 +1740,46 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.311",
+      "date": "2027-01-02",
+      "name": "Meiga: the temple under the forest's leaves",
+      "look": "The six trees over the roof have the leaves of the trees in the street. Set the day to October for the fall.",
+      "eye": {
+        "lat": 21.685519,
+        "lon": -70.664293,
+        "height": 2.2,
+        "heading": 100.9,
+        "pitch": 11.5
+      },
+      "clock": {
+        "day": 172,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.311",
+      "date": "2027-01-02",
+      "name": "Meiga: the temple's lights by night",
+      "look": "Small colored lights hang all over the new crowns.",
+      "eye": {
+        "lat": 21.685519,
+        "lon": -70.664293,
+        "height": 2.2,
+        "heading": 100.9,
+        "pitch": 11.5
+      },
+      "clock": {
+        "day": 172,
+        "hour": 21.5
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

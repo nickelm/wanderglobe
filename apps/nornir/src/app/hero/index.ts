@@ -11,7 +11,15 @@ import type { Pack } from '../../game/finds';
 import { LEVELS } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
 import { trainingOf, wakesAt } from '../../game/hero';
-import type { BarsPart, HeroRecord, Realm, Start, Towns, TrainingPart } from '../../game/hero';
+import type {
+  BarsPart,
+  HeroRead,
+  HeroRecord,
+  Realm,
+  Start,
+  Towns,
+  TrainingPart,
+} from '../../game/hero';
 import { historyKey } from '../../history/version';
 import {
   characterIsMade,
@@ -21,6 +29,7 @@ import {
 } from '../character/current';
 import { firstLine } from '../proving/classRow';
 import { HeroBox } from './heroBox';
+import type { HeroBoxEvents } from './heroBox';
 import { HeroKeeper, worldIsNew } from './keeper';
 import type { Look } from './keeper';
 import { LastWords } from './lastWord';
@@ -74,6 +83,10 @@ export class Heroes {
   private waking: HeroRecord | null = null;
   /** Settles once the stored heroes are read. */
   readonly ready: Promise<void>;
+  /** What a list of them may ask for: the start screen's, and the first screen's (`first/`). */
+  readonly does: HeroBoxEvents;
+  /** Called with them whenever they have changed; none on a page without a first screen. */
+  onList: ((heroes: readonly (HeroRead & { id: string })[]) => void) | null = null;
 
   constructor(
     private readonly store: HeroStore,
@@ -91,13 +104,13 @@ export class Heroes {
           .set(world.params.seed, time)
           .catch((e: unknown) => console.warn('The world’s clock was not kept', e)),
     );
-    this.screen = new HeroBox(host.box, {
+    this.does = {
       goOn: (id) => void this.goOn(id).catch(this.failed),
       make: () => void this.make('Make this hero').catch(this.failed),
       looks: () => void this.looks().catch(this.failed),
       save: (id) => void this.toFile(id).catch(this.failed),
       read: (file) => void this.fromFile(file).catch(this.failed),
-      remove: (id) => void this.remove(id).catch(this.failed),
+      remove: (id) => this.remove(id).catch(this.failed),
       copies: (id) => store.copiesOf(id).catch(() => []),
       gone: () => store.gone().catch(() => []),
       restore: (copy) =>
@@ -105,7 +118,8 @@ export class Heroes {
           .restore(copy)
           .then((r) => (r.ok ? this.choose(r.hero) : host.say(r.reason)))
           .catch(this.failed),
-    });
+    };
+    this.screen = new HeroBox(host.box, this.does);
     onCharacterChange((c) => {
       const { hero } = this.keeper;
       const now = recordOf(c);
@@ -148,8 +162,19 @@ export class Heroes {
     this.guest = false;
   }
 
-  private async list(): Promise<void> {
-    this.screen.set(await this.store.all(), this.hero?.id ?? null);
+  /** Lists them anew, on every screen that does. */
+  async list(): Promise<void> {
+    const all = await this.store.all();
+    this.screen.set(all, this.hero?.id ?? null);
+    this.onList?.(all);
+  }
+
+  /** Makes this one the hero that walks, without going anywhere. False if it cannot be read. */
+  async take(id: string): Promise<boolean> {
+    if (id === this.hero?.id) return true;
+    const read = await this.store.get(id);
+    if (read?.ok) await this.choose(read.hero);
+    return read?.ok === true;
   }
 
   private async choose(hero: HeroRecord): Promise<void> {
@@ -168,7 +193,8 @@ export class Heroes {
     return true;
   }
 
-  private async make(accept: string): Promise<'taken' | 'back' | 'failed'> {
+  /** Opens the creator for another hero, who then is the one that walks. */
+  async make(accept: string): Promise<'taken' | 'back' | 'failed'> {
     await this.ready;
     await this.keeper.leave();
     const was = this.hero;

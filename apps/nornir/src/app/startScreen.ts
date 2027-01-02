@@ -1,5 +1,6 @@
 /**
- * The start screen: a panel over the world map with the seed, a Generate button, the
+ * The explorer's start screen, under `?dev` and for an address that asks for a place or a test (a player
+ * has the first screen, `first/`, P-094): a panel over the world map with the seed, a Generate button, the
  * generation's status line, the time of day and the weather for the walk, the
  * "Walk here" button that lights once a spot on the map has been clicked, the world's places
  * (the sightseeing registry, `places.ts`) to start the walk at instead, and the saves: a list

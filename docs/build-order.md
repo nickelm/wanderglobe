@@ -5416,7 +5416,11 @@ _Done when_: healing and striking by turns changes no target; keys are given and
 
 ### WP-2.292 Worlds and heroes, the first screens
 
-**Status 2027-01-01: planned**, after WP-2.291 (P-094, D-1636). In parts, each with its own sign-off: the worlds, with a small globe each; the heroes of a world, without a limit to their number, as they stand in the record (D-1611); entering a world, in full screen, with the map round the hero while the ground settles (the picture is WP-2.295's, world track); the creator, which shows the starting attributes and gives out the free points. It takes the place of today's list (`app/hero/heroBox.ts`).
+**Status 2027-01-02: a is signed off** (D-1672); b is built, waits for sign-off (D-1644); c is planned. After WP-2.291 (P-094, D-1636). In parts, each with its own sign-off: the worlds, with a small globe each; the heroes of a world, without a limit to their number, as they stand in the record (D-1611); entering a world, in full screen, with the map round the hero while the ground settles (the picture is WP-2.295's, world track); the creator, which shows the starting attributes and gives out the free points. It takes the place of today's list (`app/hero/heroBox.ts`).
+
+- **a. The screen** (`app/first/`): the worlds with the picture of their globe, the heroes of the chosen one, a new world, a new hero by realm and creator, deleting a world with its heroes (who can be restored), and the small menu on Escape in the walk. `M` opens the map and goes back. The explorer's panel stays under `?dev` and for an address that asks for a place or a test.
+- **b. Entering** (`app/first/arrival.ts`): full screen with a setting, and the parchment map (WP-2.295) round the hero, who is marked on it, while the ground settles.
+- **c. The creator**: the starting attributes and the free points; portraits for the heroes' cards.
 
 **Done when** a player opens the page, chooses or makes a world and a hero, and walks, without seeing the explorer's screen of today.
 
@@ -5708,6 +5712,12 @@ Built (2027-01-01) and signed off by Niklas the same day. The northern kit was o
 World track (P-077, D-1533), after WP-2.280. The same for `earthen-courts` and `raised-timber`. _Done when_ as for WP-2.238.
 
 **Built** (2027-01-01) and signed off by Niklas on 2027-01-02, with the thin lines of firelight that show between the layers of the thatch at night. Each of the two kits gains its temple, outside and room, and the signs of the faiths; its file grows by 0.32 MB, which only a settlement of that kit fetches. Both stand in every town of a thousand people and more: of ten towns of seeds 3 and 1983 all ten have one, with two healers whom a body reaches from the street. Five of the eight earthen towns had no lot deep enough; there the temple now takes the ground behind it from the next row (`deepenLot`), at a cost of at most two houses. A man and a troll of 3.2 m walk both temples in `tests/temple.test.ts`. Left out: a burnt or ruined temple keeps its whole shell, as in the north. Not measured: frame time on a real GPU.
+
+### WP-2.311 The forest's leaves on the Celtic temple
+
+World track (D-1623), after WP-2.294 (Niklas: "maybe the Celtic temple should take a leaf out of that book"). The crowns over the temple's roof are drawn with the leaves of the grown trees. _Done when_ they match the street's trees in summer, fall and winter, near and far, and the small lights hang on them.
+
+**Built** and **signed off** by Niklas 2027-01-02, from pictures. The part `temple-grove` keeps its boughs and loses its leaves; its manifest says where 48 masses of them are (`masses`), `leavesOf` (`src/world/settlements/grown/leaves.ts`) stands them in the plan, and `GrownLayer` hands them to `SettlementTrees`. No plan changes and nothing is stored: the masses follow from the house. The lights, 130 in place of 96, hang on the places that `massPlaces` gives. The leaves cost one draw of 1,022, 506 or 260 triangles near, middle and far; the temple itself falls from 9,571 triangles to 6,715, and the Celtic file from 0.77 to 0.68 MB. A temple that burnt has no leaves and no lights. Left out: the guardian tree keeps its own leaves, since it is to walk one day (D-1531) and the masses stand still. Not measured: frame time on a real GPU.
 
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 

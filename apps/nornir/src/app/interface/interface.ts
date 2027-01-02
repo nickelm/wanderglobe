@@ -22,6 +22,7 @@ import { SkyPanel } from './skyPanel';
 import { SKINS, skinVars } from './skin';
 import { slotsWindow } from './slots';
 import type { SkinId } from './skin';
+import { browserStorage, FullStore } from './stores';
 import type { LayoutStore, ScaleStore, SkinStore } from './stores';
 import { TalkPanel } from './talkPanel';
 import type { Talk } from './talk';
@@ -76,6 +77,7 @@ export class Interface {
   private readonly main: MainWindow;
   private readonly look = new Look(this);
   private readonly talks = new TalkPanel(this);
+  private readonly full = new FullStore(browserStorage);
 
   constructor(
     root: HTMLElement,
@@ -229,6 +231,11 @@ export class Interface {
     else this.showMain();
   }
 
+  /** Whether none of its windows over the walk is open. */
+  get still(): boolean {
+    return this.tab === null && !this.look.open && !this.talks.open;
+  }
+
   /** Draws the main window's page. */
   showMain(): void {
     const { ctrl, alt } = this.layout.bars;
@@ -239,6 +246,7 @@ export class Interface {
   /** Whether what an action switches is on; null for the others. */
   isOn(a: Action): boolean | null {
     if (a === 'sky') return this.layout.windows.sky.shown;
+    if (a === 'fullOnEntering') return this.full.on;
     return a === 'fullScreen' ? document.fullscreenElement !== null : null;
   }
 
@@ -264,6 +272,7 @@ export class Interface {
       this.talks.open = !this.talks.open;
     }
     if (pressed.has('sky')) this.relayout(withShown(this.layout, 'sky', !l.windows.sky.shown));
+    if (pressed.has('fullOnEntering')) this.full.on = !this.full.on;
     for (const t of TAB_ACTIONS) if (pressed.has(t)) this.tab = this.tab === t ? null : t;
     if (this.tab) {
       // Escape lets go of what is in the hand first, and then shuts the window.

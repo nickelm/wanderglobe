@@ -41,6 +41,8 @@ export class BeginHere {
   private readonly note = document.createElement('div');
   private readonly key = document.createElement('div');
   private readonly box = document.createElement('input');
+  /** Hears what stands here: the realms, or the line in their place. */
+  onChange: ((realms: readonly Beginning[], line: string) => void) | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -77,11 +79,13 @@ export class BeginHere {
     this.note.textContent = line;
     this.list.replaceChildren();
     this.key.hidden = true;
+    this.onChange?.([], line);
   }
 
   show(realms: readonly Beginning[]): void {
     if (realms.length === 0) return this.say('No realm of this world has a village to begin in.');
     this.note.textContent = 'Choose a realm; the walk begins in one of its villages.';
+    this.onChange?.(realms, '');
     this.key.hidden = false;
     this.list.replaceChildren(
       ...realms.map((r) => {
