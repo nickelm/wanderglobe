@@ -114,6 +114,8 @@ const ROOTS = {
   from: 0.5,
   reach: 2.1,
   most: 1.1,
+  /** And by this much more on a slope, a root's own thickness at its end. */
+  under: 0.14,
   /** The bake's slope counts from this on, over this many meters to each side. */
   level: 0.06,
   over: 12,
@@ -518,7 +520,8 @@ export function* treePlanter(
     if (g < ROOTS.level * 2 * ROOTS.over) return 0;
     const step = (ROOTS.reach * foot) / (sampleM * g);
     const [x, y] = [sx - gx * step, sy - gy * step];
-    return Math.min(Math.max(h - at.ground(x, y, scratchDir(x, y)), 0), ROOTS.most * foot);
+    const fall = h - at.ground(x, y, scratchDir(x, y));
+    return Math.min(Math.max(fall + ROOTS.under * foot, 0), ROOTS.most * foot);
   };
   /** `open` tells the shape's choice how far the tree stands from a closed stand's inside. */
   const push = (

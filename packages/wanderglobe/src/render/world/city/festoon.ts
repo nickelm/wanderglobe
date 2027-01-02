@@ -136,15 +136,22 @@ export function houseLights(pack: StylePack | null, houses: readonly House[]): C
   return out;
 }
 
-/** The lights in the crowns of a settlement's trees. */
-export function crownLights(pack: StylePack | null, props: readonly Prop[]): CrownLight[] {
+/**
+ * The lights in the crowns of a settlement's trees. `grown` gives the points of a tree that is drawn as
+ * one of the forest's (`grownCrownPoints`, planted.ts), null for the others.
+ */
+export function crownLights(
+  pack: StylePack | null,
+  props: readonly Prop[],
+  grown: (p: Prop) => Float32Array | null = () => null,
+): CrownLight[] {
   const f = pack?.festoon;
   if (!f) return [];
   const out: CrownLight[] = [];
   const trees = props.filter((p) => p.part.startsWith('tree:') && hash01(p.seed, 47) < f.trees);
   const each = Math.min(f.lights, FESTOON.most / Math.max(1, trees.length));
   for (const p of trees) {
-    const points = crownPoints(plantModel(p.part)!);
+    const points = grown(p) ?? crownPoints(plantModel(p.part)!);
     const n = points.length / 3;
     const lit = Math.min(n, Math.round(each * p.scale * p.scale));
     const from = Math.floor(hash01(p.seed, 53) * n);

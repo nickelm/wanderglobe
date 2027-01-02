@@ -117,6 +117,19 @@ describe('the banks’ exposure', () => {
     expect(onBank).toBeGreaterThan(8);
   });
 
+  it('heaps a low bank of soil, not of broken rock', () => {
+    const { at, exp } = setup(road(RockKind.Granite, 201.2));
+    let onBank = 0;
+    for (let y = 4.5; y < 12; y += 0.1) {
+      const e = exp(-y);
+      if (e.fill > 0.9 && at(10, y) > 200.2) {
+        onBank++;
+        expect(e.rubble).toBe(0);
+      }
+    }
+    expect(onBank).toBeGreaterThan(0);
+  });
+
   it('shows the rock under a cover’s rockhead and the cover above it', () => {
     const { at, exp } = setup(road(RockKind.Limestone, 180, 6));
     let rock = 0;

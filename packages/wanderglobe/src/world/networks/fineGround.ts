@@ -267,9 +267,8 @@ export function regroundPlan(
 
 /** A plan's buffers, to transfer between the stage and its workers. */
 export function planBuffers(plan: LinkPlan): ArrayBuffer[] {
-  return [plan.points, plan.s, plan.ground, plan.cls, plan.forced].map(
-    (a) => a.buffer as ArrayBuffer,
-  );
+  const all = [plan.points, plan.s, plan.ground, plan.cls, plan.forced];
+  return (plan.water ? [...all, plan.water] : all).map((a) => a.buffer as ArrayBuffer);
 }
 
 /** What `organicProfile` reports besides the link: whether it designed the profile twice. */
