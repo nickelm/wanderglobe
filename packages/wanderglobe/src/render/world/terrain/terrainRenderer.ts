@@ -1702,6 +1702,7 @@ export class TerrainRenderer {
         on: float(0).toVar(),
         road: float(0).toVar(),
         grass: float(0).toVar(),
+        median: float(0).toVar(),
         shade: float(1).toVar(),
         gradient: vec3(0).toVar(),
         water: float(0).toVar(),
@@ -1729,6 +1730,7 @@ export class TerrainRenderer {
           );
           prof.road.assign(o.road);
           prof.grass.assign(o.grass);
+          prof.median.assign(o.median);
           prof.shade.assign(o.shade);
           prof.gradient.assign(o.gradient);
           prof.water.assign(o.water);
@@ -1825,6 +1827,10 @@ export class TerrainRenderer {
       });
       const urbanShare = townCover.mul(urban.w).toVar();
       const townPaint = clamp(town.dirt.add(town.grass), 0, 1).toVar();
+      // Through a settlement's own ground no grass stands between a road's ruts: too many tread there.
+      const troddenMedian = prof.median.mul(clamp(urbanShare.mul(townPaint).mul(2), 0, 1)).toVar();
+      prof.road.assign(max(prof.road, troddenMedian));
+      prof.grass.assign(max(prof.grass.sub(troddenMedian), 0));
       // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
       // modulate the albedo and tilt the normal, on dry land, towns' own ground of earth and grass and their lanes, outside faced banks.
       const roadShare = mix(paved.x, prof.road, prof.on).mul(dry).toVar();
