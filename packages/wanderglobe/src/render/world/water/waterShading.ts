@@ -96,10 +96,10 @@ const RIVER_DEPTH = 30;
 /** Shallowest a planned river is colored as (physical m): its edges show the bed. */
 const RIVER_SHALLOWEST = 0.15;
 /**
- * Near the eye a planned river is colored by its true depth (m) and not the planet's scale, so that
- * one sees the bed of a brook or a ford at one's feet, as the water's surface shows it
- * (`SURFACE_LOOK.clear`): all of it within the first distance (m), none past the second. `deeper` (m)
- * is added, so that the shallowest still reads as water.
+ * Near the eye a planned river, and water standing beside it, is colored by its true depth (m) and
+ * not the planet's scale, so that one sees the bed of a brook or a ford at one's feet, as the
+ * water's surface shows it (`SURFACE_LOOK.clear`): all of it within the first distance (m), none
+ * past the second. `deeper` (m) is added, so that the shallowest still reads as water.
  */
 const RIVER_NEAR = { within: [12, 60] as const, times: 1.5, deeper: 0.35 };
 /** Suspended sediment (mg/l) from which a planned river's water turns cloudy, and is opaque. */
@@ -384,22 +384,26 @@ export class WaterShading {
         // skerry sounds a few meters deep are true shallows, turquoise over sand; deeper
         // water scales with the planet's relief as before.
         // Rivers keep their nominal reference depth, so their silt still reads.
+        // With a water plan the water at one's feet, a ford's or a strip beside a bank, goes by its
+        // true depth instead.
+        const byEye = (own: F, far: F): F =>
+          mix(
+            own.mul(RIVER_NEAR.times).add(RIVER_NEAR.deeper),
+            far.div(this.reliefScale),
+            smoothstep(...RIVER_NEAR.within, length(i.relative)),
+          ) as F;
         const depth = vec3(
           mix(
             // Lakes read as water, not pale ground: reference depth, at least LAKE_COLOR_DEPTH
             // the sea's shallows at Earth depth.
             mix(
-              max(i.lake, LAKE_COLOR_DEPTH).div(this.reliefScale),
+              i.riverDepth
+                ? byEye(max(i.lake, 0), max(i.lake, LAKE_COLOR_DEPTH))
+                : max(i.lake, LAKE_COLOR_DEPTH).div(this.reliefScale),
               shallowDepth(max(i.height.negate(), 0), this.reliefScale),
               sea,
             ),
-            i.riverDepth
-              ? mix(
-                  waterDepth.mul(RIVER_NEAR.times).add(RIVER_NEAR.deeper),
-                  waterDepth.div(this.reliefScale),
-                  smoothstep(...RIVER_NEAR.within, length(i.relative)),
-                )
-              : waterDepth.div(this.reliefScale),
+            i.riverDepth ? byEye(waterDepth, waterDepth) : waterDepth.div(this.reliefScale),
             river.mul(float(1).sub(lake)),
           ),
         );
