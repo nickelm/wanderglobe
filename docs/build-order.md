@@ -4423,6 +4423,8 @@ World track (D-1624), not placed yet; best with the next `GENERATOR_VERSION` cha
 
 **Done when:** on seeds 1983 and 4 no road's bed lies below the level of a lake or pond it passes, or each one left is named with its reason.
 
+**Why roads sink beside cascades** (D-1685, found 2027-01-02 on road 262 of seed 1983). The road is where it should be; a brook is not. At 20.334467, −66.327313 a brook 4.3 m wide comes down the valley's side against the way the cascade falls, and joins it too far upstream. The land under its last 120 m lies lower than that confluence, so the plan holds its level up (`streams.ts`, "the way fell under the river's water before it came there") and the carving banks the ground beside it, up to 8 m over the valley. The road cuts through this bank as designed, 5 to 9 m under the brook's water. At 19.993632, −66.189080 a brook held level at 1515.33 m does the same. To do: a stream joins its river where its way first comes down to the river's level, and the count of stretches under water off any channel is taken again (`GROUND=1`; `AT=` of the tool lists the brooks beside a road). It changes the water plan, so `WATER_VERSION` and `GENERATOR_VERSION` move with this package. The other stretches beside cascades have not been looked at one by one.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.

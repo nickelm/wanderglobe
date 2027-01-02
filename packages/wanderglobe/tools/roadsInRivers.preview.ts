@@ -42,6 +42,7 @@ import type { Alignments } from '../src/world/networks/alignments';
 import { CLASS_KEYS, CROSSING_FIELDS } from '../src/world/networks/link';
 import { boreHolds, tunnelRecords } from '../src/world/networks/tunnels';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { BROOK_FIELDS } from '../src/world/riverIndex';
 import type { RiverIndex } from '../src/world/riverIndex';
 import { damWalls } from '../src/world/water/damWalls';
 import {
@@ -386,6 +387,17 @@ async function profileAt(
       `river: segment ${mid.id}, ${near.form}, ${mid.width.toFixed(1)} m wide, ${near.depth.toFixed(1)} m ` +
         `deep, flood ${near.flood.toFixed(0)} m³/s${near.dry ? ', dry' : ''}`,
     );
+  // The small streams beside it: how far each piece's ends stand from AT's point, and their levels.
+  const brooks = water.source.brooks(mid.dir, 90, R);
+  for (let o = 0; o < brooks.length; o += BROOK_FIELDS) {
+    const b = brooks.subarray(o, o + BROOK_FIELDS);
+    const end = (q: number) => new Vec3d(b[q]!, b[q + 1]!, b[q + 2]!);
+    const off = [end(0), end(3)].map((e) => (e.distanceTo(mid.dir) * R).toFixed(0));
+    console.log(
+      `  brook ${b[6]!.toFixed(1)} m wide: ${latLon(end(0))} (${off[0]} m off, level ${b[7]!.toFixed(2)}) ` +
+        `to ${latLon(end(3))} (${off[1]} m off, level ${b[8]!.toFixed(2)})`,
+    );
+  }
   console.log(
     '| s (m) | lat,lon | to the river (m) | past its edge (m) | |sin| | segment | stored ground | carved ground | design | drawn ground | water | road − water | lake | carried |',
   );
