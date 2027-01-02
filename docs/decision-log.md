@@ -10030,6 +10030,17 @@ Foes and companions swing as before: they choose a target only to strike it. Thi
 
 **Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.307"). Holds as recommended.
 
+### D-1672 · 2027-01-02 · open · Worlds and heroes on one screen
+
+P-094 has a screen for the worlds and one for the heroes; Niklas added that there may be a tab for each world (D-1636).
+
+**Recommended, and built so in WP-2.292a**: one screen. The worlds stand at the left, the one played last first, and the chosen world's heroes beside them with _Play_ for the chosen hero. So the page opens on the last hero, and _Play_ is one press away. Three things follow:
+
+- No world is opened before the player asks for one. Before, the page made or loaded a world as it opened.
+- Until a hero has a portrait, the sign of its class stands for it, in the color of its kind.
+- A world is named by its seed. The year of P-094 is left out, since the world has a calendar but no count of years yet.
+- The walks saved under the old panel stay there, under `?dev`, and do not become heroes as P-094 has it: a player may have several of one character, each a place to come back to, and the character itself is a hero already (P-097).
+
 ### D-1671 · 2027-01-02 · holds · Quick Cast goes off by itself
 
 **Decision** (Niklas, 2027-01-02: "quickcast has a toggle that is on for like 5 seconds and then goes off automatically if it is not followed by a spell"). It is on for 5 s from the press, and its button counts them down. A spell begun in that time, or asked for while another is under way, is the quick one. Without one it goes off and costs nothing: its 15 s run only from a spell. Pressed again, it goes off at once. OpenDAoC has 3 s. This changes D-1277, by which it waited for its spell without end.

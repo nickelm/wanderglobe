@@ -229,6 +229,11 @@ export class Interface {
     else this.showMain();
   }
 
+  /** Whether none of its windows over the walk is open. */
+  get still(): boolean {
+    return this.tab === null && !this.look.open && !this.talks.open;
+  }
+
   /** Draws the main window's page. */
   showMain(): void {
     const { ctrl, alt } = this.layout.bars;

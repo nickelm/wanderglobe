@@ -128,6 +128,13 @@ export abstract class GameInterface extends PlayerInterface {
     if (words) this.say(words.text, words.kind, words.strong);
   }
 
+  /** Whether Escape has nothing to let go of: nobody is chosen and nothing of the interface is open. */
+  get idle(): boolean {
+    return (
+      this.ui?.still === true && this.me.target === null && this.fight.hud.deeds.chosen === null
+    );
+  }
+
   /** Does what was asked for; before the fight's own frame. */
   override act(pressed: ReadonlySet<Action>): boolean {
     if (!this.ui || pressed.size === 0) return false;
