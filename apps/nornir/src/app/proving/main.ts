@@ -261,7 +261,7 @@ async function start(): Promise<void> {
     const v = Number(query.get(k));
     return query.has(k) && Number.isFinite(v) ? v : fallback;
   };
-  const input = new InputManager({ window, element: canvas, document, screen: window.screen });
+  const input = new InputManager({ window, element: canvas, document });
   // The game's interface (P-084) on a computer; a phone, and `?ui=interim`, keep the interim one.
   const ui =
     touchOn || query.get('ui') === 'interim'
@@ -375,7 +375,7 @@ async function start(): Promise<void> {
   traces.drawn.push(foes.feetOf, wolves.feetOf);
   // The wolves step first, as the tests' arenas step them.
   fight.hunters.push(wolves, foes);
-  fight.view.rootOf = (id) => wolves.rootOf(id) ?? foes.rootOf(id);
+  fight.view.feetOf = (id) => wolves.feetOf(id) ?? foes.feetOf(id);
   fight.hud.moodOf = (id) => foes.moodOf(id);
   scene.scene.add(wolves.group, foes.group);
   const bag = new Bag({ character: currentCharacter, change: setCurrentCharacter });

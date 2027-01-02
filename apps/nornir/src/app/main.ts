@@ -784,7 +784,6 @@ async function main(): Promise<void> {
     window,
     element: renderer.domElement,
     document,
-    screen: window.screen,
   });
   input.enabled = false;
   /** The free camera (WP-2.22) on the observer; bookmarks live in the browser, per world. */

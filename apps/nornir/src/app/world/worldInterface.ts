@@ -11,7 +11,7 @@ import type { KeyLine } from '../interface/keyList';
 import type { Keeper } from '../interface/stores';
 import type { Area } from '../../game/director';
 import { levelsText } from '../levels/areaTitle';
-import type { MarkView, QuestView } from '../interface/view';
+import type { LearnedView, MarkView, QuestView } from '../interface/view';
 import { distanceText } from '../challenge/words';
 import { GameInterface } from '../proving/gameInterface';
 import type { Here } from '../proving/gameInterface';
@@ -50,6 +50,7 @@ export class WorldInterface extends GameInterface {
   private next = { name: '', times: 0 };
   private asked = -Infinity;
   private walked!: Walked;
+  private learning: WorldFight['learning'] | null = null;
 
   constructor(
     input: InputManager,
@@ -72,6 +73,7 @@ export class WorldInterface extends GameInterface {
       others: this.others,
       keyLines: this.keyLines,
     });
+    this.learning = fight.learning;
     this.hunts = fight;
     this.shown = false;
   }
@@ -154,6 +156,10 @@ export class WorldInterface extends GameInterface {
         ? this.map.view(walked.spot, this.ui!.layout.zoom, 1000 * this.now)
         : null,
     };
+  }
+
+  protected override get learned(): LearnedView | null {
+    return this.learning?.view ?? null;
   }
 
   protected heading(forward: Readonly<Vec3d>): number {

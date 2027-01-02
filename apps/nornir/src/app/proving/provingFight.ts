@@ -32,7 +32,7 @@ export class ProvingFight extends Fight {
     // Tab and attacks.
     this.combat.sight = provingSight(ground, this.obstacles);
     this.dummies = addProvingDummies(ground, this.combat);
-    this.view = new FightView(this.combat, this.dummies);
+    this.view = new FightView(this.combat, this.dummies, ground);
   }
 
   override frame(

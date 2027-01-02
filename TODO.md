@@ -466,6 +466,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
+- WP-2.310, D-1700 to D-1703: `claude/blissful-goldberg-570egq`, the draws and their bindings (the far trees in fewer draws, three's binding checks), 2027-01-02.
 - D-1384: `claude/dazzling-bohr-upjos0`, the game as a single-player Dark Age of Camelot of our own (Niklas's words), 2026-12-28.
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
@@ -487,7 +488,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
 - D-1648 to D-1652: `claude/vigilant-bohr-26kl2c`, spares for the mountains (P-100), 2027-01-01.
 - D-1641 to D-1644: `claude/dazzling-bohr-upjos0`, the hour and the weather (WP-2.291c), 2027-01-01.
-- WP-2.307, D-1665 to D-1672: `claude/dazzling-bohr-upjos0`, attacking, the mouse and targets after the first hero's play, 2027-01-01.
 - D-1686 to D-1692: `claude/vigilant-bohr-26kl2c`, the parchment map (WP-2.295) and the river banks, 2027-01-02.
 
 ## Known Gaps
@@ -763,7 +763,9 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.22a** who lives where, and waking them round the hero (P-089, D-1558): signed off and merged 2027-01-01 ([report](docs/history/foes.md)). The fights in the walk come next, before riding (D-1559); a few beasts for the rain forest follow WP-3.22.
 - [x] **WP-2.291a** lines that open, and numbers that add up (P-084, section 11; D-1605, D-1606): signed off 2027-01-01.
 - [x] **WP-2.299** falls, the cursor and one's own name (D-1633 to D-1635): signed off 2027-01-01.
-- [x] **WP-2.291b** messages in tabs, the Game tab with the keys, landmarks on the compass, and the sign of an animal that lets one be (P-084, section 12; D-1637 to D-1640): signed off 2027-01-01. Next are the repairs after his first hero's play (attacking, the mouse, targets, messages, the experience bar), then WP-2.291c, the hour and the weather.
+- [x] **WP-2.291b** messages in tabs, the Game tab with the keys, landmarks on the compass, and the sign of an animal that lets one be (P-084, section 12; D-1637 to D-1640): signed off 2027-01-01.
+- [x] **WP-2.307** the repairs after his first hero's play: the attack by F6 or a style, the mouse, targets, messages, the experience bar (D-1665 to D-1670): signed off 2027-01-02. Then WP-2.291c, the hour and the weather.
+- [ ] _Each hand its own blow_ (D-1670): the original's rule for Left Axe, measured against the other classes; a package of its own, not yet numbered.
 - [x] **WP-3.22b** the fight in the walk (P-089, D-1580 to D-1589, D-1600, D-1601): signed off 2027-01-01. To see on the G14: `?seed=1983&lat=35.9605&lon=-74.846&foes=rovare:2,varg:3&class=lightTank&level=30`. Not measured on a graphics card.
 - [ ] **P-091** camps with a bonus for those left alone, patrols, and guards on the first roads (Niklas, 2027-01-01): decided 2027-01-01 (D-1573 to D-1575) ([proposal](apps/nornir/docs/proposals/P-091-camps-patrols-and-road-guards.md)). WP-3.24 to WP-3.26, after WP-3.22.
 - [ ] **P-093** one starting area first (Niklas, 2027-01-01): approved 2027-01-01 (D-1576 to D-1579); WP-3.22c, its animals and camps, signed off 2027-01-01; D-1599 (snow and the calendar) is open. Foes, people and errands at Freksolm alone, each step walked and signed off, before the rules go to other villages and other seeds; what comes later (gathering, epic quests, monsters by Blender) has its place in it ([proposal](apps/nornir/docs/proposals/P-093-one-starting-area-first.md)).

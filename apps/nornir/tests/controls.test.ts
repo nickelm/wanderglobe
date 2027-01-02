@@ -12,7 +12,7 @@ import type { ChaseView, TouchSteer } from '../src/app/input/chaseControls';
 import type { Action } from '../src/app/input/actions';
 import { PINCH_STEP, TAP_SLOP, TAP_TIME, ViewGestures } from '../src/app/input/gestures';
 import { CLICK_SLOP, InputManager } from '../src/app/input/inputManager';
-import type { InputTargets, Intent } from '../src/app/input/inputManager';
+import type { Intent } from '../src/app/input/inputManager';
 import { PICK_MARGIN, pickShape } from '../src/app/proving/fight';
 import { PROVING_RIG } from '../src/app/proving/cameras';
 
@@ -345,17 +345,11 @@ describe('a left click on a dummy', () => {
   });
 });
 
-describe('the cursor in a drag (D-1634)', () => {
-  const stage = (screen: InputTargets['screen'] = { width: 1920, height: 1080 }) => {
+describe('the pointer lock in a drag (D-1666)', () => {
+  const stage = () => {
     const win = new EventTarget();
-    const classes = new Set<string>();
     const doc = Object.assign(new EventTarget(), {
       pointerLockElement: null as unknown,
-      documentElement: {
-        classList: {
-          toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)),
-        },
-      },
       exitPointerLock: () => {
         doc.pointerLockElement = null;
         doc.dispatchEvent(new Event('pointerlockchange'));
@@ -369,7 +363,7 @@ describe('the cursor in a drag (D-1634)', () => {
         doc.dispatchEvent(new Event('pointerlockchange'));
       },
     });
-    const input = new InputManager({ window: win, element: el, document: doc, screen });
+    const input = new InputManager({ window: win, element: el, document: doc });
     const send = (to: EventTarget, type: string, f: Record<string, unknown> = {}) => {
       const e = new Event(type, { cancelable: true });
       const all = {
@@ -388,65 +382,43 @@ describe('the cursor in a drag (D-1634)', () => {
     return {
       input,
       down: (f = {}) => send(el, 'mousedown', f),
-      to: (screenX: number, screenY: number, dx = 10, f = {}) =>
-        send(win, 'mousemove', { screenX, screenY, movementX: dx, ...f }),
+      to: (dx = 10, f = {}) => send(win, 'mousemove', { movementX: dx, ...f }),
       up: (f = {}) => send(win, 'mouseup', { buttons: 0, ...f }),
       menu: () => send(win, 'contextmenu', { button: 2, buttons: 0 }).defaultPrevented,
-      hidden: () => classes.has('turning'),
       locks: () => locks,
     };
   };
 
-  it('is hidden, and not locked away from the edge of the screen', () => {
+  it('is taken once as the drag begins, and given back at its end', () => {
     const s = stage();
     s.down();
-    expect(s.hidden()).toBe(false);
-    for (const x of [500, 900, 1400]) s.to(x, 500);
-    expect(s.hidden()).toBe(true);
-    expect(s.input.sample('ground').orbit.dx).toBe(30);
-    s.up();
-    expect(s.hidden()).toBe(false);
+    s.to(CLICK_SLOP - 1);
     expect(s.locks()).toBe(0);
-  });
-
-  it('is locked once where the drag comes near the edge, and given back at the end', () => {
-    for (const [x, y] of [
-      [10, 500],
-      [1900, 500],
-      [900, 5],
-      [900, 1079],
-    ] as const) {
-      const s = stage();
-      s.down();
-      s.to(960, 540);
-      expect(s.input.locked).toBe(false);
-      s.to(x, y);
-      // Chromium's own, as it grants the lock.
-      s.to(x, y, 0, { buttons: 0 });
-      s.to(x, y);
-      expect(s.locks()).toBe(1);
-      expect(s.input.locked).toBe(true);
-      s.up();
-      expect(s.input.locked).toBe(false);
-      expect(s.hidden()).toBe(false);
-    }
-  });
-
-  it('knows a second screen by where it begins', () => {
-    const s = stage({ width: 1920, height: 1080, availLeft: 1920, availTop: 0 });
-    s.down();
-    s.to(2900, 500);
-    expect(s.locks()).toBe(0);
-    s.to(1930, 500);
+    s.to(10);
+    // Chromium's own, as it grants the lock.
+    s.to(0, { buttons: 0 });
+    for (let i = 0; i < 3; i++) s.to(10);
     expect(s.locks()).toBe(1);
+    expect(s.input.locked).toBe(true);
+    expect(s.input.sample('ground').orbit.dx).toBe(40);
+    s.up();
+    expect(s.input.locked).toBe(false);
+  });
+
+  it('is not taken for a click', () => {
+    const s = stage();
+    s.down();
+    s.to(1);
+    s.up();
+    expect(s.locks()).toBe(0);
+    expect(s.input.sample('ground').clicks.length).toBe(1);
   });
 
   it('comes back when the button was let go unheard, and the keys stay held', () => {
     const s = stage();
     s.down();
-    s.to(900, 500);
-    s.to(905, 500, 5, { buttons: 0 });
-    expect(s.hidden()).toBe(false);
+    s.to(1);
+    s.to(5, { buttons: 0 });
     expect(s.input.dragging).toBe(false);
   });
 
@@ -454,7 +426,7 @@ describe('the cursor in a drag (D-1634)', () => {
     const s = stage();
     expect(s.menu()).toBe(false);
     s.down({ button: 2, buttons: 2 });
-    s.to(900, 500, 10, { buttons: 2 });
+    s.to(10, { buttons: 2 });
     s.up({ button: 2 });
     expect(s.menu()).toBe(true);
     // A plain click over the interface is its own again.

@@ -319,7 +319,8 @@ export class Deeds {
       case 'slot': {
         const { style } = slotLook(c, id, what as StyleSlot, '');
         if (style) c.useStyle(id, style.id);
-        else this.host.refuse('No opening for that now', what);
+        else c.takeUp(id);
+        if (!style) this.host.refuse('No opening for that now', what);
         return;
       }
       case 'ability':
@@ -340,6 +341,8 @@ export class Deeds {
         return void c.breakFree(id);
       case 'target':
         return void c.tab(id);
+      case 'attack':
+        return void c.attack(id);
       case 'buffs':
         this.giving = !this.giving;
         return;
@@ -469,6 +472,12 @@ export class Deeds {
           title: said('Sprint', `+${share}% speed · ${costs} endurance a second while you run`),
         });
       }
+      case 'attack':
+        return plain('Attack', {
+          held: me.attacking,
+          badge: me.attacking ? 'on' : '',
+          title: said('Attack', 'you swing at your target by yourself, or leave off'),
+        });
       case 'free': {
         const { waits } = c.n.free;
         const look = {

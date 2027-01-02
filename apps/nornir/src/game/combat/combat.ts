@@ -93,6 +93,7 @@ import {
   attributeFactor,
   weakened,
   quicknessFactor,
+  secondShare,
   weaponSeconds,
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
@@ -176,6 +177,11 @@ export interface FighterSpec {
   cares?: Readonly<Record<Care, number>>;
   /** Takes whoever hits it as its target (the dummy that strikes back). */
   retaliates?: boolean;
+  /**
+   * Swings only once it is told to (`Combat.attack`, D-1665), and not at whoever is its target and in
+   * reach. So it is for a player; whoever has rules of its own has a target only to strike it.
+   */
+  bidden?: boolean;
   /** Seconds from its fall until it stands again at full health; left out, it waits for `revive`. */
   rise?: number;
 }
@@ -217,6 +223,8 @@ export class Fighter {
   /** Where the last step of the rules found its feet; null before the first. */
   was: Vec3d | null = null;
   target: string | null = null;
+  /** Since when it is told to swing at its target (`FighterSpec.bidden`), null where it is not (s). */
+  bid: number | null = null;
   dead = false;
   diedAt = -Infinity;
   /** When the next auto-attack may start, and since when it has been waited for (s). */
@@ -337,6 +345,11 @@ export class Fighter {
     return this.charging !== null || this.surging !== null;
   }
 
+  /** Whether it is told to swing at its target. */
+  get attacking(): boolean {
+    return this.bid !== null;
+  }
+
   get sprinting(): boolean {
     return this.sprintingSince !== null;
   }
@@ -393,7 +406,15 @@ export interface CombatOptions {
 
 /** What an auto-attack is waiting for, for the interface. */
 export type SwingState =
-  'swinging' | 'none' | 'targetDead' | 'notHostile' | 'sight' | 'range' | 'facing' | 'dead';
+  | 'swinging'
+  | 'none'
+  | 'idle'
+  | 'targetDead'
+  | 'notHostile'
+  | 'sight'
+  | 'range'
+  | 'facing'
+  | 'dead';
 
 /** A style as it stands for a fighter's next swing, for an interface (`Combat.styleAccount`). */
 export interface StyleAccount {
@@ -461,7 +482,10 @@ export class Combat {
         n: this.n,
         fighters: this.fighters,
         emit: (e) => this.emit(e),
-        stay: (f) => this.interrupt((b) => b.from === f),
+        stay: (f) => {
+          this.interrupt((b) => b.from === f);
+          f.bid = null;
+        },
         refuse: (f, action, r) => this.refuse(f, action, r),
         reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
         strikes: (from, to, amount, spell) => {
@@ -1118,6 +1142,38 @@ export class Combat {
   }
 
   /**
+   * Tells a fighter to swing at its target whenever it can, or to leave off; the other of the two where
+   * `on` is left out. It goes on with the next target, until a cast, its fall or the end of the fight
+   * (the original's rules, but for the last, D-1665). False, with a `refused` event, if it may not.
+   */
+  attack(id: string, on = !this.get(id).attacking): boolean {
+    const f = this.get(id);
+    if (!f.spec.bidden || f.attacking === on) return true;
+    if (on) {
+      const out = f.dead ? 'dead' : f.out(this.time);
+      if (out) return this.refuse(f, 'attack', { reason: out });
+      if (this.shoots(f)) return this.refuse(f, 'attack', { reason: 'bow' });
+      f.bid = this.time;
+      // To ask for it is to strike a sleeper too.
+      f.spares = null;
+    } else {
+      f.bid = null;
+      this.hold(f, null, 'letGo');
+    }
+    this.emit({ type: 'attack', time: this.time, id, on, target: f.target });
+    return true;
+  }
+
+  /** A style is asked for: that takes up the attack, whether or not it may be had now. */
+  takeUp(id: string): void {
+    const f = this.get(id);
+    if (!f.spec.bidden || f.attacking || f.dead || f.target === null) return;
+    const t = this.get(f.target);
+    if (!t.dead && this.hostile(f, t) && !f.out(this.time) && !this.shoots(f))
+      this.attack(f.id, true);
+  }
+
+  /**
    * A fighter's own rules (a wolf's, WP-2.127) take `target` as its target, or let it go (null):
    * the target event says `aggro` or `clear`.
    */
@@ -1170,6 +1226,7 @@ export class Combat {
    */
   use(id: string, ability: AbilityId): boolean {
     const f = this.get(id);
+    if (isStyle(ability)) this.takeUp(id);
     const r = this.check(id, ability);
     if (r) return this.refuse(f, ability, r);
     if (this.withSwing(ability)) {
@@ -1253,6 +1310,7 @@ export class Combat {
   /** Holds a line's style for the next swing, or lets it go; false, with a `refused` event, if it may not. */
   useStyle(id: string, style: LineStyleId): boolean {
     const f = this.get(id);
+    this.takeUp(id);
     const r = this.checkStyle(id, style);
     if (r) return this.refuse(f, style, r);
     if (f.held === style) this.hold(f, null, 'letGo');
@@ -1391,6 +1449,7 @@ export class Combat {
   swingState(id: string): SwingState {
     const f = this.get(id);
     if (f.dead) return 'dead';
+    if (!this.told(f)) return 'idle';
     if (f.target === null || this.shoots(f) || this.sparing(f)) return 'none';
     const s = this.swingOf(f);
     const r = this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach);
@@ -1527,6 +1586,8 @@ export class Combat {
       const fighting = now - f.lastFight < this.n.combatWindow;
       if (fighting !== f.inCombat) {
         f.inCombat = fighting;
+        // One told to since the last blow is on its way to the next fight.
+        if (!fighting && f.bid !== null && f.bid <= f.lastFight) f.bid = null;
         this.emit({ type: 'combat', time: now, id: f.id, on: fighting });
       }
       if (f.spec.vigor) this.breathe(f, dt);
@@ -1546,7 +1607,7 @@ export class Combat {
     // Auto-attacks, after the targets are settled.
     for (const f of this.fighters.values()) {
       if (f.dead || f.target === null || f.casting || f.out(now) || this.shoots(f)) continue;
-      if (this.sparing(f)) continue;
+      if (!this.told(f) || this.sparing(f)) continue;
       if (now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
@@ -1600,6 +1661,11 @@ export class Combat {
     if (dist > reach) return { reason: 'range', value: dist };
     if (this.offFacing(f, t) > arc / 2 + EPS) return { reason: 'facing' };
     return null;
+  }
+
+  /** Whether it swings by itself, or has been told to. */
+  private told(f: Fighter): boolean {
+    return !f.spec.bidden || f.attacking;
   }
 
   /** Whether its target sleeps by its own spell, and no style is asked for that would wake it. */
@@ -1863,6 +1929,7 @@ export class Combat {
     const all = factor * from.dealt * this.worth(from) * to.taken * armor * this.left(from, swing);
     const scaled = (points: number) => Math.round(points * all);
     const line = style?.line;
+    const second = shot ? 0 : secondShare(swing);
     this.damage(
       to,
       scaled(amount),
@@ -1872,6 +1939,10 @@ export class Combat {
       style && scaled(part),
       line?.id,
       shot?.id,
+      {
+        ...(second > 0 ? { second: scaled((amount - part) * second) } : {}),
+        ...(from.critical ? { more: scaled(amount) - Math.round((amount * all) / factor) } : {}),
+      },
     );
     if (!shot) this.edges(from, to, swing);
     if (line) {
@@ -2057,6 +2128,7 @@ export class Combat {
     style?: number,
     line?: LineStyleId,
     spell?: SpellId,
+    parts: { second?: number; more?: number } = {},
   ): void {
     const lost = Math.min(amount, to.health);
     to.health = Math.max(0, to.health - amount);
@@ -2081,12 +2153,14 @@ export class Combat {
         ...(style !== undefined ? { style } : {}),
         ...(line ? { line } : {}),
         ...(spell ? { spell } : {}),
+        ...parts,
       });
     if (to.health <= 0) this.die(to, by);
   }
 
   private die(f: Fighter, by: string | null): void {
     f.dead = true;
+    f.bid = null;
     f.diedAt = this.time;
     f.heal = null;
     f.slowUntil = -Infinity;

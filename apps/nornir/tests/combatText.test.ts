@@ -25,8 +25,8 @@ const miss = (id: string, target: string, reason: string, more: object = {}) =>
 describe('a blow in words', () => {
   it('says by whom and how much, and marks a critical hit', () => {
     expect(told(hit('wolf', 'player'))).toEqual({ text: 'Gråben hits you for 45.', kind: 'taken' });
-    expect(told(hit('wolf', 'player', { critical: true }))).toEqual({
-      text: 'Gråben hits you for 45, a critical hit.',
+    expect(told(hit('wolf', 'player', { critical: true, more: 12 }))).toEqual({
+      text: 'Gråben hits you for 45 (critical 12).',
       kind: 'taken',
       strong: true,
     });
@@ -39,6 +39,22 @@ describe('a blow in words', () => {
       kind: 'group',
     });
     expect(told(hit('wolf', 'friend'))?.kind).toBe('group');
+  });
+
+  it('tells the style’s part, the left hand’s and the critical hit’s', () => {
+    const all = hit('player', 'wolf', { style: 9, second: 14, critical: true, more: 11 });
+    expect(told(all)?.text).toBe('You hit Gråben for 45 (style 9, left hand 14, critical 11).');
+  });
+
+  it('says that one attacks, or leaves off, and not that others do', () => {
+    const at = (id: string, on: boolean, target: string | null = 'wolf') =>
+      told(of('attack', { id, on, target }))?.text;
+    expect([at('player', true), at('player', true, null), at('player', false)]).toEqual([
+      'You attack Gråben.',
+      'You are ready to attack.',
+      'You leave off.',
+    ]);
+    expect(at('friend', true)).toBeUndefined();
   });
 
   it('names the spell', () => {
