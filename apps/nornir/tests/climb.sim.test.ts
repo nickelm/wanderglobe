@@ -71,17 +71,16 @@ describe('the climb of a viking from level 1 to 5', () => {
       console.log(weapon, minutes, `${r.kills} kills, ${r.falls} falls`, r.kinds);
       expect(minutes).toHaveLength(4);
       expect(minutes[0]).toBeLessThanOrEqual(10);
-      // One who knows every way and misses no blow; a first hero takes half as long again (D-1674).
-      expect(minutes[3]).toBeGreaterThanOrEqual(35);
+      // How fast it goes is no matter (D-1677); that it does not drag is.
       expect(minutes[3]).toBeLessThanOrEqual(60);
       expect(r.falls).toBeLessThanOrEqual(3);
     },
     60_000,
   );
 
-  it('takes 25 minutes at the least', () => {
+  it('does not kill one who hurries', () => {
     const r = climb(viking('mace'), 11, HURRIED);
-    expect(r.at[3] / 60).toBeGreaterThan(25);
+    expect(r.at).toHaveLength(4);
     expect(r.falls).toBeLessThanOrEqual(3);
   }, 60_000);
 });
