@@ -112,7 +112,7 @@ packages/wanderglobe/   Wanderglobe, the world engine; its README gives the publ
   docs/        world-design.md (the physical layer as the code has it, do not reformat), visual-style.md (how it looks,
                do not reformat), art-references/, art-loop/, proposals/ (the engine's)
   assets/fonts/  the map's three label fonts and their license (OFL.txt), shipped in the package
-  assets/kits/  the settlement kits (GLB), made by tools/settlementKit/ in headless Blender
+  assets/kits/  the settlement kits (packed geometry), made by tools/settlementKit/ in headless Blender
   scripts/     build.mjs and tsconfig.build.json (the npm build into dist/, gitignored), indexes.mjs (the generated indexes)
   src/core/      units, float64 Vec3d, coordinates, cube grid, tiles, seeded RNG, exact.ts (sines, powers and the like, the same in every engine), noise, names, calendar, moon, the asset
                  base (assets.ts). Leaf layer.

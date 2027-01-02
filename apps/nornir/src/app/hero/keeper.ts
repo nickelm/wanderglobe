@@ -10,7 +10,7 @@ import { newSaveId } from '../saves';
 import { putBy } from '../../game/finds';
 import type { Pack } from '../../game/finds';
 import type { CharacterRecord } from '../../game/character/record';
-import type { HeroRead, HeroRecord, PlacePart, Realm } from '../../game/hero';
+import type { HeroRead, HeroRecord, PlacePart, Realm, TrainingPart } from '../../game/hero';
 import type { HeroStore } from './store';
 
 /** What the page knows of the hero now; null while there is nothing worth keeping (a fight, a fall). */
@@ -131,6 +131,13 @@ export class HeroKeeper {
       hero: { ...this.now, ...seen, savedAt: Math.max(this.clock(), known + 0.001) },
       known,
     };
+  }
+
+  /** The hero is of another class from here on. */
+  async become(training: TrainingPart): Promise<void> {
+    if (!this.now) return;
+    this.now = { ...this.now, training };
+    await this.write();
   }
 
   /** The hero looks or is dressed otherwise, on a journey or not. */

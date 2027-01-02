@@ -1,9 +1,9 @@
 /**
- * What the seven pages of the main window say (P-084, WP-2.264), from the rules' own data: the class's
+ * What the eight pages of the main window say (P-084, WP-2.264), from the rules' own data: the class's
  * sheet and its lines, its styles and spells at every level, the character's gear, the group. Only the bag
  * holds samples, and says so. Nothing here draws.
  */
-import type { TabAction } from '../input/actions';
+import type { Action, TabAction } from '../input/actions';
 import type { MainHost } from '../interface/mainWindow';
 import type { CardView, MoreView, SectionView } from '../interface/view';
 import { bookOf, casts, has, itemDeed } from '../../game/bars';
@@ -12,6 +12,7 @@ import { peopleById } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
 import {
   CARES,
+  callingOf,
   CLASSES,
   fightsLeft,
   LEVELS,
@@ -87,7 +88,28 @@ export interface PagesOf {
   train(of: Trained): void;
   /** Opens the editor of the group's script. */
   script(): void;
+  /** Asks the input layer for an action, as a key would, and what its key is called. */
+  ask(a: Action): void;
+  keyOf(a: Action): string;
+  /** The list of keys as they are now. */
+  keys(): readonly SectionView[];
 }
+
+/** What the Game tab opens or does, each by its action. */
+const SETTINGS: readonly (readonly [
+  a: Action,
+  icon: CardView['icon'],
+  name: string,
+  line: string,
+  act: string,
+])[] = [
+  ['talk', 'talk', 'Messages', 'Which tab shows what, and in which color', 'Open'],
+  ['quickbinds', 'keys', 'Quickbinds', 'Keys of your own for the quickbars', 'Open'],
+  ['look', 'brush', 'Skin and size', 'The colors and the size of all this', 'Open'],
+  ['lockWindows', 'unlocked', 'Windows', 'Move them, and keep layouts', 'Move them'],
+  ['fullScreen', 'screen', 'Full screen', 'The game alone on the screen', 'On or off'],
+  ['copyView', 'copy', 'Copy the view', 'Where you are, as a line to paste into a report', 'Copy'],
+];
 
 const big = (s: string): string => s[0].toUpperCase() + s.slice(1);
 const percent = (x: number): string => `${Math.round(100 * x)}%`;
@@ -249,6 +271,7 @@ export class MainPages {
       tabMagic: () => this.magic(),
       tabSpecialization: () => this.lines(),
       tabGroup: () => this.group(),
+      tabGame: () => this.game(),
     };
     return (this.last = all[tab]());
   }
@@ -352,7 +375,7 @@ export class MainPages {
       {
         name: appearance.name,
         cards: [
-          plain('class', 'star', big(sheet.name.one), role, `Level ${of.level}`, [
+          plain('class', 'star', big(callingOf(of.class, of.level)), role, `Level ${of.level}`, [
             sheet.thing,
             `Grows by ${sheet.grows.join(', ')}`,
           ]),
@@ -825,6 +848,28 @@ export class MainPages {
           : [],
       },
     };
+  }
+
+  private game(): Page[] {
+    const { ask, keyOf, keys } = this.host;
+    return [
+      {
+        name: 'Settings',
+        cards: SETTINGS.map(([a, icon, name, line, act]): Entry => ({
+          id: `game:${a}`,
+          icon,
+          tile: 'plain',
+          aim: 'none',
+          name,
+          line,
+          side: '',
+          button: null,
+          keys: keyOf(a),
+          more: { lead: line, facts: [], acts: [{ id: 'do', name: act, do: () => ask(a) }] },
+        })),
+      },
+      ...(keys() as Page[]),
+    ];
   }
 
   private group(): Page[] {

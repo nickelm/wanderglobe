@@ -1,11 +1,9 @@
 /**
- * The settlement kit's GLB reader, on a small file written here: slots, levels, colors and
+ * The readers of the kits' files: of a GLB, on a small file written here, slots, levels, colors and
  * texture coordinates come out as the kit's conventions say, and a file that breaks them is
  * refused with a reason. And what becomes of a plan without a GPU: its cells, their packed
  * vertices and their paving.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { kitUrl, loadKit } from '../src/render/common/kit/kitFiles';
 import {
@@ -15,6 +13,7 @@ import {
   parseKit,
   SLOT_INDEX,
 } from '../src/render/common/kit/kitGlb';
+import { inflate, parsePacked } from '../src/render/common/kit/kitPacked';
 import { CellWriter, planBasis, UV_SPAN } from '../src/render/common/kit/cellMesh';
 import { layStair, layStrip, PlanMesh } from '../src/render/common/kit/paving';
 import {
@@ -27,6 +26,7 @@ import {
 } from '../src/render/world/city/kitCells';
 import type { CellSource } from '../src/render/world/city/kitCells';
 import { KitLibrary, slotColors } from '../src/render/world/city/kitProps';
+import { kitBytes } from '../tools/kitDisk';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { SLOTS } from '../src/world/settlements/grown/composeTypes';
 
@@ -179,10 +179,12 @@ describe('the kit files', () => {
     expect(await loadKit('no-such-kit')).toBeNull();
   });
 
-  const file = fileURLToPath(kitUrl('medieval-north')!);
-  it.skipIf(!existsSync(file))('reads the medieval kit', () => {
-    const b = readFileSync(file);
-    const kit = parseKit(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+  it('reads a packed kit, and no other file for one', async () => {
+    const file = Uint8Array.from(kitBytes('earthen-courts')!);
+    const bytes = await inflate(file);
+    // A host that has undone the gzip on the way gives the same.
+    expect(await inflate(bytes)).toBe(bytes);
+    const kit = parsePacked(bytes);
     expect(kit.size).toBeGreaterThan(10);
     for (const p of kit.values()) {
       const m = p.lods[0];
@@ -192,9 +194,11 @@ describe('the kit files', () => {
       for (let i = 0; i < m!.normal.length; i += 3)
         expect(Math.hypot(m!.normal[i]!, m!.normal[i + 1]!, m!.normal[i + 2]!), p.id).toBeCloseTo(
           1,
-          1,
+          5,
         );
     }
+    expect(() => parsePacked(bytes.subarray(0, bytes.length - 9))).toThrow(/cut short/);
+    expect(() => parsePacked(file)).toThrow(/not a packed kit/);
   });
 });
 

@@ -6,7 +6,8 @@
  * towns take about 600,000 triangles at street level where it takes 700,000.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { KitStage, readKit, roll, stageStreet, stageTown } from '../../tools/grownKit.scene';
+import { KitStage, roll, stageStreet, stageTown } from '../../tools/grownKit.scene';
+import { readKit, readKitFile } from '../../tools/kitDisk';
 import { BANNERS } from '../../src/render/world/city/dyes';
 import { growSettlement } from '../../src/world/settlements/grown';
 import { patchHeight } from '../../src/world/settlements/grown/groundPatch';
@@ -170,7 +171,7 @@ describe.skipIf(!gpu)('a grown town on the GPU', () => {
     const asked: string[] = [];
     layer.readKit = (id) => {
       asked.push(id);
-      return Promise.resolve(readKit(id)?.kit ?? null);
+      return Promise.resolve(readKitFile(id));
     };
     layer.setPlan(1, stage.beside(), stageStreet('earthen-courts'), roll);
     const { manifest } = readKit('earthen-courts')!;

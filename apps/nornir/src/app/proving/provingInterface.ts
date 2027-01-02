@@ -24,7 +24,7 @@ export class ProvingInterface extends GameInterface {
     fight: ProvingFight,
     company: Company,
     zone: string,
-    more: Pick<Raised, 'bag' | 'train' | 'script' | 'others'>,
+    more: Pick<Raised, 'bag' | 'train' | 'script' | 'others' | 'keyLines'>,
   ): void {
     this.ground = fight.ground;
     this.zone = zone;

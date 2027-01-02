@@ -10,6 +10,7 @@ import { arcs, nearestOn, onLine, resample, sq } from './lines';
 import { mergeLots } from './lots';
 import { leastWay, worn } from './paths';
 import { pointInPoly, segDist } from '../geom';
+import { depthOfWidth, flowSpeed } from '../../water/hydraulics';
 import { SPECIALTIES } from '../specialties';
 import { apart, layWay, pathRule } from './streets';
 import { roomBefore } from './stylePack';
@@ -215,9 +216,13 @@ interface Berth {
   nx: number;
   ny: number;
   level: number;
+  /** The water's velocity past the wheel (m/s); none on a lake or the sea. */
+  flow?: [number, number];
 }
 
 const MILL = {
+  /** The stretch of a stream over which its fall, and so its speed, is taken (m). */
+  stretch: 40,
   /** How far the wall with the wheel stands out into a river from its bank (m). */
   out: 1.4,
   /** The least half width of a stream that turns a wheel (m). */
@@ -261,6 +266,24 @@ function berth(
     }
     return { d, on };
   };
+  /** How the stream runs by a point of it: by its fall over some tens of meters and its width. */
+  const flow = (x: number, y: number, half: number): [number, number] => {
+    let [dx, dy, fall, length] = [0, 0, 0, 0];
+    for (const r of streams) {
+      const [ax, ay, bx, by] = r.points as [number, number, number, number];
+      const { d } = segDist(x, y, ax, ay, bx, by);
+      if (!r.levels || d > MILL.stretch) continue;
+      // Every stream runs from its first point to its last.
+      const k = 1 / (1 + sq(d / r.half));
+      [dx, dy] = [dx + k * (bx - ax), dy + k * (by - ay)];
+      fall += Math.max(0, r.levels[0] - r.levels[1]);
+      length += exact.hypot(bx - ax, by - ay);
+    }
+    const l = exact.hypot(dx, dy);
+    if (!(l > 0)) return [0, 0];
+    const v = flowSpeed(depthOfWidth(2 * half), fall / length);
+    return [(v * dx) / l, (v * dy) / l];
+  };
   let out: Berth | null = null;
   const { d, on } = bank(q.x, q.y);
   if (on && d > 0 && d < MILL.near) {
@@ -268,7 +291,14 @@ function berth(
     const l = exact.hypot(q.x - on.x, q.y - on.y);
     const [nx, ny] = [(q.x - on.x) / l, (q.y - on.y) / l];
     const r = on.half - Math.min(MILL.out, 0.4 * on.half) + hw;
-    out = { x: on.x + nx * r, y: on.y + ny * r, nx, ny, level: on.level };
+    out = {
+      x: on.x + nx * r,
+      y: on.y + ny * r,
+      nx,
+      ny,
+      level: on.level,
+      flow: flow(on.x, on.y, on.half),
+    };
   } else {
     const level = g.patch.lakeLevel ?? g.patch.highWater ?? 0;
     for (let k = 0; k < MILL.near && !out; k += 0.25) {
@@ -346,7 +376,7 @@ function placeMill(t: Town, trade: string | null): void {
 /** Lays a mill's path and its lot; false where no path fits. */
 function reachMill(
   t: Town,
-  { x, y, nx, ny, level }: Berth,
+  { x, y, nx, ny, level, flow }: Berth,
   hl: number,
   hw: number,
   trade: string | null,
@@ -404,7 +434,7 @@ function reachMill(
     era: Math.min(t.era, 2),
     year: t.year,
     net: t.net.net(w, e.a),
-    claim: { type: 'mill', trade, water: level },
+    claim: { type: 'mill', trade, water: level, ...(flow ? { flow } : {}) },
     gone: false,
     regular: true,
     scar: 'none',

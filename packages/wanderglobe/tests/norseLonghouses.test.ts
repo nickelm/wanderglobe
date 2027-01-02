@@ -3,13 +3,10 @@
  * parts of their own: low walls that run in a curve, a ridge that is highest in its middle, smoke
  * from the ridge and no chimney, and doors a body can go up to although the eaves are low.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { rng } from '../src/core/rng';
 import { Vec3d } from '../src/core/vec3d';
-import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { parseKit } from '../src/render/common/kit/kitGlb';
+import { readKit } from '../tools/kitDisk';
 import { KinematicBody } from '../src/world/body';
 import { localFrame } from '../src/world/edits/frame';
 import { RockKind } from '../src/world/geology/rocks';
@@ -32,10 +29,7 @@ import { recorded } from './grownSites';
 
 const pack = PACKS['norse-longhouses']!;
 const kit = kitOf(pack)!;
-const bytes = readFileSync(fileURLToPath(kitUrl('medieval-north')!));
-const glb = parseKit(
-  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-);
+const glb = readKit('medieval-north')!.kit;
 const TYPES = Object.keys(pack.houses) as HouseType[];
 const LOW: HouseType[] = ['farmhouse', 'cottage'];
 const compose = (h: House, m: typeof kit | null = kit) =>

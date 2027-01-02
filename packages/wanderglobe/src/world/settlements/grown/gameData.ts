@@ -106,6 +106,8 @@ export interface GameDataInput {
   yards: readonly Yard[];
   /** Whether the kit has a garden gate. */
   gates: boolean;
+  /** The part that is a great fire's ring, where the pack has one. */
+  fire?: string | undefined;
   rng: Rng;
 }
 
@@ -589,6 +591,7 @@ export function gameData(o: GameDataInput): GameData {
     builds,
     props,
     yards: o.yards,
+    fire: o.fire,
     net: {
       ground,
       clear: (x, y) => stands(o.room, x, y),

@@ -166,7 +166,7 @@ export function tabs(
   label: string,
   pages: readonly { id: string; name: string; page: HTMLElement }[],
   changed: (id: string) => void,
-): { bar: HTMLElement; select(id: string): void } {
+): { bar: HTMLElement; select(id: string): void; offer(id: string, on: boolean): void } {
   const bar = element('div', 'nc-tabs');
   bar.setAttribute('role', 'tablist');
   bar.setAttribute('aria-label', label);
@@ -190,14 +190,19 @@ export function tabs(
     changed(id);
   };
   bar.addEventListener('keydown', (e) => {
-    const at = heads.indexOf(document.activeElement as HTMLButtonElement);
-    const n = heads.length;
+    const shown = heads.filter((b) => !b.hidden);
+    const at = shown.indexOf(document.activeElement as HTMLButtonElement);
+    const n = shown.length;
     const to = { ArrowRight: at + 1, ArrowLeft: at + n - 1, Home: 0, End: n - 1 }[e.key];
     if (at < 0 || to === undefined) return;
     e.preventDefault();
-    heads[to % n].focus();
-    select(pages[to % n].id);
+    const head = shown[to % n];
+    head.focus();
+    select(pages[heads.indexOf(head)].id);
   });
   bar.append(...heads);
-  return { bar, select };
+  const offer = (id: string, on: boolean) => {
+    heads[pages.findIndex((p) => p.id === id)].hidden = !on;
+  };
+  return { bar, select, offer };
 }

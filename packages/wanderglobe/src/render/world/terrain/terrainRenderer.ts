@@ -164,7 +164,7 @@ import { FURLONG_TABLE, FURLONG_TABLE_VEC4S, FurlongTable } from './furlongTable
 import type { FarmlandWorld } from '../../../world/farmland';
 import { dataHeight } from '../../../world/tileSurface';
 import { LandShading, periodicValueNoise, SNOW_DEPTH } from './landShading';
-import { snowDepthAt, snowParamsOf, wrapWave } from './snowDepth';
+import { snowDepthAt, snowParamsOf, TOWN_STEP, townsNear, wrapWave } from './snowDepth';
 import type { SnowParams } from './snowDepth';
 import { CANOPY_THRESHOLD, canopySeed } from '../../../world/canopy';
 import { CanopyStyle, canopyShellMaterial } from '../forest/canopyShell';
@@ -2732,6 +2732,7 @@ export class TerrainRenderer {
           world.infra.hamlets,
         )
       : null;
+    this.townEye.x = Infinity;
     // The planned towns' ground, one buffer set per world.
     this.cityGround = world?.infra
       ? new CityGround(
@@ -3267,6 +3268,11 @@ export class TerrainRenderer {
     };
     this.roadEye.set(view.eye);
     this.lastEye.copy(view.eye);
+    const { infra, radius } = this.world;
+    if (this.townEye.distanceTo(view.eye) > TOWN_STEP) {
+      this.townEye.copy(view.eye);
+      townsNear(infra ? [infra.lights, infra.hamlets] : [], view.eye, radius, this.land.snowTowns);
+    }
     // The furlongs round the eye's ground point, while it is low enough to see them.
     if (this.furlongs) {
       this.furlongs.enabled.value = this.parts.furlongs.value;
@@ -3760,6 +3766,8 @@ export class TerrainRenderer {
 
   /** The eye of the last frame drawn (`update`): the snow's depth fades with distance from it. */
   private readonly lastEye = new Vec3d();
+  /** Where the eye was when the settlements near it were looked up (`townsNear`). */
+  private readonly townEye = new Vec3d(Infinity, 0, 0);
   /** The LandShading uniforms `snowDepthAt` reads, and its scratch. */
   private readonly snowParams: Partial<SnowParams> = {};
   private readonly snowScratch = {

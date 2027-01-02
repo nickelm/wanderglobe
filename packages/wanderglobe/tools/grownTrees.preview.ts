@@ -43,7 +43,8 @@ import { hash01 } from '../src/render/common/kit/cellMesh';
 import { INSTANCE_FLOATS } from '../src/world/placement/trees';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
-import { KitStage, planOfParts, readKit, record, roll } from './grownKit.scene';
+import { KitStage, planOfParts, record, roll } from './grownKit.scene';
+import { readKit } from './kitDisk';
 import { crownLayers } from './grownOakCount';
 import { encodePng } from './png';
 

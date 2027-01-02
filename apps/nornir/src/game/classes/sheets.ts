@@ -428,6 +428,18 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
 export const CLASS_IDS = Object.keys(CLASSES) as ClassId[];
 export const BASE_IDS = Object.keys(BASES) as BaseId[];
 
+/** The classes one of a base may become, in their order (D-1149). */
+export const classesOf = (base: BaseId): ClassId[] =>
+  CLASS_IDS.filter((id) => CLASSES[id].base === base);
+
+/** The class whose sheet one of a level goes by: before `LEVELS.classAt` its base's first. */
+export const classFor = (id: ClassId, level: number): ClassId =>
+  level < LEVELS.classAt ? classesOf(CLASSES[id].base)[0]! : id;
+
+/** What one is called: a viking until it has a class. */
+export const callingOf = (id: ClassId, level: number): string =>
+  (level < LEVELS.classAt ? BASES[CLASSES[id].base] : CLASSES[id]).name.one;
+
 /** The names the classes had until D-1390: a script or an address that has one is still understood. */
 const WERE: ReadonlyMap<string, ClassId> = new Map([
   ['huskarl', 'tank'],

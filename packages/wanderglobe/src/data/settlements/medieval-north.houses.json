@@ -2,6 +2,7 @@
   "id": "medieval-north",
   "title": "Medieval north",
   "kit": "medieval-north",
+  "kitFiles": ["english"],
   "houses": {
     "cottage": {
       "length": [7.2, 9.6],

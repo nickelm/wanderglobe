@@ -5,15 +5,13 @@
  * it, and no level is heavier than the northern houses' own.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { rng } from '../src/core/rng';
 import { Vec3d } from '../src/core/vec3d';
 import earthJson from '../src/data/settlements/earthen-courts.kit.json';
 import northJson from '../src/data/settlements/medieval-north.kit.json';
-import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { KIT_SLOTS, parseKit } from '../src/render/common/kit/kitGlb';
+import { KIT_SLOTS } from '../src/render/common/kit/kitGlb';
+import { kitBytes, readKit } from '../tools/kitDisk';
 import { isFlag } from '../src/render/world/city/dyes';
 import { packPart } from '../src/render/world/city/kitProps';
 import { KinematicBody } from '../src/world/body';
@@ -37,11 +35,7 @@ const earth = PACKS['earthen-courts']!;
 const north = PACKS['medieval-north']!;
 const kit = earthJson as unknown as KitManifest;
 const open = (id: string) => {
-  const b = readFileSync(fileURLToPath(kitUrl(id)!));
-  return {
-    b,
-    kit: parseKit(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer),
-  };
+  return { b: kitBytes(id)!, kit: readKit(id)!.kit };
 };
 const glb = open('earthen-courts');
 const TYPES = Object.keys(earth.houses) as HouseType[];
@@ -65,7 +59,7 @@ function anyHouse(type: HouseType, n: number): House {
 
 describe('the earthen-courts kit', () => {
   it('is one build with its manifest, and holds what the grammar lays', () => {
-    expect(createHash('sha256').update(glb.b).digest('hex')).toBe(kit.sha256);
+    expect(createHash('sha256').update(glb.b).digest('hex')).toBe(kit.files['earthen-courts']);
     expect([...glb.kit.keys()].sort()).toEqual(Object.keys(kit.parts).sort());
     for (const [id, e] of Object.entries(EXPECTED_MASSIVE)) {
       const p = kit.parts[id];
@@ -86,7 +80,7 @@ describe('the earthen-courts kit', () => {
       expect(b, id).toBeLessThan(a);
       expect(c, id).toBeLessThanOrEqual(b);
     }
-    expect(glb.b.length).toBeLessThan(3_000_000);
+    expect(glb.b.length).toBeLessThan(300_000);
   });
 
   it('is a whole pack that no style chooses yet', () => {

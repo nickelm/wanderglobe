@@ -78,6 +78,8 @@ export interface LightAt {
   sunlight: Vec3Node;
   /** Sky irradiance on a surface facing straight up, at the surfaces' exposure. */
   sky: Vec3Node;
+  /** The share of `sky` that lamps, fires and flashes give, which no shadow tints. */
+  local?: Vec3Node;
   /** Moonlight after the atmosphere (zero by day). */
   moonlight: Vec3Node;
   /** The moonlit sky's irradiance on a surface facing straight up (zero by day). */
@@ -532,7 +534,8 @@ export class PlanetLighting {
   /**
    * The sky's light on the shadow side: `sky` leaned toward the shadow tint, its luminance
    * kept, by the class's share × `shadowDepth` × (1 − the ramp × the terrain's shadow).
-   * `lit` is the ramp's value at the surface (`ramp`).
+   * `lit` is the ramp's value at the surface (`ramp`). The light of lamps and fires in it keeps its
+   * own color: the tint is the blue sky's, and by night it turned lamplit snow violet.
    */
   shadowSky(
     sky: Vec3Node,
@@ -547,7 +550,9 @@ export class PlanetLighting {
     // A class with a tint of its own leans there (the snow's blue-violet, T-003); the rest
     // take the shadow tint above.
     const tint = ramp.tint === undefined ? this.shadowTint : asVec3(ramp.tint);
-    const tinted = tint.mul(dot(sky, vec3(...LUMA)));
+    const own = at.local;
+    const blue = tint.mul(dot(own ? sky.sub(own) : sky, vec3(...LUMA)));
+    const tinted = own ? blue.add(own) : blue;
     return mix(sky, tinted, clamp(share, 0, 1)) as Vec3Node;
   }
 
@@ -747,6 +752,7 @@ export class PlanetLighting {
       tint = (terrain ? terrain.mul(half) : half).toVar() as Node<'float'>;
     }
     const terrainLit = (shade ? shade.toVar() : float(1)) as Node<'float'>;
+    const local = this.localLight?.(relative).toVar() as Vec3Node | undefined;
     return {
       p,
       up,
@@ -755,10 +761,11 @@ export class PlanetLighting {
       // Surfaces are exposed above the sky under a low sun (`surfaceExposure`).
       sunlight: this.sunlightAt(p, terrainLit).mul(this.surfaceGain).toVar() as Vec3Node,
       // A lightning flash lights surfaces as a brief, bright sky; so do the explosions' flashes.
-      sky: (this.localLight
-        ? sky.add(this.flashAt(p)).add(this.localLight(relative))
+      sky: (local
+        ? sky.add(this.flashAt(p)).add(local)
         : sky.add(this.flashAt(p))
       ).toVar() as Vec3Node,
+      ...(local ? { local } : {}),
       moonlight: this.moonlightAt(p).toVar() as Vec3Node,
       moonSky: this.moonSkyAt(up).toVar() as Vec3Node,
       // Not in a vertex stage: what is lit there (smoke, spray, a tunnel's mouth) is lit whole.
