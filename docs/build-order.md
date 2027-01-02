@@ -4212,18 +4212,18 @@ World track (Niklas, 2027-01-01: a road under the river at 51.377386, 113.883107
 | 1983 (history `nornir-17`)                  | 674   | 129 on 65 roads, 12.61 km | 5, 0.18 km | 248 → 240 |
 | 4 (the older settled world of `given-4.v8`) | 809   | 130 on 64 roads, 16.67 km | 1, 13 m    | 271 → 270 |
 
-On the drawn ground of seed 1983 (`tools/roadsInRivers.preview.ts`): in the channel 129 stretches (12.72 km) → 5 (0.19 km); the bed in the channel 218 (23.13 km) → 6 (0.24 km); under water 247 on 80 links (18.78 km) → 45 on 26 links (1.56 km). SEED4GROUND
+On the drawn ground of seed 1983 (`tools/roadsInRivers.preview.ts`): in the channel 129 stretches (12.72 km) → 5 (0.19 km); the bed in the channel 218 (23.13 km) → 6 (0.24 km); under water 247 on 80 links (18.78 km) → 45 on 26 links (1.56 km). On seed 4: in the channel 132 (16.82 km) → 1 (16 m); the bed in it 237 (28.80 km) → 3 (0.12 km); under water 240 on 72 links (23.15 km) → 24 on 16 links (0.68 km).
 
 **Left in a channel, each with its reason.**
 
 - Road 308 at 27.62029, −59.41000 (73 m), at Lierag Gonon: the link begins at a node 32 m inside a river 134 m wide.
 - Roads 273, 280, 282 and 283 at 23.035, −70.663 (17 to 43 m): they meet at one node that stands some 20 m inside a braided river 229 m wide.
-- On seed 4, road 269 at −0.31392, −111.46812 (13 m): it rounds the 8 m wide tip of a spring.
-- Road 328's bed, not its middle, lies in a cascade for 24 m beside a bridge, at 28.94475, −45.31247.
+- On seed 4, road 269 at −0.31392, −111.46812 (13 m): it rounds the end of an oxbow 18 m wide, and the move off one side takes it over the tip.
+- Road 328's bed, not its middle, lies in a cascade for 24 m beside a bridge, at 28.94475, −45.31247. On seed 4 so do the beds of road 175 (77 m, beside a bridge, where the move off the bank is held back) at −41.94682, −70.83746, and of road 516 (15 m) at 41.26596, −140.02492.
 
 **Left under water but in no channel:** 40 stretches on 22 roads of seed 1983, 1.4 km, 28 of them (1.05 km) beside cascades; 38 were there before. At 32 the design stands over the water, and the drawn ground lies 1 to 16 m below the design, 14 to 56 m off the water's edge: the road's bed is not built there. Why is not found. At the other 8 (roads 88, 123, 132, 274, 336 three times, 645) the design itself is under the index's level, by 0.3 to 1.3 m at six of them; 336 and 645 also have places where that level stands 6 to 17 m over the valley.
 
-**The bridges that went.** Ten of seed 1983's crossings went and two came. Roads 274 and 336 had pairs, out and back to the same bank within 14 m and 175 m, made by a chord. Roads 140, 488, 496 and 582 cut across the end of a spring and now go round it. Road 65 takes another route, with two lost and two gained. No road crosses a river's middle off a bridge.
+**The bridges that went.** Ten of seed 1983's crossings went and two came. Roads 274 and 336 had pairs, out and back to the same bank within 14 m and 175 m, made by a chord. Roads 140, 488, 496 and 582 cut across the upper end of a channel and now go round it, as road 616 of seed 4 does. Road 65 takes another route, with two lost and two gained. No road crosses a river's middle off a bridge.
 
 **Cost.** CPU time of the alignment: +3.6% on a whole world run side by side (plan 494.7 → 509.9 s, profile 35.4 → 39.2 s); on 35 links run in turns, between −2% and +8% on a shared machine.
 
