@@ -491,6 +491,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
 - D-1648 to D-1652: `claude/vigilant-bohr-26kl2c`, spares for the mountains (P-100), 2027-01-01.
 - D-1690 to D-1692: `claude/vigilant-bohr-26kl2c`, spares for the river banks, 2027-01-02.
+- D-1704 to D-1712, WP-2.313, P-102: `claude/dazzling-bohr-upjos0`, the creator’s points, peoples by class, worlds’ names, and the unexplored parts of the map, 2027-01-02.
 
 ## Known Gaps
 
