@@ -5,9 +5,10 @@
  *
  * - **Roads.** Screen-space ribbons with a darker casing, colored and sized by class
  *   (main roads wider and a warm brown, local roads thinner and paler), in the Region
- *   band. Roads run through coarse-cell centers, so their polylines are
- *   smoothed (two rounds of Chaikin corner cutting, ends kept) before they are
- *   densified for draping.
+ *   band. There a road that is laid (the aligned record) goes as it winds in the world, at
+ *   its own heights (`laidRoads`, WP-2.295). One that is not laid, and every main road in the
+ *   Continent band, runs through coarse-cell centers, so its polyline is smoothed (two
+ *   rounds of Chaikin corner cutting, ends kept) before it is densified for draping.
  * - **Tracks** to the smaller villages and the hamlets (`WorldGraph.tracks`): thin
  *   dashed lines in the local roads' ink, under the roads, Region band. Each is a
  *   straight link, drawn as it is.
@@ -25,6 +26,9 @@ import type {
   OverlayMark,
 } from '../overlays/mapOverlayModel';
 import type { ZoomBand } from '../zoomBands';
+import type { Alignments } from '../../../world/networks/alignments';
+import { laidBridges, laidRoads } from './roadLines';
+import type { RoadLine } from './roadLines';
 
 export type InfraLayer = 'roads' | 'sites';
 /** Draw order: roads, symbols on top. */
@@ -109,6 +113,22 @@ function tangentAt(points: Float64Array, p: V): V {
   return unit(sub(t, [p[0] * dot(t, p), p[1] * dot(t, p), p[2] * dot(t, p)]));
 }
 
+/** The point of some lines nearest to p, and its line. */
+function nearest(lines: readonly RoadLine[], p: V): { line: Float64Array; point: V } {
+  let best = -2;
+  let out = { line: lines[0]!.points, point: p };
+  for (const { points } of lines)
+    for (let i = 0; i < points.length / 3; i++) {
+      const q = polylinePoint(points, i);
+      const d = dot(q, p);
+      if (d > best) {
+        best = d;
+        out = { line: points, point: q };
+      }
+    }
+  return out;
+}
+
 function symbol(
   shape: MarkShape,
   point: V,
@@ -131,7 +151,9 @@ function symbol(
   };
 }
 
-export function buildInfraOverlays(graph: WorldGraph): InfraOverlays {
+/** The roads and bridges of a graph; those that `al` has laid go by their own lines. */
+export function buildInfraOverlays(graph: WorldGraph, al: Alignments | null = null): InfraOverlays {
+  const laid = al ? laidRoads(al) : new Map<number, RoadLine[]>();
   const lines: OverlayLine<InfraLayer>[] = [];
   const marks: OverlayMark<InfraLayer>[] = [];
   const smooth = new Map<RoadNetwork, Float64Array[]>();
@@ -152,12 +174,14 @@ export function buildInfraOverlays(graph: WorldGraph): InfraOverlays {
       const pts = smoothed(net);
       for (let k = 0; k < net.count; k++) {
         if (net.roadClass[k] !== cls) continue;
-        lines.push({
-          layer: 'roads',
-          points: pts[k]!,
-          style: roadStyle(cls, ROAD_WIDTHS[cls]!),
-          bands: REGION,
-        });
+        const own = net === graph.roads ? laid.get(k) : undefined;
+        for (const line of own ?? [{ points: pts[k]! }])
+          lines.push({
+            layer: 'roads',
+            ...line,
+            style: roadStyle(cls, ROAD_WIDTHS[cls]!),
+            bands: REGION,
+          });
         if (cls === RoadClass.Main) {
           lines.push({
             layer: 'roads',
@@ -173,11 +197,21 @@ export function buildInfraOverlays(graph: WorldGraph): InfraOverlays {
   // Bridges on roads.
   const bridgeMarks = (b: BridgeList, net: RoadNetwork, color: number, list: string) => {
     const pts = smoothed(net);
+    const over = al ? laidBridges(al) : new Map<number, V>();
     for (let i = 0; i < b.cells.length; i++) {
-      const p: V = [b.points[i * 3]!, b.points[i * 3 + 1]!, b.points[i * 3 + 2]!];
       const road = b.road[i]!;
       if (road < 0) continue;
-      const axis = tangentAt(pts[road]!, p);
+      const own = laid.get(road);
+      // On a laid road, where the road crosses; else, or where that is not known, the graph's place,
+      // moved onto the road.
+      let p: V = over.get(i) ?? [b.points[i * 3]!, b.points[i * 3 + 1]!, b.points[i * 3 + 2]!];
+      let line = pts[road]!;
+      if (own) {
+        const near = nearest(own, p);
+        line = near.line;
+        if (!over.has(i)) p = near.point;
+      }
+      const axis = tangentAt(line, p);
       marks.push({
         ...symbol('bridge', p, color, BRIDGE_SIZE, REGION, axis),
         casing: 1.4,

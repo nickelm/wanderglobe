@@ -412,6 +412,8 @@ export interface PreviewView {
   dLat: number;
   dLon: number;
   altitude: number;
+  /** The map as an inset, straight down (`WorldMapScene.renderInset`). */
+  inset?: boolean;
   tilt: number;
   heading: number;
   /** Local solar time at the camera, hours, on the built's first day (default 11:00). */
@@ -2584,6 +2586,20 @@ export const MAP_PREVIEW_VIEWS: PreviewView[] = [
     localTime: 14,
     width: 1920,
     height: 1080,
+  },
+  // The round map's picture (WP-2.295): an inset, straight down, at the scale it has at the floor in
+  // 1024 px; the round map shows its middle 24 km, and 6 km at its closest.
+  {
+    name: 'round',
+    dLat: 0,
+    dLon: 0,
+    altitude: (100 * KM * 704) / 1024,
+    tilt: 0,
+    heading: 0,
+    localTime: 11,
+    width: 704,
+    height: 704,
+    inset: true,
   },
 ];
 
@@ -7157,6 +7173,12 @@ async function renderMap(
       const mapAt = process.env.MAP_AT?.split(',').map((x) => Number(x) * DEG);
       if (mapAt) [cam.lat, cam.lon] = [mapAt[0]!, mapAt[1]!];
       else if (v.at) [cam.lat, cam.lon] = [v.at.lat, v.at.lon];
+      const limits = { ...cam.limits };
+      if (v.inset) {
+        cam.limits.maxTilt = 0;
+        cam.limits.floor = Math.min(limits.floor, v.altitude);
+      }
+      const draw = () => (v.inset ? scene.renderInset(0, width) : scene.render(0));
       cam.altitude = cam.targetAltitude = v.altitude;
       cam.heading = v.heading;
       // The sun, season and weather at the view's local time and day.
@@ -7179,7 +7201,7 @@ async function renderMap(
       let stable = 0;
       let last = '';
       for (let f = 0; f < 300 && stable < 3; f++) {
-        scene.render(0);
+        draw();
         await gpu.finish();
         await new Promise((r) => setTimeout(r, 2));
         const s = scene.relief.stats;
@@ -7194,7 +7216,7 @@ async function renderMap(
       scene.cpu.enabled = true;
       scene.cpu.reset();
       for (let f = 0; f < frames; f++) {
-        scene.render(0);
+        draw();
         await gpu.finish();
       }
       const ms = (performance.now() - p0) / frames;
@@ -7224,6 +7246,7 @@ async function renderMap(
         `map ${v.name} (${width}×${height}): ${s.drawn} tiles, deepest L${s.deepest}, ` +
           `${ms.toFixed(1)} ms/frame → ${base}.png`,
       );
+      Object.assign(cam.limits, limits);
     }
     scene.dispose();
     clouds.dispose();

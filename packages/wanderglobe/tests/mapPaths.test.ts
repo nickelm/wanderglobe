@@ -13,6 +13,7 @@ import {
 import { CLASS_KEYS, NETWORK } from '../src/world/networks/link';
 import type { Alignments } from '../src/world/networks/alignments';
 import { PathClass } from '../src/world/graph/graph';
+import { laidRoads, ROAD_SIMPLIFY } from '../src/render/map/infra/roadLines';
 
 const R = 500_000;
 const FOOT = CLASS_KEYS.indexOf('footpath');
@@ -132,5 +133,31 @@ describe('the map path layer (WP-2.6 part E)', () => {
     expect(mid[1]).toBeGreaterThan(300 / R);
     expect(PATH_SIMPLIFY).toBeGreaterThanOrEqual(30);
     expect(PATH_SIMPLIFY).toBeLessThan(400);
+  });
+});
+
+describe('the laid roads on the map (WP-2.295)', () => {
+  it('follow the record within the error, at their own heights, the ends kept', () => {
+    const al = record();
+    al.design.set([120, 150, 180]);
+    const laid = laidRoads(al);
+    // The record's one road; the paths are not its business.
+    expect([...laid.keys()]).toEqual([0]);
+    const [line] = laid.get(0)!;
+    // Straight: its middle goes.
+    expect(line!.points.length).toBe(6);
+    expect([...line!.heights]).toEqual([120, 180]);
+  });
+
+  it('keeps a bend, and points of its own on a long straight', () => {
+    const al = record();
+    // The second road point 200 m off the chord.
+    al.offset[3 + 1] = 200;
+    expect(laidRoads(al).get(0)![0]!.points.length / 3).toBe(3);
+    expect(ROAD_SIMPLIFY).toBeLessThan(200);
+    const long = record();
+    for (let i = 0; i < 9; i++) long.offset[i] = long.offset[i]! * 10;
+    const kept = laidRoads(long).get(0)![0]!.points.length / 3;
+    expect(kept).toBe(3);
   });
 });
