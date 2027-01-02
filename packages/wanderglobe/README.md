@@ -259,12 +259,14 @@ const map = await parchmentMap(engine.view, opened, {
   side: 5000, // m of ground inside the frame
   size: 1024, // px, at most PARCHMENT_MOST (2048)
   onStep: (step, map) => box.replaceChildren(map.canvas), // 'land', then 'made'
+  marks: [{ at: camp, sign: 'camp', text: 'Robbers', reach: 300 }], // the host's own, drawn in ink
 });
 const [x, y] = map.at(hero); // where a mark of the host's goes (px of the canvas)
 if (map.lacks.length > 0) await map.refresh(); // later, once more is there
 ```
 
 - **The result**: `canvas`, `center`, `side`, `metersPerPixel`, `frame` (the framed ground in the picture), `at(direction)`, `lacks` and `refresh()`. North is up. The sheet's edge is worn and the canvas transparent outside it; `paper` and `behind` set the colors, `plain` fills the canvas with paper, `title` writes over the frame.
+- **Marks.** `marks` sets places of the host's own on the sheet, each a small drawn sign with its `text` and, with `reach` (m), a ring round the ground it means. The signs (`PlaceSign`) are the landmarks' (`inn`, `smithy`, `mill`, `hall`, `temple`, `shrine`), `camp`, `animals`, `monsters`, `sought` (a star) and `place` (a point). What moves while the map is open is better drawn over the canvas at `map.at(…)`.
 - **It waits for nothing.** It reads what the view and the world have at hand and names the rest in `lacks`: `'ground'` (coarse heights stand in for tiles not loaded), `'streams'`, `'roads'` (the graph's coarse lines), `'paths'`, `'plans'` (roofs by the settlement's size). `patience` (ms) lets it ask for missing ground first.
 - **Its cost.** The page's thread gathers the sheet in slices of about 5 ms, and a worker draws it; nothing of it runs in a frame, and the worker ends with the picture.
 

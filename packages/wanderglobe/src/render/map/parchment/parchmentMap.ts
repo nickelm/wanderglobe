@@ -22,10 +22,10 @@ import type { ParchmentSources } from './gather';
 import { parchmentLayout } from './layout';
 import type { FromParchmentWorker, ParchmentStep, ToParchmentWorker } from './protocol';
 import { sheetBuffers } from './sheet';
-import type { ParchmentLack, ParchmentSheet } from './sheet';
+import type { ParchmentLack, ParchmentSheet, PlaceSign } from './sheet';
 
 export type { ParchmentStep } from './protocol';
-export type { ParchmentLack } from './sheet';
+export type { ParchmentLack, PlaceSign } from './sheet';
 
 /** The most pixels a side. */
 export const PARCHMENT_MOST = 2048;
@@ -49,6 +49,8 @@ export interface ParchmentOptions {
   plain?: boolean;
   /** Written over the frame. */
   title?: string;
+  /** Places of the caller's own, each a sign in ink with a word beside it: a camp, a hunting ground. */
+  marks?: readonly ParchmentMark[];
   /**
    * How long (ms) the map waits for ground that is not loaded, which it asks for before all else. 0,
    * the default, draws at once with the coarse heights there.
@@ -57,6 +59,15 @@ export interface ParchmentOptions {
   /** Called after each step, with the canvas as it is then. */
   onStep?: (step: ParchmentStep, map: ParchmentMap) => void;
   signal?: AbortSignal;
+}
+
+/** A mark that the caller sets on the map; one outside the frame is left out. */
+export interface ParchmentMark {
+  at: Readonly<Vec3d> | { lat: number; lon: number };
+  sign: PlaceSign;
+  text?: string;
+  /** How far the ground reaches that it means (m), drawn as a ring; a point without it. */
+  reach?: number;
 }
 
 export interface ParchmentMap {
@@ -130,6 +141,24 @@ function tilesUnder(frame: SettlementFrame, side: number): TileKey[] {
   return [...keys.values()];
 }
 
+const directionOf = (c: ParchmentMark['at']): Vec3d =>
+  ('lat' in c ? latLonToDirection(c.lat, c.lon) : new Vec3d(c.x, c.y, c.z)).normalize();
+
+/** The caller's marks as the sheet has them (m east and north of its middle). */
+export function marksOn(
+  frame: SettlementFrame,
+  center: Readonly<Vec3d>,
+  marks: readonly ParchmentMark[],
+): ParchmentSheet['marks'] {
+  return marks.flatMap(({ at, sign, text = '', reach = 0 }) => {
+    const d = directionOf(at);
+    // The far side of the globe falls on the plane too.
+    if (d.dot(center) < 0.99) return [];
+    const [x, y] = frame.toPlane(d.x, d.y, d.z);
+    return [{ x, y, reach, text, sign }];
+  });
+}
+
 /** Starts the worker of its own file. */
 const startWorker = (): Worker =>
   workerFromBase('parchment', 'render/map/parchment') ??
@@ -156,9 +185,7 @@ export async function parchmentMap(
 ): Promise<ParchmentMap> {
   const R = world.params.radius;
   const c = options.center;
-  const center = (
-    'lat' in c ? latLonToDirection(c.lat, c.lon) : new Vec3d(c.x, c.y, c.z)
-  ).normalize();
+  const center = directionOf(c);
   const side = Math.min(20_000, Math.max(100, options.side ?? 5000));
   const size = Math.round(Math.min(PARCHMENT_MOST, Math.max(256, options.size ?? 1024)));
   const { signal } = options;
@@ -202,6 +229,7 @@ export async function parchmentMap(
   const draw = async (told: (step: ParchmentStep) => void): Promise<void> => {
     const font = italic();
     const sheet = await gather();
+    sheet.marks = marksOn(frame, center, options.marks ?? []);
     signal?.throwIfAborted();
     const worker = startWorker();
     try {

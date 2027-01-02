@@ -64,8 +64,10 @@ export { parchmentMap, PARCHMENT_MOST } from './map/parchment/parchmentMap';
 export type {
   ParchmentLack,
   ParchmentMap,
+  ParchmentMark,
   ParchmentOptions,
   ParchmentStep,
+  PlaceSign,
 } from './map/parchment/parchmentMap';
 export { MAP_FLOOR } from './map/mapCamera';
 export { loadLabelFonts } from './map/labels/loadLabelFonts';

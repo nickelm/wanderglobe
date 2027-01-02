@@ -657,10 +657,12 @@
   PARCHMENT_MOST
   type ParchmentLack
   type ParchmentMap
+  type ParchmentMark
   type ParchmentOptions
   type ParchmentStep
   type PathLayer
   type PlaceShield
+  type PlaceSign
   PlanetLighting
   QualityGovernor
   RAMP

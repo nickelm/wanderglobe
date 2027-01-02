@@ -8,7 +8,8 @@ import type { Pen } from './ink';
 import { Kept, keptGround } from './land';
 import { INK, PARCHMENT_MARGIN, toPixel } from './layout';
 import type { ParchmentLayout } from './layout';
-import type { ParchmentSheet, SheetName } from './sheet';
+import type { ParchmentSheet, PlaceSign, SheetName } from './sheet';
+import { drawReach, drawSign, SIGN } from './signs';
 
 /** The family the worker gives the map's italic. */
 export const NAME_FONT = 'WanderglobeParchment';
@@ -377,6 +378,41 @@ export function drawNames(
     rose(pen, x, y, r);
     w.taken.push([x - r - 3 * u, y - r * 1.55, x + r + 3 * u, y + r + 3 * u]);
   }
+  // The signs stand before any word: each off its place, where no other sign is, above it if it can.
+  const signs: { text: string; x: number; y: number }[] = [];
+  const put = (text: string, sign: PlaceSign, x: number, y: number): void => {
+    const r = SIGN.radius * u;
+    const off = SIGN.off * u;
+    for (const a of [-0.5, -0.25, -0.75, 0, 1, 0.5, 0.25, 0.75]) {
+      const cx = x + off * Math.cos(a * Math.PI);
+      const cy = y + off * Math.sin(a * Math.PI);
+      const b: Box = [cx - r - 1.5 * u, cy - r - 1.5 * u, cx + r + 1.5 * u, cy + r + 1.5 * u];
+      if (!w.free(b)) continue;
+      w.taken.push(b);
+      drawSign(pen, sign, x, y, cx, cy, rim);
+      if (text) signs.push({ text, x: cx, y: cy });
+      return;
+    }
+  };
+  for (const m of s.marks) {
+    const [x, y] = toPixel(l, m.x, m.y);
+    if (!inFrame(x, y)) continue;
+    if (m.reach > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(l.x0, l.y0, l.field, l.field);
+      ctx.clip();
+      drawReach(pen, x, y, m.reach / l.metersPerPixel);
+      ctx.restore();
+    }
+    put(m.text, m.sign, x, y);
+  }
+  if (close)
+    for (const p of s.places)
+      for (const q of [...p.words].sort((a, b) => b.weight - a.weight)) {
+        const [x, y] = toPixel(l, q.x, q.y);
+        if (q.sign && inFrame(x, y)) put(q.text, q.sign, x, y);
+      }
   for (const p of [...s.places].sort((a, b) => a.tier - b.tier)) {
     let [x, y] = toPixel(l, p.x, p.y);
     // The middle of its roofs, not its first well.
@@ -416,11 +452,12 @@ export function drawNames(
       }
     } else w.beside(p.name, x, y, r, r * 0.8, px, INK.name, 2);
   }
+  for (const q of signs) w.beside(q.text, q.x, q.y, 15 * u, 14 * u, 16.5 * u, INK.name, 2);
   if (close)
     for (const p of s.places)
       for (const q of [...p.words].sort((a, b) => b.weight - a.weight)) {
         const [x, y] = toPixel(l, q.x, q.y);
-        if (inFrame(x, y)) w.beside(q.text, x, y, 10 * u, 9 * u, 16.5 * u, INK.name, 2);
+        if (!q.sign && inFrame(x, y)) w.beside(q.text, x, y, 10 * u, 9 * u, 16.5 * u, INK.name, 2);
       }
   for (const n of [...s.names].sort((a, b) => b.weight - a.weight)) {
     const [x, y] = toPixel(l, n.x, n.y);

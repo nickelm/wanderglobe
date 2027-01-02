@@ -8,7 +8,7 @@
  * `VIEWS`: `<place>[:<side in m>[:<settlement to stand over>]]`; `SIZE` the picture's side (1024);
  * `OUT` the folder (`tools/out/parchment`); `LAND=1` also the first step alone; `NOPLANS=1` as
  * before any settlement is planned; `PAPER` and `BEHIND` (`#rrggbb`) the paper's
- * color and one round the sheet, `PLAIN=1` paper to the edge, `TITLE` a name over the frame. `WORKER=1` runs
+ * color and one round the sheet, `MARKS=sign:x:y[:reach[:text]],…` a caller's marks (m from the middle), `PLAIN=1` paper to the edge, `TITLE` a name over the frame. `WORKER=1` runs
  * `parchmentMap` itself there, with its worker, and reports how long it held the page.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { ClimateTexture } from '../src/render/common/climateTexture';
 import { gatherSheet } from '../src/render/map/parchment/gather';
 import type { ParchmentSources } from '../src/render/map/parchment/gather';
-import type { ParchmentLack } from '../src/render/map/parchment/sheet';
+import type { ParchmentLack, PlaceSign } from '../src/render/map/parchment/sheet';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { MAX_BAKED_LEVEL } from '../src/world/gpu/tileSynth';
@@ -132,6 +132,13 @@ it('draws the sheets', { timeout: 1_200_000 }, async () => {
       }
     }
     const gathered = performance.now() - t0;
+    sheet.marks = (env.MARKS ?? '')
+      .split(',')
+      .filter(Boolean)
+      .map((m) => {
+        const [sign, x, y, reach, text] = m.split(':');
+        return { sign: sign as PlaceSign, x: +x!, y: +y!, reach: +(reach ?? 0), text: text ?? '' };
+      });
     const json = packed(sheet);
     const got = (await page.evaluate(
       ([s, f, o]: [string, string, string]) =>

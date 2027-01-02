@@ -15,9 +15,11 @@ import {
   thinLine,
 } from '../src/render/map/parchment/ink';
 import { parchmentLayout, toPixel } from '../src/render/map/parchment/layout';
+import { marksOn } from '../src/render/map/parchment/parchmentMap';
 import { sheetBuffers } from '../src/render/map/parchment/sheet';
 import type { ParchmentLack, ParchmentSheet } from '../src/render/map/parchment/sheet';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { SettlementFrame } from '../src/world/settlements/frame';
 import { buildWorld } from '../src/world/worldBuild';
 
 describe('the sheet of a world that has nothing laid yet', () => {
@@ -88,6 +90,23 @@ describe('the sheet on the picture', () => {
     expect(x).toBeCloseTo(l.x0 + l.field);
     expect(y).toBeCloseTo(l.y0);
     expect(l.metersPerPixel * l.field).toBeCloseTo(5000);
+  });
+});
+
+describe("a caller's marks", () => {
+  it('lie where they are on the ground, and never from the far side of the globe', () => {
+    const center = new Vec3d(0, 0, 1);
+    const frame = new SettlementFrame([0, 0, 1], 500_000);
+    const marks = marksOn(frame, center, [
+      { at: { lat: 0.002, lon: 0 }, sign: 'camp', text: 'Robbers', reach: 300 },
+      { at: new Vec3d(0.004, 0, 2), sign: 'place' },
+      { at: new Vec3d(0, 0.002, -1), sign: 'monsters' },
+    ]);
+    expect(marks).toHaveLength(2);
+    expect(marks[0]).toMatchObject({ sign: 'camp', text: 'Robbers', reach: 300 });
+    expect(marks[0]!.y).toBeCloseTo(1000, -1);
+    expect(marks[1]!.x).toBeCloseTo(1000, -1);
+    expect(marks[1]).toMatchObject({ text: '', reach: 0 });
   });
 });
 
