@@ -1620,6 +1620,46 @@
       },
       "settled": "given",
       "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.295",
+      "date": "2027-01-02",
+      "name": "the round map and the winding road by Freksolm",
+      "look": "The road below follows the river's bends. On the round map at the corner the road should bend the same way, where it used to run straight, and the small hamlets along it (Telfen to the east) should have dots. M opens the large map: its roads wind too when it is close.",
+      "eye": {
+        "lat": 51.377386,
+        "lon": 113.883107,
+        "height": 60,
+        "heading": 200,
+        "pitch": -15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.295",
+      "date": "2027-01-02",
+      "name": "the round map among the roads round Docrof",
+      "look": "Two roads meet at this town, one from the north and one from the south-east, and a track comes from the east. On the round map each should leave the town in the direction it leaves it below.",
+      "eye": {
+        "lat": -41.251172,
+        "lon": -175.678431,
+        "height": 120,
+        "heading": 0,
+        "pitch": -20
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-17"
     }
   ]
 }

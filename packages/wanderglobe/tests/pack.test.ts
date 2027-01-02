@@ -77,7 +77,7 @@ describe('the package', () => {
     expect(m.optionalDependencies?.webgpu).toBeUndefined();
   });
 
-  it('packs every exports target and the nine workers', () => {
+  it('packs every exports target and the workers', () => {
     const have = new Set(files);
     const missing: string[] = [];
     for (const [key, conditions] of Object.entries(manifest.exports)) {
@@ -105,6 +105,7 @@ describe('the package', () => {
       expect(have.has(`dist/workers/${w}.worker.js`), w).toBe(true);
     // The water sheets' worker builds with the renderer's own modules, and stands beside them.
     expect(have.has('dist/render/world/water/surface/sheet.worker.js')).toBe(true);
+    expect(have.has('dist/render/map/parchment/parchment.worker.js')).toBe(true);
   });
 
   it('imports the built entries that need no GPU or page in plain Node', () => {

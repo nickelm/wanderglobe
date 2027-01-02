@@ -22,7 +22,15 @@ import { HERE_MARK, hereMark, MARK_SHAPES } from '../src/render/map/overlays/map
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { TRACK_STYLE } from '../src/render/map/infra/pathModel';
-import { RoadClass, settlementKind, URBAN_VERTICES } from '../src/world/graph/graph';
+import {
+  polylinePoint,
+  RoadClass,
+  roadPolyline,
+  settlementKind,
+  URBAN_VERTICES,
+} from '../src/world/graph/graph';
+import { NETWORK } from '../src/world/networks/link';
+import type { Alignments } from '../src/world/networks/alignments';
 
 describe('map infrastructure on a generated world', () => {
   const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(128) });
@@ -76,6 +84,51 @@ describe('map infrastructure on a generated world', () => {
         expect(Math.abs(d)).toBeLessThan(1e-6);
       } else expect(len).toBe(0);
     }
+  });
+
+  it('draws a road that is laid as it winds, and its bridges on it (WP-2.295)', () => {
+    const { roads, bridges } = w.graph;
+    const over = Array.from(bridges.road).findIndex((r) => r >= 0);
+    const road = over >= 0 ? bridges.road[over]! : 0;
+    const ends = roadPolyline(roads, road);
+    const n = ends.length / 3;
+    const a = polylinePoint(ends, 0);
+    const b = polylinePoint(ends, n - 1);
+    // A made record: the road from end to end by a point well off its coarse line.
+    const R = w.graph.radius;
+    const mid = [0, 1, 2].map((c) => (a[c]! + b[c]!) / 2 + (c === 1 ? 3000 / R : 0));
+    const l = Math.hypot(...mid);
+    const pts = [a, mid.map((x) => x / l), b];
+    const origin = a.map((x) => x * R);
+    const al = {
+      radius: R,
+      count: 1,
+      network: Uint8Array.of(NETWORK.Road),
+      line: Int32Array.of(road),
+      offsets: Uint32Array.of(0, 3),
+      origin: Float64Array.from(origin),
+      offset: Float32Array.from(pts.flatMap((p) => p.map((x, c) => x! * R - origin[c]!))),
+      design: Float32Array.of(10, 20, 30),
+      crossings: new Float64Array(0),
+      crossingLink: new Int32Array(0),
+      crossingBridge: new Int32Array(0),
+    } as unknown as Alignments;
+    const laid = buildInfraOverlays(w.graph, al);
+    const region = laid.lines.filter((x) => x.bands.includes('region'));
+    expect(region.length).toBe(roads.count);
+    const own = region.filter((x) => x.heights);
+    expect(own).toHaveLength(1);
+    expect(own[0]!.heights![0]).toBe(10);
+    // Farther out the coarse lines stay.
+    const far = (x: typeof o) => x.lines.filter((y) => y.bands.includes('continent'));
+    expect(far(laid).length).toBe(far(o).length);
+    if (over < 0) return;
+    const mark = laid.marks.find((m) => m.key === `bridge:road:${over}`)!;
+    const line = own[0]!.points;
+    const off = Array.from({ length: line.length / 3 }, (_, i) =>
+      Math.hypot(...polylinePoint(line, i).map((x, c) => x - mark.point[c]!)),
+    );
+    expect(Math.min(...off)).toBe(0);
   });
 
   it('labels settlements by kind, the hamlets not at all, and routes', () => {

@@ -10156,3 +10156,27 @@ Niklas asked for the full screen on entering a world, with a setting, and for a 
 ### D-1682 · 2027-01-02 · holds · The village path lies on the plan the app grows
 
 **Decision** (Niklas, 2027-01-01, on the first path: "the path moved a little erratically and jumped around… At times it went through houses too"). The tool had grown the village on the unaligned coarse road, since the record it was given held no link near it; the app lays that road first. `tools/benchVillage.preview.ts` now takes the roads up to the settlement's as the app lays them, refuses a record of another world (`tools/recordFrom.ts`), and walks the streets clear of the plan's solids with rounded corners and a heading on every key. His run of 2027-01-02: "continuous now; no jerking or discontinuous jumps".
+
+### D-1686 · 2027-01-02 · holds · The map's roads are built in one go
+
+**Question** (WP-2.295). Reading the laid roads takes 116 ms here, once when a world is opened, where it took 53. **Recommendation.** Leave it, and slice it only if the G14 shows a hitch.
+
+**Decided** 2027-01-02 (Niklas, on the handover: "The round map is awesome. … Signing off"). Holds as recommended.
+
+### D-1687 · 2027-01-02 · holds · The round map's closest zoom shows a parchment sheet later
+
+**Question** (WP-2.295). The round map's picture has 80 m to the pixel, so at its closest the road is right but soft. **Recommendation.** A parchment sheet at that zoom, in place of a finer globe.
+
+**Decided** 2027-01-02 (Niklas, on the handover: "Wow, that's a great parchment map. … Signing off"). Holds as recommended.
+
+### D-1688 · 2027-01-02 · holds · Landmarks on the parchment carry an icon
+
+**Question** (WP-2.295). The sheet named the smithy, the inn, the shrine and the mill in words alone.
+
+**Decided** 2027-01-02 (Niklas: "For the landmarks, also use an icon (beer stoop?) in the place to make them [stand] out?"). A small drawn sign at the place beside its name: a mug for an inn, an anvil for a smithy, and so on.
+
+### D-1689 · 2027-01-02 · holds · The parchment in the round map and in the quest log
+
+**Question** (after WP-2.295; Niklas: "I now kind of want the parchment to be used in the minimapz"). The round map shows the globe's map, 24 km across at first and 3 km at its closest, where no house shows. **Recommendation.** Parchment from some 750 m to 12 km across and the globe's map beyond, opening at 1.5 km, with the landmarks' signs; the engine draws pieces of bare ground for it (`bare`, `ink`, `words` of `parchmentMap`), and the interface slides over them.
+
+**Decided** 2027-01-02 (Niklas, of the engine's part: "Yes. Awesome. And when going to the quest log book, you can see the large parchment."). The engine's part is on `main`; the round map and a large sheet in the quest log are the class and interface session's, which settles the zooms with him. It brings D-1687 forward.

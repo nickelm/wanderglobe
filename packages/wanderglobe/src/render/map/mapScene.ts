@@ -25,6 +25,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import type { CubeGrid } from '../../core/cubeGrid';
 import type { WorldSeed } from '../../core/rng';
+import { KM } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import type { MemoryBudget } from '../../profiles/profile';
 import type { World } from '../../world/pipeline';
@@ -66,7 +67,7 @@ import { SETTLEMENT_GLYPHS } from './glyphLayout';
 import type { MapWash } from './mapWash';
 import { buildGameLines } from './overlays/gameLines';
 import type { GameLine } from './overlays/gameLines';
-import { buildPlaceMarks } from './overlays/placeMarks';
+import { buildNearMarks, buildPlaceMarks } from './overlays/placeMarks';
 import type { GamePlace, PlaceLayer } from './overlays/placeMarks';
 
 export interface WorldMapSceneOptions {
@@ -79,6 +80,12 @@ export interface WorldMapSceneOptions {
   /** The live cloud field for the map's weather; none when absent. */
   weather?: WeatherField;
 }
+
+/**
+ * The hamlets' dots on the small map: drawn from less high than this, gathered so far round its middle,
+ * and anew once it has gone so far (m).
+ */
+const NEAR_DOTS = { below: 120 * KM, reach: 115 * KM, step: 40 * KM };
 
 export class WorldMapScene {
   readonly scene = new Scene();
@@ -236,7 +243,7 @@ export class WorldMapScene {
       options.radius,
       { exaggeration },
       {
-        layers: ['towns', 'places'],
+        layers: ['near', 'towns', 'places'],
         renderOrder: 24,
       },
     );
@@ -432,7 +439,11 @@ export class WorldMapScene {
     if (!world || !graphData || !labels) return this.places.setOverlays(null, () => 0);
     const places = this.gamePlaces;
     const ground = this.dryGround(world);
-    this.places.updateOverlays(buildPlaceMarks(graphData.graph.settlements, places), ground);
+    this.places.updateOverlays(buildPlaceMarks(graphData.graph.settlements, places), ground, [
+      'towns',
+      'places',
+    ]);
+    this.nearAt = null;
     if (this.shownLabels?.of === labels && samePlaces(this.shownLabels.places, places)) {
       resizePlaces(this.shownLabels.all, places);
       this.labels.invalidate();
@@ -441,6 +452,28 @@ export class WorldMapScene {
       this.labels.setLabels(all);
       this.shownLabels = { of: labels, places, all };
     }
+  }
+
+  /** Where the small map's own dots were gathered round, null before (`buildNearMarks`). */
+  private nearAt: Vec3d | null = null;
+  private nearReach = 0;
+
+  /** Gathers the dots that only the small map has, anew once its middle has gone a way. */
+  private drawNear(): void {
+    const { world, graphData, orbit } = this;
+    if (!world || !graphData || world.info.resolution !== this.grid.n) return;
+    const { eye, radius } = orbit;
+    const at = new Vec3d(eye.x, eye.y, eye.z).normalize();
+    const reach = orbit.altitude < NEAR_DOTS.below ? NEAR_DOTS.reach / radius : 0;
+    if (this.nearAt && reach === this.nearReach)
+      if (reach === 0 || this.nearAt.distanceTo(at) * radius < NEAR_DOTS.step) return;
+    this.nearAt = at;
+    this.nearReach = reach;
+    this.places.updateOverlays(
+      buildNearMarks(graphData.graph.settlements, this.gamePlaces, [at.x, at.y, at.z], reach),
+      this.dryGround(world),
+      ['near'],
+    );
   }
 
   /** The world graph: habitability for the farmland, urban extents, lights, glyphs and labels. */
@@ -455,13 +488,14 @@ export class WorldMapScene {
   }
 
   /**
-   * The paths' aligned lines (WP-2.6 part E), from the eager record (D-582):
+   * The laid roads, which the Region band draws as they wind (WP-2.295), and
+   * the paths' aligned lines (WP-2.6 part E), from the eager record (D-582):
    * drawn under the roads and the tracks once the world they drape on is in,
    * in the Region band alone. Null drops them.
    */
   setAlignments(al: Alignments | null): void {
     this.pendingPaths = al;
-    this.pathsDirty = true;
+    this.pathsDirty = this.infraDirty = true;
     this.laidSince = [];
     this.unlaid = null;
     this.unlaidDirty = true;
@@ -504,6 +538,7 @@ export class WorldMapScene {
 
   private pendingPaths: Alignments | null = null;
   private pathsDirty = false;
+  private infraDirty = false;
 
   /** The trails up the peaks laid so far (WP-2.124a), in place of those before. */
   setTrails(trails: readonly TrailLine[]): void {
@@ -649,20 +684,25 @@ export class WorldMapScene {
           ...glyphSets(d.graph, w, grid),
           ...layoutCityGlyphs(d.graph.settlements, (x, y, z) => heightAt([x, y, z])),
         ]);
-        const dry = (p: Readonly<[number, number, number]>) => Math.max(0, heightAt(p));
-        const infra = buildInfraOverlays(d.graph);
-        this.infraLines.setOverlays(infra, dry);
-        this.infraSites.setOverlays(infra, dry);
         this.worldLabels = buildLabels(d.graph, heightAt, this.zones);
       } else {
         this.lights.setLights(null);
         this.glyphs.setGlyphs(null);
-        this.infraLines.setOverlays(null, () => 0);
-        this.infraSites.setOverlays(null, () => 0);
         this.worldLabels = this.shownLabels = null;
         this.labels.setLabels(null);
       }
-      this.placesDirty = true;
+      this.placesDirty = this.infraDirty = true;
+    }
+    if (this.infraDirty) {
+      this.infraDirty = false;
+      const { world: w, graphData: d } = this;
+      const infra =
+        d && w && w.info.resolution === this.grid.n
+          ? buildInfraOverlays(d.graph, this.pendingPaths)
+          : null;
+      const dry = infra ? this.dryGround(w!) : () => 0;
+      this.infraLines.setOverlays(infra, dry);
+      this.infraSites.setOverlays(infra, dry);
     }
     if (this.placesDirty) {
       this.placesDirty = false;
@@ -803,9 +843,11 @@ export class WorldMapScene {
     cpu.lap('infra sites');
     this.gameLines.visible.game = this.showGame;
     this.gameLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
-    // The inset names nothing: it keeps the dots and leaves the shields out.
+    // The inset names nothing: it keeps the dots, the hamlets' too, and leaves the shields out.
     this.places.visible.towns = this.showTowns;
     this.places.visible.places = this.showGame && !inset;
+    this.places.visible.near = inset && this.showTowns;
+    if (this.places.visible.near) this.drawNear();
     this.places.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.drawHere();
     this.here.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
