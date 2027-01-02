@@ -144,7 +144,7 @@ function plainWater(src: ChannelSource, keys: readonly TileKey[], R: number): Pl
 }
 
 /** The source of a `PlainWater`: lists by tile, a level-9 tile's kept for the tiles in it. */
-function waterSource(w: PlainWater, R: number): ChannelSource {
+export function waterSource(w: PlainWater, R: number): ChannelSource {
   const F = w.segments.fields ?? RIVER_SEGMENT_FIELDS;
   const wide = reachOf(w.segments);
   const lists = new Map<string, number[]>();
