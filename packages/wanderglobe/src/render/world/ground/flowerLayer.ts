@@ -478,10 +478,6 @@ export class FlowerLayer {
         .sub(up.mul(lean.mul(lean).mul(0.5).mul(height)))
         .toVar();
       const top = foot.add(up.mul(height)).add(bend).toVar();
-      // And gives way to who passes, as the grass it stands in does (WP-2.228b).
-      const rel = (v: Node) => modelWorldMatrix.mul(vec4(v as V3, 1)).xyz as V3;
-      const flex = smoothstep(...TALL_GRASS, height) as F;
-      top.addAssign(bentNode(rel(top), { foot: rel(foot), up, height, flex }));
       // A flat head looks up and toward the eye; a spike stands, its picture turned to the eye.
       const spike = step(0.001, sort.y).toVar();
       const jitter = t0.mul(hash(5).sub(0.5)).add(t1.mul(hash(6).sub(0.5)));
@@ -512,6 +508,11 @@ export class FlowerLayer {
         normalize(cross(up, toEye)).mul(corner.x.mul(thick)),
       );
       const p = mix(head, stem, isStem).toVar();
+      // And it gives way to who passes, head and stem, as the grass it stands in does (WP-2.228b).
+      const rel = (v: Node) => modelWorldMatrix.mul(vec4(v as V3, 1)).xyz as V3;
+      const whole = height.add(size.mul(sort.y).mul(spike)).toVar();
+      const flex = smoothstep(...TALL_GRASS, whole) as F;
+      p.addAssign(bentNode(rel(p), { foot: rel(foot), up, height: whole, flex }));
       const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 3);
       apIn.assign(ap.inscatter);
       apTr.assign(ap.transmittance);

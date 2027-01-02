@@ -57,6 +57,41 @@ const tip = (p: Passers, x: number, z: number, height = 0.6) =>
   bentPoint(p, [x, height, z], stalk(x, z, height));
 
 describe('the bend', () => {
+  it('takes the fronds of the ferns round a figure out of its body', () => {
+    // Points along arching fronds of ferns whose feet stand 0.3 to 1.5 m off, in the body's core.
+    const inBody = (q: P3) => Math.hypot(q[0], q[2]) < 0.2 && q[1] > 0.05 && q[1] < 1.8;
+    const through = (p: Passers, height: number) => {
+      let before = 0;
+      let after = 0;
+      for (let d = 0.3; d <= 1.5; d += 0.1) {
+        for (let a = 0; a < 12; a++) {
+          const [fx, fz] = [Math.cos((a * Math.PI) / 6) * d, Math.sin((a * Math.PI) / 6) * d];
+          const plant = { ...stalk(fx, fz, height), flex: 1 };
+          for (let f = 0; f < 17; f++) {
+            const turn = (f * 2 * Math.PI) / 17;
+            for (let t = 0.1; t <= 1; t += 0.05) {
+              const out = height * 1.1 * t ** 1.5;
+              const q: P3 = [
+                fx + Math.cos(turn) * out,
+                height * t * (1.5 - 0.6 * t),
+                fz + Math.sin(turn) * out,
+              ];
+              if (inBody(q)) before++;
+              if (inBody(bentPoint(p, q, plant))) after++;
+            }
+          }
+        }
+      }
+      return after / before;
+    };
+    for (const height of [0.6, 1.3]) {
+      expect(through(passing(), height)).toBeLessThan(0.05);
+      expect(through(passing(1.4), height)).toBeLessThan(0.15);
+      // At a run plants lie forward under the runner, and some cross the legs for a moment.
+      expect(through(passing(4), height)).toBeLessThan(0.45);
+    }
+  });
+
   it('leaves the root, all beyond the reach, and everything where nobody is', () => {
     const p = passing();
     expect(len(bentPoint(p, [0.2, 0, 0.1], stalk(0.2, 0.1)), [0.2, 0, 0.1])).toBeLessThan(1e-6);
