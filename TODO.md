@@ -489,7 +489,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.292: `claude/dazzling-bohr-upjos0`, the interface after Niklas's walk, 2027-01-01.
 - P-095: `claude/dazzling-bohr-upjos0`, to spare, 2027-01-01.
 - D-1648 to D-1652: `claude/vigilant-bohr-26kl2c`, spares for the mountains (P-100), 2027-01-01.
-- D-1689 to D-1692: `claude/vigilant-bohr-26kl2c`, spares for the river banks, 2027-01-02.
+- D-1690 to D-1692: `claude/vigilant-bohr-26kl2c`, spares for the river banks, 2027-01-02.
 
 ## Known Gaps
 
@@ -498,6 +498,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
   - [x] _The towns that matter have no mark_, and the village a hero begins in is not on the map at all. A yellow dot, or an icon in the realm's color and shape: the engine draws both (WP-2.293), and the history session says which places are a realm's.
   - [ ] _A map while the ground settles_: an overhead view round the hero with the landmarks and settlements marked. Niklas, that evening: "make it look like parchment? If not too costly. And maybe 5 km square or so, so fairly detailed." The world map's closest view stands 100 km up, so this is a picture of its own, drawn once from what is at hand: roads, paths, rivers, water, woods, relief, houses and names. The world track draws it (WP-2.295); the class and interface session shows it while the ground settles. Later also in a settlement or at another place of interest, close enough for the smithy and the guild house (D-1663, open, history session): the drawing takes its center and its width as arguments from the start.
   - [x] _The round map's roads_: "the minimap window shows something different than what I see in-game. I see a straight road there, but no mention of a town or the actual winding of the road" (Niklas on the live site, 2027-01-01). The map draws the graph's coarse lines; where the aligned road is known, its nearest band must draw that, with the towns' dots. With WP-2.295, or before it. Built in WP-2.295, signed off 2027-01-02.
+  - [ ] _Parchment in the round map, and a large sheet in the quest log_ (Niklas, 2027-01-02, D-1689): the engine's part is built; the class and interface session's.
+  - [ ] _Marks on the map from people who know the land_: "the sheriff (or cultural equivalent)" for bandit camps, the hunter for animals, the witch hunter for monsters (Niklas, 2027-01-02). The map draws such marks (`marks`); the errand is the history session's.
   - [ ] _An inn's name as one enters it_: "Early Kettle should show on the screen when I enter" (Niklas, 2027-01-02). To the class and interface session.
 - **Niklas on the work branch, G14, 2027-01-01, evening.** The ferns look good; the open land's bushes may turn orange and red, the dry land's stay green. Order agreed after the batch of hedges, ferns, flowers and map: roads out of rivers (WP-2.296), village trees with the temple (WP-2.294), the parchment map (WP-2.295).
   - [x] _The starting village has no mark_ on the start view: it has its realm's shield and its name there now, whether or not the levels show.

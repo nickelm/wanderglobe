@@ -10155,3 +10155,9 @@ Foes and companions swing as before: they choose a target only to strike it. Thi
 **Question** (WP-2.295). The sheet named the smithy, the inn, the shrine and the mill in words alone.
 
 **Decided** 2027-01-02 (Niklas: "For the landmarks, also use an icon (beer stoop?) in the place to make them [stand] out?"). A small drawn sign at the place beside its name: a mug for an inn, an anvil for a smithy, and so on.
+
+### D-1689 · 2027-01-02 · holds · The parchment in the round map and in the quest log
+
+**Question** (after WP-2.295; Niklas: "I now kind of want the parchment to be used in the minimapz"). The round map shows the globe's map, 24 km across at first and 3 km at its closest, where no house shows. **Recommendation.** Parchment from some 750 m to 12 km across and the globe's map beyond, opening at 1.5 km, with the landmarks' signs; the engine draws pieces of bare ground for it (`bare`, `ink`, `words` of `parchmentMap`), and the interface slides over them.
+
+**Decided** 2027-01-02 (Niklas, of the engine's part: "Yes. Awesome. And when going to the quest log book, you can see the large parchment."). The engine's part is on `main`; the round map and a large sheet in the quest log are the class and interface session's, which settles the zooms with him. It brings D-1687 forward.
