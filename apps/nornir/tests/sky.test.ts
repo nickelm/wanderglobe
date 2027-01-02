@@ -4,7 +4,6 @@ import {
   defaultEpoch,
   DEG,
   EARTH_ORBIT,
-  formatLocalDate,
   HOUR,
   latLonToDirection,
   localSolarTime,
@@ -12,7 +11,7 @@ import {
 } from '@nickelm/wanderglobe/core';
 import type { WeatherReport } from '@nickelm/wanderglobe/weather';
 import { clockWords } from '../src/app/interface/skyPanel';
-import { airOf, seasonAt, skyAt, windOf } from '../src/app/world/sky';
+import { airOf, dateWords, seasonAt, skyAt, windOf } from '../src/app/world/sky';
 
 const clear: WeatherReport = {
   cloudCover: 0,
@@ -37,11 +36,16 @@ describe('the hour and the weather', () => {
       const s = skyAt(at(51, 113), clear, { east: 0, north: 0 }, t, EARTH_ORBIT, calendar);
       const solar = localSolarTime(t, lon, EARTH_ORBIT, calendar);
       expect(s.hour).toBeCloseTo((24 * solar) / EARTH_ORBIT.solarDay, 6);
-      expect(formatLocalDate(t, lon, EARTH_ORBIT, calendar)).toBe(
+      expect(dateWords(t, lon, EARTH_ORBIT, calendar)).toBe(
         `${s.date.split(',')[0]} ${clockWords(s.hour)}`,
       );
       expect(s.warmth).toBe(11.6);
     }
+  });
+
+  it('have the month first', () => {
+    const at = { startDay: 227, startTimeOfDay: 6 * HOUR };
+    expect(dateWords(0, 0, EARTH_ORBIT, at)).toBe('Aug 16 06:00');
   });
 
   it('say when it is night, by the sun and not by the hour', () => {

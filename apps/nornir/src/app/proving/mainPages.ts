@@ -91,6 +91,8 @@ export interface PagesOf {
   /** Asks the input layer for an action, as a key would, and what its key is called. */
   ask(a: Action): void;
   keyOf(a: Action): string;
+  /** Whether what an action switches is on; null where it switches nothing. */
+  isOn(a: Action): boolean | null;
   /** The list of keys as they are now. */
   keys(): readonly SectionView[];
 }
@@ -858,22 +860,35 @@ export class MainPages {
   }
 
   private game(): Page[] {
-    const { ask, keyOf, keys } = this.host;
+    const { ask, isOn, keyOf, keys } = this.host;
     return [
       {
         name: 'Settings',
-        cards: SETTINGS.map(([a, icon, name, line, act]): Entry => ({
-          id: `game:${a}`,
-          icon,
-          tile: 'plain',
-          aim: 'none',
-          name,
-          line,
-          side: '',
-          button: null,
-          keys: keyOf(a),
-          more: { lead: line, facts: [], acts: [{ id: 'do', name: act, do: () => ask(a) }] },
-        })),
+        cards: SETTINGS.map(([a, icon, name, line, act]): Entry => {
+          const on = isOn(a);
+          return {
+            id: `game:${a}`,
+            icon,
+            tile: 'plain',
+            aim: 'none',
+            name,
+            line,
+            side: on === null ? '' : on ? 'On' : 'Off',
+            button: null,
+            keys: keyOf(a),
+            more: {
+              lead: line,
+              facts: [],
+              acts: [
+                {
+                  id: 'do',
+                  name: on === null ? act : on ? 'Turn off' : 'Turn on',
+                  do: () => ask(a),
+                },
+              ],
+            },
+          };
+        }),
       },
       ...(keys() as Page[]),
     ];

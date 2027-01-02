@@ -236,6 +236,12 @@ export class Interface {
     this.main.show();
   }
 
+  /** Whether what an action switches is on; null for the others. */
+  isOn(a: Action): boolean | null {
+    if (a === 'sky') return this.layout.windows.sky.shown;
+    return a === 'fullScreen' ? document.fullscreenElement !== null : null;
+  }
+
   /** Shows or hides the second bar or the third. */
   toggleBar(bar: 'ctrl' | 'alt'): void {
     const { layout: l } = this;
@@ -251,12 +257,13 @@ export class Interface {
       this.look.open = !this.look.open;
     }
     // These two are done where one sees what comes of it.
-    const inWorld = pressed.has('talk') || pressed.has('lockWindows') || pressed.has('sky');
+    const inWorld = pressed.has('talk') || pressed.has('lockWindows');
     if (this.tab && inWorld) this.tab = null;
     if (pressed.has('talk')) {
       this.look.open = false;
       this.talks.open = !this.talks.open;
     }
+    if (pressed.has('sky')) this.relayout(withShown(this.layout, 'sky', !l.windows.sky.shown));
     for (const t of TAB_ACTIONS) if (pressed.has(t)) this.tab = this.tab === t ? null : t;
     if (this.tab) {
       // Escape lets go of what is in the hand first, and then shuts the window.
@@ -279,7 +286,6 @@ export class Interface {
     if (enemies !== names.enemies || friends !== names.friends || own !== names.own)
       this.relayout({ ...l, names: { enemies, friends, own } });
     if (pressed.has('roundMap')) this.relayout(withShown(this.layout, 'map', !l.windows.map.shown));
-    if (pressed.has('sky')) this.relayout(withShown(this.layout, 'sky', !l.windows.sky.shown));
     const by = Number(pressed.has('mapFarther')) - Number(pressed.has('mapCloser'));
     if (by && l.windows.map.shown) this.relayout(zoomed(this.layout, by));
   }

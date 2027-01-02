@@ -185,11 +185,12 @@ export class Casting {
     return wait > EPS ? { reason: 'cooldown', value: wait } : null;
   }
 
-  /** Makes the next spell a quick one, or lets that be. */
+  /** Makes the next spell a quick one, for a few seconds (D-1671), or lets that be. */
   quicken(f: Fighter): boolean {
     const r = this.checkQuick(f);
     if (r) return this.host.refuse(f, 'quickCast', r);
     f.quick = !f.quick;
+    f.quickUntil = this.host.time + this.host.n.casting.quick.ready;
     return true;
   }
 
@@ -231,6 +232,8 @@ export class Casting {
   step(f: Fighter): void {
     const { casting } = f;
     const { host } = this;
+    // A spell that waits for the one under way has followed in time.
+    if (f.quick && !f.next && host.time >= f.quickUntil - EPS) f.quick = false;
     if (!casting) return;
     const to = host.fighters.get(casting.target);
     if (!to || to.dead !== (casting.spell.raises !== undefined)) return this.stop(f, 'target');

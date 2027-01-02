@@ -271,7 +271,7 @@ function view(now: number): GameView {
     sample: true,
     sky: {
       hour: 14.34,
-      date: '15 Aug, summer',
+      date: 'Aug 15, summer',
       night: false,
       air: 'rain',
       words: 'Light rain',
@@ -329,6 +329,7 @@ const game = workbenchGame(
     say,
     ask: (a) => input.ask(a),
     keyOf: (a) => keyOf(a),
+    isOn: (a) => ui.isOn(a),
     keys: () => keyList(keys.map),
   },
 );

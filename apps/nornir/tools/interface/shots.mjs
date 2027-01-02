@@ -339,6 +339,24 @@ if (does('play')) {
   const nowSky = await sky();
   await alt(page, 'KeyH');
   check('Alt+H shows the hour and the weather, and hides it', !wasSky && nowSky && !(await sky()));
+  await page.keyboard.press('F1');
+  await page.waitForTimeout(150);
+  const sideOf = async () => {
+    const tile = page.locator('.ni-card', { has: page.locator(':text-is("Hour and weather")') });
+    return [await tile.textContent(), tile];
+  };
+  const [off, tile] = await sideOf();
+  await tile.click();
+  await page.click('.ni-main-window button:text-is("Turn on")');
+  await page.waitForTimeout(250);
+  const [turned] = await sideOf();
+  await page.keyboard.press('F1');
+  await page.waitForTimeout(150);
+  check(
+    'the Game tab turns it on, and says so',
+    /Off/.test(off) && /On/.test(turned) && (await sky()),
+  );
+  await alt(page, 'KeyH');
   const [group, bank, had] = [await box('group'), await box('bank'), await slots()];
   await drag(await atGroup(), [200, 150]);
   check('a locked window stays', same(await box('group'), group));

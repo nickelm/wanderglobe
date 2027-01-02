@@ -132,7 +132,7 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 
 ### 14. The hour and the weather (WP-2.291c)
 
-A window of two lines over the switches, off at first: the sky's sign, the hour and the date; the temperature, what is in the air, and the wind with an arrow the way it goes, north up (D-1641). Alt with H shows it, or _Hour and weather_ on the Game tab (D-1642). `GameView.sky` has the facts; `app/world/sky.ts` takes them from the engine, five times a second, and adds only the names.
+A window of two lines over the switches, off at first: the sky's sign, the hour and the date; the temperature, what is in the air, and the wind with an arrow the way it goes, north up (D-1641). Alt with H shows it, or _Hour and weather_ on the Game tab, which says whether it is on (D-1642). The date has its month first, `Aug 16` (D-1643). `GameView.sky` has the facts; `app/world/sky.ts` takes them from the engine, five times a second, and adds only the names.
 
 ## Stages
 

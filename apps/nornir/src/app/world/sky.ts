@@ -43,6 +43,10 @@ const POINTS = [
 const TROPICS = 15 * DEG;
 const SEASONS = ['winter', 'spring', 'summer', 'autumn'] as const;
 
+/** `Aug 16 06:00`, of the engine's `16 Aug 06:00` (D-1643). */
+export const dateWords = (...at: Parameters<typeof formatLocalDate>): string =>
+  formatLocalDate(...at).replace(/^(\d+) (\w+)/, '$2 $1');
+
 /** The season at a latitude (rad), by months: the north's winter begins 31 days before the year does. */
 export function seasonAt(
   lat: number,
@@ -95,7 +99,7 @@ export function skyAt(
   const lat = Math.asin(Math.max(-1, Math.min(1, dir.y)));
   const lon = Math.atan2(dir.x, dir.z);
   const season = seasonAt(lat, t, lon, orbit, cal);
-  const date = formatLocalDate(t, lon, orbit, cal).replace(/ \d\d:\d\d$/, '');
+  const date = dateWords(t, lon, orbit, cal).replace(/ \d\d:\d\d$/, '');
   return {
     hour: (24 * localSolarTime(t, lon, orbit, cal)) / orbit.solarDay,
     date: season ? `${date}, ${season}` : date,
