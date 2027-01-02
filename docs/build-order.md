@@ -4312,6 +4312,37 @@ World track draws it, the class and interface session shows it while the ground 
 
 **Done when:** it reads as a drawn map at a village, in the hills and at a coast; it holds the page for no more than 50 ms at a time and adds nothing to a frame once drawn.
 
+**Also** (Niklas, 2027-01-01, of the round map by Freksolm: "I see a straight road there, but no mention of a town or the actual winding of the road"): in the map's nearest band a road is drawn by its aligned line, and the towns have their dots.
+
+**Built** (2027-01-02, awaiting sign-off): `src/render/map/parchment/` and `parchmentMap(view, world, options)` in `@nickelm/wanderglobe/render`; the README's section "A map on parchment" has the call, `visual-style.md`'s "The Parchment Map" the look. `GENERATOR_VERSION`, `ALIGNMENT_VERSION` and the contract's digests stand.
+
+- **The sheet.** Center, side (100 m to 20 km, 5 km by default), size (256 to 2048 px), the paper's color, a color behind it or plain paper to the edge, a title. It gives the canvas, its meters per pixel, where the frame lies and `at(direction)` for the hero's mark; north is up. `onStep` comes after the land and again after roads, houses and names.
+- **From what is at hand.** The page reads tiles, rivers, climate, alignments, plans, fields and stones in slices of a few milliseconds; a worker draws. It asks for what it lacks and names it in `lacks`; `refresh()` draws again once more has come. A town without a plan gets roofs by its size.
+- **Near sheets.** Under 1.8 km plots, hedges, gardens and the names over the doors come (smithy, inn, shrine, mill), from the plans (D-1663).
+- **The round map.** `infra/roadLines.ts` takes the laid roads, simplified to 40 m, at their own heights, with the bridges on them; roads not laid yet and the Continent band keep the coarse line. Under 120 km the small map marks the hamlets, and settlements under a game's shield. The large map's roads wind in its nearest band too.
+
+**Costs.** On this machine, without a GPU:
+
+| Step                                            | Takes                    | Longest hold of the page |
+| ----------------------------------------------- | ------------------------ | ------------------------ |
+| Reading the world (page)                        | 80 to 180 ms of slices   | 11 ms in one slice       |
+| Land (worker, 1024 px; 2048 px)                 | 62 to 240 ms; 288 ms     | none                     |
+| Roads, houses, names (worker, 1024 px; 2048 px) | 3 to 41 ms; 27 ms        | none                     |
+| The whole call in Chromium, three runs          | 250 to 301 ms            | 8 to 33 ms               |
+| The map's roads, once when the map is built     | 53 ms before, 116 ms now | as long as it takes      |
+
+Nothing is added to a frame of the world. The map draws 64,973 line segments on seed 1983 where it drew 36,470, and its own work a frame is 0.02 to 0.03 ms as before.
+
+**What to look at.** The two review places, for the round map. The sheets come with the screen that shows them (WP-2.292's session); until then `tools/parchment.preview.ts` draws them (`VIEWS=freksolm:5000,denog:600`) from places that `tools/parchmentKeep.preview.ts` has kept.
+
+**Not verified.** The call from end to end in the app: the reading was run on the real `WorldScene` at Freksolm (158 ms, 4.6 ms at the longest, nothing lacking) and the call with its worker in Chromium on a kept world, never both at once. The round map in the app itself, and frame times on a GPU. No bridge has come into a sheet yet. Only seed 1983 was drawn.
+
+**Open.**
+
+- The map's roads are built in one go, 116 ms on this machine, once when a world is opened. Recommendation: leave it, and slice it if the G14 shows a hitch.
+- The round map's picture has 80 m to the pixel, so at its closest zoom the road is right but soft. Recommendation: that zoom shows a parchment sheet later, in place of a finer globe.
+- A road by Docrof crosses a lake with no bed in the world; the sheet draws dots there. Recommendation: WP-2.309 takes it.
+
 ### WP-2.300 to WP-2.303 Living heights
 
 World track, after WP-2.231b (P-100, D-1645 to D-1647). Scopes and each package's _done when_ stand in the proposal's table: WP-2.300 sorted ground, WP-2.301 stone, WP-2.302 the forest's torn edge, WP-2.303 snow and meltwater. Each is a layer that can be switched off (D-814), costs at most 0.5 ms a frame on the G14, and leaves the large relief as it is.
