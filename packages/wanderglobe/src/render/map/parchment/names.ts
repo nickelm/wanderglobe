@@ -23,6 +23,8 @@ class Writing {
     readonly pen: Pen,
     readonly l: ParchmentLayout,
     readonly ink: Kept,
+    /** The paper round the letters, as `r, g, b`. */
+    readonly rim: string,
   ) {}
 
   free(b: Box): boolean {
@@ -38,10 +40,10 @@ class Writing {
     const { ctx, u } = this.pen;
     ctx.font = font(px);
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = `rgba(236, 220, 182, ${0.5 * halo})`;
+    ctx.strokeStyle = `rgba(${this.rim}, ${0.5 * halo})`;
     ctx.lineWidth = 6.4 * u;
     ctx.strokeText(text, x, y);
-    ctx.strokeStyle = `rgba(238, 223, 187, ${0.85 * halo})`;
+    ctx.strokeStyle = `rgba(${this.rim}, ${0.85 * halo})`;
     ctx.lineWidth = 3.4 * u;
     ctx.strokeText(text, x, y);
     ctx.fillStyle = color;
@@ -121,12 +123,12 @@ class Writing {
       let at = best.x;
       for (const c of chars) {
         if (halo) {
-          ctx.strokeStyle = 'rgba(232, 218, 178, 0.3)';
+          ctx.strokeStyle = `rgba(${this.rim}, 0.3)`;
           ctx.lineWidth = 15 * u;
           ctx.strokeText(c, at, best.y);
           ctx.lineWidth = 9 * u;
           ctx.strokeText(c, at, best.y);
-          ctx.strokeStyle = 'rgba(236, 222, 186, 0.8)';
+          ctx.strokeStyle = `rgba(${this.rim}, 0.8)`;
           ctx.lineWidth = 3.6 * u;
           ctx.strokeText(c, at, best.y);
         } else {
@@ -205,7 +207,7 @@ class Writing {
           ctx.rotate(a);
           ctx.textAlign = 'center';
           if (halo) {
-            ctx.strokeStyle = 'rgba(236, 222, 186, 0.8)';
+            ctx.strokeStyle = `rgba(${this.rim}, 0.8)`;
             ctx.lineJoin = 'round';
             ctx.lineWidth = 3.6 * u;
             ctx.strokeText(c, 0, 0);
@@ -326,11 +328,19 @@ function scale(pen: Pen, l: ParchmentLayout): void {
   ctx.fillText(`${whole} strides`, x + px + 7 * u, y + 7 * u);
 }
 
-/** Writes the names and sets the rose and the scale. */
-export function drawNames(pen: Pen, l: ParchmentLayout, s: ParchmentSheet, title?: string): void {
+/** Writes the names and sets the rose and the scale, on paper of the color `paper`. */
+export function drawNames(
+  pen: Pen,
+  l: ParchmentLayout,
+  s: ParchmentSheet,
+  paper: readonly number[],
+  title?: string,
+): void {
   const { ctx, u } = pen;
+  // A little lighter than the paper itself, so that the words lie in a light of their own.
+  const rim = paper.map((c) => Math.round(c + (255 - c) * 0.16)).join(', ');
   const ink = keptGround(s, l, 0);
-  const w = new Writing(pen, l, ink);
+  const w = new Writing(pen, l, ink, rim);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const close = l.metersPerPixel < 1.6 / u;
@@ -358,11 +368,11 @@ export function drawNames(pen: Pen, l: ParchmentLayout, s: ParchmentSheet, title
       if (!best || cost < best[2]) best = [x, y, cost];
     }
     const [x, y] = best!;
-    const paper = ctx.createRadialGradient(x, y - r * 0.15, r * 0.5, x, y - r * 0.15, r * 1.75);
-    paper.addColorStop(0, 'rgba(238, 222, 184, 0.92)');
-    paper.addColorStop(0.62, 'rgba(238, 222, 184, 0.8)');
-    paper.addColorStop(1, 'rgba(238, 222, 184, 0)');
-    ctx.fillStyle = paper;
+    const light = ctx.createRadialGradient(x, y - r * 0.15, r * 0.5, x, y - r * 0.15, r * 1.75);
+    light.addColorStop(0, `rgba(${rim}, 0.92)`);
+    light.addColorStop(0.62, `rgba(${rim}, 0.8)`);
+    light.addColorStop(1, `rgba(${rim}, 0)`);
+    ctx.fillStyle = light;
     ctx.fillRect(x - r * 1.9, y - r * 1.9, r * 3.8, r * 3.8);
     rose(pen, x, y, r);
     w.taken.push([x - r - 3 * u, y - r * 1.55, x + r + 3 * u, y + r + 3 * u]);

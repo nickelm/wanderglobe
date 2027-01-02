@@ -7,7 +7,7 @@ import { parchmentLayout } from './layout';
 import type { ParchmentLayout } from './layout';
 import { drawMade } from './made';
 import { drawNames } from './names';
-import { drawFrame, drawPaper } from './paper';
+import { drawFrame, drawPaper, paperColor } from './paper';
 import type { PaperLook } from './paper';
 import type { ParchmentSheet } from './sheet';
 
@@ -43,6 +43,7 @@ export class SheetDrawing {
   made(): void {
     drawMade(this.pen, this.layout, this.sheet, this.hand.fork('made'));
     drawFrame(this.pen, this.layout);
-    drawNames(this.pen, this.layout, this.sheet, this.picture.title);
+    const { look, title } = this.picture;
+    drawNames(this.pen, this.layout, this.sheet, paperColor(look), title);
   }
 }
