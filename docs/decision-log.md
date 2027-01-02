@@ -8918,6 +8918,8 @@ A fifth is mended: seen from above, worn stone steps showed ragged dark lines, s
 
 **Decided** 2026-12-30 (Niklas: "Yes to both. Proceed. Merge to main. The bolgs look great. I will turn to game UI later for details."). As recommended.
 
+**Changed** 2027-01-02 by D-1705: nobody can make a firbolg until Hibernia's classes are there.
+
 ### D-1448 · 2026-12-30 · holds · Bars one fills oneself, and binds
 
 P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fixed place and key. Recommended: three bars of ten places (1 to 0, alone, with Ctrl and with Alt), filled from a book and locked by a padlock; binds of a key, with or without Shift, Ctrl or Alt, to one thing, on a chosen person if one likes; one press is one act, never several; a bind may choose whoever is hurt worst; one bar at a time on a phone. The proposal asks four questions.
@@ -10065,20 +10067,22 @@ Niklas asked for the starting attributes in the creator, and for the free points
 
 **Decision** (Niklas, 2027-01-02: "only some races can become each class. Let's follow the DAoC rules."). OpenDAoC's lists for Midgard's classes, with Människa for the Norseman:
 
-| Class        | Peoples by the original        | By our reading    |
-| ------------ | ------------------------------ | ----------------- |
-| Warrior      | Människa, Dvärg, Kobold, Troll | Firbolg           |
-| Berserker    | Människa, Dvärg, Troll         | Firbolg           |
-| Runemaster   | Människa, Dvärg, Kobold        | Frostalv          |
-| Spiritmaster | Människa, Kobold               | Frostalv          |
-| Healer       | Människa, Dvärg                | Frostalv, Firbolg |
-| Shaman       | Kobold, Troll                  | Frostalv, Firbolg |
-| Hunter       | Människa, Dvärg, Kobold        | Frostalv          |
-| Shadowblade  | Människa, Kobold               | Frostalv          |
+| Class        | Peoples by the original        | By our reading |
+| ------------ | ------------------------------ | -------------- |
+| Warrior      | Människa, Dvärg, Kobold, Troll |                |
+| Berserker    | Människa, Dvärg, Troll         |                |
+| Runemaster   | Människa, Dvärg, Kobold        | Frostalv       |
+| Spiritmaster | Människa, Kobold               | Frostalv       |
+| Healer       | Människa, Dvärg                | Frostalv       |
+| Shaman       | Kobold, Troll                  | Frostalv       |
+| Hunter       | Människa, Dvärg, Kobold        | Frostalv       |
+| Shadowblade  | Människa, Kobold               | Frostalv       |
+
+**Firbolgs** are Hibernia's and take its classes alone (Niklas, 2027-01-02: "Firbolg only Hib, so only hib classes. We can do these later with Alb."). None of those is built, so nobody can make a firbolg until then; this changes D-1447. They stay in the world as foes and as company.
 
 Below level 5 a people may take a base class if one of the classes after it is open to it. A hero made before who does not fit keeps both; the rule asks only when either is chosen.
 
-**Open**: the right column. The Frostalf came to the original in an expansion that OpenDAoC leaves out; it lists the people for the bases alone, and the rest is from memory. The Firbolg is Hibernia's there (Hero, Blademaster, Druid, Warden, Bard and others), and has here the classes nearest to those. **Recommended**: as in the table. Two things the original has and we do not follow yet: a people belongs to one realm there, and here to any, as long as every class is Midgard's; and our Frostalv has the attributes of Hibernia's Elf, where the original's Frostalf has 55, 55, 55, 60, 60, 75, 60 and 60.
+**Open**: the right column. The Frostalf came to the original in an expansion. OpenDAoC lists it for the four bases and, commented out, for two classes we do not have; the six here are from memory. **Recommended**: as in the table. Open too: in the original a people and a class belong to one realm, and here a hero of Midgard's classes may begin in any of the three. Our Frostalv also has the attributes of Hibernia's Elf, where the original's Frostalf has 55, 55, 55, 60, 60, 75, 60 and 60.
 
 ### D-1706 · 2027-01-02 · holds · Worlds have names
 
@@ -10086,7 +10090,7 @@ Below level 5 a people may take a base class if one of the classes after it is o
 
 ### D-1707 · 2027-01-02 · holds · The hero's picture on its card
 
-**Decision** (Niklas, 2027-01-02: "Could we not show the character too, at least as a thumbnail image on the right side. I like the icon for each class."). The large card has the sign of the class at the left and the hero, from the knees up, at the right. The creator's stage draws the picture, once for each look, and the browser keeps it beside the heroes (`portraits`). It is drawn only while the first screen shows, and again when the look has changed. It is a copy that can be made again, so backups and exports leave it out.
+**Decision** (Niklas, 2027-01-02: "Could we not show the character too, at least as a thumbnail image on the right side. I like the icon for each class."). The large card has the sign of the class at the left and the hero, from the knees up, at the right. The creator's stage draws the picture, once for each look, and the browser keeps it beside the heroes (`portraits`). It is drawn only while the first screen shows, and again when the look or anything the hero wears or carries has changed (Niklas, 2027-01-02: "recent with whatever armor the hero is wearing"). It is a copy that can be made again, so backups and exports leave it out.
 
 ### D-1671 · 2027-01-02 · holds · Quick Cast goes off by itself
 

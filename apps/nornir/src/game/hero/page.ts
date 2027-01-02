@@ -54,7 +54,7 @@ export function pageOf(e: Evening, title: string): LogPage {
         ? [
             {
               what: 'Hardest foe',
-              said: `${hardest.name} of level ${hardest.level}, at level ${hardest.own}`,
+              said: `Level ${hardest.level} ${hardest.name}, at level ${hardest.own}`,
             },
           ]
         : []),

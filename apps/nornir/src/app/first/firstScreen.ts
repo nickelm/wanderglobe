@@ -5,14 +5,14 @@
  */
 import '../interface/interface.css';
 import './first.css';
-import { callingOf, CLASSES, LEVELS } from '../../game/classes';
+import { CLASSES, LEVELS } from '../../game/classes';
 import type { BaseId, ClassId } from '../../game/classes';
 import { peopleById } from '../../game/character/peoples';
 import { pointsLeft } from '../../game/rules';
 import { worldName } from '../../naming/worldName';
 import { placeWords } from '../../game/hero';
 import type { HeroRecord } from '../../game/hero';
-import { copyWords, logPages, playedWords } from '../hero/heroBox';
+import { copyWords, levelWords, logPages, playedWords } from '../hero/heroBox';
 import type { HeroBoxEvents } from '../hero/heroBox';
 import { el } from '../interface/dom';
 import { iconPicture } from '../interface/icons';
@@ -86,21 +86,10 @@ const nameOf = (h: ListedHero): string => (h.ok ? h.hero.character.appearance.na
 /** What a hero is, after its name. */
 export function whatWords(h: HeroRecord): string {
   const people = h.character.appearance.people;
-  const t = h.training;
-  return [
-    peopleById(people)?.name ?? people,
-    t ? `${callingOf(t.class, t.level)} of level ${t.level}` : 'new to the world',
-    h.realm && REALMS[h.realm],
-  ]
+  return [levelWords(h), peopleById(people)?.name ?? people, h.realm && REALMS[h.realm]]
     .filter(Boolean)
     .join(' · ');
 }
-
-const big = (word: string): string => word[0].toUpperCase() + word.slice(1);
-
-/** What a hero is, in two words: `Level 7 Healer`. */
-export const levelWords = ({ training: t }: HeroRecord): string =>
-  t ? `Level ${t.level} ${big(callingOf(t.class, t.level))}` : 'New';
 
 /** A button that waits for the whole click, so that it also hears the keyboard. */
 function press(cls: string, act: () => void, ...children: (Node | string)[]): HTMLButtonElement {

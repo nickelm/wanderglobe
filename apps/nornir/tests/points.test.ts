@@ -71,7 +71,10 @@ describe('the peoples of the classes', () => {
       expect(CLASS_PEOPLES[id].length).toBeGreaterThan(0);
       for (const p of CLASS_PEOPLES[id]) expect(ids).toContain(p);
     }
-    for (const p of ids) expect(allCallings(p).length).toBeGreaterThan(1);
+    for (const p of ids.filter((p) => p !== 'firbolg'))
+      expect(allCallings(p).length).toBeGreaterThan(1);
+    // Its classes are Hibernia's, which are not there yet.
+    expect(allCallings('firbolg')).toEqual([]);
   });
 
   it('are the original’s: no troll casts, no kobold heals, no dvarg stabs in the back', () => {
@@ -125,7 +128,7 @@ describe('the creator', () => {
 
   it('keeps to the class later, and gives no points that were not asked for', () => {
     const c = maker('priest', 12, false);
-    expect(peoples(c)).toEqual(['human', 'dvarg', 'alv', 'firbolg']);
+    expect(peoples(c)).toEqual(['human', 'dvarg', 'alv']);
     expect(c.given).toBeNull();
     c.give('piety', 1);
     expect(c.given).toBeNull();

@@ -6,6 +6,7 @@ import { markOf, Portraits } from '../src/app/first/portraits';
 import type { Painter } from '../src/app/first/portraits';
 import type { ListedHero } from '../src/app/first/worldList';
 import { defaultPlayer, recordOf } from '../src/game/character/player';
+import { emptyEquipment } from '../src/game/items';
 import type { HeroRecord } from '../src/game/hero';
 
 const hero = (id: string, height = 1.75): ListedHero => {
@@ -52,6 +53,18 @@ describe('the portraits', () => {
     await p.want([hero('Ingrid', 1.9)]);
     expect(painted).toEqual(['Ingrid', 'Brokk', 'Ingrid']);
     expect(p.of('Brokk')).toBeNull();
+  });
+
+  it('are drawn anew for who wears something else', async () => {
+    const { p, painted } = book();
+    const h = hero('Ingrid');
+    await p.want([h]);
+    if (!h.ok) throw new Error('not read');
+    const player = defaultPlayer();
+    const bare = recordOf({ ...player, equipment: emptyEquipment() });
+    const other = { ...h.hero.character, equipment: bare.equipment };
+    await p.want([{ ...h, hero: { ...h.hero, character: other } }]);
+    expect(painted).toEqual(['Ingrid', 'Ingrid']);
   });
 
   it('wait for their moment, and one that fails holds nobody up', async () => {

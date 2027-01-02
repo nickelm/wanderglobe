@@ -8,6 +8,7 @@ import { defaultPlayer, recordOf } from '../../game/character/player';
 import type { ClassId } from '../../game/classes';
 import { trainingOf } from '../../game/hero';
 import type { HeroRecord } from '../../game/hero';
+import type { CastWish } from '../character/gallery/cast';
 import { el } from '../interface/dom';
 import { loadFonts } from '../interface/fonts';
 import { isSkin, SKINS, skinVars } from '../interface/skin';
@@ -93,6 +94,31 @@ let heroes: ListedHero[] = query.has('empty')
       hero('Gorm', 'troll', 'shaman', 9, 'Aarhus', 5 * DAY),
     ];
 
+/** What the sample heroes wear and hold, as the gallery dresses its rows, once the pieces are there. */
+const WORN: Readonly<
+  Record<string, readonly [outfit: string, weapon: string, offHand?: 'shield' | 'oneHanded']>
+> = {
+  Ingrid: ['mail.5', 'oneHanded', 'shield'],
+  Brokk: ['mail.3', 'staff'],
+  Skimra: ['leather.2', 'bow'],
+  Tove: ['leather.5', 'oneHanded', 'oneHanded'],
+  Gorm: ['mail.4', 'staff'],
+};
+async function dressed(all: readonly ListedHero[]): Promise<ListedHero[]> {
+  const { castRow } = await import('../character/gallery/cast');
+  const stock = await (await import('../character/assets')).loadCharacterAssets();
+  return all.map((h): ListedHero => {
+    if (!h.ok || !WORN[h.id]) return h;
+    const [outfit, weapon, offHand] = WORN[h.id];
+    const { people, name } = h.hero.character.appearance;
+    const frame = name === 'Ingrid' || name === 'Tove' ? 'feminine' : 'masculine';
+    const wish = { people: [people], frame, builds: [0], outfit, weapon, offHand, drawn: false };
+    const { appearance, equipment } = castRow(wish as CastWish, stock)[0];
+    const character = recordOf({ appearance: { ...appearance, name }, equipment });
+    return { ...h, hero: { ...h.hero, character } };
+  });
+}
+
 const asked: string[] = ((window as unknown as { asked: string[] }).asked = []);
 const ask = (...words: unknown[]) => void asked.push(words.join(' '));
 const portraits = new Portraits(
@@ -171,5 +197,10 @@ if (query.has('arrival')) {
   requestAnimationFrame(step);
 }
 screen.set({ worlds, heroes });
-void portraits.want(heroes);
+if (query.has('portraits'))
+  void dressed(heroes).then((all) => {
+    heroes = all;
+    screen.set({ heroes });
+    return portraits.want(all);
+  });
 void loadFonts();

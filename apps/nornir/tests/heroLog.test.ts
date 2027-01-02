@@ -44,7 +44,7 @@ describe('the log book', () => {
     const said = Object.fromEntries(page.rows.map((r) => [r.what, r.said]));
     expect(said.Felled).toBe('2 rävar, 1 kronhjort');
     expect(said.Played).toBe('8 min, 2 min at level 1, 7 min at level 2');
-    expect(said['Hardest foe']).toBe('Kronhjort of level 3, at level 2');
+    expect(said['Hardest foe']).toBe('Level 3 Kronhjort, at level 2');
     expect(said.Fell).toBe('before Kronhjort');
     expect(said.Coins).toBe('23 copper');
   });

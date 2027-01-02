@@ -25,12 +25,17 @@ export interface HeroBoxEvents {
 /** How long a second click is waited for (ms). */
 const CONFIRM = 3000;
 
+/** What a hero is, in two words: `Level 7 Healer`. */
+export function levelWords({ training: t }: Pick<HeroRecord, 'training'>): string {
+  if (!t) return 'New';
+  const word = callingOf(t.class, t.level);
+  return `Level ${t.level} ${word[0].toUpperCase()}${word.slice(1)}`;
+}
+
 export function heroWords(h: HeroRecord): { who: string; where: string } {
   const { name, people } = h.character.appearance;
-  const t = h.training;
-  const of = t ? `${callingOf(t.class, t.level)} of level ${t.level}` : 'new to the world';
   return {
-    who: `${name} · ${peopleById(people)?.name ?? people} · ${of}`,
+    who: `${name} · ${peopleById(people)?.name ?? people} · ${levelWords(h)}`,
     where: h.place ? `${placeWords(h.place)} · ${playedWords(h.played)}` : 'Choose a realm above.',
   };
 }
