@@ -10043,6 +10043,12 @@ P-094 has a screen for the worlds and one for the heroes; Niklas added that ther
 
 **Decided** 2027-01-02 (Niklas: "Accept as recommended, sign off on WP-2.292a"). Holds as recommended.
 
+### D-1644 · 2027-01-02 · open · Full screen on entering is on, and the map stands wherever one waits for ground
+
+Niklas asked for the full screen on entering a world, with a setting, and for a map of the land round the hero while it loads (2027-01-01).
+
+**Recommended, and built so in WP-2.292b.** The setting (_Full screen on entering_, on the game's own page) is on until the player turns it off. _Play_ and a new hero's first step fill the screen; after a reload the first click or key does, since a browser allows it then alone. The parchment map (WP-2.295, 5 km a side) covers the world whenever the hero is put down on ground that is not there yet: on entering, and on rising far from where one fell. Nobody can attack the hero while it stands, and the clock of the fight rests.
+
 ### D-1671 · 2027-01-02 · holds · Quick Cast goes off by itself
 
 **Decision** (Niklas, 2027-01-02: "quickcast has a toggle that is on for like 5 seconds and then goes off automatically if it is not followed by a spell"). It is on for 5 s from the press, and its button counts them down. A spell begun in that time, or asked for while another is under way, is the quick one. Without one it goes off and costs nothing: its 15 s run only from a spell. Pressed again, it goes off at once. OpenDAoC has 3 s. This changes D-1277, by which it waited for its spell without end.

@@ -64,6 +64,7 @@ import {
   describeAdapter,
   isSoftwareAdapter,
   loadLabelFonts,
+  parchmentMap,
   QualityGovernor,
   RenderScaleController,
   showFatalError,
@@ -231,6 +232,7 @@ import {
   nearest,
   pagesOf,
   townsNear,
+  placeTitle,
   placeWords,
   townNear,
   trainingOf,
@@ -1092,7 +1094,8 @@ async function main(): Promise<void> {
     weatherFeed.preset = start.options.weather;
     atmosphere.weather = start.options.weather;
     weatherFeed.finish(gameTime);
-    putWalker(dir, at?.heading ?? heading ?? 0, at?.feet ?? feet, at?.clear);
+    const faces = at?.heading ?? heading ?? 0;
+    putWalker(dir, faces, at?.feet ?? feet, at?.clear);
     walk.events?.jump(gameTime, eventPlace());
     walked = true;
     if (viewParams.mode === 'walk') {
@@ -1103,6 +1106,17 @@ async function main(): Promise<void> {
       walkSteps.reset();
     } else setMode('walk');
     globe.resetAtmosphere();
+    const there = opened;
+    if (!first || !there || walk.ready(dir)) return;
+    const near = nearest(there.graphWorld.graph.settlements, dir, radius) ?? undefined;
+    first.arrival.begin(placeTitle(near), faces, (asked) =>
+      parchmentMap(globe, there, {
+        center: dir,
+        size: asked.size,
+        signal: asked.signal,
+        onStep: (_, picture) => asked.onStep(picture),
+      }),
+    );
   };
   /** `?foes=rovare:2,varg:3` and `?foeLevel=`: groups ahead of where a walk begins, to try a fight with. */
   const askedFoes = foesOf(query.get('foes'));
@@ -1145,6 +1159,8 @@ async function main(): Promise<void> {
   /** The world on screen: its key and what built it, once its terrain is ready. */
   /** What lays the open world's footpaths, game trails and tracks. */
   let laying: OpenedWorld['paths'] = null;
+  /** The open world itself, for the map of the land round a hero who enters it. */
+  let opened: OpenedWorld | null = null;
   let shown: {
     key: string;
     params: PlanetParams;
@@ -1691,6 +1707,8 @@ async function main(): Promise<void> {
       query.get('seed'),
     );
     start.visible = false;
+    const { arrival } = first;
+    engine.onCover = (line) => arrival.say(line);
   }
   start.options.weather = weatherPreset;
   // The world's history settles it unless the address says no (`?history=0`, the engine's own towns);
@@ -2036,6 +2054,7 @@ async function main(): Promise<void> {
   }) => {
     heroes.worldGoes(from !== undefined);
     first?.worldGoes();
+    opened = null;
     const token = ++generation;
     lastVisit?.remove();
     pendingWalk = from ? from.walk : pendingWalk?.at ? null : pendingWalk;
@@ -2232,6 +2251,7 @@ async function main(): Promise<void> {
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       building = null;
       laying = w.paths ?? null;
+      opened = w;
       challenge.open(w, params.seed);
       // The history's ruins, mounds and old roads, laid as the player comes near (P-079).
       const left = history ? marks.of(w, () => shown?.key !== w.key) : null;
@@ -2774,7 +2794,10 @@ async function main(): Promise<void> {
     const on = query.get('hero');
     await heroes.ready;
     if (visit.last) first.say(visitSentence(visit.last, Date.now()));
-    else if (on !== null && heroes.hero) await heroes.goOn(on);
+    else if (on !== null && heroes.hero) {
+      first.fillLater();
+      await heroes.goOn(on);
+    }
   } else if (visit.last && !benchPaths) {
     const last = visit.last;
     const held = last.seed === worldParams.seed;
@@ -3058,7 +3081,8 @@ async function main(): Promise<void> {
       first?.show('map');
     }
     if (intent.pressed.has('places') && !fair()) panel.toggle();
-    if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding;
+    const arriving = first?.arrival.covers ?? false;
+    if (ui) ui.shown = viewParams.mode === 'walk' && !challenge.play.holding && !arriving;
     if (first?.menu.open) {
       if (intent.pressed.has('clearTarget')) first.menu.open = false;
     } else if (viewParams.mode === 'walk') {
@@ -3134,6 +3158,8 @@ async function main(): Promise<void> {
       // Under the cover, while the paths of the place are laid, the character stands (WP-2.174b).
       const covered = engine.trailFollower?.covered ?? false;
       standing = walk.waiting(walker, now / 1000, covered) || covered;
+      first?.arrival.frame(now, { standing, pending: globe.terrain.stats.pending });
+      standing ||= first?.arrival.covers ?? false;
       if (standing) {
         walkSteps.reset();
         walkedTime = 0;
@@ -3147,7 +3173,7 @@ async function main(): Promise<void> {
       walker.pose(walkSteps.alpha, globe.chase.target);
       raiseTarget();
     }
-    if (fight) fight.paused = viewParams.mode === 'map' || reads;
+    if (fight) fight.paused = viewParams.mode === 'map' || reads || arriving;
     if (shown && walked)
       challenge.frame(
         dt,

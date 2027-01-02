@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CHARACTER_READERS } from '../src/game/character/player';
-import { nearest, placeWords, readHero, wakesAt, writeHero } from '../src/game/hero';
+import { nearest, placeTitle, placeWords, readHero, wakesAt, writeHero } from '../src/game/hero';
 import type { HeroRecord, PlacePart } from '../src/game/hero';
 
 /**
@@ -136,6 +136,9 @@ describe('a hero in a world made anew', () => {
   it('is told of in words', () => {
     expect(placeWords({ near: { name: 'Ost', off: 400 } })).toBe('in or near Ost');
     expect(placeWords({ near: { name: 'Ost', off: 8_400 } })).toBe('8 km from Ost');
+    expect(placeTitle({ name: 'Ost', off: 40 })).toBe('Ost');
+    expect(placeTitle({ name: 'Ost', off: 1_400 })).toBe('Near Ost');
+    expect(placeTitle(undefined)).toBe('Far from any village');
     expect(placeWords({})).toMatch(/far/);
   });
 });
